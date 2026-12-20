@@ -141,7 +141,7 @@ export function CheckoutScreen({
   useEffect(() => {
     if (sseDigest === null || apiBaseUrl === null || apiBaseUrl.length === 0) return;
     if (typeof EventSource === 'undefined') return;
-    const url = `${apiBaseUrl.replace(/\/$/, '')}/v2/payments/${sseDigest}/events`;
+    const url = `${apiBaseUrl.replace(/\/$/, '')}/v2/payments/${sseDigest}/stream`;
     const es = new EventSource(url);
     const onPaymentEvent = (ev: MessageEvent<string>): void => {
       try {

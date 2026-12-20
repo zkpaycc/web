@@ -1,0 +1,736 @@
+import {
+  Banner,
+  Button,
+  CopyButton,
+  TextField,
+} from '@zkpay/ui';
+import { useEffect, useState, type ReactElement } from 'react';
+import {
+  DashboardApiClient,
+  type ApiKeyRow,
+  type DestinationChangeRow,
+  type DestinationRecord,
+  type MerchantEventRow,
+  type MerchantProfile,
+  type MerchantSettingsRecord,
+  type StaffWalletRow,
+  type WebhookEndpointRow,
+} from '../api-client.ts';
+import { buildRecoveryKit, type RecoveryKitBundle } from '../verification.ts';
+
+// ---------------------------------------------------------------------------
+// Webhooks Screen (`DASH-07`)
+// ---------------------------------------------------------------------------
+
+export function WebhooksScreen({
+  api,
+  isOwner,
+  onSignAction,
+}: {
+  readonly api: DashboardApiClient;
+  readonly isOwner: boolean;
+  readonly onSignAction: (message: string) => Promise<string>;
+}): ReactElement {
+  const [endpoints, setEndpoints] = useState<readonly WebhookEndpointRow[]>([]);
+  const [events, setEvents] = useState<readonly MerchantEventRow[]>([]);
+  const [newUrl, setNewUrl] = useState('');
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = (): void => {
+    void api.listWebhookEndpoints().then((r) => {
+      setEndpoints(r.items);
+    }).catch(() => {});
+    void api.listEvents().then((r) => {
+      setEvents(r.items);
+    }).catch(() => {});
+  };
+
+  useEffect(() => {
+    reload();
+  }, [api]);
+
+  const handleAddEndpoint = async (): Promise<void> => {
+    setError(null);
+    setStatusMsg(null);
+    try {
+      const challenge = await api.issueActionChallenge('webhook.create', { url: newUrl.trim() });
+      const signature = await onSignAction(challenge.message);
+      await api.createWebhookEndpoint({
+        url: newUrl.trim(),
+        action_id: challenge.action_id,
+        signature,
+      });
+      setNewUrl('');
+      setStatusMsg('Endpoint registered and verification ping dispatched by relay.');
+      reload();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to register webhook endpoint');
+    }
+  };
+
+  const verifySnippet = [
+    "import { verifyWebhook } from '@zkpay/sdk/webhooks';",
+    '',
+    'const verified = await verifyWebhook(rawBody, req.headers, {',
+    '  expectedPaymentId: order.paymentId,',
+    '});',
+  ].join('\n');
+
+  return (
+    <div className="zk-stack">
+      <section className="zk-card zk-stack">
+        <h1>Webhooks</h1>
+        {isOwner ? (
+          <div className="zk-row">
+            <TextField
+              label="HTTPS webhook URL"
+              kind="url"
+              value={newUrl}
+              onChange={setNewUrl}
+              placeholder="https://api.example.com/webhooks/zkpay"
+            />
+            <Button
+              variant="primary"
+              onClick={() => {
+                void handleAddEndpoint();
+              }}
+            >
+              Add endpoint (owner signature)
+            </Button>
+          </div>
+        ) : (
+          <p className="zk-field__hint">Staff role: view-only access to webhook endpoints and logs.</p>
+        )}
+        {statusMsg !== null ? <Banner tone="success" icon="check">{statusMsg}</Banner> : null}
+        {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
+
+        <table className="zk-table">
+          <thead>
+            <tr>
+              <th>URL</th>
+              <th>Status</th>
+              <th>Version</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {endpoints.map((ep) => (
+              <tr key={ep.id}>
+                <td className="zk-mono">{ep.url}</td>
+                <td>{ep.status}</td>
+                <td>v{String(ep.envelope_version)}</td>
+                <td>
+                  {isOwner ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        void api.pingWebhookEndpoint(ep.id).then(() => {
+                          setStatusMsg(`Test ping queued for ${ep.url}`);
+                        });
+                      }}
+                    >
+                      Send test ping
+                    </Button>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="zk-card zk-stack">
+        <h2>Verify EIP-712 Webhook Signatures</h2>
+        <pre className="zk-mono">{verifySnippet}</pre>
+        <CopyButton value={verifySnippet} label="Copy verifyWebhook snippet" />
+      </section>
+
+      <section className="zk-card zk-stack">
+        <h2>Recent Events ({String(events.length)})</h2>
+        <table className="zk-table">
+          <thead>
+            <tr>
+              <th>Event ID</th>
+              <th>Type</th>
+              <th>Created</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {events.map((ev) => (
+              <tr key={ev.id}>
+                <td className="zk-mono">{ev.id}</td>
+                <td>{ev.type}</td>
+                <td>{ev.created_at}</td>
+                <td>
+                  {isOwner ? (
+                    <Button
+                      variant="quiet"
+                      onClick={() => {
+                        void api.resendEvent(ev.id).then(() => {
+                          setStatusMsg(`Resent ${ev.id} with a fresh 72h retry window.`);
+                        });
+                      }}
+                    >
+                      Resend
+                    </Button>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// API Keys Screen (`DASH-08`, `D-175`)
+// ---------------------------------------------------------------------------
+
+export function ApiKeysScreen({
+  api,
+  isOwner,
+  testMode,
+  onSignAction,
+}: {
+  readonly api: DashboardApiClient;
+  readonly isOwner: boolean;
+  readonly testMode: boolean;
+  readonly onSignAction: (message: string) => Promise<string>;
+}): ReactElement {
+  const [keys, setKeys] = useState<readonly ApiKeyRow[]>([]);
+  const [name, setName] = useState('Backend server');
+  const [createdSecret, setCreatedSecret] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = (): void => {
+    void api.listApiKeys().then((r) => {
+      setKeys(r.items);
+    }).catch(() => {});
+  };
+
+  useEffect(() => {
+    reload();
+  }, [api]);
+
+  const handleCreate = async (): Promise<void> => {
+    setError(null);
+    setCreatedSecret(null);
+    try {
+      const livemode = !testMode;
+      const challenge = await api.issueActionChallenge('api_key.create', {
+        name: name.trim(),
+        livemode,
+      });
+      const signature = await onSignAction(challenge.message);
+      const res = await api.createApiKey({
+        name: name.trim() || 'Backend server',
+        livemode,
+        scopes: ['payments:write', 'payments:read', 'orders:write'],
+        action_id: challenge.action_id,
+        signature,
+      });
+      setCreatedSecret(res.key);
+      reload();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to create API key');
+    }
+  };
+
+  return (
+    <section className="zk-card zk-stack">
+      <h1>API Keys ({testMode ? 'Test Mode: zk_test_' : 'Live Mode: zk_live_'})</h1>
+      <Banner tone="info" icon="info">
+        One server serves both modes with strict prefix isolation: <code>zk_test_</code> keys only
+        access testnet data and <code>zk_live_</code> keys only access mainnet data. Never place
+        your operational owner wallet private key on a server.
+      </Banner>
+
+      {isOwner ? (
+        <div className="zk-row">
+          <TextField label="Key name" value={name} onChange={setName} />
+          <Button
+            variant="primary"
+            onClick={() => {
+              void handleCreate();
+            }}
+          >
+            Create {testMode ? 'zk_test_' : 'zk_live_'} key
+          </Button>
+        </div>
+      ) : (
+        <p className="zk-field__hint">Staff role: prefixes visible; only owner can create or revoke keys.</p>
+      )}
+
+      {createdSecret !== null ? (
+        <Banner tone="success" icon="check">
+          <div className="zk-stack">
+            <strong>Copy this key now — it will never be shown again:</strong>
+            <bdi dir="ltr" className="zk-mono">{createdSecret}</bdi>
+            <CopyButton value={createdSecret} label="Copy API key" />
+          </div>
+        </Banner>
+      ) : null}
+
+      {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
+
+      <table className="zk-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Prefix</th>
+            <th>Mode</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {keys.map((k) => (
+            <tr key={k.id}>
+              <td>{k.name}</td>
+              <td className="zk-mono">{k.prefix}...</td>
+              <td>{k.livemode ? 'LIVE (zk_live_)' : 'TEST (zk_test_)'}</td>
+              <td>{k.revoked_at === null ? 'Active' : 'Revoked'}</td>
+              <td>
+                {isOwner && k.revoked_at === null ? (
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      void api.revokeApiKey(k.id).then(reload);
+                    }}
+                  >
+                    Revoke
+                  </Button>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Destinations Screen (`DASH-03`, `D-171`)
+// ---------------------------------------------------------------------------
+
+export function DestinationsScreen({
+  api,
+  isOwner,
+  destinations,
+  historyMode,
+  onSignAction,
+  onChanged,
+}: {
+  readonly api: DashboardApiClient;
+  readonly isOwner: boolean;
+  readonly destinations: readonly DestinationRecord[];
+  readonly historyMode: boolean;
+  readonly onSignAction: (message: string) => Promise<string>;
+  readonly onChanged: () => void;
+}): ReactElement {
+  const [changes, setChanges] = useState<readonly DestinationChangeRow[]>([]);
+  const [family, setFamily] = useState<'eip155' | 'solana' | 'sui'>('eip155');
+  const [newAddress, setNewAddress] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (historyMode) {
+      void api.listDestinationChanges().then((r) => {
+        setChanges(r.items);
+      }).catch(() => {});
+    }
+  }, [api, historyMode]);
+
+  if (historyMode) {
+    const csv = [
+      'id,action,family,old_caip10,new_caip10,signed_by,applied_at',
+      ...changes.map(
+        (c) =>
+          `${c.id},${c.action},${c.family},${c.old_caip10 ?? ''},${c.new_caip10 ?? ''},${c.signed_by},${c.applied_at}`,
+      ),
+    ].join('\n');
+
+    return (
+      <section className="zk-card zk-stack">
+        <div className="zk-row">
+          <h1>Destination Change History</h1>
+          <CopyButton value={csv} label="Copy audit CSV" />
+        </div>
+        <table className="zk-table">
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>Family</th>
+              <th>Old</th>
+              <th>New</th>
+              <th>Signed by</th>
+              <th>Applied</th>
+            </tr>
+          </thead>
+          <tbody>
+            {changes.map((c) => (
+              <tr key={c.id}>
+                <td>{c.action}</td>
+                <td>{c.family}</td>
+                <td className="zk-mono">{c.old_caip10 ?? '—'}</td>
+                <td className="zk-mono">{c.new_caip10 ?? '—'}</td>
+                <td className="zk-mono">{c.signed_by}</td>
+                <td>{c.applied_at}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    );
+  }
+
+  const handleSetDestination = async (): Promise<void> => {
+    setError(null);
+    setStatusMsg(null);
+    try {
+      const caipPrefix =
+        family === 'eip155'
+          ? 'eip155:8453'
+          : family === 'solana'
+            ? 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp'
+            : 'sui:mainnet';
+      const caip10 = `${caipPrefix}:${newAddress.trim()}`;
+      const challenge = await api.issueActionChallenge('destination.set', { family, caip10 });
+      const signature = await onSignAction(challenge.message);
+      await api.setDestination({
+        family,
+        caip10,
+        action_id: challenge.action_id,
+        signature,
+      });
+      setNewAddress('');
+      setStatusMsg(`Payout destination for ${family} updated immediately (D-171).`);
+      onChanged();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to update destination');
+    }
+  };
+
+  const handleRetire = async (dest: DestinationRecord): Promise<void> => {
+    setError(null);
+    try {
+      const challenge = await api.issueActionChallenge('destination.retire', {
+        destination_id: dest.id,
+        caip10: dest.caip10,
+      });
+      const signature = await onSignAction(challenge.message);
+      await api.retireDestination(dest.id, { action_id: challenge.action_id, signature });
+      setStatusMsg(
+        `Retired ${dest.caip10}. Existing links still pay that address on chain, and pay.zkpay.cc will display a retired-address warning.`,
+      );
+      onChanged();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to retire destination');
+    }
+  };
+
+  return (
+    <section className="zk-card zk-stack">
+      <h1>Payout Destinations</h1>
+      <p className="zk-field__hint">
+        Destination changes require a fresh owner signature and apply immediately (D-171). Links you
+        already shared keep paying the destination baked into their immutable payment ID.
+      </p>
+
+      {isOwner ? (
+        <div className="zk-stack">
+          <div className="zk-row">
+            <select
+              aria-label="Destination family"
+              className="zk-field__input"
+              value={family}
+              onChange={(e) => {
+                setFamily(e.target.value as 'eip155' | 'solana' | 'sui');
+              }}
+            >
+              <option value="eip155">EVM (eip155)</option>
+              <option value="solana">Solana</option>
+              <option value="sui">Sui</option>
+            </select>
+            <TextField
+              label="New payout destination address"
+              kind="address"
+              value={newAddress}
+              onChange={setNewAddress}
+            />
+            <Button
+              variant="primary"
+              onClick={() => {
+                void handleSetDestination();
+              }}
+            >
+              Save immediately (owner signature)
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {statusMsg !== null ? <Banner tone="success" icon="check">{statusMsg}</Banner> : null}
+      {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
+
+      <table className="zk-table">
+        <thead>
+          <tr>
+            <th>Family</th>
+            <th>Address (CAIP-10)</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {destinations.map((d) => (
+            <tr key={d.id}>
+              <td>{d.family}</td>
+              <td className="zk-mono">{d.caip10}</td>
+              <td>{d.status}</td>
+              <td>
+                {isOwner && d.status === 'active' ? (
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      void handleRetire(d);
+                    }}
+                  >
+                    Retire
+                  </Button>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Team, Settings & Recovery Kit (`DASH-08`, `DASH-13`, `D-127`)
+// ---------------------------------------------------------------------------
+
+export function TeamAndSettingsScreen({
+  api,
+  merchant,
+  mode,
+  testMode,
+  onSignAction,
+}: {
+  readonly api: DashboardApiClient;
+  readonly merchant: MerchantProfile;
+  readonly mode: 'team' | 'settings_payments' | 'recovery_kit';
+  readonly testMode: boolean;
+  readonly onSignAction: (message: string) => Promise<string>;
+}): ReactElement {
+  const isOwner = merchant.role === 'owner';
+  const [wallets, setWallets] = useState<readonly StaffWalletRow[]>([]);
+  const [inviteAccount, setInviteAccount] = useState('');
+  const [settings, setSettings] = useState<MerchantSettingsRecord | null>(null);
+  const [kit, setKit] = useState<RecoveryKitBundle | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (mode === 'team') {
+      void api.listWallets().then((r) => {
+        setWallets(r.items);
+      }).catch(() => {});
+    } else if (mode === 'settings_payments') {
+      void api.getSettings().then(setSettings).catch(() => {});
+    }
+  }, [api, mode]);
+
+  if (mode === 'recovery_kit') {
+    const handleGenerateKit = async (): Promise<void> => {
+      setError(null);
+      try {
+        const res = await api.listPayments(new URLSearchParams({ limit: '500' }), !testMode);
+        const built = await buildRecoveryKit(merchant.name, res.data);
+        setKit(built);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Failed to build Recovery Kit');
+      }
+    };
+
+    return (
+      <section className="zk-card zk-stack">
+        <h1>Offline Recovery Kit</h1>
+        <p className="zk-field__hint">
+          Export every payment ID alongside SHA-256 checksums (`MANIFEST.json`) and offline recovery
+          instructions (`recover.md`). Load `ids.jsonl` into any mirror of pay.zkpay.cc or run
+          `zkpay-recover` even if zkpay goes offline.
+        </p>
+        <Button
+          variant="primary"
+          onClick={() => {
+            void handleGenerateKit();
+          }}
+        >
+          Build Recovery Kit in browser
+        </Button>
+        {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
+        {kit !== null ? (
+          <div className="zk-stack">
+            <div className="zk-row">
+              <CopyButton value={kit.idsJsonl} label="Copy ids.jsonl" />
+              <CopyButton value={kit.recoverMd} label="Copy recover.md" />
+              <CopyButton value={kit.manifestJson} label="Copy MANIFEST.json" />
+            </div>
+            <pre className="zk-mono">{kit.manifestJson}</pre>
+          </div>
+        ) : null}
+      </section>
+    );
+  }
+
+  if (mode === 'settings_payments') {
+    return (
+      <section className="zk-card zk-stack">
+        <h1>Payment Settings</h1>
+        {settings === null ? (
+          <p>Loading settings...</p>
+        ) : (
+          <div className="zk-stack">
+            <TextField
+              label="Underpayment tolerance (bps, 0–1000; 100 = 1%)"
+              kind="amount"
+              value={String(settings.tolerance_bps)}
+              onChange={(v) => {
+                setSettings({ ...settings, tolerance_bps: Number.parseInt(v, 10) || 0 });
+              }}
+            />
+            <TextField
+              label="Display fiat currency"
+              value={settings.fiat_currency}
+              onChange={(v) => {
+                setSettings({ ...settings, fiat_currency: v.toUpperCase() });
+              }}
+            />
+            <TextField
+              label="Fiat price hold (seconds, 60–86400)"
+              kind="amount"
+              value={String(settings.price_hold_seconds)}
+              onChange={(v) => {
+                setSettings({ ...settings, price_hold_seconds: Number.parseInt(v, 10) || 900 });
+              }}
+            />
+            <Button
+              variant="primary"
+              onClick={() => {
+                void api.patchSettings(settings).then((saved) => {
+                  setSettings(saved);
+                  setMsg('Payment settings saved.');
+                });
+              }}
+            >
+              Save settings
+            </Button>
+            {msg !== null ? <Banner tone="success" icon="check">{msg}</Banner> : null}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  // Team Wallets (`DASH-13`, `D-127`: zero owner recovery path!)
+  const handleInviteStaff = async (): Promise<void> => {
+    setError(null);
+    setMsg(null);
+    try {
+      const challenge = await api.issueActionChallenge('wallet.invite', {
+        account: inviteAccount.trim(),
+      });
+      const signature = await onSignAction(challenge.message);
+      const res = await api.inviteStaffWallet({
+        account: inviteAccount.trim(),
+        action_id: challenge.action_id,
+        signature,
+      });
+      setInviteAccount('');
+      setMsg(`Staff invite ${res.invite_id} created (24h single-use; invitee signs on their own device).`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to invite staff wallet');
+    }
+  };
+
+  return (
+    <section className="zk-card zk-stack">
+      <h1>Team Operational Wallets</h1>
+      <Banner tone="info" icon="info">
+        Alert email: <strong>{merchant.alert_email ?? 'Not set'}</strong>. There is no recovery
+        wallet and no owner replacement (D-127): if the owner wallet is lost, create a new merchant
+        account with a new wallet. Existing payment links keep forwarding to their bound payout
+        destinations automatically.
+      </Banner>
+
+      {isOwner ? (
+        <div className="zk-row">
+          <TextField
+            label="Invite staff operational wallet (CAIP-10)"
+            kind="address"
+            value={inviteAccount}
+            onChange={setInviteAccount}
+            placeholder="eip155:8453:0x..."
+          />
+          <Button
+            variant="primary"
+            onClick={() => {
+              void handleInviteStaff();
+            }}
+          >
+            Invite staff wallet
+          </Button>
+        </div>
+      ) : null}
+
+      {msg !== null ? <Banner tone="success" icon="check">{msg}</Banner> : null}
+      {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
+
+      <table className="zk-table">
+        <thead>
+          <tr>
+            <th>Account</th>
+            <th>Role</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {wallets.map((w) => (
+            <tr key={w.id}>
+              <td className="zk-mono">{w.account}</td>
+              <td>{w.role}</td>
+              <td>
+                {isOwner && w.role === 'staff' ? (
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      void (async () => {
+                        const ch = await api.issueActionChallenge('wallet.remove', {
+                          wallet_id: w.id,
+                        });
+                        const sig = await onSignAction(ch.message);
+                        await api.removeStaffWallet(w.id, ch.action_id, sig);
+                        setWallets((prev) => prev.filter((x) => x.id !== w.id));
+                      })();
+                    }}
+                  >
+                    Remove
+                  </Button>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
