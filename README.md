@@ -1,0 +1,28 @@
+# zkpay web
+
+pnpm monorepo holding the zkpay v2 web applications and shared frontend packages.
+
+## Workspace layout
+
+- `apps/pay` (`@zkpay/pay`) - Local-first payer checkout, receipt, explorer, Forward tool, and create tool (`pay.zkpay.cc` and static mirrors).
+- `apps/dashboard` (`@zkpay/dashboard`) - Merchant dashboard (`app.zkpay.cc`).
+- `apps/pos` (`@zkpay/pos`) - Merchant point-of-sale PWA.
+- `packages/ui` (`@zkpay/ui`) - Design tokens and accessible base/payment UI components.
+- `packages/i18n` (`@zkpay/i18n`) - ICU message catalogues, locale loading, RTL support, and host normalisation.
+- `packages/wallets` (`@zkpay/wallets`) - Multi-family wallet connectors (EIP-6963, Wallet Standard, Sui dApp Kit, and later families).
+
+## Toolchain
+
+Requires Node.js 26 (`.nvmrc`) and pnpm (`packageManager` in `package.json`).
+
+```bash
+pnpm install --frozen-lockfile
+pnpm check:tsconfigs
+pnpm lint
+pnpm typecheck
+pnpm test
+```
+
+## License
+
+Business Source License 1.1 with Additional Use Grant. See [LICENSE](LICENSE).
