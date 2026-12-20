@@ -1,0 +1,581 @@
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { useAnnounce, useUiStrings } from '../context.tsx';
+import { Icon, type IconName } from './Icon.tsx';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
+
+export interface ButtonProps {
+  readonly children: ReactNode;
+  readonly variant?: ButtonVariant;
+  readonly type?: 'button' | 'submit' | 'reset';
+  readonly busy?: boolean;
+  readonly busySuffix?: string;
+  readonly disabled?: boolean;
+  readonly onClick?: () => void;
+  readonly className?: string;
+  readonly ariaControls?: string;
+  readonly ariaExpanded?: boolean;
+}
+
+/**
+ * Accessible button that ALWAYS defaults to `type="button"` so buttons inside forms never submit
+ * accidentally (`DS-02`, code review #90).
+ */
+export function Button({
+  children,
+  variant = 'secondary',
+  type = 'button',
+  busy = false,
+  busySuffix = '...',
+  disabled = false,
+  onClick,
+  className,
+  ariaControls,
+  ariaExpanded,
+}: ButtonProps): ReactElement {
+  const variantClass = variant === 'secondary' ? '' : `zk-btn--${variant}`;
+  const cls = ['zk-btn', variantClass, className ?? ''].filter(Boolean).join(' ');
+  return (
+    <button
+      type={type}
+      className={cls}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      aria-controls={ariaControls}
+      aria-expanded={ariaExpanded}
+      onClick={onClick}
+    >
+      {children}
+      {busy ? busySuffix : null}
+    </button>
+  );
+}
+
+export interface IconButtonProps {
+  readonly icon: IconName;
+  readonly label: string;
+  readonly variant?: ButtonVariant;
+  readonly onClick?: () => void;
+  readonly disabled?: boolean;
+}
+
+export function IconButton({
+  icon,
+  label,
+  variant = 'quiet',
+  onClick,
+  disabled = false,
+}: IconButtonProps): ReactElement {
+  const variantClass = variant === 'secondary' ? '' : `zk-btn--${variant}`;
+  return (
+    <button
+      type="button"
+      className={['zk-btn', variantClass].filter(Boolean).join(' ')}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Icon name={icon} />
+    </button>
+  );
+}
+
+export interface LinkProps {
+  readonly href: string;
+  readonly children: ReactNode;
+  readonly external?: boolean;
+  readonly className?: string;
+  readonly onClick?: () => void;
+}
+
+export function Link({
+  href,
+  children,
+  external = false,
+  className,
+  onClick,
+}: LinkProps): ReactElement {
+  const strings = useUiStrings();
+  return (
+    <a
+      href={href}
+      className={['zk-link', className ?? ''].filter(Boolean).join(' ')}
+      target={external ? '_blank' : undefined}
+      rel={external ? 'noopener noreferrer' : undefined}
+      onClick={onClick}
+    >
+      {children}
+      {external ? (
+        <>
+          {' '}
+          <Icon name="external" />
+          <span className="zk-sr-only"> ({strings.opensInNewTab})</span>
+        </>
+      ) : null}
+    </a>
+  );
+}
+
+export interface DialogProps {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly title: string;
+  readonly surface?: 'default' | 'trust';
+  readonly children: ReactNode;
+}
+
+/**
+ * Native modal `<dialog>` using `showModal()` when supported (falls back cleanly to `open` attribute in jsdom).
+ */
+export function Dialog({
+  open,
+  onClose,
+  title,
+  surface = 'default',
+  children,
+}: DialogProps): ReactElement {
+  const ref = useRef<HTMLDialogElement | null>(null);
+  const titleId = useId();
+  const strings = useUiStrings();
+
+  useEffect(() => {
+    const el = ref.current;
+    if (el === null) return;
+    if (open) {
+      if (!el.open) {
+        if (typeof el.showModal === 'function') {
+          el.showModal();
+        } else {
+          el.setAttribute('open', '');
+        }
+      }
+    } else if (el.open) {
+      if (typeof el.close === 'function') {
+        el.close();
+      } else {
+        el.removeAttribute('open');
+      }
+    }
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      className="zk-dialog"
+      data-surface={surface === 'trust' ? 'trust' : undefined}
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <div className="zk-dialog__header">
+        <h2 id={titleId}>{title}</h2>
+        <IconButton icon="close" label={strings.close} onClick={onClose} />
+      </div>
+      {open ? children : null}
+    </dialog>
+  );
+}
+
+export const Sheet = Dialog;
+
+export interface TextFieldProps {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (next: string) => void;
+  readonly kind?: 'text' | 'address' | 'id' | 'amount' | 'email' | 'url';
+  readonly placeholder?: string;
+  readonly hint?: string;
+  readonly error?: string;
+  readonly disabled?: boolean;
+  readonly name?: string;
+}
+
+export function TextField({
+  label,
+  value,
+  onChange,
+  kind = 'text',
+  placeholder,
+  hint,
+  error,
+  disabled = false,
+  name,
+}: TextFieldProps): ReactElement {
+  const id = useId();
+  const hintId = useId();
+  const errId = useId();
+  const isCodeLike = kind === 'address' || kind === 'id' || kind === 'amount';
+  const describedBy = [hint !== undefined ? hintId : '', error !== undefined ? errId : '']
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div className="zk-field">
+      <label className="zk-field__label" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        id={id}
+        name={name}
+        type={kind === 'email' ? 'email' : kind === 'url' ? 'url' : 'text'}
+        className={isCodeLike ? 'zk-field__input zk-mono' : 'zk-field__input'}
+        value={value}
+        placeholder={placeholder}
+        disabled={disabled}
+        spellCheck={isCodeLike ? false : undefined}
+        autoCapitalize={isCodeLike ? 'off' : undefined}
+        autoCorrect={isCodeLike ? 'off' : undefined}
+        autoComplete={isCodeLike ? 'off' : undefined}
+        translate={isCodeLike ? 'no' : undefined}
+        dir={isCodeLike ? 'ltr' : undefined}
+        inputMode={kind === 'amount' ? 'decimal' : undefined}
+        aria-invalid={error !== undefined ? true : undefined}
+        aria-describedby={describedBy.length > 0 ? describedBy : undefined}
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+      />
+      {hint !== undefined ? (
+        <span id={hintId} className="zk-field__hint">
+          {hint}
+        </span>
+      ) : null}
+      {error !== undefined ? (
+        <span id={errId} className="zk-field__error" role="alert">
+          {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export interface PasteButtonProps {
+  readonly onPasteText: (text: string) => void;
+  readonly label?: string;
+}
+
+/**
+ * User-triggered clipboard paste ONLY (never reads clipboard on page load, `DS-02`).
+ */
+export function PasteButton({ onPasteText, label }: PasteButtonProps): ReactElement {
+  const strings = useUiStrings();
+  const handleClick = (): void => {
+    const clip = typeof navigator !== 'undefined' ? (navigator.clipboard as Clipboard | undefined) : undefined;
+    if (clip !== undefined) {
+      void clip.readText().then((txt) => {
+        if (txt.length > 0) onPasteText(txt);
+      });
+    }
+  };
+  return (
+    <Button variant="secondary" onClick={handleClick}>
+      {label ?? strings.paste}
+    </Button>
+  );
+}
+
+export interface CopyButtonProps {
+  readonly value: string;
+  readonly label: string;
+  readonly announceAfter?: string;
+  readonly variant?: ButtonVariant;
+}
+
+export function CopyButton({
+  value,
+  label,
+  announceAfter,
+  variant = 'secondary',
+}: CopyButtonProps): ReactElement {
+  const strings = useUiStrings();
+  const announce = useAnnounce();
+  const [status, setStatus] = useState<'idle' | 'copied' | 'fallback'>('idle');
+
+  const handleCopy = (): void => {
+    const clip = typeof navigator !== 'undefined' ? (navigator.clipboard as Clipboard | undefined) : undefined;
+    if (clip !== undefined) {
+      void clip
+        .writeText(value)
+        .then(() => {
+          setStatus('copied');
+          announce(announceAfter ?? `${strings.copied}: ${label}`);
+        })
+        .catch(() => {
+          setStatus('fallback');
+          announce(strings.copyFallback);
+        });
+    } else {
+      setStatus('fallback');
+      announce(strings.copyFallback);
+    }
+  };
+
+  return (
+    <Button variant={variant} onClick={handleCopy}>
+      <Icon name={status === 'copied' ? 'check' : 'copy'} />
+      {status === 'copied' ? strings.copied : status === 'fallback' ? strings.copyFallback : label}
+    </Button>
+  );
+}
+
+export interface TabItem {
+  readonly id: string;
+  readonly label: string;
+  readonly content: ReactNode;
+}
+
+export interface TabsProps {
+  readonly items: readonly TabItem[];
+  readonly activeId: string;
+  readonly onChange: (id: string) => void;
+  readonly ariaLabel: string;
+}
+
+export function Tabs({ items, activeId, onChange, ariaLabel }: TabsProps): ReactElement {
+  const baseId = useId();
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number): void => {
+    if (items.length === 0) return;
+    let nextIdx: number;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % items.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + items.length) % items.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = items.length - 1;
+    else return;
+
+    e.preventDefault();
+    const target = items[nextIdx];
+    if (target !== undefined) onChange(target.id);
+  };
+
+  const activeItem = items.find((i) => i.id === activeId) ?? items[0];
+
+  return (
+    <div>
+      <div role="tablist" aria-label={ariaLabel} className="zk-tabs__list">
+        {items.map((item, idx) => {
+          const selected = item.id === activeItem?.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              id={`${baseId}-tab-${item.id}`}
+              aria-selected={selected}
+              aria-controls={`${baseId}-panel-${item.id}`}
+              tabIndex={selected ? 0 : -1}
+              className="zk-tabs__tab"
+              onClick={() => {
+                onChange(item.id);
+              }}
+              onKeyDown={(e) => {
+                onKeyDown(e, idx);
+              }}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+      {activeItem !== undefined ? (
+        <div
+          role="tabpanel"
+          id={`${baseId}-panel-${activeItem.id}`}
+          aria-labelledby={`${baseId}-tab-${activeItem.id}`}
+        >
+          {activeItem.content}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export interface RadioOption<T extends string> {
+  readonly value: T;
+  readonly label: string;
+  readonly description?: string;
+  readonly disabled?: boolean;
+}
+
+export interface RadioGroupProps<T extends string> {
+  readonly name: string;
+  readonly legend: string;
+  readonly options: readonly RadioOption<T>[];
+  readonly value: T;
+  readonly onChange: (next: T) => void;
+}
+
+export function RadioGroup<T extends string>({
+  name,
+  legend,
+  options,
+  value,
+  onChange,
+}: RadioGroupProps<T>): ReactElement {
+  return (
+    <fieldset className="zk-stack">
+      <legend className="zk-field__label">{legend}</legend>
+      {options.map((opt) => (
+        <label key={opt.value} className="zk-row">
+          <input
+            type="radio"
+            name={name}
+            value={opt.value}
+            checked={value === opt.value}
+            disabled={opt.disabled}
+            onChange={() => {
+              onChange(opt.value);
+            }}
+          />
+          <span>
+            <strong>{opt.label}</strong>
+            {opt.description !== undefined ? (
+              <span className="zk-field__hint"> — {opt.description}</span>
+            ) : null}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+export interface DisclosureProps {
+  readonly label: string;
+  readonly defaultOpen?: boolean;
+  readonly children: ReactNode;
+}
+
+export function Disclosure({ label, defaultOpen = false, children }: DisclosureProps): ReactElement {
+  const [open, setOpen] = useState(defaultOpen);
+  const panelId = useId();
+  return (
+    <div className="zk-stack">
+      <Button
+        variant="quiet"
+        ariaExpanded={open}
+        ariaControls={panelId}
+        onClick={() => {
+          setOpen((v) => !v);
+        }}
+      >
+        <Icon name={open ? 'chevron-start' : 'chevron-end'} />
+        {label}
+      </Button>
+      {open ? <div id={panelId}>{children}</div> : null}
+    </div>
+  );
+}
+
+export interface ToggletipProps {
+  readonly label: string;
+  readonly text: string;
+}
+
+export function Toggletip({ label, text }: ToggletipProps): ReactElement {
+  const [open, setOpen] = useState(false);
+  const tipId = useId();
+  return (
+    <span>
+      <button
+        type="button"
+        className="zk-btn zk-btn--quiet"
+        aria-expanded={open}
+        aria-controls={tipId}
+        aria-label={label}
+        onClick={() => {
+          setOpen((v) => !v);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setOpen(false);
+        }}
+      >
+        <Icon name="info" />
+      </button>
+      {open ? (
+        <span id={tipId} role="note" className="zk-field__hint">
+          {text}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+export interface BannerProps {
+  readonly tone?: 'neutral' | 'info' | 'warning' | 'danger' | 'success';
+  readonly icon?: IconName;
+  readonly children: ReactNode;
+  readonly surface?: 'default' | 'trust';
+}
+
+export function Banner({
+  tone = 'info',
+  icon = 'info',
+  children,
+  surface = 'default',
+}: BannerProps): ReactElement {
+  const toneClass = tone === 'neutral' ? '' : `zk-banner--${tone}`;
+  return (
+    <div
+      className={['zk-banner', toneClass].filter(Boolean).join(' ')}
+      data-surface={surface === 'trust' ? 'trust' : undefined}
+    >
+      <Icon name={icon} />
+      <div>{children}</div>
+    </div>
+  );
+}
+
+export interface StopScreenProps {
+  readonly heading: string;
+  readonly body: string;
+  readonly address?: ReactNode;
+  readonly details?: ReactNode;
+}
+
+/**
+ * Blocking safety stop screen (`DS-02`, `PAY-02`): always rendered on the fixed trust surface,
+ * announces via `role="alert"`, focuses its heading once on mount, and exposes NO pay controls.
+ */
+export function StopScreen({ heading, body, address, details }: StopScreenProps): ReactElement {
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
+  return (
+    <section className="zk-stop zk-stack" data-surface="trust" role="alert">
+      <span className="zk-stop__badge">
+        <Icon name="alert" />
+        STOP
+      </span>
+      <h1 ref={headingRef} tabIndex={-1}>
+        {heading}
+      </h1>
+      <p>{body}</p>
+      {address !== undefined ? <div>{address}</div> : null}
+      {details !== undefined ? <div>{details}</div> : null}
+    </section>
+  );
+}
+
+export function VisuallyHidden({ children }: { readonly children: ReactNode }): ReactElement {
+  return <span className="zk-sr-only">{children}</span>;
+}
+
+export function SkipLink({ targetId = 'main-content' }: { readonly targetId?: string }): ReactElement {
+  const strings = useUiStrings();
+  return (
+    <a href={`#${targetId}`} className="zk-skip-link">
+      {strings.skipToContent}
+    </a>
+  );
+}

@@ -10,18 +10,42 @@
   },
   "scripts": {
     "check:tsconfigs": "node scripts/check-tsconfigs.ts",
-    "lint": "eslint .",
+    "check:logical": "node scripts/check-logical-classes.ts",
+    "check:hygiene": "node scripts/check-no-analytics.ts",
+    "lint": "eslint . && node scripts/check-logical-classes.ts && node scripts/check-no-analytics.ts",
     "typecheck": "tsc --noEmit && pnpm -r typecheck",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build": "pnpm -r --if-present build"
+  },
+  "dependencies": {
+    "@mysten/sui": "3.2.0",
+    "@solana/kit": "8.6.0",
+    "@zkpay/core": "link:../ts-sdk/packages/core",
+    "@zkpay/family-evm": "link:../ts-sdk/packages/family-evm",
+    "@zkpay/family-solana": "link:../ts-sdk/packages/family-solana",
+    "@zkpay/family-sui": "link:../ts-sdk/packages/family-sui",
+    "@zkpay/registry": "link:../ts-sdk/packages/registry",
+    "@zkpay/sdk": "link:../ts-sdk/packages/sdk",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "uqr": "0.1.3",
+    "viem": "2.58.14"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@testing-library/dom": "10.4.0",
+    "@testing-library/react": "16.3.3",
     "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "@typescript/native": "npm:typescript@7.1.2",
+    "@vitejs/plugin-react": "6.3.1",
     "eslint": "10.17.0",
+    "jsdom": "31.3.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-eslint": "8.76.0",
     "vite": "8.4.4",
+    "vite-plugin-singlefile": "2.3.4",
     "vitest": "5.1.2"
   }
 }

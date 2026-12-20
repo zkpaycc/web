@@ -7,6 +7,12 @@
   "engines": {
     "node": ">=26"
   },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "react": "19.3.1"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
