@@ -51,10 +51,12 @@ export function saveCustomRpcUrl(caip2: string, url: string): void {
  * `@zkpay/registry/public-rpcs` (`D-170`), plus optional test/env override URL.
  */
 export function getRpcUrlsForNetwork(caip2: string, overrideUrls?: readonly string[]): string[] {
+  if (overrideUrls !== undefined && overrideUrls.length > 0) {
+    return [...new Set(overrideUrls)];
+  }
   const custom = readCustomRpcMap()[caip2] ?? [];
   const pub = getPublicRpcs(caip2);
-  const all = [...(overrideUrls ?? []), ...custom, ...pub];
-  return [...new Set(all)];
+  return [...new Set([...custom, ...pub])];
 }
 
 export function createReaderForFamily(family: string, rpcUrl: string): unknown {

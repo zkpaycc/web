@@ -18,7 +18,9 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
 
 function splitCaip10Address(caip10: string): string {
   const parts = caip10.split(':');
-  return parts.length >= 3 ? parts.slice(2).join(':') : caip10;
+  if (parts.length >= 3) return parts.slice(2).join(':');
+  if (parts.length === 2) return parts[1] ?? caip10;
+  return caip10;
 }
 
 export class RegistrationMismatchError extends Error {
@@ -88,8 +90,8 @@ export async function verifyDestinationOwnerProof(
   if (
     dest.owner_signature === undefined ||
     dest.owner_signature === null ||
-    dest.action_message === undefined ||
-    dest.action_message === null
+    dest.signed_text === undefined ||
+    dest.signed_text === null
   ) {
     return {
       ok: false,
@@ -98,19 +100,20 @@ export async function verifyDestinationOwnerProof(
   }
 
   const ownerAddrPart = splitCaip10Address(expectedOwnerWallet);
+  const destAddrPart = splitCaip10Address(dest.destination);
 
-  // Verify message binds this exact destination CAIP-10
-  if (!dest.action_message.toLowerCase().includes(dest.caip10.toLowerCase())) {
+  // Verify signed action text binds this exact destination address
+  if (!dest.signed_text.toLowerCase().includes(destAddrPart.toLowerCase())) {
     return {
       ok: false,
-      reason: `Signed action message does not bind destination ${dest.caip10}`,
+      reason: `Signed action text does not bind destination ${dest.destination}`,
     };
   }
 
   if (expectedOwnerWallet.startsWith('eip155:') || /^0x[0-9a-fA-F]{40}$/.test(ownerAddrPart)) {
     try {
       const recovered = await recoverMessageAddress({
-        message: dest.action_message,
+        message: dest.signed_text,
         signature: dest.owner_signature as Hex,
       });
       if (getAddress(recovered) !== getAddress(ownerAddrPart)) {
@@ -149,7 +152,7 @@ export function isPaymentDestinationPinned(
 
     for (const dest of pinnedDestinations) {
       if (dest.family !== family) continue;
-      const destBytes = adapter.parseAddress(splitCaip10Address(dest.caip10));
+      const destBytes = adapter.parseAddress(splitCaip10Address(dest.destination));
       if (bytesEqual(decoded.fields.destination, destBytes)) {
         return true;
       }

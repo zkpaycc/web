@@ -223,14 +223,25 @@ export function buildEvmSiweMessage(params: {
   readonly uri: string;
   readonly chainId: number;
   readonly nonce: string;
+  readonly scheme?: string;
   readonly issuedAt?: Date;
   readonly statement?: string;
 }): string {
+  const scheme =
+    params.scheme ??
+    (() => {
+      try {
+        return new URL(params.uri).protocol.replace(/:$/, '');
+      } catch {
+        return 'https';
+      }
+    })();
   return createSiweMessage({
     address: getAddress(params.address),
     chainId: params.chainId,
     domain: params.domain,
     nonce: params.nonce,
+    scheme,
     uri: params.uri,
     version: '1',
     issuedAt: params.issuedAt ?? new Date(),

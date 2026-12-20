@@ -191,12 +191,12 @@ export function LinksScreen({
         throw new Error(`Destination owner-signature check failed for ${family}: ${proofCheck.reason}`);
       }
 
-      const destAddr = activeDest.caip10.split(':').slice(2).join(':') || activeDest.caip10;
+      const destAddr = activeDest.destination.split(':').slice(2).join(':') || activeDest.destination;
 
       // 2. Check sweep threshold note (never refuses below-threshold payments, `D-140`)
       try {
         const mins = await api.getMinimums(network);
-        const minRow = mins.items.find((m) => m.network === network && m.asset === chosenAssetObj?.id);
+        const minRow = mins.data.find((m) => m.network === network && m.asset === chosenAssetObj?.id);
         if (minRow !== undefined && kind === 'single' && amount.trim().length > 0 && chosenAssetObj !== undefined) {
           const thr = BigInt(minRow.sweep_threshold);
           const scaled = BigInt(Math.round(Number(amount) * 10 ** Math.min(6, chosenAssetObj.decimals)));
@@ -276,7 +276,7 @@ export function LinksScreen({
     const checkoutUrl = `https://${payHost}/p/${singleId}`;
     const shortUrl = `https://${payHost}/o/${createdOrder.handle}`;
     const printedQr = `HTTPS://${payHost.toUpperCase()}/P/${singleId.toUpperCase()}`;
-    const remindText = `Hi ${invoiceCustomerName || 'there'}, a reminder that ${invoiceLabel || 'your payment'} is due${invoiceDueDate ? ` on ${invoiceDueDate}` : ''}. You can pay here: ${checkoutUrl}. Thank you, ${merchant.name}`;
+    const remindText = `Hi ${invoiceCustomerName || 'there'}, a reminder that ${invoiceLabel || 'your payment'} is due${invoiceDueDate ? ` on ${invoiceDueDate}` : ''}. You can pay here: ${checkoutUrl}. Thank you, ${merchant.display_name ?? 'Merchant'}`;
 
     return (
       <section className="zk-card zk-stack">

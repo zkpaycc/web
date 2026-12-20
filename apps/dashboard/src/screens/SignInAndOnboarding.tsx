@@ -47,7 +47,10 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
       const profile = await api.getMerchantMe();
       onSignedIn(session, profile);
     } catch (err: unknown) {
-      if (err instanceof DashboardApiError && err.status === 404) {
+      if (
+        err instanceof DashboardApiError &&
+        (err.status === 404 || (err.status === 403 && err.code === 'no_merchant'))
+      ) {
         setPendingSession(session);
         return;
       }
@@ -65,11 +68,12 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
         throw new Error('No EVM wallet detected. Install MetaMask, Rabby, or Coinbase Wallet.');
       }
       const { address, chainId } = await connectEvmWallet(first.provider);
-      const { nonce } = await api.getNonce();
+      const origin = window.location.origin || 'https://app.zkpay.cc';
+      const { nonce } = await api.getNonce({ family: 'eip155', origin });
       const message = buildEvmSiweMessage({
         domain: window.location.host || 'app.zkpay.cc',
         address,
-        uri: window.location.origin || 'https://app.zkpay.cc',
+        uri: origin,
         chainId,
         nonce,
         statement: 'Sign in to zkpay merchant dashboard (operational access only).',
@@ -95,20 +99,38 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
       }
       const { publicKey } = await first.connect();
       const address = publicKey.toBase58();
-      const { nonce } = await api.getNonce();
-      const message = buildCaip122Message({
-        domain: window.location.host || 'app.zkpay.cc',
-        address,
-        uri: window.location.origin || 'https://app.zkpay.cc',
-        chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-        nonce,
-      });
-      const { signatureBase58 } = await signSolanaCaip122(first, message);
+      const origin = window.location.origin || 'https://app.zkpay.cc';
+      const { nonce, input } = await api.getNonce({ family: 'solana', origin, address });
+      const message =
+        input !== undefined
+          ? [
+              `${input.domain} wants you to sign in with your Solana account:`,
+              input.address,
+              '',
+              input.statement,
+              '',
+              `URI: ${input.uri}`,
+              `Version: ${input.version}`,
+              `Chain ID: ${input.chainId}`,
+              `Nonce: ${input.nonce}`,
+              `Issued At: ${input.issuedAt}`,
+            ].join('\n')
+          : buildCaip122Message({
+              domain: window.location.host || 'app.zkpay.cc',
+              address,
+              uri: origin,
+              chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+              nonce,
+            });
+      const { signatureBase64 } = await signSolanaCaip122(first, message);
+      const msgBytes = new TextEncoder().encode(message);
+      let bin = '';
+      for (const b of msgBytes) bin += String.fromCharCode(b);
       const res = await api.createSession({
         family: 'solana',
-        account: address,
-        message,
-        signature: signatureBase58,
+        nonce,
+        signed_message: btoa(bin),
+        signature: signatureBase64,
       });
       await finishAuth({ token: res.token, account: res.account, family: 'solana' });
     } catch (err: unknown) {
@@ -130,22 +152,24 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
       const accounts = await first.connect();
       const addr = accounts[0]?.address;
       if (addr === undefined) throw new Error('Sui wallet returned no account');
-      const { nonce } = await api.getNonce();
-      const message = buildCaip122Message({
-        domain: window.location.host || 'app.zkpay.cc',
-        address: addr,
-        uri: window.location.origin || 'https://app.zkpay.cc',
-        chainId: 'sui:mainnet',
-        nonce,
-      });
+      const origin = window.location.origin || 'https://app.zkpay.cc';
+      const { nonce, text } = await api.getNonce({ family: 'sui', origin, address: addr });
+      const message =
+        text ??
+        buildCaip122Message({
+          domain: window.location.host || 'app.zkpay.cc',
+          address: addr,
+          uri: origin,
+          chainId: 'sui:mainnet',
+          nonce,
+        });
       const { signature } = await first.signPersonalMessage({
         message: new TextEncoder().encode(message),
         address: addr,
       });
       const res = await api.createSession({
         family: 'sui',
-        account: addr,
-        message,
+        nonce,
         signature,
       });
       await finishAuth({ token: res.token, account: res.account, family: 'sui' });
@@ -162,7 +186,7 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
     setError(null);
     try {
       const profile = await api.createMerchant({
-        name: merchantName.trim() || 'My Store',
+        display_name: merchantName.trim() || 'My Store',
         ...(alertEmail.trim().length > 0 ? { alert_email: alertEmail.trim() } : {}),
       });
       onSignedIn(pendingSession, profile);
@@ -331,36 +355,44 @@ export function OnboardingScreen({
 
       // Server destination validation (`D-111`: refuses contracts/PDAs/objects that reject native coin)
       for (const d of destinations) {
+        const nativeAsset =
+          d.family === 'eip155'
+            ? `${d.network}/slip44:60`
+            : d.family === 'solana'
+              ? `${d.network}/slip44:501`
+              : `${d.network}/slip44:784`;
         const val = await api.validateDestination({
-          family: d.family,
-          network: d.network,
-          destination: d.rawAddr,
+          destination: d.caip10,
+          assets: [nativeAsset],
         });
-        if (!val.ok) {
+        if (!val.valid) {
+          const firstCode = val.errors[0]?.code;
           throw new Error(
-            val.code === 'destination_rejects_native'
-              ? `Address on ${d.family} cannot receive native coins (${val.code}). Paste a wallet address instead.`
-              : `Destination refused on ${d.family}: ${val.code ?? 'invalid'}`,
+            firstCode === 'destination_rejects_native'
+              ? `Address on ${d.family} cannot receive native coins (${firstCode}). Paste a wallet address instead.`
+              : `Destination refused on ${d.family}: ${firstCode ?? 'invalid'}`,
           );
         }
       }
 
-      const payloadDests = destinations.map((d) => ({ family: d.family, caip10: d.caip10 }));
+      const payloadDests = destinations.map((d) => ({ family: d.family, destination: d.caip10 }));
       const challenge = await api.issueActionChallenge('onboarding.setup', {
         destinations: payloadDests,
-        generate_starter_keys: generateStarterKeys,
+        create_starter_keys: generateStarterKeys,
       });
-      setActionPreview(challenge.message);
-      const signature = await onSignAction(challenge.message);
+      setActionPreview(challenge.text);
+      const signature = await onSignAction(challenge.text);
 
       const res = await api.completeOnboarding({
         destinations: payloadDests,
-        generate_starter_keys: generateStarterKeys,
-        action_id: challenge.action_id,
-        signature,
+        create_starter_keys: generateStarterKeys,
+        action_nonce: challenge.nonce,
+        action_signature: signature,
       });
-      if (res.starter_keys !== undefined) {
-        setStarterKeys(res.starter_keys);
+      const testKeyRow = res.api_keys.find((k) => k.test_mode);
+      const liveKeyRow = res.api_keys.find((k) => !k.test_mode);
+      if (testKeyRow !== undefined && liveKeyRow !== undefined) {
+        setStarterKeys({ test_key: testKeyRow.key, live_key: liveKeyRow.key });
       }
       setStep(2);
     } catch (err: unknown) {

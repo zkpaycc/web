@@ -165,13 +165,13 @@ export function DashboardApp({
     void api
       .listDestinations()
       .then((res) => {
-        setDestinations(res.items);
+        setDestinations(res.data);
       })
       .catch(() => {});
     void api
       .listDestinationChanges()
       .then((res) => {
-        const latest = res.items[0];
+        const latest = res.data[0];
         if (latest !== undefined) {
           const age = Date.now() - Date.parse(latest.applied_at);
           setRecentDestChange(age <= SEVEN_DAYS_MS ? latest : null);
@@ -310,7 +310,7 @@ export function DashboardApp({
           <Banner tone="warning" icon="alert" surface="trust">
             Payout address for {recentDestChange.family} ({recentDestChange.action}):{' '}
             <bdi dir="ltr" className="zk-mono">
-              {recentDestChange.old_caip10 ?? 'none'} -&gt; {recentDestChange.new_caip10 ?? 'retired'}
+              {recentDestChange.old ?? 'none'} -&gt; {recentDestChange.new ?? 'retired'}
             </bdi>{' '}
             signed by {recentDestChange.signed_by} on {recentDestChange.applied_at}. Not you? Your
             owner wallet is no longer safe — stop sharing links from this account and open a new

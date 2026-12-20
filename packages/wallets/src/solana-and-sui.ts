@@ -97,15 +97,29 @@ export function encodeBase58(bytes: Uint8Array): string {
   return out;
 }
 
+function encodeBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
 export async function signSolanaCaip122(
   wallet: SolanaWalletAdapter,
   message: string,
-): Promise<{ readonly signatureBase58: string }> {
+): Promise<{
+  readonly signatureBytes: Uint8Array;
+  readonly signatureBase58: string;
+  readonly signatureBase64: string;
+}> {
   if (typeof wallet.signMessage !== 'function') {
     throw new Error(`${wallet.name} does not support off-chain message signing`);
   }
   const encoded = new TextEncoder().encode(message);
   const res = await wallet.signMessage(encoded);
   const sigBytes = res instanceof Uint8Array ? res : res.signature;
-  return { signatureBase58: encodeBase58(sigBytes) };
+  return {
+    signatureBytes: sigBytes,
+    signatureBase58: encodeBase58(sigBytes),
+    signatureBase64: encodeBase64(sigBytes),
+  };
 }

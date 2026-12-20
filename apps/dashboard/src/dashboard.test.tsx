@@ -70,11 +70,11 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     const validDest: DestinationRecord = {
       id: 'dest-1',
       family: 'eip155',
-      caip10,
+      destination: caip10,
       status: 'active',
-      effective_at: '2026-12-20T00:00:00Z',
-      retired_at: null,
-      action_message: actionMsg,
+      created_at: '2026-12-20T00:00:00Z',
+      updated_at: '2026-12-20T00:00:00Z',
+      signed_text: actionMsg,
       owner_signature: validSig,
     };
 
@@ -85,7 +85,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     // Forged destination substitution fails local cryptographic owner check!
     const forgedDest: DestinationRecord = {
       ...validDest,
-      caip10: `eip155:8453:${FOREIGN_DEST}`,
+      destination: `eip155:8453:${FOREIGN_DEST}`,
     };
     expect(
       (await verifyDestinationOwnerProof(forgedDest, `eip155:8453:${OWNER_ACCOUNT.address}`)).ok,
@@ -197,12 +197,12 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       if (url.includes('/v2/payments')) {
         return Promise.resolve(new Response(JSON.stringify({ data: [], next_cursor: null }), { status: 200 }));
       }
-      return Promise.resolve(new Response(JSON.stringify({ items: [], next_cursor: null }), { status: 200 }));
+      return Promise.resolve(new Response(JSON.stringify({ data: [], next_cursor: null }), { status: 200 }));
     });
 
     const staffMerchant: MerchantProfile = {
       id: 'm-1',
-      name: 'Acme',
+      display_name: 'Acme',
       owner_wallet: `eip155:8453:${OWNER_ACCOUNT.address}`,
       role: 'staff',
       alert_email: null,

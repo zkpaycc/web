@@ -39,10 +39,10 @@ export function WebhooksScreen({
 
   const reload = (): void => {
     void api.listWebhookEndpoints().then((r) => {
-      setEndpoints(r.items);
+      setEndpoints(r.data);
     }).catch(() => {});
     void api.listEvents().then((r) => {
-      setEvents(r.items);
+      setEvents(r.data);
     }).catch(() => {});
   };
 
@@ -54,12 +54,14 @@ export function WebhooksScreen({
     setError(null);
     setStatusMsg(null);
     try {
-      const challenge = await api.issueActionChallenge('webhook.create', { url: newUrl.trim() });
-      const signature = await onSignAction(challenge.message);
+      const challenge = await api.issueActionChallenge('webhook_endpoint.create', {
+        url: newUrl.trim(),
+      });
+      const signature = await onSignAction(challenge.text);
       await api.createWebhookEndpoint({
         url: newUrl.trim(),
-        action_id: challenge.action_id,
-        signature,
+        action_nonce: challenge.nonce,
+        action_signature: signature,
       });
       setNewUrl('');
       setStatusMsg('Endpoint registered and verification ping dispatched by relay.');
@@ -208,7 +210,7 @@ export function ApiKeysScreen({
 
   const reload = (): void => {
     void api.listApiKeys().then((r) => {
-      setKeys(r.items);
+      setKeys(r.data);
     }).catch(() => {});
   };
 
@@ -220,18 +222,20 @@ export function ApiKeysScreen({
     setError(null);
     setCreatedSecret(null);
     try {
-      const livemode = !testMode;
+      const keyName = name.trim() || 'Backend server';
+      const scopes = ['payments:read', 'payments:write'];
       const challenge = await api.issueActionChallenge('api_key.create', {
-        name: name.trim(),
-        livemode,
+        name: keyName,
+        scopes,
+        test_mode: testMode,
       });
-      const signature = await onSignAction(challenge.message);
+      const signature = await onSignAction(challenge.text);
       const res = await api.createApiKey({
-        name: name.trim() || 'Backend server',
-        livemode,
-        scopes: ['payments:write', 'payments:read', 'orders:write'],
-        action_id: challenge.action_id,
-        signature,
+        name: keyName,
+        test_mode: testMode,
+        scopes,
+        action_nonce: challenge.nonce,
+        action_signature: signature,
       });
       setCreatedSecret(res.key);
       reload();
@@ -292,7 +296,7 @@ export function ApiKeysScreen({
             <tr key={k.id}>
               <td>{k.name}</td>
               <td className="zk-mono">{k.prefix}...</td>
-              <td>{k.livemode ? 'LIVE (zk_live_)' : 'TEST (zk_test_)'}</td>
+              <td>{k.test_mode ? 'TEST (zk_test_)' : 'LIVE (zk_live_)'}</td>
               <td>{k.revoked_at === null ? 'Active' : 'Revoked'}</td>
               <td>
                 {isOwner && k.revoked_at === null ? (
@@ -342,17 +346,17 @@ export function DestinationsScreen({
   useEffect(() => {
     if (historyMode) {
       void api.listDestinationChanges().then((r) => {
-        setChanges(r.items);
+        setChanges(r.data);
       }).catch(() => {});
     }
   }, [api, historyMode]);
 
   if (historyMode) {
     const csv = [
-      'id,action,family,old_caip10,new_caip10,signed_by,applied_at',
+      'id,action,family,old,new,signed_by,applied_at',
       ...changes.map(
         (c) =>
-          `${c.id},${c.action},${c.family},${c.old_caip10 ?? ''},${c.new_caip10 ?? ''},${c.signed_by},${c.applied_at}`,
+          `${c.id},${c.action},${c.family},${c.old ?? ''},${c.new ?? ''},${c.signed_by},${c.applied_at}`,
       ),
     ].join('\n');
 
@@ -378,8 +382,8 @@ export function DestinationsScreen({
               <tr key={c.id}>
                 <td>{c.action}</td>
                 <td>{c.family}</td>
-                <td className="zk-mono">{c.old_caip10 ?? '—'}</td>
-                <td className="zk-mono">{c.new_caip10 ?? '—'}</td>
+                <td className="zk-mono">{c.old ?? '—'}</td>
+                <td className="zk-mono">{c.new ?? '—'}</td>
                 <td className="zk-mono">{c.signed_by}</td>
                 <td>{c.applied_at}</td>
               </tr>
@@ -400,14 +404,19 @@ export function DestinationsScreen({
           : family === 'solana'
             ? 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp'
             : 'sui:mainnet';
-      const caip10 = `${caipPrefix}:${newAddress.trim()}`;
-      const challenge = await api.issueActionChallenge('destination.set', { family, caip10 });
-      const signature = await onSignAction(challenge.message);
+      const destination = `${caipPrefix}:${newAddress.trim()}`;
+      const challenge = await api.issueActionChallenge('destination.set', {
+        family,
+        destination,
+        replaces: null,
+      });
+      const signature = await onSignAction(challenge.text);
       await api.setDestination({
         family,
-        caip10,
-        action_id: challenge.action_id,
-        signature,
+        destination,
+        replaces: null,
+        action_nonce: challenge.nonce,
+        action_signature: signature,
       });
       setNewAddress('');
       setStatusMsg(`Payout destination for ${family} updated immediately (D-171).`);
@@ -422,12 +431,14 @@ export function DestinationsScreen({
     try {
       const challenge = await api.issueActionChallenge('destination.retire', {
         destination_id: dest.id,
-        caip10: dest.caip10,
       });
-      const signature = await onSignAction(challenge.message);
-      await api.retireDestination(dest.id, { action_id: challenge.action_id, signature });
+      const signature = await onSignAction(challenge.text);
+      await api.retireDestination(dest.id, {
+        action_nonce: challenge.nonce,
+        action_signature: signature,
+      });
       setStatusMsg(
-        `Retired ${dest.caip10}. Existing links still pay that address on chain, and pay.zkpay.cc will display a retired-address warning.`,
+        `Retired ${dest.destination}. Existing links still pay that address on chain, and pay.zkpay.cc will display a retired-address warning.`,
       );
       onChanged();
     } catch (err: unknown) {
@@ -492,7 +503,7 @@ export function DestinationsScreen({
           {destinations.map((d) => (
             <tr key={d.id}>
               <td>{d.family}</td>
-              <td className="zk-mono">{d.caip10}</td>
+              <td className="zk-mono">{d.destination}</td>
               <td>{d.status}</td>
               <td>
                 {isOwner && d.status === 'active' ? (
@@ -542,7 +553,7 @@ export function TeamAndSettingsScreen({
   useEffect(() => {
     if (mode === 'team') {
       void api.listWallets().then((r) => {
-        setWallets(r.items);
+        setWallets(r.data);
       }).catch(() => {});
     } else if (mode === 'settings_payments') {
       void api.getSettings().then(setSettings).catch(() => {});
@@ -554,7 +565,7 @@ export function TeamAndSettingsScreen({
       setError(null);
       try {
         const res = await api.listPayments(new URLSearchParams({ limit: '500' }), !testMode);
-        const built = await buildRecoveryKit(merchant.name, res.data);
+        const built = await buildRecoveryKit(merchant.display_name ?? 'Merchant', res.data);
         setKit(built);
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'Failed to build Recovery Kit');
@@ -646,17 +657,28 @@ export function TeamAndSettingsScreen({
     setError(null);
     setMsg(null);
     try {
-      const challenge = await api.issueActionChallenge('wallet.invite', {
-        account: inviteAccount.trim(),
+      const raw = inviteAccount.trim();
+      const parts = raw.split(':');
+      const fam =
+        parts[0] === 'eip155' || parts[0] === 'solana' || parts[0] === 'sui' ? parts[0] : 'eip155';
+      const addr = parts.length >= 3 ? parts.slice(2).join(':') : raw;
+      const challenge = await api.issueActionChallenge('wallet.link', {
+        family: fam,
+        address: addr,
+        role: 'staff',
       });
-      const signature = await onSignAction(challenge.message);
+      const signature = await onSignAction(challenge.text);
       const res = await api.inviteStaffWallet({
-        account: inviteAccount.trim(),
-        action_id: challenge.action_id,
-        signature,
+        family: fam,
+        address: addr,
+        role: 'staff',
+        action_nonce: challenge.nonce,
+        action_signature: signature,
       });
       setInviteAccount('');
-      setMsg(`Staff invite ${res.invite_id} created (24h single-use; invitee signs on their own device).`);
+      setMsg(
+        `Staff invite ${res.invite.id} created (24h single-use; share ${res.invite.accept_url} so invitee signs on their own device).`,
+      );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to invite staff wallet');
     }
@@ -706,7 +728,9 @@ export function TeamAndSettingsScreen({
         <tbody>
           {wallets.map((w) => (
             <tr key={w.id}>
-              <td className="zk-mono">{w.account}</td>
+              <td className="zk-mono">
+                {w.family}:{w.address}
+              </td>
               <td>{w.role}</td>
               <td>
                 {isOwner && w.role === 'staff' ? (
@@ -717,8 +741,8 @@ export function TeamAndSettingsScreen({
                         const ch = await api.issueActionChallenge('wallet.remove', {
                           wallet_id: w.id,
                         });
-                        const sig = await onSignAction(ch.message);
-                        await api.removeStaffWallet(w.id, ch.action_id, sig);
+                        const sig = await onSignAction(ch.text);
+                        await api.removeStaffWallet(w.id, ch.nonce, sig);
                         setWallets((prev) => prev.filter((x) => x.id !== w.id));
                       })();
                     }}
