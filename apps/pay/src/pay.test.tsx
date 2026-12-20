@@ -1,0 +1,316 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { Eip155Reader } from '@zkpay/core';
+import { schemeConstants as evmSchemeConstants } from '@zkpay/family-evm';
+import { getSnapshot, type Snapshot } from '@zkpay/registry';
+import { mintId } from '@zkpay/sdk';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  PAY_APP_NAME,
+  PayApp,
+  exportWatchCsv,
+  exportWatchJson,
+  importWatchFile,
+  listWatchEntries,
+  parsePayLocation,
+  runPaymentPipeline,
+} from './index.ts';
+
+afterEach(() => {
+  cleanup();
+});
+
+const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
+const FAKE_CONFLICT_ADDR = '0x000000000000000000000000000000000000dEaD';
+
+function buildActiveBaseSnapshot(): Snapshot {
+  const base = structuredClone(getSnapshot());
+  const c = evmSchemeConstants();
+  for (const dep of base.schemeDeployments) {
+    if (dep.caip2 === 'eip155:8453' && dep.scheme === 'eip155/1') {
+      dep.status = 'active';
+      dep.anchor = c.factory;
+      dep.treasury = c.treasury;
+    }
+  }
+  return base;
+}
+
+const ACTIVE_BASE_SNAPSHOT = buildActiveBaseSnapshot();
+
+function createStubEip155Reader(balanceHex = '0x0000000000000000000000000000000000000000000000000000000005f5e100'): Eip155Reader {
+  const hexBytes = (h: string): Uint8Array => {
+    const clean = h.replace(/^0x/i, '');
+    const out = new Uint8Array(clean.length / 2);
+    for (let i = 0; i < out.length; i += 1) {
+      out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+    }
+    return out;
+  };
+  return {
+    getCode: vi.fn().mockResolvedValue(new Uint8Array(0)),
+    getBalance: vi.fn().mockResolvedValue(100_000_000_000_000_000n),
+    call: vi.fn().mockResolvedValue(hexBytes(balanceHex)),
+  };
+}
+
+describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)', () => {
+  it('PAY-01 & EXP-01: parses hosted paths, mirror fragments, /P/<ID> uppercase, /o# orders, and #forward alias', () => {
+    expect(PAY_APP_NAME).toBe('@zkpay/pay');
+
+    const upper = parsePayLocation('/P/ZKPAY1ABC', '');
+    expect(upper.route.kind).toBe('pay');
+    if (upper.route.kind === 'pay') {
+      expect(upper.route.id).toBe('zkpay1abc');
+      expect(upper.route.uppercased).toBe(true);
+    }
+    expect(upper.canonicalHref).toBe('/p/zkpay1abc');
+
+    const mirrorFwd = parsePayLocation('/', '#/x/zkpay1abc?area=forward&row=eip155:137');
+    expect(mirrorFwd.isMirrorFragment).toBe(true);
+    expect(mirrorFwd.route.kind).toBe('explorer_record');
+    if (mirrorFwd.route.kind === 'explorer_record') {
+      expect(mirrorFwd.route.state.area).toBe('forward');
+      expect(mirrorFwd.route.state.row).toBe('eip155:137');
+    }
+
+    const fwdAlias = parsePayLocation('/x/zkpay1abc', '#forward');
+    expect(fwdAlias.canonicalHref).toBe('/x/zkpay1abc#area=forward');
+
+    const ord = parsePayLocation('/o', '#zkpay1one,zkpay1two&opt=1');
+    expect(ord.route.kind).toBe('order');
+    if (ord.route.kind === 'order') {
+      expect(ord.route.ids).toEqual(['zkpay1one', 'zkpay1two']);
+      expect(ord.route.state.opt).toBe(1);
+    }
+  });
+
+  it('TEST-04 & D-172: renders single-address checkout offline with zkpay API completely blocked', async () => {
+    const minted = await mintId(
+      {
+        network: 'eip155:8453',
+        asset: 'USDC',
+        amount: '25.00',
+      },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+    );
+
+    const blockedFetch = vi.fn().mockRejectedValue(new Error('Blocked by TEST-04 local-first gate'));
+    const reader = createStubEip155Reader();
+
+    render(
+      <PayApp
+        initialPathname={`/p/${minted.id}`}
+        apiBaseUrl={null}
+        pipelineOptions={{
+          apiBaseUrl: null,
+          fetchFn: blockedFetch,
+          readerOverride: reader,
+          crossCheckReaderOverride: reader,
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Contract verified/)).toBeDefined();
+    });
+
+    // Zero calls to blocked fetch in offline mirror mode
+    expect(blockedFetch).not.toHaveBeenCalled();
+
+    // Payment amount and single-address safety (destination is NOT directly shown as a copyable block on main card)
+    expect(screen.getByText(/Send 25.00 USDC/)).toBeDefined();
+    expect(screen.queryByText('Final destination - do not send directly here.')).toBeNull();
+
+    // Opening Payment details drawer reveals full destination with explicit do-not-send note
+    const detailButtons = screen.getAllByRole('button', { name: 'Payment details' });
+    const firstDetailBtn = detailButtons[0];
+    expect(firstDetailBtn).toBeDefined();
+    if (firstDetailBtn !== undefined) fireEvent.click(firstDetailBtn);
+    expect(screen.getByText('Final destination - do not send directly here.')).toBeDefined();
+  });
+
+  it('PAY-02 & API-10: stops immediately on API address mismatch and reports incident without leaking id/digest/address', async () => {
+    const minted = await mintId(
+      {
+        network: 'eip155:8453',
+        asset: 'USDC',
+        amount: '25.00',
+      },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+    );
+
+    const incidentBodies: unknown[] = [];
+    const mockFetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.includes('/v2/payments/')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              digest: minted.digest,
+              id: minted.id,
+              deposit_address: FAKE_CONFLICT_ADDR,
+              status: 'waiting',
+              transfers: [],
+              settlements: [],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        );
+      }
+      if (url.includes('/v2/risk/destination')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ flagged: false }), { status: 200 }),
+        );
+      }
+      if (url.includes('/v2/incidents/address-mismatch')) {
+        const rawBody = typeof init?.body === 'string' ? init.body : '{}';
+        incidentBodies.push(JSON.parse(rawBody));
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return Promise.resolve(new Response(null, { status: 404 }));
+    });
+
+    const reader = createStubEip155Reader();
+    const res = await runPaymentPipeline(minted.id, {
+      apiBaseUrl: 'https://api.zkpay.cc',
+      fetchFn: mockFetch as unknown as typeof fetch,
+      readerOverride: reader,
+      crossCheckReaderOverride: reader,
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.stop.kind).toBe('mismatch');
+      if (res.stop.kind === 'mismatch') {
+        expect(res.stop.source).toBe('zkpay');
+      }
+    }
+
+    // Incident payload contains ONLY family, network, source — never id, digest, or address
+    expect(incidentBodies).toEqual([
+      { family: 'eip155', network: 'eip155:8453', source: 'api' },
+    ]);
+  });
+
+  it('D-160 & D-145: shows flagged destination WarningBanner while leaving payment address & controls working', async () => {
+    const minted = await mintId(
+      {
+        network: 'eip155:8453',
+        asset: 'USDC',
+        amount: '10.00',
+      },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+    );
+
+    const mockFetch = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/v2/risk/destination')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ flagged: true, reason: 'Listed on public phishing feed' }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(new Response(null, { status: 404 }));
+    });
+
+    const reader = createStubEip155Reader();
+    render(
+      <PayApp
+        initialPathname={`/p/${minted.id}`}
+        apiBaseUrl="https://api.zkpay.cc"
+        pipelineOptions={{
+          apiBaseUrl: 'https://api.zkpay.cc',
+          fetchFn: mockFetch,
+          readerOverride: reader,
+          crossCheckReaderOverride: reader,
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Warning: recipient address flagged/)).toBeDefined();
+    });
+    expect(screen.getByText(/Listed on public phishing feed/)).toBeDefined();
+    // Pay controls remain active (`D-145`)
+    expect(screen.getByText(/Send 10.00 USDC/)).toBeDefined();
+  });
+
+  it('EXP-01, EXP-02 & D-172: Record area has ZERO wallet connect + agent summary; Forward area renders exact 50-bps ceil split', async () => {
+    const minted = await mintId(
+      {
+        network: 'eip155:8453',
+        asset: 'USDC',
+        amount: '100.00',
+      },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+    );
+
+    // 100.00 USDC = 100_000_000 (0x05f5e100)
+    const reader = createStubEip155Reader(
+      '0x0000000000000000000000000000000000000000000000000000000005f5e100',
+    );
+
+    const { unmount } = render(
+      <PayApp
+        initialPathname={`/x/${minted.id}`}
+        apiBaseUrl={null}
+        pipelineOptions={{
+          apiBaseUrl: null,
+          readerOverride: reader,
+          crossCheckReaderOverride: reader,
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Payment Record')).toBeDefined();
+    });
+    // Record area must NEVER ask anyone to connect a wallet (`D-71`)
+    expect(screen.queryByRole('button', { name: /Connect wallet/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Copy structured summary' })).toBeDefined();
+    unmount();
+
+    // Forward area (`/x/<id>#area=forward`) renders exact 99.50 / 0.50 split & CLI recover command
+    render(
+      <PayApp
+        initialPathname={`/x/${minted.id}`}
+        initialHash="#area=forward"
+        apiBaseUrl={null}
+        pipelineOptions={{
+          apiBaseUrl: null,
+          readerOverride: reader,
+          crossCheckReaderOverride: reader,
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Merchant & Recovery Forward Tool/)).toBeDefined();
+    });
+    expect(screen.getByText('99.50 USDC')).toBeDefined();
+    expect(screen.getByText('0.50 USDC')).toBeDefined();
+    expect(screen.getByText(/zkpay-recover sweep/)).toBeDefined();
+  });
+
+  it('EXP-03, EXP-06 & D-174: imports Recovery Kit ids.jsonl and exports valid JSON/CSV watch list', async () => {
+    const mintedCustom = await mintId(
+      {
+        network: 'eip155:8453',
+        asset: { address: '0x1111111111111111111111111111111111111111', decimals: 18 },
+        amount: '5.5',
+      },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+    );
+
+    const jsonl = `${JSON.stringify({ id: mintedCustom.id, merchant_reference: 'custom-token-order' })}\n`;
+    const report = await importWatchFile(jsonl, 'jsonl', 'kit');
+    expect(report.added).toBe(1);
+    expect(report.errors).toEqual([]);
+
+    const entries = await listWatchEntries();
+    expect(entries.some((e) => e.id === mintedCustom.id && e.label === 'custom-token-order')).toBe(true);
+    expect(exportWatchJson(entries)).toContain('"version": 1');
+    expect(exportWatchCsv(entries)).toContain('custom-token-order');
+  });
+});

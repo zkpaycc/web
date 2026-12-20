@@ -41,6 +41,14 @@ export interface UiStringsContract {
     readonly safe: string;
     readonly now: string;
   };
+  readonly stops: {
+    readonly damaged: { readonly heading: string; readonly body: string };
+    readonly mixedCase: { readonly heading: string; readonly body: string };
+    readonly anchorFailed: { readonly heading: string; readonly body: string };
+    readonly addressMismatch: (source: string) => { readonly heading: string; readonly body: string };
+    readonly unsupported: { readonly heading: string; readonly body: string };
+    readonly unknownTerm: { readonly heading: string; readonly body: string };
+  };
 }
 
 interface UiContextValue {
