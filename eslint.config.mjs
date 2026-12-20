@@ -8,6 +8,7 @@ export default defineConfig(
       '**/build/**',
       '**/coverage/**',
       '**/dist/**',
+      '**/dist-mirror/**',
       '**/node_modules/**',
       'playwright-report/**',
       'test-results/**',

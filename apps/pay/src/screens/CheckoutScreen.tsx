@@ -1,0 +1,706 @@
+import { formatDisplayAmount, formatExactDecimal, validateReturnUrl, type SupportedLocale } from '@zkpay/i18n';
+import type { Payment } from '@zkpay/sdk';
+import {
+  AddressBlock,
+  AmountBlock,
+  ArrivalsList,
+  AssetLine,
+  Banner,
+  Button,
+  CopyButton,
+  Link,
+  NetworkBadge,
+  NetworkBand,
+  PaymentDetailsDrawer,
+  PaymentQR,
+  StateCard,
+  StatusTimeline,
+  StopScreen,
+  Tabs,
+  WarningBanner,
+  useUiStrings,
+  type TimelineStep,
+} from '@zkpay/ui';
+import {
+  connectEvmWallet,
+  discoverEip6963Wallets,
+  sendEvmPayerTransfer,
+  type DetectedEvmWallet,
+} from '@zkpay/wallets';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import type { Address } from 'viem';
+import {
+  runPaymentPipeline,
+  type PaymentPipelineResult,
+  type PipelineOptions,
+  type VerifiedPaymentPipelineResult,
+} from '../pipeline.ts';
+import { formatPayHref } from '../router.ts';
+
+const EXCHANGES = ['Binance', 'Coinbase', 'OKX', 'Bybit', 'Kraken', 'Other'] as const;
+type ExchangeChoice = (typeof EXCHANGES)[number];
+
+export interface CheckoutScreenProps {
+  readonly idText: string;
+  readonly locale: SupportedLocale;
+  readonly isMirrorFragment: boolean;
+  readonly apiBaseUrl: string | null;
+  readonly pipelineOptions?: PipelineOptions;
+  readonly onOpenRpcPicker?: (caip2: string, networkName: string) => void;
+  readonly onNavigate?: (href: string) => void;
+}
+
+function shortAddr(addr: string): string {
+  return addr.length > 14 ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr;
+}
+
+function deriveStatusSteps(
+  status: string,
+  settled: boolean,
+): readonly TimelineStep[] {
+  const rank =
+    status === 'waiting'
+      ? 0
+      : status === 'seen'
+        ? 1
+        : status === 'confirming'
+          ? 2
+          : settled
+            ? 4
+            : 3;
+
+  const make = (
+    idx: number,
+    id: TimelineStep['id'],
+    label: string,
+  ): TimelineStep => ({
+    id,
+    label,
+    state: idx < rank ? 'done' : idx === rank ? 'current' : 'upcoming',
+  });
+
+  return [
+    make(0, 'waiting', 'Waiting for your payment'),
+    make(1, 'seen', 'Payment seen on the network'),
+    make(2, 'confirming', 'Confirming'),
+    make(3, 'received', 'Paid'),
+    make(4, 'sent', 'Sent to the recipient'),
+  ];
+}
+
+export function CheckoutScreen({
+  idText,
+  locale,
+  isMirrorFragment,
+  apiBaseUrl,
+  pipelineOptions,
+  onOpenRpcPicker,
+  onNavigate,
+}: CheckoutScreenProps): ReactElement {
+  const strings = useUiStrings();
+  const [result, setResult] = useState<PaymentPipelineResult | null>(null);
+  const [livePayment, setLivePayment] = useState<Payment | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'wallet' | 'scan' | 'exchange'>('scan');
+  const [exchange, setExchange] = useState<ExchangeChoice>('Binance');
+  const [detectedEvmWallets, setDetectedEvmWallets] = useState<readonly DetectedEvmWallet[]>([]);
+  const [txHash, setTxHash] = useState<string | null>(null);
+  const [walletError, setWalletError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [prefundStatus, setPrefundStatus] = useState<'idle' | 'requesting' | 'ready' | 'unavailable'>('idle');
+
+  useEffect(() => {
+    const wallets = discoverEip6963Wallets();
+    setDetectedEvmWallets(wallets);
+    if (wallets.length > 0) {
+      setActiveTab('wallet');
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setResult(null);
+    setLivePayment(null);
+    void runPaymentPipeline(idText, {
+      ...pipelineOptions,
+      apiBaseUrl: pipelineOptions?.apiBaseUrl !== undefined ? pipelineOptions.apiBaseUrl : apiBaseUrl,
+    }).then((res) => {
+      if (cancelled) return;
+      setResult(res);
+      if (res.ok && res.apiPayment !== null) {
+        setLivePayment(res.apiPayment);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [idText, apiBaseUrl, pipelineOptions]);
+
+  // Live SSE stream from hosted API (`PAY-05`); safely skipped on offline mirrors (`TEST-04`)
+  const sseDigest = result?.ok === true ? result.digestHex : null;
+  useEffect(() => {
+    if (sseDigest === null || apiBaseUrl === null || apiBaseUrl.length === 0) return;
+    if (typeof EventSource === 'undefined') return;
+    const url = `${apiBaseUrl.replace(/\/$/, '')}/v2/payments/${sseDigest}/events`;
+    const es = new EventSource(url);
+    const onPaymentEvent = (ev: MessageEvent<string>): void => {
+      try {
+        const payload = JSON.parse(ev.data) as { payment?: Payment };
+        if (payload.payment !== undefined) {
+          setLivePayment(payload.payment);
+        }
+      } catch {
+        // Ignore malformed SSE payload
+      }
+    };
+    es.addEventListener('payment.seen', onPaymentEvent as EventListener);
+    es.addEventListener('payment.confirmed', onPaymentEvent as EventListener);
+    es.addEventListener('payment.forwarded', onPaymentEvent as EventListener);
+    es.addEventListener('payment.state_changed', onPaymentEvent as EventListener);
+    return () => {
+      es.close();
+    };
+  }, [sseDigest, apiBaseUrl]);
+
+  // Hosted Solana ATA pre-funding helper on Exchange tab (`SWP-12`, `PAY-10`)
+  const okRes: VerifiedPaymentPipelineResult | null = result?.ok === true ? result : null;
+  useEffect(() => {
+    if (
+      activeTab !== 'exchange' ||
+      okRes === null ||
+      okRes.decoded.familyName !== 'solana' ||
+      okRes.decoded.terms.asset === undefined ||
+      apiBaseUrl === null ||
+      apiBaseUrl.length === 0
+    ) {
+      return;
+    }
+    let cancelled = false;
+    setPrefundStatus('requesting');
+    const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
+    void fetchFn(`${apiBaseUrl.replace(/\/$/, '')}/v2/payments/${okRes.digestHex}/prefund`, {
+      method: 'POST',
+    })
+      .then((res) => {
+        if (cancelled) return;
+        setPrefundStatus(res.ok ? 'ready' : 'unavailable');
+      })
+      .catch(() => {
+        if (!cancelled) setPrefundStatus('unavailable');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, okRes, apiBaseUrl, pipelineOptions?.fetchFn]);
+
+  const formattedAmount = useMemo(() => {
+    if (okRes === null || okRes.decoded.terms.amount === undefined) return null;
+    return formatDisplayAmount(
+      okRes.decoded.terms.amount,
+      okRes.display.decimals,
+      locale,
+      Math.min(2, okRes.display.decimals),
+    );
+  }, [okRes, locale]);
+
+  if (result === null) {
+    return (
+      <section className="zk-card zk-stack">
+        <h1>Checking payment link...</h1>
+        <p className="zk-field__hint">Decoding payment terms and verifying contract anchor locally.</p>
+      </section>
+    );
+  }
+
+  // Blocking StopScreens (`PAY-02`): ZERO pay controls, ZERO address/QR shown
+  if (!result.ok) {
+    const { stop } = result;
+    if (stop.kind === 'mixed_case') {
+      return <StopScreen heading={strings.stops.mixedCase.heading} body={strings.stops.mixedCase.body} />;
+    }
+    if (stop.kind === 'damaged') {
+      return <StopScreen heading={strings.stops.damaged.heading} body={strings.stops.damaged.body} />;
+    }
+    if (stop.kind === 'anchor_failed') {
+      return <StopScreen heading={strings.stops.anchorFailed.heading} body={strings.stops.anchorFailed.body} />;
+    }
+    if (stop.kind === 'mismatch') {
+      const msg = strings.stops.addressMismatch(stop.source);
+      return <StopScreen heading={msg.heading} body={msg.body} />;
+    }
+    if (stop.kind === 'unknown_term') {
+      return (
+        <StopScreen
+          heading={strings.stops.unknownTerm.heading}
+          body={strings.stops.unknownTerm.body}
+          details={
+            <Link href={formatPayHref(`/x/${idText.toLowerCase()}`, undefined, isMirrorFragment)}>
+              Open read-only record
+            </Link>
+          }
+        />
+      );
+    }
+    return (
+      <StopScreen
+        heading={strings.stops.unsupported.heading}
+        body={strings.stops.unsupported.body}
+        details={
+          <Link href={formatPayHref(`/x/${idText.toLowerCase()}`, undefined, isMirrorFragment)}>
+            Open read-only record
+          </Link>
+        }
+      />
+    );
+  }
+
+  const payment = livePayment ?? result.apiPayment;
+  const symbol = result.display.symbol ?? 'tokens';
+  const expectedAtomic = result.decoded.terms.amount;
+  const onChainAtomic = result.balances[0]?.amount ?? 0n;
+
+  // Honest status: server persisted state when API reachable; on-chain balance truth when offline (`PAY-15`)
+  const currentStatus =
+    payment?.status ??
+    (expectedAtomic === undefined
+      ? 'arrivals'
+      : onChainAtomic >= expectedAtomic && expectedAtomic > 0n
+        ? 'confirming'
+        : onChainAtomic > 0n
+          ? 'partial'
+          : 'waiting');
+
+  const isSettled = payment?.settlement_status === 'settled';
+  const isPaid =
+    currentStatus === 'paid' ||
+    currentStatus === 'paid_within_tolerance' ||
+    currentStatus === 'paid_late';
+  const isReusable = expectedAtomic === undefined || payment?.kind === 'reusable' || payment?.kind === 'per_customer';
+
+  const explorerRecordHref = formatPayHref(`/x/${result.id}`, undefined, isMirrorFragment);
+  const returnUrlCheck =
+    payment?.redirect_url !== null && payment?.redirect_url !== undefined
+      ? validateReturnUrl(payment.redirect_url, { allowLocalhost: true })
+      : null;
+
+  const primaryWallet = detectedEvmWallets[0];
+  const evmChainId =
+    result.decoded.familyName === 'eip155'
+      ? Number.parseInt(result.display.caip2.split(':')[1] ?? '0', 10)
+      : 0;
+
+  const handleWalletPay = async (wallet: DetectedEvmWallet): Promise<void> => {
+    if (expectedAtomic === undefined || expectedAtomic <= 0n || evmChainId <= 0) return;
+    setSending(true);
+    setWalletError(null);
+    try {
+      const { address } = await connectEvmWallet(wallet.provider);
+      const tokenAddress =
+        result.display.contractAddress !== undefined
+          ? (result.display.contractAddress as Address)
+          : null;
+      const hash = await sendEvmPayerTransfer(wallet.provider, {
+        chainId: evmChainId,
+        from: address,
+        depositAddress: result.deposit.address as Address,
+        amountAtomic: expectedAtomic,
+        tokenAddress,
+      });
+      setTxHash(hash);
+    } catch (err: unknown) {
+      setWalletError(
+        err instanceof Error
+          ? err.message
+          : "Didn't send? Try again or use another way to pay.",
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const qrCaption =
+    formattedAmount !== null
+      ? `Scan with your wallet. Send exactly ${formattedAmount.display} ${symbol} on ${result.display.networkName}.`
+      : `Scan with your wallet to pay on ${result.display.networkName}.`;
+
+  const addressBlockProps =
+    result.crossCheck.kind === 'unchecked'
+      ? {
+          variant: 'unchecked' as const,
+          uncheckedNote: result.crossCheck.reason,
+        }
+      : {
+          variant: 'checked' as const,
+          ...(result.crossCheck.kind === 'computed_here'
+            ? {
+                note: 'Computed on this device from the payment link. To double-check, open the link on another device and compare the marked group.',
+              }
+            : {}),
+        };
+
+  return (
+    <div className="zk-stack">
+      {/* 1. Compact Route & Recipient Header (`D-158`, `D-172`) */}
+      <div className="zk-card zk-row" data-surface="trust">
+        <span>
+          <strong>{strings.routeHeaderPrefix}</strong> — Funds forward only to{' '}
+          <bdi dir="ltr" translate="no" className="zk-mono">
+            {shortAddr(result.destinationFormatted)}
+          </bdi>
+        </span>
+        <Button
+          variant="quiet"
+          onClick={() => {
+            setDetailsOpen(true);
+          }}
+        >
+          {strings.paymentDetailsTitle}
+        </Button>
+      </div>
+
+      {/* 2. Conditional WarningBanner slot — hidden on happy path (`D-160`, `D-172`) */}
+      {result.risk.flagged ? (
+        <WarningBanner
+          kind="flagged_destination"
+          destination={result.destinationFormatted}
+          body={
+            result.risk.reason ??
+            'This recipient address has been flagged by public threat intelligence. Check with the recipient before sending.'
+          }
+        />
+      ) : null}
+
+      {payment?.destination_retired_at !== null && payment?.destination_retired_at !== undefined ? (
+        <WarningBanner
+          kind="address_retired"
+          destination={result.destinationFormatted}
+          body="The seller says this address is retired. Check with them before you send."
+        />
+      ) : null}
+
+      {result.destinationCheck.status === 'refused' ? (
+        <WarningBanner
+          kind="destination_refused"
+          destination={result.destinationFormatted}
+          body={`Destination check flagged: ${result.destinationCheck.code}. Verify with the recipient before paying.`}
+        />
+      ) : null}
+
+      {result.apiDegraded ? (
+        <Banner tone="info" icon="info">
+          Live status from zkpay is unavailable. Showing what the network reports.
+        </Banner>
+      ) : null}
+
+      {result.rpcDegraded ? (
+        <Banner tone="warning" icon="alert">
+          <div className="zk-row">
+            <span>Can&apos;t reach the {result.display.networkName} network right now.</span>
+            {onOpenRpcPicker !== undefined ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  onOpenRpcPicker(result.display.caip2, result.display.networkName);
+                }}
+              >
+                Change network source
+              </Button>
+            ) : null}
+          </div>
+        </Banner>
+      ) : null}
+
+      {/* 3. Main responsive 2-column checkout grid (1-col mobile, 2-col desktop >= 768px) */}
+      <div className="zk-pay-grid">
+        <div className="zk-card zk-stack">
+          <div className="zk-row">
+            <NetworkBadge networkName={result.display.networkName} testnet={result.display.testnet} />
+            <NetworkBand assetLabel={symbol} networkName={result.display.networkName} />
+          </div>
+
+          <AssetLine
+            {...(result.display.symbol !== undefined ? { registrySymbol: result.display.symbol } : {})}
+            networkName={result.display.networkName}
+            {...(result.display.contractAddress !== undefined
+              ? { contractAddress: result.display.contractAddress }
+              : {})}
+          />
+
+          {formattedAmount !== null ? (
+            <AmountBlock
+              display={formattedAmount.display}
+              copyValue={formattedAmount.copyValue}
+              symbol={symbol}
+              showCopyValueInline={formattedAmount.differsFromCopy}
+            />
+          ) : (
+            <strong>Send any amount of {symbol}</strong>
+          )}
+
+          {/* Single prominent copyable address: the payment (deposit) address ONLY (`D-172`) */}
+          <AddressBlock
+            address={result.deposit.address}
+            networkName={result.display.networkName}
+            caseSensitive={result.decoded.familyName === 'solana'}
+            {...addressBlockProps}
+          />
+
+          {isReusable ? (
+            <p className="zk-field__hint">
+              Always copy this address from the seller&apos;s page, not from your wallet history.
+            </p>
+          ) : (
+            <p className="zk-field__hint">
+              Your wallet may warn that you&apos;ve never sent to this address. That&apos;s expected:
+              every payment gets a fresh address.
+            </p>
+          )}
+
+          {/* Status & Timeline */}
+          {isPaid ? (
+            <div className="zk-stack">
+              <StateCard
+                status={currentStatus}
+                heading="Paid"
+                happened="The full payment amount has confirmed on chain."
+                safe="Funds are bound to the recipient and forwarded automatically."
+                now="No further action is needed. Save your receipt below."
+              />
+              {returnUrlCheck !== null && returnUrlCheck.ok ? (
+                <Link href={returnUrlCheck.url}>
+                  Return to {returnUrlCheck.domain.display}
+                </Link>
+              ) : null}
+            </div>
+          ) : isReusable && payment !== null && payment.transfers.length > 0 ? (
+            <ArrivalsList
+              heading={`Arrivals (${String(payment.transfers.length)})`}
+              rows={payment.transfers.map((t, idx) => ({
+                id: `${t.tx_hash}-${String(idx)}`,
+                amountText: `${formatExactDecimal(BigInt(t.amount), result.display.decimals, 2)} ${symbol}`,
+                ...(t.from !== null ? { sender: shortAddr(t.from) } : {}),
+                timeText: t.block_time,
+              }))}
+            />
+          ) : (
+            <div className="zk-stack">
+              <StatusTimeline steps={deriveStatusSteps(currentStatus, isSettled)} />
+              {currentStatus !== 'waiting' && currentStatus !== 'seen' && currentStatus !== 'confirming' ? (
+                <StateCard status={currentStatus} />
+              ) : null}
+            </div>
+          )}
+
+          {txHash !== null ? (
+            <Banner tone="success" icon="check">
+              Transfer sent:{' '}
+              <bdi dir="ltr" translate="no" className="zk-mono">
+                {shortAddr(txHash)}
+              </bdi>
+            </Banner>
+          ) : null}
+        </div>
+
+        {/* Right column: Desktop 1-click detected wallet + QR + Exchange guide */}
+        <div className="zk-card zk-stack">
+          <Tabs
+            ariaLabel="Ways to pay"
+            activeId={activeTab}
+            onChange={(id) => {
+              setActiveTab(id as 'wallet' | 'scan' | 'exchange');
+            }}
+            items={[
+              {
+                id: 'wallet',
+                label: 'Wallet',
+                content: (
+                  <div className="zk-stack">
+                    {result.decoded.familyName === 'eip155' && primaryWallet !== undefined ? (
+                      <div className="zk-stack">
+                        {detectedEvmWallets.map((w) => (
+                          <Button
+                            key={w.id}
+                            variant="primary"
+                            busy={sending}
+                            disabled={expectedAtomic === undefined || isPaid}
+                            onClick={() => {
+                              void handleWalletPay(w);
+                            }}
+                          >
+                            {formattedAmount !== null
+                              ? `Pay ${formattedAmount.display} ${symbol} with ${w.name}`
+                              : `Open ${w.name}`}
+                          </Button>
+                        ))}
+                        <p className="zk-field__hint">
+                          Plain transfer only — your wallet will never be asked for approvals or
+                          off-chain signatures.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="zk-stack">
+                        <p className="zk-field__hint">
+                          No browser extension wallet detected for {result.display.networkName}. Scan
+                          the QR code or copy the payment address.
+                        </p>
+                        <CopyButton
+                          value={result.deposit.address}
+                          label={strings.copyAddress(result.display.networkName)}
+                          variant="primary"
+                        />
+                      </div>
+                    )}
+                    {walletError !== null ? (
+                      <Banner tone="warning" icon="alert">
+                        {walletError}
+                      </Banner>
+                    ) : null}
+                  </div>
+                ),
+              },
+              {
+                id: 'scan',
+                label: 'Scan',
+                content: (
+                  <PaymentQR
+                    request={
+                      result.paymentRequest.kind === 'uri'
+                        ? result.paymentRequest.uri
+                        : result.deposit.address
+                    }
+                    kind={result.paymentRequest.kind === 'uri' ? 'uri' : 'address'}
+                    fallbackAddress={result.deposit.address}
+                    caption={qrCaption}
+                    networkName={result.display.networkName}
+                  />
+                ),
+              },
+              {
+                id: 'exchange',
+                label: 'Exchange',
+                content: (
+                  <div className="zk-stack">
+                    <div className="zk-row">
+                      {EXCHANGES.map((ex) => (
+                        <Button
+                          key={ex}
+                          variant={exchange === ex ? 'primary' : 'secondary'}
+                          onClick={() => {
+                            setExchange(ex);
+                          }}
+                        >
+                          {ex}
+                        </Button>
+                      ))}
+                    </div>
+
+                    {result.decoded.familyName === 'solana' &&
+                    result.decoded.terms.asset !== undefined &&
+                    prefundStatus === 'unavailable' ? (
+                      <Banner tone="warning" icon="alert">
+                        This address isn&apos;t ready to receive {symbol} from exchanges yet. Pay
+                        from a wallet (which opens the token account automatically), or ask the
+                        seller to activate it.
+                      </Banner>
+                    ) : null}
+
+                    <ol className="zk-stack">
+                      <li>Open Withdraw (or Send) in {exchange}. Choose {symbol}.</li>
+                      <li>Choose the network <strong>{result.display.networkName}</strong>.</li>
+                      <li>Paste the {result.display.networkName} payment address shown on the left.</li>
+                      <li>
+                        Enter the amount.{' '}
+                        {formattedAmount !== null ? (
+                          <strong>
+                            {formattedAmount.display} {symbol} must arrive
+                          </strong>
+                        ) : (
+                          'Ensure the net amount arrives'
+                        )}{' '}
+                        after your exchange&apos;s withdrawal fee.
+                      </li>
+                      <li>
+                        If your exchange holds new addresses for 24 hours, that&apos;s fine — this
+                        address stays active permanently.
+                      </li>
+                    </ol>
+
+                    {result.decoded.familyName === 'eip155' && result.decoded.terms.asset === undefined ? (
+                      <p className="zk-field__hint">
+                        A few services send native coin with too little gas. If yours fails, the
+                        money stays with them.
+                      </p>
+                    ) : null}
+
+                    {/* Factual Travel Rule card (`D-129`, `D-158`) */}
+                    <div className="zk-card zk-stack">
+                      <strong>If your exchange asks about this address</strong>
+                      <span className="zk-field__hint">
+                        Recipient address: <bdi dir="ltr" className="zk-mono">{shortAddr(result.destinationFormatted)}</bdi>{' '}
+                        (see Payment details for full address)
+                      </span>
+                      <span className="zk-field__hint">
+                        Address type: This payment address is an immutable smart contract that no
+                        person or company controls. It can only forward funds to the recipient&apos;s
+                        bound address.
+                      </span>
+                    </div>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Calm 1-line footer */}
+      <footer className="zk-row zk-field__hint">
+        <Button
+          variant="quiet"
+          onClick={() => {
+            setDetailsOpen(true);
+          }}
+        >
+          {strings.paymentDetailsTitle}
+        </Button>
+        <Link
+          href={explorerRecordHref}
+          {...(onNavigate !== undefined
+            ? {
+                onClick: () => {
+                  onNavigate(explorerRecordHref);
+                },
+              }
+            : {})}
+        >
+          Read-only record
+        </Link>
+        <span>Ref: {result.paymentRef}</span>
+      </footer>
+
+      <PaymentDetailsDrawer
+        open={detailsOpen}
+        onClose={() => {
+          setDetailsOpen(false);
+        }}
+        destination={result.destinationFormatted}
+        destinationCaseSensitive={result.destinationCaseSensitive}
+        networkName={result.display.networkName}
+        id={result.id}
+        paymentRef={result.paymentRef}
+        {...(result.display.contractAddress !== undefined
+          ? { contractAddress: result.display.contractAddress }
+          : {})}
+        destinationCheckNote={
+          result.destinationCheck.status === 'accepted'
+            ? 'Destination check passed on chain.'
+            : result.destinationCheck.status === 'unchecked'
+              ? 'Destination not checked (RPC unavailable).'
+              : `Destination check flagged: ${result.destinationCheck.code}`
+        }
+        routeVerified={true}
+        explorerHref={explorerRecordHref}
+      />
+    </div>
+  );
+}

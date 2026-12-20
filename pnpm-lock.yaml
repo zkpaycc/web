@@ -270,7 +270,44 @@ importers:
 
   apps/dashboard: {}
 
-  apps/pay: {}
+  apps/pay:
+    dependencies:
+      '@zkpay/core':
+        specifier: link:../../../ts-sdk/packages/core
+        version: link:../../../ts-sdk/packages/core
+      '@zkpay/family-evm':
+        specifier: link:../../../ts-sdk/packages/family-evm
+        version: link:../../../ts-sdk/packages/family-evm
+      '@zkpay/family-solana':
+        specifier: link:../../../ts-sdk/packages/family-solana
+        version: link:../../../ts-sdk/packages/family-solana
+      '@zkpay/family-sui':
+        specifier: link:../../../ts-sdk/packages/family-sui
+        version: link:../../../ts-sdk/packages/family-sui
+      '@zkpay/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@zkpay/registry':
+        specifier: link:../../../ts-sdk/packages/registry
+        version: link:../../../ts-sdk/packages/registry
+      '@zkpay/sdk':
+        specifier: link:../../../ts-sdk/packages/sdk
+        version: link:../../../ts-sdk/packages/sdk
+      '@zkpay/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@zkpay/wallets':
+        specifier: workspace:*
+        version: link:../../packages/wallets
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      viem:
+        specifier: 2.58.14
+        version: 2.58.14(@typescript/typescript6@6.0.2)
 
   apps/pos: {}
 

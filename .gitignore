@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-mirror/
 build/
 coverage/
 playwright-report/

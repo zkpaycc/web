@@ -7,7 +7,24 @@
   "engines": {
     "node": ">=26"
   },
+  "dependencies": {
+    "@zkpay/core": "link:../../../ts-sdk/packages/core",
+    "@zkpay/family-evm": "link:../../../ts-sdk/packages/family-evm",
+    "@zkpay/family-solana": "link:../../../ts-sdk/packages/family-solana",
+    "@zkpay/family-sui": "link:../../../ts-sdk/packages/family-sui",
+    "@zkpay/i18n": "workspace:*",
+    "@zkpay/registry": "link:../../../ts-sdk/packages/registry",
+    "@zkpay/sdk": "link:../../../ts-sdk/packages/sdk",
+    "@zkpay/ui": "workspace:*",
+    "@zkpay/wallets": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "viem": "2.58.14"
+  },
   "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "build:mirror": "VITE_MIRROR_SINGLEFILE=1 vite build --outDir dist-mirror",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   }
