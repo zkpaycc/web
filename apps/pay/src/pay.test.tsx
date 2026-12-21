@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { Eip155Reader } from '@zkpay/core';
+import {
+  CORE_TERM_TAGS,
+  FAMILY_CODES,
+  encodeId,
+  type Eip155Reader,
+} from '@zkpay/core';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/family-evm';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { mintId } from '@zkpay/sdk';
@@ -50,7 +55,11 @@ function createStubEip155Reader(balanceHex = '0x00000000000000000000000000000000
   return {
     getCode: vi.fn().mockResolvedValue(new Uint8Array(0)),
     getBalance: vi.fn().mockResolvedValue(100_000_000_000_000_000n),
-    call: vi.fn().mockResolvedValue(hexBytes(balanceHex)),
+    call: vi.fn().mockImplementation((params: { stateOverride?: unknown }) =>
+      Promise.resolve(
+        params.stateOverride !== undefined ? Uint8Array.from([0x01]) : hexBytes(balanceHex),
+      ),
+    ),
   };
 }
 
@@ -82,6 +91,26 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     if (ord.route.kind === 'order') {
       expect(ord.route.ids).toEqual(['zkpay1one', 'zkpay1two']);
       expect(ord.route.state.opt).toBe(1);
+    }
+
+    // Malformed percent encoding never throws URIError; trailing slash stripped; /X/ & single-ID /#/o/<id> work
+    expect(() => parsePayLocation('/p/%ZZbad/', '')).not.toThrow();
+    const trailing = parsePayLocation('/p/zkpay1abc/', '');
+    expect(trailing.route.kind === 'pay' && trailing.route.id).toBe('zkpay1abc');
+
+    // Mixed-case on /P/ is preserved so decodeId enforces T2 (`ID_TEXT_CASE`)
+    const mixedUpperRoute = parsePayLocation('/P/ZKPAY1abc', '');
+    expect(mixedUpperRoute.route.kind === 'pay' && mixedUpperRoute.route.id).toBe('ZKPAY1abc');
+    expect(mixedUpperRoute.canonicalHref).toBeUndefined();
+
+    const upperX = parsePayLocation('/X/ZKPAY1ABC/', '');
+    expect(upperX.route.kind === 'explorer_record' && upperX.route.id).toBe('zkpay1abc');
+    expect(upperX.canonicalHref).toBe('/x/zkpay1abc');
+
+    const singleMirrorOrder = parsePayLocation('/', '#/o/zkpay1onlyone');
+    expect(singleMirrorOrder.route.kind).toBe('order');
+    if (singleMirrorOrder.route.kind === 'order') {
+      expect(singleMirrorOrder.route.ids).toEqual(['zkpay1onlyone']);
     }
   });
 
@@ -312,5 +341,153 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     expect(entries.some((e) => e.id === mintedCustom.id && e.label === 'custom-token-order')).toBe(true);
     expect(exportWatchJson(entries)).toContain('"version": 1');
     expect(exportWatchCsv(entries)).toContain('custom-token-order');
+  });
+
+  it('SPEC.md §3.1 & ID compliance: runs checkDestination with real reader, allows explorer/forward on must-understand terms while hiding QR, handles 2^64-1 quote_expiry, and shows read-only anatomy for unsupported families', async () => {
+    const c = evmSchemeConstants();
+    const hexToBytes = (hex: string): Uint8Array => {
+      const clean = hex.replace(/^0x/i, '');
+      const out = new Uint8Array(clean.length / 2);
+      for (let i = 0; i < out.length; i += 1) {
+        out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+      }
+      return out;
+    };
+
+    // 1. Unknown must-understand term (0x80) + max u64 quote_expiry (2^64 - 1)
+    const futureTermId = encodeId({
+      family: FAMILY_CODES.eip155,
+      scheme: 1,
+      networkRef: Uint8Array.from([0x21, 0x05]),
+      anchor: c.factoryBytes,
+      destination: hexToBytes(MERCHANT_DEST),
+      nonce: new Uint8Array(16).fill(0x55),
+      terms: [
+        { tag: CORE_TERM_TAGS.amount, value: Uint8Array.from([0x05, 0xf5, 0xe1, 0x00]) },
+        { tag: CORE_TERM_TAGS.quoteExpiry, value: new Uint8Array(8).fill(0xff) },
+        { tag: 0x80, value: Uint8Array.from([0x01]) },
+      ],
+    });
+
+    const reader = createStubEip155Reader();
+
+    // Checkout mode MUST block on unknown must-understand term
+    const checkoutRes = await runPaymentPipeline(futureTermId, {
+      mode: 'checkout',
+      apiBaseUrl: null,
+      readerOverride: reader,
+      crossCheckReaderOverride: reader,
+    });
+    expect(checkoutRes.ok).toBe(false);
+    if (!checkoutRes.ok) {
+      expect(checkoutRes.stop.kind).toBe('unknown_term');
+    }
+
+    // Explorer mode MUST succeed (SPEC.md §3.1) AND checkDestination MUST run cleanly (`accepted`, not `reader-failed`)
+    const explorerRes = await runPaymentPipeline(futureTermId, {
+      mode: 'explorer',
+      apiBaseUrl: null,
+      readerOverride: reader,
+      crossCheckReaderOverride: reader,
+    });
+    expect(explorerRes.ok).toBe(true);
+    if (explorerRes.ok) {
+      expect(explorerRes.destinationCheck.status).toBe('accepted');
+      expect(explorerRes.decoded.payable).toBe(false);
+    }
+
+    // Explorer Record UI renders without crashing on 2^64-1 quote_expiry and suppresses Receive card QR
+    const { unmount } = render(
+      <PayApp
+        initialPathname={`/x/${futureTermId}`}
+        apiBaseUrl={null}
+        pipelineOptions={{
+          apiBaseUrl: null,
+          readerOverride: reader,
+          crossCheckReaderOverride: reader,
+        }}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Payment Record')).toBeDefined();
+    });
+    expect(screen.queryByText('Receive card (payment QR)')).toBeNull();
+    expect(screen.getByText(/New payment QR controls are hidden/)).toBeDefined();
+    unmount();
+
+    // 2. Unsupported family (`near`, 0x08) renders generic read-only anatomy in Explorer instead of "Damaged payment link"
+    const nearId = encodeId({
+      family: FAMILY_CODES.near,
+      scheme: 1,
+      networkRef: new TextEncoder().encode('mainnet'),
+      anchor: new Uint8Array(32).fill(0xa8),
+      destination: new TextEncoder().encode('shop.near'),
+      nonce: new Uint8Array(16).fill(0x42),
+      terms: [],
+    });
+
+    const { unmount: unmountNear } = render(
+      <PayApp initialPathname={`/x/${nearId}`} apiBaseUrl={null} />,
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Payment Record (Read-Only Anatomy)')).toBeDefined();
+    });
+    expect(screen.getByText(/near \/ 1/)).toBeDefined();
+    unmountNear();
+
+    // 3. API returning unparseable deposit_address triggers `mismatch` stop (never silent degrade)
+    const minted = await mintId(
+      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+    );
+    const badAddrFetch = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/v2/payments/')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              digest: minted.digest,
+              id: minted.id,
+              deposit_address: 'not-a-valid-address',
+              status: 'waiting',
+              transfers: [],
+              settlements: [],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        );
+      }
+      return Promise.resolve(new Response(null, { status: 204 }));
+    });
+    const badAddrRes = await runPaymentPipeline(minted.id, {
+      apiBaseUrl: 'https://api.zkpay.cc',
+      fetchFn: badAddrFetch as unknown as typeof fetch,
+      readerOverride: reader,
+      crossCheckReaderOverride: reader,
+    });
+    expect(badAddrRes.ok).toBe(false);
+    if (!badAddrRes.ok) {
+      expect(badAddrRes.stop.kind).toBe('mismatch');
+    }
+
+    // 4. Checkout on partial status does NOT mark "Paid" as current step
+    const partialReader = createStubEip155Reader(
+      '0x0000000000000000000000000000000000000000000000000000000000989680',
+    );
+    render(
+      <PayApp
+        initialPathname={`/p/${minted.id}`}
+        apiBaseUrl={null}
+        pipelineOptions={{
+          apiBaseUrl: null,
+          readerOverride: partialReader,
+          crossCheckReaderOverride: partialReader,
+        }}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/Send 25.00 USDC/)).toBeDefined();
+    });
+    const paidStep = screen.getByText('Paid').closest('li');
+    expect(paidStep?.getAttribute('aria-current')).toBeNull();
   });
 });

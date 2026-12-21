@@ -25,6 +25,7 @@ interface ParsedOption {
   readonly symbol: string;
   readonly destination: string;
   readonly differentDestinationInFamily: boolean;
+  readonly unsupportedReason?: string;
 }
 
 /**
@@ -56,6 +57,7 @@ export function OrderScreen({
       display: ResolvedPaymentAssetDisplay;
       symbol: string;
       destination: string;
+      unsupportedReason?: string;
     }> = [];
     const invalid: string[] = [];
 
@@ -66,17 +68,32 @@ export function OrderScreen({
         const display = resolvePaymentDisplay(decoded);
         const fam = decoded.familyName ?? 'unknown';
         const adapter = PAY_ADAPTERS.getByFamily(fam);
-        const destination =
-          adapter !== undefined
-            ? adapter.formatAddress(decoded.fields.destination, decoded.fields.networkRef)
-            : Array.from(decoded.fields.destination, (b) => b.toString(16).padStart(2, '0')).join('');
+        let destination = Array.from(decoded.fields.destination, (b) =>
+          b.toString(16).padStart(2, '0'),
+        ).join('');
+        if (adapter !== undefined && decoded.schemeKnown) {
+          try {
+            destination = adapter.formatAddress(
+              decoded.fields.destination,
+              decoded.fields.networkRef,
+            );
+          } catch {
+            // Keep hex fallback for malformed or future schemes
+          }
+        }
+        const unsupportedReason = !decoded.payable
+          ? 'Contains an unknown must-understand term; cannot be paid in this app version.'
+          : !decoded.familyKnown || !decoded.schemeKnown || adapter === undefined
+            ? `Unsupported scheme ${fam}/${String(decoded.fields.scheme)}.`
+            : undefined;
         raw.push({
           index: i,
           id,
           decoded,
           display,
-          symbol: display.symbol ?? 'Custom token',
+          symbol: display.symbol ?? (decoded.terms.asset !== undefined ? 'Custom token (base units)' : 'Native'),
           destination,
+          ...(unsupportedReason !== undefined ? { unsupportedReason } : {}),
         });
       } catch {
         invalid.push(id);
@@ -226,14 +243,20 @@ export function OrderScreen({
                     {opt.destination.slice(-4)})
                   </span>
                 ) : null}
+                {opt.unsupportedReason !== undefined ? (
+                  <span className="zk-field__error">{opt.unsupportedReason}</span>
+                ) : null}
               </div>
               <Button
-                variant={opt.differentDestinationInFamily ? 'secondary' : 'primary'}
+                variant={opt.differentDestinationInFamily || opt.unsupportedReason !== undefined ? 'secondary' : 'primary'}
+                disabled={opt.unsupportedReason !== undefined}
                 onClick={() => {
                   setSelectedIndex(opt.index);
                 }}
               >
-                Select {opt.symbol} on {opt.display.networkName}
+                {opt.unsupportedReason !== undefined
+                  ? 'Unavailable'
+                  : `Select ${opt.symbol} on ${opt.display.networkName}`}
               </Button>
             </div>
           );

@@ -101,6 +101,8 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       id: minted.id,
       digest: minted.digest,
       ref: minted.ref,
+      network: 'eip155:8453',
+      asset: 'eip155:8453/erc20:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
       destination: `eip155:8453:${PAYOUT_DEST.toLowerCase()}`,
       deposit_address: minted.deposit.address.toLowerCase(),
     } as unknown as Payment;
@@ -114,6 +116,19 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     } as unknown as Payment;
     expect(() => {
       assertRegistered(minted, tamperedDeposit);
+    }).toThrow(RegistrationMismatchError);
+
+    expect(() => {
+      assertRegistered(minted, { ...validApiPayment, digest: '00'.repeat(32) });
+    }).toThrow(RegistrationMismatchError);
+    expect(() => {
+      assertRegistered(minted, { ...validApiPayment, ref: '00000-00000' });
+    }).toThrow(RegistrationMismatchError);
+    expect(() => {
+      assertRegistered(minted, { ...validApiPayment, network: 'eip155:1' });
+    }).toThrow(RegistrationMismatchError);
+    expect(() => {
+      assertRegistered(minted, { ...validApiPayment, asset: 'eip155:8453/slip44:60' });
     }).toThrow(RegistrationMismatchError);
 
     expect(isPaymentDestinationPinned(minted.id, [validDest])).toBe(true);

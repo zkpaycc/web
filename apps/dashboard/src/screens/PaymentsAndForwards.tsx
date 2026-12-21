@@ -1,4 +1,4 @@
-import { parse } from '@zkpay/core';
+import { digestHex, parse } from '@zkpay/core';
 import type { ForwardLedgerItem, Payment } from '@zkpay/sdk';
 import {
   AddressBlock,
@@ -165,16 +165,35 @@ export function PaymentsListScreen({
   const applyFilters = (nextStatus: string, nextQ: string, cursor?: string): void => {
     // Run local `parse(input)` first (`DASH-05`)
     const trimmedQ = nextQ.trim();
+    let effectiveQ = trimmedQ;
     if (trimmedQ.length > 0) {
       const parsed = parse(trimmedQ);
-      if (parsed.kind === 'candidates' && parsed.items[0]?.kind === 'digest') {
-        onNavigate(dashboardHref(`/payments/${parsed.items[0].digest}`, testMode));
+      if (parsed.kind === 'id') {
+        setError(null);
+        onNavigate(dashboardHref(`/payments/${digestHex(parsed.id.payload)}`, testMode));
         return;
       }
+      if (parsed.kind === 'error') {
+        setError(`Invalid payment id: ${parsed.error.message}`);
+        return;
+      }
+      if (parsed.kind === 'candidates') {
+        const digestCand = parsed.items.find((c) => c.kind === 'digest');
+        if (digestCand !== undefined) {
+          setError(null);
+          onNavigate(dashboardHref(`/payments/${digestCand.digest}`, testMode));
+          return;
+        }
+        const refCand = parsed.items.find((c) => c.kind === 'paymentRef');
+        if (refCand !== undefined) {
+          effectiveQ = refCand.ref;
+        }
+      }
     }
+    setError(null);
     const qs = new URLSearchParams();
     if (nextStatus.length > 0) qs.set('status', nextStatus);
-    if (trimmedQ.length > 0) qs.set('q', trimmedQ);
+    if (effectiveQ.length > 0) qs.set('q', effectiveQ);
     if (cursor !== undefined) qs.set('cursor', cursor);
     const suffix = qs.toString();
     onNavigate(`${dashboardHref('/payments', testMode)}${suffix.length > 0 ? `?${suffix}` : ''}`);
@@ -259,8 +278,12 @@ export function PaymentsListScreen({
         </thead>
         <tbody>
           {items.map((p) => {
-            const pinned =
-              destinations.length === 0 || isPaymentDestinationPinned(p.id, destinations);
+            const pinState: 'pinned' | 'unpinned' | 'unknown' =
+              destinations.length === 0
+                ? 'unknown'
+                : isPaymentDestinationPinned(p.id, destinations)
+                  ? 'pinned'
+                  : 'unpinned';
             const href = dashboardHref(`/payments/${p.digest}`, testMode);
             return (
               <tr key={p.digest}>
@@ -281,8 +304,10 @@ export function PaymentsListScreen({
                 <td>{p.kind === 'single' ? p.status : `Arrivals (${String(p.transfers.length)})`}</td>
                 <td>{p.settlement_status}</td>
                 <td>
-                  {pinned ? (
+                  {pinState === 'pinned' ? (
                     <span>Matches your pinned list</span>
+                  ) : pinState === 'unknown' ? (
+                    <span className="zk-field__hint">Not checked (no pinned destinations)</span>
                   ) : (
                     <span className="zk-field__error">Not your address</span>
                   )}
@@ -354,7 +379,13 @@ export function PaymentDetailScreen({
     return <section className="zk-card">Loading payment...</section>;
   }
 
-  const pinned = destinations.length === 0 || isPaymentDestinationPinned(payment.id, destinations);
+  const pinState: 'pinned' | 'unpinned' | 'unknown' =
+    destinations.length === 0
+      ? 'unknown'
+      : isPaymentDestinationPinned(payment.id, destinations)
+        ? 'pinned'
+        : 'unpinned';
+  const isEvmPayment = payment.scheme.startsWith('eip155/');
 
   const handleWalletRefund = async (): Promise<void> => {
     setError(null);
@@ -417,10 +448,15 @@ export function PaymentDetailScreen({
         <h1>
           Payment <PaymentRefText paymentRef={payment.ref} />
         </h1>
-        {!pinned ? (
+        {pinState === 'unpinned' ? (
           <Banner tone="danger" icon="alert" surface="trust">
             Not your address — this payment ID binds a destination outside your active and retired
             destinations list.
+          </Banner>
+        ) : pinState === 'unknown' ? (
+          <Banner tone="warning" icon="alert" surface="trust">
+            Destination not verified against your pinned list because no pinned destinations are
+            loaded for this account yet.
           </Banner>
         ) : null}
 
@@ -506,15 +542,22 @@ export function PaymentDetailScreen({
           <span>I confirmed with the customer that this is their own wallet, not an exchange hot wallet</span>
         </label>
         <div className="zk-row">
-          <Button
-            variant="primary"
-            disabled={!refundConfirmedNotExchange || refundTo.trim().length === 0}
-            onClick={() => {
-              void handleWalletRefund();
-            }}
-          >
-            Send transfer-only refund from wallet
-          </Button>
+          {isEvmPayment ? (
+            <Button
+              variant="primary"
+              disabled={!refundConfirmedNotExchange || refundTo.trim().length === 0}
+              onClick={() => {
+                void handleWalletRefund();
+              }}
+            >
+              Send transfer-only refund from wallet
+            </Button>
+          ) : (
+            <span className="zk-field__hint">
+              Direct browser-wallet refund is available for EVM networks. For {payment.network},
+              send the refund transfer from your wallet and record the transaction hash below.
+            </span>
+          )}
         </div>
         <div className="zk-row">
           <TextField

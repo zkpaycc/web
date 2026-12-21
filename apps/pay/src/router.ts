@@ -69,6 +69,28 @@ export function serializeStateParams(state: Partial<PayStateParams>): string {
   return sp.toString();
 }
 
+function safeDecodeUriComponent(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/**
+ * Lowercases ONLY strictly all-uppercase IDs (e.g. printed alphanumeric QR `/P/ZKPAY1...`).
+ * Leaves mixed-case strings intact so `decodeId` enforces `SPEC.md` `T2` (`ID_TEXT_CASE`).
+ */
+function normalizeStrictUppercaseId(raw: string): string {
+  const hasUpper = /[A-Z]/.test(raw);
+  const hasLower = /[a-z]/.test(raw);
+  return hasUpper && !hasLower ? raw.toLowerCase() : raw;
+}
+
+function stripTrailingSlashes(segment: string): string {
+  return segment.replace(/\/+$/, '');
+}
+
 export function parsePayLocation(pathname: string, hash: string): {
   readonly route: PayRoute;
   readonly isMirrorFragment: boolean;
@@ -99,7 +121,7 @@ export function parsePayLocation(pathname: string, hash: string): {
     const extraState = ampIdx >= 0 ? stateQuery.slice(ampIdx + 1) : '';
     const ids = idListRaw
       .split(',')
-      .map((s) => decodeURIComponent(s.trim()).toLowerCase())
+      .map((s) => normalizeStrictUppercaseId(safeDecodeUriComponent(s.trim())))
       .filter((s) => s.length > 0);
     return {
       route: { kind: 'order', ids, state: parseStateParams(extraState) },
@@ -108,47 +130,63 @@ export function parsePayLocation(pathname: string, hash: string): {
   }
 
   if (effectivePath.startsWith('/o/')) {
-    const rest = effectivePath.slice(3);
+    const rest = stripTrailingSlashes(effectivePath.slice(3));
     if (rest.includes(',')) {
       const ids = rest
         .split(',')
-        .map((s) => decodeURIComponent(s.trim()).toLowerCase())
+        .map((s) => normalizeStrictUppercaseId(safeDecodeUriComponent(s.trim())))
         .filter((s) => s.length > 0);
       return {
         route: { kind: 'order', ids, state: parseStateParams(stateQuery) },
         isMirrorFragment,
       };
     }
+    const decodedRest = safeDecodeUriComponent(rest);
+    if (/^zkpay1/i.test(decodedRest)) {
+      return {
+        route: {
+          kind: 'order',
+          ids: [normalizeStrictUppercaseId(decodedRest)],
+          state: parseStateParams(stateQuery),
+        },
+        isMirrorFragment,
+      };
+    }
     return {
-      route: { kind: 'short_order', handle: decodeURIComponent(rest), state: parseStateParams(stateQuery) },
+      route: { kind: 'short_order', handle: decodedRest, state: parseStateParams(stateQuery) },
       isMirrorFragment,
     };
   }
 
   if (effectivePath.startsWith('/r/')) {
-    const digest = decodeURIComponent(effectivePath.slice(3)).toLowerCase();
+    const digest = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3))).toLowerCase();
     return {
       route: { kind: 'short_payment', digest, state: parseStateParams(stateQuery) },
       isMirrorFragment,
     };
   }
 
-  // Uppercase printed QR route `/P/<ID>` -> lowercased to `/p/<id>` (`PAY-01`)
+  // Uppercase printed QR route `/P/<ID>` -> lowercased to `/p/<id>` only when strictly all-uppercase (`PAY-01`, `T2`)
   if (effectivePath.startsWith('/P/')) {
-    const id = decodeURIComponent(effectivePath.slice(3)).toLowerCase();
+    const rawId = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3)));
+    const id = normalizeStrictUppercaseId(rawId);
     const state = parseStateParams(stateQuery);
     const qs = serializeStateParams(state);
     return {
-      route: { kind: 'pay', id, uppercased: true, state },
+      route: { kind: 'pay', id, uppercased: id !== rawId, state },
       isMirrorFragment,
-      canonicalHref: isMirrorFragment
-        ? `/#/p/${id}${qs.length > 0 ? `?${qs}` : ''}`
-        : `/p/${id}${qs.length > 0 ? `#${qs}` : ''}`,
+      ...(id !== rawId
+        ? {
+            canonicalHref: isMirrorFragment
+              ? `/#/p/${id}${qs.length > 0 ? `?${qs}` : ''}`
+              : `/p/${id}${qs.length > 0 ? `#${qs}` : ''}`,
+          }
+        : {}),
     };
   }
 
   if (effectivePath.startsWith('/p/')) {
-    const id = decodeURIComponent(effectivePath.slice(3));
+    const id = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3)));
     return {
       route: { kind: 'pay', id, uppercased: false, state: parseStateParams(stateQuery) },
       isMirrorFragment,
@@ -162,7 +200,7 @@ export function parsePayLocation(pathname: string, hash: string): {
     };
   }
 
-  if (effectivePath === '/x' || effectivePath === '/x/') {
+  if (effectivePath === '/x' || effectivePath === '/x/' || effectivePath === '/X' || effectivePath === '/X/') {
     return {
       route: { kind: 'explorer_home', state: parseStateParams(stateQuery) },
       isMirrorFragment,
@@ -170,17 +208,35 @@ export function parsePayLocation(pathname: string, hash: string): {
   }
 
   if (effectivePath.startsWith('/x/addr/')) {
-    const parts = effectivePath.slice('/x/addr/'.length).split('/');
-    const family = decodeURIComponent(parts[0] ?? '');
-    const address = decodeURIComponent(parts.slice(1).join('/'));
+    const parts = stripTrailingSlashes(effectivePath.slice('/x/addr/'.length)).split('/');
+    const family = safeDecodeUriComponent(parts[0] ?? '');
+    const address = safeDecodeUriComponent(parts.slice(1).join('/'));
     return {
       route: { kind: 'explorer_address', family, address, state: parseStateParams(stateQuery) },
       isMirrorFragment,
     };
   }
 
+  if (effectivePath.startsWith('/X/')) {
+    const rawId = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3)));
+    const id = normalizeStrictUppercaseId(rawId);
+    const state = parseStateParams(stateQuery);
+    const qs = serializeStateParams(state);
+    return {
+      route: { kind: 'explorer_record', id, state },
+      isMirrorFragment,
+      ...(id !== rawId || stateQuery === 'forward'
+        ? {
+            canonicalHref: isMirrorFragment
+              ? `/#/x/${id}${qs.length > 0 ? `?${qs}` : ''}`
+              : `/x/${id}${qs.length > 0 ? `#${qs}` : ''}`,
+          }
+        : {}),
+    };
+  }
+
   if (effectivePath.startsWith('/x/')) {
-    const id = decodeURIComponent(effectivePath.slice(3));
+    const id = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3)));
     const state = parseStateParams(stateQuery);
     const needsForwardCanonical = stateQuery === 'forward';
     const qs = serializeStateParams(state);

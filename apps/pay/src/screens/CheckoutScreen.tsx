@@ -36,6 +36,7 @@ import {
   type VerifiedPaymentPipelineResult,
 } from '../pipeline.ts';
 import { formatPayHref } from '../router.ts';
+import { formatQuoteExpirySafe } from '../rpc.ts';
 
 const EXCHANGES = ['Binance', 'Coinbase', 'OKX', 'Bybit', 'Kraken', 'Other'] as const;
 type ExchangeChoice = (typeof EXCHANGES)[number];
@@ -58,16 +59,24 @@ function deriveStatusSteps(
   status: string,
   settled: boolean,
 ): readonly TimelineStep[] {
+  const isPaidStatus =
+    status === 'paid' || status === 'paid_within_tolerance' || status === 'paid_late';
   const rank =
-    status === 'waiting'
+    status === 'waiting' || status === 'arrivals'
       ? 0
-      : status === 'seen'
+      : status === 'seen' ||
+          status === 'partial' ||
+          status === 'below_minimum' ||
+          status === 'wrong_asset' ||
+          status === 'wrong_network'
         ? 1
-        : status === 'confirming'
+        : status === 'confirming' || status === 'held'
           ? 2
-          : settled
-            ? 4
-            : 3;
+          : isPaidStatus
+            ? settled
+              ? 4
+              : 3
+            : 1;
 
   const make = (
     idx: number,
@@ -229,24 +238,44 @@ export function CheckoutScreen({
       return <StopScreen heading={msg.heading} body={msg.body} />;
     }
     if (stop.kind === 'unknown_term') {
+      const recordHref = formatPayHref(`/x/${idText.trim()}`, undefined, isMirrorFragment);
       return (
         <StopScreen
           heading={strings.stops.unknownTerm.heading}
           body={strings.stops.unknownTerm.body}
           details={
-            <Link href={formatPayHref(`/x/${idText.toLowerCase()}`, undefined, isMirrorFragment)}>
+            <Link
+              href={recordHref}
+              {...(onNavigate !== undefined
+                ? {
+                    onClick: () => {
+                      onNavigate(recordHref);
+                    },
+                  }
+                : {})}
+            >
               Open read-only record
             </Link>
           }
         />
       );
     }
+    const unsupportedRecordHref = formatPayHref(`/x/${idText.trim()}`, undefined, isMirrorFragment);
     return (
       <StopScreen
         heading={strings.stops.unsupported.heading}
         body={strings.stops.unsupported.body}
         details={
-          <Link href={formatPayHref(`/x/${idText.toLowerCase()}`, undefined, isMirrorFragment)}>
+          <Link
+            href={unsupportedRecordHref}
+            {...(onNavigate !== undefined
+              ? {
+                  onClick: () => {
+                    onNavigate(unsupportedRecordHref);
+                  },
+                }
+              : {})}
+          >
             Open read-only record
           </Link>
         }
@@ -255,9 +284,16 @@ export function CheckoutScreen({
   }
 
   const payment = livePayment ?? result.apiPayment;
-  const symbol = result.display.symbol ?? 'tokens';
+  const isUnlistedToken =
+    result.display.symbol === undefined && result.decoded.terms.asset !== undefined;
+  const symbol =
+    result.display.symbol ?? (isUnlistedToken ? 'base units (unknown decimals)' : 'native');
   const expectedAtomic = result.decoded.terms.amount;
-  const onChainAtomic = result.balances[0]?.amount ?? 0n;
+  const onChainAtomic = result.balances.reduce((acc, b) => acc + b.amount, 0n);
+  const quoteExpiryInfo =
+    result.decoded.terms.quoteExpiry !== undefined
+      ? formatQuoteExpirySafe(result.decoded.terms.quoteExpiry)
+      : null;
 
   // Honest status: server persisted state when API reachable; on-chain balance truth when offline (`PAY-15`)
   const currentStatus =
@@ -436,6 +472,14 @@ export function CheckoutScreen({
           ) : (
             <strong>Send any amount of {symbol}</strong>
           )}
+
+          {quoteExpiryInfo !== null ? (
+            <span className="zk-field__hint">
+              {quoteExpiryInfo.expired
+                ? `Advisory price hold ended (${quoteExpiryInfo.iso ?? `${quoteExpiryInfo.seconds}s`}). Confirm with the seller if needed — the payment address stays permanently valid.`
+                : `Advisory price hold until ${quoteExpiryInfo.iso ?? `${quoteExpiryInfo.seconds}s`}.`}
+            </span>
+          ) : null}
 
           {/* Single prominent copyable address: the payment (deposit) address ONLY (`D-172`) */}
           <AddressBlock

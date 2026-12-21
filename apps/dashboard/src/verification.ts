@@ -1,7 +1,8 @@
-import { createAdapterSet, decodeId } from '@zkpay/core';
+import { createAdapterSet, decodeId, toCaip19, toCaip2 } from '@zkpay/core';
 import { eip155Adapter } from '@zkpay/family-evm';
 import { solanaAdapter } from '@zkpay/family-solana';
 import { suiAdapter } from '@zkpay/family-sui';
+import { SUI_NETWORK_REF_MAP } from '@zkpay/registry';
 import type { MintedId, Payment } from '@zkpay/sdk';
 import { getAddress, recoverMessageAddress, type Hex } from 'viem';
 import type { DestinationRecord } from './api-client.ts';
@@ -23,13 +24,23 @@ function splitCaip10Address(caip10: string): string {
   return caip10;
 }
 
+export type RegistrationMismatchField =
+  | 'id'
+  | 'digest'
+  | 'ref'
+  | 'network'
+  | 'asset'
+  | 'destination'
+  | 'anchor'
+  | 'deposit_address';
+
 export class RegistrationMismatchError extends Error {
-  readonly field: 'id' | 'destination' | 'anchor' | 'deposit_address';
+  readonly field: RegistrationMismatchField;
   readonly expected: string;
   readonly received: string;
 
   constructor(
-    field: 'id' | 'destination' | 'anchor' | 'deposit_address',
+    field: RegistrationMismatchField,
     expected: string,
     received: string,
   ) {
@@ -43,12 +54,18 @@ export class RegistrationMismatchError extends Error {
 
 /**
  * Byte-for-byte registration assertion (`DASH-04`, `D-68`, `P16`):
- * compares `id` (canonical lowercase), `destination`, `anchor`, and `deposit_address` as decoded
- * family bytes so EIP-55 case differences pass while any 1-byte substitution throws immediately.
+ * compares `id` (canonical lowercase), `digest`, `ref`, `network`, `asset`, `destination`,
+ * `anchor`, and `deposit_address` so EIP-55 case differences pass while any 1-byte substitution throws immediately.
  */
 export function assertRegistered(minted: MintedId, payment: Payment): void {
   if (payment.id !== minted.id) {
     throw new RegistrationMismatchError('id', minted.id, payment.id);
+  }
+  if (payment.digest.toLowerCase() !== minted.digest.toLowerCase()) {
+    throw new RegistrationMismatchError('digest', minted.digest, payment.digest);
+  }
+  if (payment.ref !== minted.ref) {
+    throw new RegistrationMismatchError('ref', minted.ref, payment.ref);
   }
 
   const mintedDecoded = decodeId(minted.id);
@@ -56,6 +73,35 @@ export function assertRegistered(minted: MintedId, payment: Payment): void {
   const adapter = family !== undefined ? DASH_ADAPTERS.getByFamily(family) : undefined;
   if (adapter === undefined) {
     throw new Error(`Unsupported family "${family ?? 'unknown'}" during registration assertion`);
+  }
+
+  const expectedNetwork = toCaip2(
+    mintedDecoded.fields.family,
+    mintedDecoded.fields.networkRef,
+    SUI_NETWORK_REF_MAP,
+  );
+  if (
+    typeof payment.network === 'string' &&
+    expectedNetwork !== undefined &&
+    payment.network !== expectedNetwork
+  ) {
+    throw new RegistrationMismatchError('network', expectedNetwork, payment.network);
+  }
+
+  const expectedAsset = toCaip19(
+    mintedDecoded.fields.family,
+    mintedDecoded.fields.networkRef,
+    mintedDecoded.terms.asset,
+    SUI_NETWORK_REF_MAP,
+  );
+  if (typeof payment.asset === 'string' && expectedAsset !== undefined) {
+    const assetMatches =
+      family === 'eip155'
+        ? payment.asset.toLowerCase() === expectedAsset.toLowerCase()
+        : payment.asset === expectedAsset;
+    if (!assetMatches) {
+      throw new RegistrationMismatchError('asset', expectedAsset, payment.asset);
+    }
   }
 
   const receivedDestBytes = adapter.parseAddress(splitCaip10Address(payment.destination));

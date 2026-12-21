@@ -214,6 +214,8 @@ body {
 .zk-mono {
   font-family: var(--zk-font-mono);
   font-variant-numeric: tabular-nums slashed-zero;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Base interactive controls */

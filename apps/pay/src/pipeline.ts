@@ -36,7 +36,7 @@ import {
 } from './rpc.ts';
 
 export type VerificationStop =
-  | { readonly kind: 'damaged'; readonly message: string }
+  | { readonly kind: 'damaged'; readonly message: string; readonly code?: string; readonly rule?: string }
   | { readonly kind: 'mixed_case' }
   | { readonly kind: 'unsupported'; readonly decoded: DecodedId; readonly reason: string }
   | { readonly kind: 'unknown_term'; readonly decoded: DecodedId; readonly tags: readonly number[] }
@@ -86,6 +86,12 @@ export type PaymentPipelineResult =
   | { readonly ok: false; readonly stop: VerificationStop };
 
 export interface PipelineOptions {
+  /**
+   * Pipeline mode (`SPEC.md` §3.1):
+   * - `'checkout'` (default): blocks payment controls when `!decoded.payable` (unknown must-understand terms `0x80..0xff`).
+   * - `'explorer'`: allows read-only inspection & forward recovery even when unknown must-understand terms are present (Receive QR stays suppressed).
+   */
+  readonly mode?: 'checkout' | 'explorer';
   /** Base API URL (omit or pass `null` for offline/mirror mode — ZERO zkpay calls made, `TEST-04`). */
   readonly apiBaseUrl?: string | null;
   /** Override RPC URLs (used in tests and custom RPC picker). */
@@ -185,22 +191,27 @@ export async function runPaymentPipeline(
   options: PipelineOptions = {},
 ): Promise<PaymentPipelineResult> {
   const fetchFn = options.fetchFn ?? globalThis.fetch;
+  const mode = options.mode ?? 'checkout';
   const trimmed = rawIdText.trim();
 
-  // Detect mixed-case early for the tailored copy (`PAY-02`)
-  const hasUpper = /[A-Z]/.test(trimmed);
-  const hasLower = /[a-z]/.test(trimmed);
-  if (hasUpper && hasLower) {
-    return { ok: false, stop: { kind: 'mixed_case' } };
-  }
-
-  // 1. Local decode (<10 ms, zero network)
+  // 1. Local canonical decode (`SPEC.md` T1..T7 in exact spec order, <10 ms, zero network)
   let decoded: DecodedId;
   try {
     decoded = decodeId(trimmed);
   } catch (err: unknown) {
     if (err instanceof IdError) {
-      return { ok: false, stop: { kind: 'damaged', message: err.message } };
+      if (err.code === 'ID_TEXT_CASE') {
+        return { ok: false, stop: { kind: 'mixed_case' } };
+      }
+      return {
+        ok: false,
+        stop: {
+          kind: 'damaged',
+          message: err.message,
+          code: err.code,
+          ...(err.rule !== undefined ? { rule: err.rule } : {}),
+        },
+      };
     }
     return {
       ok: false,
@@ -208,9 +219,10 @@ export async function runPaymentPipeline(
     };
   }
 
-  // Must-understand unknown terms (`0x80..0xff`) block payment controls
+  // Must-understand unknown terms (`0x80..0xff`, `!decoded.payable`) block checkout payment
+  // controls, but NEVER block explorer inspection or recovery (`SPEC.md` §3.1).
   const mustUnderstandUnknown = decoded.unknownTerms.filter((t) => t.mustUnderstand);
-  if (mustUnderstandUnknown.length > 0) {
+  if (mode === 'checkout' && (!decoded.payable || mustUnderstandUnknown.length > 0)) {
     return {
       ok: false,
       stop: {
@@ -337,7 +349,23 @@ export async function runPaymentPipeline(
         return { payment: null, degraded: true };
       }
       const p = (await res.json()) as Payment;
-      const apiAddrRaw = adapter.parseAddress(p.deposit_address);
+      if (typeof p.digest === 'string' && p.digest.toLowerCase() !== idDigestHex) {
+        return {
+          payment: p,
+          degraded: false,
+          mismatch: typeof p.deposit_address === 'string' ? p.deposit_address : '<digest mismatch>',
+        };
+      }
+      let apiAddrRaw: Uint8Array;
+      try {
+        apiAddrRaw = adapter.parseAddress(p.deposit_address);
+      } catch {
+        return {
+          payment: p,
+          degraded: false,
+          mismatch: typeof p.deposit_address === 'string' ? p.deposit_address : '<invalid address>',
+        };
+      }
       if (!bytesEqual(apiAddrRaw, deposit.raw)) {
         return { payment: p, degraded: false, mismatch: p.deposit_address };
       }
@@ -370,9 +398,7 @@ export async function runPaymentPipeline(
   const destCheckPromise: Promise<DestinationCheck> =
     primaryReader !== undefined
       ? adapter
-          .checkDestination(decoded.fields.destination, decoded.fields.networkRef, {
-            reader: primaryReader,
-          })
+          .checkDestination(decoded.fields.destination, decoded.fields.networkRef, primaryReader)
           .catch((): DestinationCheck => ({ status: 'unchecked', reason: 'reader-failed' }))
       : Promise.resolve({ status: 'unchecked', reason: 'no-check-for-family' });
 

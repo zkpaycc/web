@@ -1,8 +1,16 @@
-import { createAdapterSet, type AdapterSet, type AssetRef, type DecodedId } from '@zkpay/core';
+import {
+  createAdapterSet,
+  toCaip19,
+  toCaip2,
+  type AdapterSet,
+  type AssetRef,
+  type DecodedId,
+} from '@zkpay/core';
 import { createEip155Reader, eip155Adapter } from '@zkpay/family-evm';
 import { createSolanaRpcReader, solanaAdapter } from '@zkpay/family-solana';
 import { createSuiGraphqlReader, suiAdapter } from '@zkpay/family-sui';
 import {
+  SUI_NETWORK_REF_MAP,
   createRegistryClient,
   getSnapshot,
   type Asset,
@@ -87,42 +95,72 @@ export interface ResolvedPaymentAssetDisplay {
   readonly explorerTxBase: string | undefined;
 }
 
+/** Maximum RFC 3339 timestamp (`9999-12-31T23:59:59Z`) representable safely in `Date`. */
+export const MAX_RFC3339_EPOCH_SECONDS = 253_402_300_799n;
+
+/**
+ * Formats an advisory `quote_expiry` (`uint:1-8` Unix seconds) safely with pure `BigInt`
+ * comparison so extreme values (up to `2^64 - 1`) never throw `RangeError` in `Date.toISOString()`.
+ */
+export function formatQuoteExpirySafe(seconds: bigint): {
+  readonly iso: string | null;
+  readonly seconds: string;
+  readonly expired: boolean;
+} {
+  const expired = seconds * 1000n < BigInt(Date.now());
+  if (seconds > MAX_RFC3339_EPOCH_SECONDS) {
+    return { iso: null, seconds: seconds.toString(10), expired };
+  }
+  const iso = new Date(Number(seconds) * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return { iso, seconds: seconds.toString(10), expired };
+}
+
 export function resolvePaymentDisplay(decoded: DecodedId): ResolvedPaymentAssetDisplay {
   const family = decoded.familyName ?? 'unknown';
   const network = PAY_REGISTRY.getNetworkByRef(family, decoded.fields.networkRef);
   const caip2 =
     network?.caip2 ??
-    (family === 'eip155'
-      ? `eip155:${BigInt('0x' + Array.from(decoded.fields.networkRef, (b) => b.toString(16).padStart(2, '0')).join('')).toString(10)}`
-      : `${family}:unknown`);
+    toCaip2(decoded.fields.family, decoded.fields.networkRef, SUI_NETWORK_REF_MAP) ??
+    `${family}:0x${Array.from(decoded.fields.networkRef, (b) => b.toString(16).padStart(2, '0')).join('')}`;
 
   const adapter = PAY_ADAPTERS.getByFamily(family);
   const assetTermBytes = decoded.terms.asset;
-  let caip19: string;
-  let contractAddress: string | undefined;
+  const canonicalCaip19 = toCaip19(
+    decoded.fields.family,
+    decoded.fields.networkRef,
+    assetTermBytes,
+    SUI_NETWORK_REF_MAP,
+  );
+  const caip19 =
+    canonicalCaip19 ??
+    (assetTermBytes === undefined ? `${caip2}/native` : `${caip2}/custom:unknown`);
 
-  if (assetTermBytes === undefined) {
-    // Native coin
-    const slip44 = family === 'eip155' ? '60' : family === 'solana' ? '501' : family === 'sui' ? '784' : '0';
-    caip19 = `${caip2}/slip44:${slip44}`;
-  } else if (family === 'eip155' && assetTermBytes.length === 20) {
-    const hex =
-      '0x' + Array.from(assetTermBytes, (b) => b.toString(16).padStart(2, '0')).join('');
-    contractAddress =
-      adapter !== undefined ? adapter.formatAddress(assetTermBytes, decoded.fields.networkRef) : hex;
-    caip19 = `${caip2}/erc20:${hex.toLowerCase()}`;
-  } else if (family === 'solana') {
-    // Solana asset term: [1B token program marker || 32B mint] or 32B mint
-    const mintBytes = assetTermBytes.length === 33 ? assetTermBytes.slice(1) : assetTermBytes;
-    contractAddress =
-      adapter !== undefined ? adapter.formatAddress(mintBytes, decoded.fields.networkRef) : undefined;
-    caip19 = contractAddress !== undefined ? `${caip2}/token:${contractAddress}` : `${caip2}/token:unknown`;
-  } else if (family === 'sui') {
-    const coinType = new TextDecoder().decode(assetTermBytes);
-    contractAddress = coinType;
-    caip19 = `${caip2}/coin:${coinType}`;
-  } else {
-    caip19 = `${caip2}/custom:unknown`;
+  let contractAddress: string | undefined;
+  if (assetTermBytes !== undefined) {
+    if (family === 'eip155' && assetTermBytes.length === 20) {
+      const hex =
+        '0x' + Array.from(assetTermBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      if (adapter !== undefined && decoded.schemeKnown) {
+        try {
+          contractAddress = adapter.formatAddress(assetTermBytes, decoded.fields.networkRef);
+        } catch {
+          contractAddress = hex;
+        }
+      } else {
+        contractAddress = hex;
+      }
+    } else if (family === 'solana' && (assetTermBytes.length === 33 || assetTermBytes.length === 32)) {
+      const mintBytes = assetTermBytes.length === 33 ? assetTermBytes.slice(1) : assetTermBytes;
+      if (adapter !== undefined && decoded.schemeKnown) {
+        try {
+          contractAddress = adapter.formatAddress(mintBytes, decoded.fields.networkRef);
+        } catch {
+          contractAddress = undefined;
+        }
+      }
+    } else if (family === 'sui') {
+      contractAddress = new TextDecoder().decode(assetTermBytes);
+    }
   }
 
   const registryAsset = PAY_REGISTRY.getAsset(caip19);

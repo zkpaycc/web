@@ -1,4 +1,4 @@
-import { decodeId, digestHex, parse } from '@zkpay/core';
+import { decodeId, digestHex, encodeId, parse } from '@zkpay/core';
 
 /**
  * Local-only watch list store (`EXP-01`, `EXP-06`):
@@ -79,7 +79,8 @@ export async function upsertWatchEntry(input: {
   readonly source: WatchEntry['source'];
   readonly lastRead?: WatchEntry['lastRead'];
 }): Promise<WatchEntry> {
-  const decoded = decodeId(input.id.trim().toLowerCase());
+  const decoded = decodeId(input.id.trim());
+  const canonicalId = encodeId(decoded.fields);
   const key = digestHex(decoded.payload);
   const existing = (await listWatchEntries()).find((e) => e.key === key);
 
@@ -90,7 +91,7 @@ export async function upsertWatchEntry(input: {
 
   const entry: WatchEntry = {
     key,
-    id: input.id.trim().toLowerCase(),
+    id: canonicalId,
     ...(labelClean !== undefined ? { label: labelClean } : {}),
     addedAt: existing?.addedAt ?? Date.now(),
     source: existing?.source ?? input.source,
@@ -273,9 +274,10 @@ export async function importWatchFile(
       duplicates += 1;
       continue;
     }
+    const canonicalId = encodeId(parsed.id.fields);
     seen.add(key);
     await upsertWatchEntry({
-      id: item.id,
+      id: canonicalId,
       ...(item.label !== undefined ? { label: item.label } : {}),
       source,
     });

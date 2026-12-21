@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createUiStrings } from '../../i18n/src/messages.ts';
 import {
   AddressBlock,
+  AssetLine,
   Button,
   ForwardPreview,
   KNOWN_STATUSES,
@@ -134,6 +135,26 @@ describe('@zkpay/ui (DS-01, DS-02, DS-04, D-73, D-172)', () => {
     fireEvent.click(screen.getByRole('button', { name: strings.qrFallbackToggle }));
     expect(card?.getAttribute('data-qr-ecc')).toBe('H');
     expect(card?.textContent).toContain(addr);
+
+    // Oversized QR payload falls back gracefully instead of crashing, and unlisted AssetLine omits duplicate contract/spaces
+    cleanup();
+    const { container: c2 } = render(
+      <UiProvider strings={strings}>
+        <PaymentQR
+          request={'x'.repeat(10_000)}
+          kind="uri"
+          caption="Too large"
+          networkName="Base"
+        />
+        <AssetLine
+          networkName="Base"
+          contractAddress="0x1111111111111111111111111111111111111111"
+        />
+      </UiProvider>,
+    );
+    expect(c2.querySelector('.zk-qr-card')?.getAttribute('data-qr-version')).toBe('error');
+    expect(c2.textContent).toContain('Unknown token on Base');
+    expect(c2.textContent.match(/0x1111\.\.\.1111/g)?.length).toBe(1);
   });
 
   it('DS-04 & D-98/D-99: StateCard handles all 13 known statuses and falls back safely for unknown statuses', () => {

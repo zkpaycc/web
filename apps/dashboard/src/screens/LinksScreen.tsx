@@ -1,5 +1,5 @@
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
-import { mintId, type MintedId, type Order } from '@zkpay/sdk';
+import { mintId, parseAmount, type MintedId, type Order } from '@zkpay/sdk';
 import {
   Banner,
   Button,
@@ -76,9 +76,27 @@ export function LinksScreen({
     }
   }, [api, createMode]);
 
+  const snap = snapshotOverride ?? getSnapshot();
+
   useEffect(() => {
-    setNetwork(testMode ? 'eip155:84532' : 'eip155:8453');
-  }, [testMode]);
+    const defaultNet = testMode ? 'eip155:84532' : 'eip155:8453';
+    setNetwork(defaultNet);
+    const defaultAssets = snap.assets.filter((a) => a.network === defaultNet);
+    const preferred = defaultAssets.find((a) => a.symbol === 'USDC') ?? defaultAssets[0];
+    if (preferred !== undefined) {
+      setAsset(preferred.symbol);
+    }
+  }, [testMode, snap]);
+
+  const handleNetworkChange = (nextNet: string): void => {
+    setNetwork(nextNet);
+    const nextAssets = snap.assets.filter((a) => a.network === nextNet);
+    if (!nextAssets.some((a) => a.symbol === asset)) {
+      const preferred = nextAssets.find((a) => a.symbol === 'USDC') ?? nextAssets[0];
+      setAsset(preferred?.symbol ?? '');
+    }
+    setCachedMintedForRetry(null);
+  };
 
   if (!createMode) {
     return (
@@ -127,7 +145,6 @@ export function LinksScreen({
     );
   }
 
-  const snap = snapshotOverride ?? getSnapshot();
   const matchingNetworks = snap.networks.filter(
     (n) => (n.family === 'eip155' || n.family === 'solana' || n.family === 'sui') && n.testnet === testMode,
   );
@@ -193,14 +210,40 @@ export function LinksScreen({
 
       const destAddr = activeDest.destination.split(':').slice(2).join(':') || activeDest.destination;
 
-      // 2. Check sweep threshold note (never refuses below-threshold payments, `D-140`)
+      // 2. Resolve exact atomic amount (convert via /v2/quotes when fiatMode is enabled)
+      let atomicAmount: bigint | undefined;
+      let quoteExpirySeconds: number | undefined;
+      if (kind === 'single' && amount.trim().length > 0) {
+        if (chosenAssetObj === undefined) {
+          throw new Error(`Unknown asset "${asset}" on ${network}.`);
+        }
+        if (fiatMode) {
+          const quoteRes = await api.getQuotes({
+            fiat: 'USD',
+            amount: amount.trim(),
+            assets: [chosenAssetObj.id],
+          });
+          const q = quoteRes.quotes.find((entry) => entry.asset === chosenAssetObj.id) ?? quoteRes.quotes[0];
+          if (q === undefined) {
+            throw new Error(`Unable to fetch USD quote for ${chosenAssetObj.symbol} on ${network}.`);
+          }
+          atomicAmount = BigInt(q.amount);
+          const parsedExpiryMs = Date.parse(q.expires_at);
+          quoteExpirySeconds = Number.isFinite(parsedExpiryMs)
+            ? Math.floor(parsedExpiryMs / 1000)
+            : Math.floor(Date.now() / 1000) + 900;
+        } else {
+          atomicAmount = parseAmount(amount.trim(), chosenAssetObj.decimals);
+        }
+      }
+
+      // 3. Check sweep threshold note using exact BigInt atomic amount (never refuses below-threshold, `D-140`)
       try {
         const mins = await api.getMinimums(network);
         const minRow = mins.data.find((m) => m.network === network && m.asset === chosenAssetObj?.id);
-        if (minRow !== undefined && kind === 'single' && amount.trim().length > 0 && chosenAssetObj !== undefined) {
+        if (minRow !== undefined && atomicAmount !== undefined) {
           const thr = BigInt(minRow.sweep_threshold);
-          const scaled = BigInt(Math.round(Number(amount) * 10 ** Math.min(6, chosenAssetObj.decimals)));
-          if (scaled < thr) {
+          if (atomicAmount < thr) {
             setBelowThresholdNote(
               'Below zkpay sweep threshold. This payment waits at its address until more arrives or you forward it yourself.',
             );
@@ -210,17 +253,15 @@ export function LinksScreen({
         // Non-fatal
       }
 
-      // 3. Mint locally in browser (reuse cached minted ID on "Try again" so Idempotency-Key replays!)
+      // 4. Mint locally in browser (reuse cached minted ID on "Try again" so Idempotency-Key replays!)
       const minted =
         cachedMintedForRetry ??
         (await mintId(
           {
             network,
             asset: chosenAssetObj?.id ?? asset,
-            ...(kind === 'single' && amount.trim().length > 0 ? { amount: amount.trim() } : {}),
-            ...(kind === 'single' && fiatMode
-              ? { quoteExpiry: Math.floor(Date.now() / 1000) + 900 }
-              : {}),
+            ...(atomicAmount !== undefined ? { amount: atomicAmount } : {}),
+            ...(quoteExpirySeconds !== undefined ? { quoteExpiry: quoteExpirySeconds } : {}),
           },
           {
             destination: destAddr,
@@ -353,8 +394,7 @@ export function LinksScreen({
           className="zk-field__input"
           value={network}
           onChange={(e) => {
-            setNetwork(e.target.value);
-            setCachedMintedForRetry(null);
+            handleNetworkChange(e.target.value);
           }}
         >
           {matchingNetworks.map((n) => (

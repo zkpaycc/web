@@ -1,4 +1,4 @@
-import { IdError, decodeId, digest, encodeId, parse, paymentRef } from '@zkpay/core';
+import { IdError, decodeId, digest, digestHex, encodeId, parse, paymentRef } from '@zkpay/core';
 import { formatExactDecimal, type SupportedLocale } from '@zkpay/i18n';
 import { SPEC_REF } from '@zkpay/registry';
 import {
@@ -29,6 +29,7 @@ import {
   type PipelineOptions,
 } from '../pipeline.ts';
 import { formatPayHref, type PayStateParams } from '../router.ts';
+import { formatQuoteExpirySafe } from '../rpc.ts';
 import {
   exportWatchCsv,
   exportWatchJson,
@@ -38,6 +39,14 @@ import {
   upsertWatchEntry,
   type WatchEntry,
 } from '../watch-store.ts';
+
+function bytesToHex(bytes: Uint8Array): string {
+  let out = '0x';
+  for (const b of bytes) {
+    out += b.toString(16).padStart(2, '0');
+  }
+  return out;
+}
 
 export interface ExplorerHomeProps {
   readonly isMirrorFragment: boolean;
@@ -78,39 +87,63 @@ export function ExplorerHomeScreen({
       return;
     }
     if (parsed.kind === 'order') {
-      setOrderIds(
-        parsed.ids
-          .filter((item): item is Exclude<typeof item, IdError> => !(item instanceof IdError))
-          .map((item) => encodeId(item.fields)),
-      );
+      const validIds = parsed.ids
+        .filter((item): item is Exclude<typeof item, IdError> => !(item instanceof IdError))
+        .map((item) => encodeId(item.fields));
+      const damagedCount = parsed.ids.length - validIds.length;
+      setOrderIds(validIds);
+      if (damagedCount > 0) {
+        setLookupMsg(
+          `${String(damagedCount)} payment option(s) in this order link are damaged and could not be decoded.`,
+        );
+      }
       return;
     }
     if (parsed.kind === 'candidates') {
-      const first = parsed.items[0];
-      if (first?.kind === 'address') {
+      const addrCand = parsed.items.find((c) => c.kind === 'address');
+      if (addrCand !== undefined) {
         onNavigate(
           formatPayHref(
-            `/x/addr/${first.family}/${encodeURIComponent(first.address)}`,
+            `/x/addr/${addrCand.family}/${encodeURIComponent(addrCand.address)}`,
             undefined,
             isMirrorFragment,
           ),
         );
         return;
       }
-      if (first?.kind === 'chainRequest') {
+      const reqCand = parsed.items.find((c) => c.kind === 'chainRequest');
+      if (reqCand !== undefined) {
         setLookupMsg(
-          `This is a chain-native payment request for ${first.address}, not a zkpay payment id.`,
+          `This is a chain-native payment request for ${reqCand.address}, not a zkpay payment id.`,
         );
         return;
       }
-      if (first?.kind === 'paymentRef' || first?.kind === 'digest' || first?.kind === 'shortLink') {
+      const serverCand = parsed.items.find(
+        (c) => c.kind === 'paymentRef' || c.kind === 'digest' || c.kind === 'shortLink',
+      );
+      if (serverCand !== undefined) {
         setLookupMsg(
           'Needs zkpay to look up. This page works without zkpay, so it does not ask automatically.',
         );
         return;
       }
-      if (first?.kind === 'txHash') {
-        setLookupMsg(`Transaction hash detected (${first.hash.slice(0, 12)}...). Look it up in a block explorer.`);
+      const txCand = parsed.items.find((c) => c.kind === 'txHash');
+      if (txCand !== undefined) {
+        setLookupMsg(
+          `Transaction hash detected (${txCand.hash.slice(0, 12)}...). Look it up in a block explorer.`,
+        );
+        return;
+      }
+    }
+    if (parsed.kind === 'error') {
+      if (parsed.error.code === 'ID_TEXT_CASE') {
+        setLookupMsg(
+          'This payment id has mixed uppercase and lowercase characters. Copy it again from the source.',
+        );
+        return;
+      }
+      if (parsed.error.code === 'PARSE_INPUT_TOO_LONG') {
+        setLookupMsg('Input is too long to inspect. Paste a single payment id, order link, or address.');
         return;
       }
     }
@@ -371,6 +404,7 @@ export function ExplorerRecordScreen({
     setResult(null);
     void runPaymentPipeline(idText, {
       ...pipelineOptions,
+      mode: 'explorer',
       apiBaseUrl: pipelineOptions?.apiBaseUrl !== undefined ? pipelineOptions.apiBaseUrl : apiBaseUrl,
     }).then((res) => {
       if (!cancelled) setResult(res);
@@ -390,29 +424,128 @@ export function ExplorerRecordScreen({
 
   if (!result.ok) {
     const { stop } = result;
+    if (stop.kind === 'mixed_case') {
+      return (
+        <StopScreen
+          heading={strings.stops.mixedCase.heading}
+          body={strings.stops.mixedCase.body}
+        />
+      );
+    }
+    if (stop.kind === 'unsupported' || stop.kind === 'anchor_failed') {
+      const dec = stop.decoded;
+      const dBytes = digest(dec.payload);
+      const dHex = digestHex(dec.payload);
+      const pRef = paymentRef(dBytes);
+      const canonical = encodeId(dec.fields);
+      const expiryInfo =
+        dec.terms.quoteExpiry !== undefined
+          ? formatQuoteExpirySafe(dec.terms.quoteExpiry)
+          : null;
+      return (
+        <div className="zk-stack">
+          <Banner tone="warning" icon="alert" surface="trust">
+            <strong>
+              {stop.kind === 'anchor_failed'
+                ? strings.stops.anchorFailed.heading
+                : strings.stops.unsupported.heading}
+            </strong>{' '}
+            — {stop.reason}. Payment controls are disabled; showing decoded read-only record anatomy.
+          </Banner>
+          <section className="zk-card zk-stack">
+            <h1>Payment Record (Read-Only Anatomy)</h1>
+            <PaymentRefText paymentRef={pRef} />
+            <div className="zk-stack">
+              <div>
+                <strong>Format</strong>: <bdi dir="ltr" className="zk-mono">0x{dec.format.toString(16).padStart(2, '0')}</bdi>
+              </div>
+              <div>
+                <strong>Family / Scheme</strong>:{' '}
+                <bdi dir="ltr" className="zk-mono">
+                  {dec.familyName ?? `0x${dec.fields.family.toString(16)}`} / {String(dec.fields.scheme)}
+                </bdi>{' '}
+                (familyKnown: {String(dec.familyKnown)}, schemeKnown: {String(dec.schemeKnown)}, payable:{' '}
+                {String(dec.payable)})
+              </div>
+              <div>
+                <strong>Digest</strong>: <bdi dir="ltr" className="zk-mono">{dHex}</bdi>
+              </div>
+              <div>
+                <strong>Network Ref</strong>:{' '}
+                <bdi dir="ltr" className="zk-mono">{bytesToHex(dec.fields.networkRef)}</bdi>
+              </div>
+              <div>
+                <strong>Anchor</strong>:{' '}
+                <bdi dir="ltr" className="zk-mono">{bytesToHex(dec.fields.anchor)}</bdi>
+              </div>
+              <div>
+                <strong>Destination</strong>:{' '}
+                <bdi dir="ltr" className="zk-mono">{bytesToHex(dec.fields.destination)}</bdi>
+              </div>
+              <div>
+                <strong>Nonce</strong>:{' '}
+                <bdi dir="ltr" className="zk-mono">{bytesToHex(dec.fields.nonce)}</bdi>
+              </div>
+              {dec.terms.amount !== undefined ? (
+                <div>
+                  <strong>Amount (atomic)</strong>:{' '}
+                  <bdi dir="ltr" className="zk-mono">{dec.terms.amount.toString(10)}</bdi>
+                </div>
+              ) : null}
+              {expiryInfo !== null ? (
+                <div>
+                  <strong>Quote expiry</strong>:{' '}
+                  <bdi dir="ltr" className="zk-mono">
+                    {expiryInfo.iso ?? `${expiryInfo.seconds}s (beyond RFC 3339)`}
+                  </bdi>
+                </div>
+              ) : null}
+              {dec.unknownTerms.length > 0 ? (
+                <div>
+                  <strong>Unknown terms</strong>:{' '}
+                  <bdi dir="ltr" className="zk-mono">
+                    {dec.unknownTerms
+                      .map(
+                        (t) =>
+                          `0x${t.tag.toString(16).padStart(2, '0')}(${t.mustUnderstand ? 'must-understand' : 'advisory'}:${bytesToHex(t.value)})`,
+                      )
+                      .join(', ')}
+                  </bdi>
+                </div>
+              ) : null}
+              <div>
+                <strong>Canonical ID</strong>:
+                <IdText id={canonical} />
+              </div>
+            </div>
+          </section>
+        </div>
+      );
+    }
     return (
       <StopScreen
         heading={
-          stop.kind === 'anchor_failed'
-            ? strings.stops.anchorFailed.heading
-            : stop.kind === 'mismatch'
-              ? strings.stops.addressMismatch(stop.source).heading
-              : strings.stops.damaged.heading
+          stop.kind === 'mismatch'
+            ? strings.stops.addressMismatch(stop.source).heading
+            : strings.stops.damaged.heading
         }
         body={
           stop.kind === 'mismatch'
             ? strings.stops.addressMismatch(stop.source).body
-            : stop.kind === 'anchor_failed'
-              ? stop.reason
-              : strings.stops.damaged.body
+            : strings.stops.damaged.body
         }
       />
     );
   }
 
-  const symbol = result.display.symbol ?? 'tokens';
-  const balanceAtomic = result.balances[0]?.amount ?? 0n;
+  const isUnlistedToken = result.display.symbol === undefined && result.decoded.terms.asset !== undefined;
+  const symbol = result.display.symbol ?? (isUnlistedToken ? 'base units' : 'native');
+  const balanceAtomic = result.balances.reduce((acc, b) => acc + b.amount, 0n);
   const expectedAtomic = result.decoded.terms.amount;
+  const quoteExpiryInfo =
+    result.decoded.terms.quoteExpiry !== undefined
+      ? formatQuoteExpirySafe(result.decoded.terms.quoteExpiry)
+      : null;
   const paidInFull =
     result.apiPayment?.status === 'paid' ||
     (expectedAtomic !== undefined && balanceAtomic >= expectedAtomic && expectedAtomic > 0n);
@@ -422,12 +555,26 @@ export function ExplorerRecordScreen({
     {
       ref: result.paymentRef,
       digest: result.digestHex,
+      format: result.decoded.format,
       family: result.decoded.familyName,
+      family_known: result.decoded.familyKnown,
       scheme: `${result.decoded.familyName ?? 'unknown'}/${String(result.decoded.fields.scheme)}`,
+      scheme_known: result.decoded.schemeKnown,
+      payable: result.decoded.payable,
       network: result.display.caip2,
+      network_ref_hex: bytesToHex(result.decoded.fields.networkRef),
+      anchor_hex: bytesToHex(result.decoded.fields.anchor),
+      nonce_hex: bytesToHex(result.decoded.fields.nonce),
       asset: result.display.caip19,
       symbol: result.display.symbol ?? null,
       expected_amount_atomic: expectedAtomic?.toString(10) ?? null,
+      quote_expiry: quoteExpiryInfo?.iso ?? null,
+      quote_expiry_seconds: quoteExpiryInfo?.seconds ?? null,
+      unknown_terms: result.decoded.unknownTerms.map((t) => ({
+        tag: `0x${t.tag.toString(16).padStart(2, '0')}`,
+        must_understand: t.mustUnderstand,
+        value_hex: bytesToHex(t.value),
+      })),
       on_chain_balance_atomic: balanceAtomic.toString(10),
       payment_address: result.deposit.address,
       bound_destination: result.destinationFormatted,
@@ -441,13 +588,13 @@ export function ExplorerRecordScreen({
     2,
   );
 
-  // Separate Export Record view (`EXP-01`: the ONLY explorer view with an ID QR)
+  // Separate Export Record view (`EXP-01`: the ONLY explorer view with an ID QR — uppercase alphanumeric per SPEC.md §6)
   if (isExportView) {
     return (
       <section className="zk-card zk-stack">
         <h1>Export Payment Record</h1>
         <PaymentQR
-          request={result.id}
+          request={result.id.toUpperCase()}
           kind="uri"
           caption="zkpay v2 payment record QR (backup only — never scan as a wallet send request)"
           networkName={result.display.networkName}
@@ -682,25 +829,37 @@ export function ExplorerRecordScreen({
         </table>
       </section>
 
-      {/* 3. Receive Card: expanded while unpaid, auto-collapsed once paid in full (`D-172`) */}
-      <section className="zk-card">
-        <Disclosure label="Receive card (payment QR)" defaultOpen={!paidInFull}>
-          <div className="zk-stack">
-            <NetworkBand assetLabel={symbol} networkName={result.display.networkName} />
-            <PaymentQR
-              request={
-                result.paymentRequest.kind === 'uri'
-                  ? result.paymentRequest.uri
-                  : result.deposit.address
-              }
-              kind={result.paymentRequest.kind === 'uri' ? 'uri' : 'address'}
-              fallbackAddress={result.deposit.address}
-              caption={`Send ${symbol} on ${result.display.networkName}`}
-              networkName={result.display.networkName}
-            />
-          </div>
-        </Disclosure>
-      </section>
+      {/* 3. Receive Card: suppressed whenever `!decoded.payable` (`SPEC.md` §3.1); expanded while unpaid otherwise (`D-172`) */}
+      {result.decoded.payable ? (
+        <section className="zk-card">
+          <Disclosure label="Receive card (payment QR)" defaultOpen={!paidInFull}>
+            <div className="zk-stack">
+              <NetworkBand assetLabel={symbol} networkName={result.display.networkName} />
+              <PaymentQR
+                request={
+                  result.paymentRequest.kind === 'uri'
+                    ? result.paymentRequest.uri
+                    : result.deposit.address
+                }
+                kind={result.paymentRequest.kind === 'uri' ? 'uri' : 'address'}
+                fallbackAddress={result.deposit.address}
+                caption={`Send ${symbol} on ${result.display.networkName}`}
+                networkName={result.display.networkName}
+              />
+            </div>
+          </Disclosure>
+        </section>
+      ) : (
+        <Banner tone="warning" icon="alert" surface="trust">
+          This payment record contains unknown must-understand term(s) (
+          {result.decoded.unknownTerms
+            .filter((t) => t.mustUnderstand)
+            .map((t) => `0x${t.tag.toString(16).padStart(2, '0')}`)
+            .join(', ')}
+          ). New payment QR controls are hidden, while balances and recovery forwarding remain
+          available.
+        </Banner>
+      )}
 
       {/* 4. Technical Verification & Anatomy (collapsed by default per `D-172`) */}
       <section className="zk-card">
@@ -710,14 +869,48 @@ export function ExplorerRecordScreen({
         >
           <div className="zk-stack">
             <p className="zk-field__hint">
-              Scheme: {result.decoded.familyName}/{String(result.decoded.fields.scheme)} · Anchor
-              source: {result.anchor.source} · Registry spec commit:{' '}
-              <bdi dir="ltr" className="zk-mono">{SPEC_REF.commit.slice(0, 12)}</bdi>
+              Format: 0x{result.decoded.format.toString(16).padStart(2, '0')} · Scheme:{' '}
+              {result.decoded.familyName}/{String(result.decoded.fields.scheme)} · Payable:{' '}
+              {String(result.decoded.payable)} · Anchor source: {result.anchor.source} · Registry
+              spec commit: <bdi dir="ltr" className="zk-mono">{SPEC_REF.commit.slice(0, 12)}</bdi>
             </p>
             <div>
               <strong>Digest</strong>:{' '}
               <bdi dir="ltr" className="zk-mono">{result.digestHex}</bdi>
             </div>
+            <div>
+              <strong>Network Ref</strong>:{' '}
+              <bdi dir="ltr" className="zk-mono">{bytesToHex(result.decoded.fields.networkRef)}</bdi>
+            </div>
+            <div>
+              <strong>Anchor</strong>:{' '}
+              <bdi dir="ltr" className="zk-mono">{bytesToHex(result.decoded.fields.anchor)}</bdi>
+            </div>
+            <div>
+              <strong>Nonce</strong>:{' '}
+              <bdi dir="ltr" className="zk-mono">{bytesToHex(result.decoded.fields.nonce)}</bdi>
+            </div>
+            {quoteExpiryInfo !== null ? (
+              <div>
+                <strong>Quote expiry (advisory)</strong>:{' '}
+                <bdi dir="ltr" className="zk-mono">
+                  {quoteExpiryInfo.iso ?? `${quoteExpiryInfo.seconds}s (beyond RFC 3339)`}
+                </bdi>
+              </div>
+            ) : null}
+            {result.decoded.unknownTerms.length > 0 ? (
+              <div>
+                <strong>Unknown terms</strong>:{' '}
+                <bdi dir="ltr" className="zk-mono">
+                  {result.decoded.unknownTerms
+                    .map(
+                      (t) =>
+                        `0x${t.tag.toString(16).padStart(2, '0')}(${t.mustUnderstand ? 'must-understand' : 'advisory'}:${bytesToHex(t.value)})`,
+                    )
+                    .join(', ')}
+                </bdi>
+              </div>
+            ) : null}
             <div>
               <strong>Canonical ID</strong>:
               <IdText id={result.id} />

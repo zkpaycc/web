@@ -309,7 +309,7 @@ export function AssetLine({
       <span>
         {isListed
           ? `${registrySymbol} on ${networkName}`
-          : `${strings.unknownTokenPrefix} ${shortContract ?? ''} on ${networkName}`}
+          : `${strings.unknownTokenPrefix} on ${networkName}`}
       </span>
       {(showContractInline || !isListed) && shortContract !== undefined ? (
         explorerUrl !== undefined ? (
@@ -376,13 +376,17 @@ export function PaymentQR({
   const activePayload = canFallback && useAddressOnly ? fallbackAddress : request;
   const ecc = activeKind === 'address' ? 'H' : 'M';
 
-  const qr = useMemo(
-    () => encodeQr(activePayload, { ecc, border: 4 }),
-    [activePayload, ecc],
-  );
+  const qr = useMemo(() => {
+    try {
+      return encodeQr(activePayload, { ecc, border: 4 });
+    } catch {
+      return null;
+    }
+  }, [activePayload, ecc]);
 
   // Build single SVG path for all dark modules so DOM stays minimal and crisp
   const pathData = useMemo(() => {
+    if (qr === null) return '';
     const parts: string[] = [];
     for (let y = 0; y < qr.data.length; y += 1) {
       const row = qr.data[y];
@@ -397,7 +401,11 @@ export function PaymentQR({
   }, [qr]);
 
   return (
-    <div className="zk-qr-card" data-qr-version={String(qr.version)} data-qr-ecc={ecc}>
+    <div
+      className="zk-qr-card"
+      data-qr-version={qr !== null ? String(qr.version) : 'error'}
+      data-qr-ecc={ecc}
+    >
       <div className="zk-row">
         {networkLogo !== undefined ? (
           <span className="zk-logo-plate">
@@ -407,15 +415,21 @@ export function PaymentQR({
         <strong>{networkName}</strong>
       </div>
 
-      <svg
-        viewBox={`0 0 ${String(qr.size)} ${String(qr.size)}`}
-        role="img"
-        aria-label={caption}
-        shapeRendering="crispEdges"
-      >
-        <rect width={qr.size} height={qr.size} fill="var(--zk-qr-bg)" />
-        <path d={pathData} fill="var(--zk-qr-fg)" />
-      </svg>
+      {qr !== null ? (
+        <svg
+          viewBox={`0 0 ${String(qr.size)} ${String(qr.size)}`}
+          role="img"
+          aria-label={caption}
+          shapeRendering="crispEdges"
+        >
+          <rect width={qr.size} height={qr.size} fill="var(--zk-qr-bg)" />
+          <path d={pathData} fill="var(--zk-qr-fg)" />
+        </svg>
+      ) : (
+        <Banner tone="warning" icon="alert">
+          Payload is too large to encode as a QR code. Copy the address or link directly instead.
+        </Banner>
+      )}
 
       <p>{caption}</p>
 
