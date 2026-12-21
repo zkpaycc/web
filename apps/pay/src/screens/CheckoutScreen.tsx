@@ -46,6 +46,8 @@ export interface CheckoutScreenProps {
   readonly locale: SupportedLocale;
   readonly isMirrorFragment: boolean;
   readonly apiBaseUrl: string | null;
+  /** Optional Cloudflare Workers Durable Object WebSocket base URL (`wss://realtime.zkpay.cc`). */
+  readonly realtimeBaseUrl?: string | null;
   readonly pipelineOptions?: PipelineOptions;
   readonly onOpenRpcPicker?: (caip2: string, networkName: string) => void;
   readonly onNavigate?: (href: string) => void;
@@ -102,6 +104,7 @@ export function CheckoutScreen({
   locale,
   isMirrorFragment,
   apiBaseUrl,
+  realtimeBaseUrl = null,
   pipelineOptions,
   onOpenRpcPicker,
   onNavigate,
@@ -145,31 +148,181 @@ export function CheckoutScreen({
     };
   }, [idText, apiBaseUrl, pipelineOptions]);
 
-  // Live SSE stream from hosted API (`PAY-05`); safely skipped on offline mirrors (`TEST-04`)
-  const sseDigest = result?.ok === true ? result.digestHex : null;
+  // Live realtime updates via Cloudflare DO WebSocket Hibernation + ETag/304 polling fallback (`PAY-05`).
+  // Strictly skipped on offline mirrors (`apiBaseUrl === null`, `TEST-04`).
+  const liveDigest = result?.ok === true ? result.digestHex : null;
+  const terminalReached =
+    livePayment !== null &&
+    (livePayment.status === 'paid' ||
+      livePayment.status === 'paid_within_tolerance' ||
+      livePayment.status === 'paid_late') &&
+    (livePayment.settlement_status === 'forwarded' || livePayment.settlement_status === 'settled');
+
   useEffect(() => {
-    if (sseDigest === null || apiBaseUrl === null || apiBaseUrl.length === 0) return;
-    if (typeof EventSource === 'undefined') return;
-    const url = `${apiBaseUrl.replace(/\/$/, '')}/v2/payments/${sseDigest}/stream`;
-    const es = new EventSource(url);
-    const onPaymentEvent = (ev: MessageEvent<string>): void => {
+    if (liveDigest === null || apiBaseUrl === null || apiBaseUrl.length === 0 || terminalReached) {
+      return;
+    }
+
+    let cancelled = false;
+    let ws: WebSocket | null = null;
+    let wsConnected = false;
+    let reconnectAttempt = 0;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let pingTimer: ReturnType<typeof setInterval> | undefined;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
+    let lastEtag: string | null = null;
+
+    const apiClean = apiBaseUrl.replace(/\/+$/, '');
+    const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
+    const isCancelled = (): boolean => cancelled;
+
+    const pollOnce = async (): Promise<void> => {
+      if (isCancelled()) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
       try {
-        const payload = JSON.parse(ev.data) as { payment?: Payment };
-        if (payload.payment !== undefined) {
-          setLivePayment(payload.payment);
+        const headers: Record<string, string> = {};
+        if (lastEtag !== null) {
+          headers['if-none-match'] = lastEtag;
+        }
+        const resp = await fetchFn(`${apiClean}/v2/payments/${liveDigest}`, { headers });
+        if (isCancelled()) return;
+        if (resp.status === 304) return;
+        if (!resp.ok) return;
+        const nextEtag = resp.headers.get('etag');
+        if (nextEtag !== null) lastEtag = nextEtag;
+        const body = (await resp.json()) as Payment;
+        if (!isCancelled() && typeof body.digest === 'string') {
+          setLivePayment(body);
         }
       } catch {
-        // Ignore malformed SSE payload
+        // Silent retry on next poll interval
       }
     };
-    es.addEventListener('payment.seen', onPaymentEvent as EventListener);
-    es.addEventListener('payment.confirmed', onPaymentEvent as EventListener);
-    es.addEventListener('payment.forwarded', onPaymentEvent as EventListener);
-    es.addEventListener('payment.state_changed', onPaymentEvent as EventListener);
-    return () => {
-      es.close();
+
+    const startFallbackPoll = (): void => {
+      if (pollTimer !== undefined) return;
+      pollTimer = setInterval(() => {
+        if (!wsConnected) {
+          void pollOnce();
+        }
+      }, 5_000);
     };
-  }, [sseDigest, apiBaseUrl]);
+
+    const stopFallbackPoll = (): void => {
+      if (pollTimer !== undefined) {
+        clearInterval(pollTimer);
+        pollTimer = undefined;
+      }
+    };
+
+    const clearPing = (): void => {
+      if (pingTimer !== undefined) {
+        clearInterval(pingTimer);
+        pingTimer = undefined;
+      }
+    };
+
+    const wsBase =
+      realtimeBaseUrl !== null && realtimeBaseUrl.length > 0
+        ? realtimeBaseUrl
+            .replace(/\/+$/, '')
+            .replace(/^https:\/\//i, 'wss://')
+            .replace(/^http:\/\//i, 'ws://')
+        : null;
+
+    const connectWs = (): void => {
+      if (cancelled || wsBase === null || typeof WebSocket === 'undefined') {
+        startFallbackPoll();
+        return;
+      }
+
+      try {
+        const socket = new WebSocket(`${wsBase}/v2/payments/${liveDigest}/ws`);
+        ws = socket;
+
+        socket.addEventListener('open', () => {
+          if (cancelled) {
+            socket.close();
+            return;
+          }
+          const wasReconnect = reconnectAttempt > 0;
+          wsConnected = true;
+          reconnectAttempt = 0;
+          stopFallbackPoll();
+          clearPing();
+          // 'ping' is answered at the Cloudflare edge via setWebSocketAutoResponse('ping','pong') ($0 DO wakeups!)
+          pingTimer = setInterval(() => {
+            if (socket.readyState === WebSocket.OPEN) {
+              socket.send('ping');
+            }
+          }, 25_000);
+          if (wasReconnect) {
+            // Reconcile any event emitted during the brief disconnect
+            void pollOnce();
+          }
+        });
+
+        socket.addEventListener('message', (ev: MessageEvent<unknown>) => {
+          if (cancelled) return;
+          if (typeof ev.data !== 'string' || ev.data === 'pong') return;
+          try {
+            const payload = JSON.parse(ev.data) as { readonly payment?: Payment };
+            if (payload.payment !== undefined) {
+              setLivePayment(payload.payment);
+            }
+          } catch {
+            // Ignore malformed realtime frame
+          }
+        });
+
+        const scheduleReconnect = (): void => {
+          wsConnected = false;
+          clearPing();
+          if (cancelled) return;
+          startFallbackPoll();
+          const expMs = Math.min(30_000, 1_000 * 2 ** Math.min(reconnectAttempt, 5));
+          reconnectAttempt += 1;
+          const jitterMs = Math.floor(expMs * (0.8 + Math.random() * 0.4));
+          reconnectTimer = setTimeout(() => {
+            connectWs();
+          }, jitterMs);
+        };
+
+        socket.addEventListener('close', scheduleReconnect);
+        socket.addEventListener('error', () => {
+          try {
+            socket.close();
+          } catch {
+            // Ignore close error
+          }
+        });
+      } catch {
+        startFallbackPoll();
+      }
+    };
+
+    if (wsBase !== null && typeof WebSocket !== 'undefined') {
+      connectWs();
+    } else {
+      startFallbackPoll();
+    }
+
+    return () => {
+      cancelled = true;
+      clearPing();
+      stopFallbackPoll();
+      if (reconnectTimer !== undefined) {
+        clearTimeout(reconnectTimer);
+      }
+      if (ws !== null) {
+        try {
+          ws.close();
+        } catch {
+          // Ignore close error
+        }
+      }
+    };
+  }, [liveDigest, apiBaseUrl, realtimeBaseUrl, terminalReached, pipelineOptions?.fetchFn]);
 
   // Hosted Solana ATA pre-funding helper on Exchange tab (`SWP-12`, `PAY-10`)
   const okRes: VerifiedPaymentPipelineResult | null = result?.ok === true ? result : null;
@@ -306,7 +459,8 @@ export function CheckoutScreen({
           ? 'partial'
           : 'waiting');
 
-  const isSettled = payment?.settlement_status === 'settled';
+  const isSettled =
+    payment?.settlement_status === 'forwarded' || payment?.settlement_status === 'settled';
   const isPaid =
     currentStatus === 'paid' ||
     currentStatus === 'paid_within_tolerance' ||

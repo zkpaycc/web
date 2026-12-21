@@ -28,6 +28,8 @@ export interface PayAppProps {
   readonly initialHash?: string;
   /** Hosted API base URL, or `null` for strict offline mirror mode (`TEST-04`). */
   readonly apiBaseUrl?: string | null;
+  /** Optional Cloudflare Workers Durable Object WebSocket base URL (`wss://realtime.zkpay.cc`). */
+  readonly realtimeBaseUrl?: string | null;
   /** Optional pipeline overrides (for deterministic unit/E2E tests). */
   readonly pipelineOptions?: PipelineOptions;
 }
@@ -37,10 +39,16 @@ const DEFAULT_API_URL: string | null =
     ? import.meta.env['VITE_API_URL']
     : null;
 
+const DEFAULT_REALTIME_URL: string | null =
+  typeof import.meta.env['VITE_REALTIME_URL'] === 'string'
+    ? import.meta.env['VITE_REALTIME_URL']
+    : null;
+
 export function PayApp({
   initialPathname,
   initialHash,
   apiBaseUrl = DEFAULT_API_URL,
+  realtimeBaseUrl = DEFAULT_REALTIME_URL,
   pipelineOptions,
 }: PayAppProps): ReactElement {
   const [loc, setLoc] = useState<{ readonly pathname: string; readonly hash: string }>(() => ({
@@ -231,6 +239,7 @@ export function PayApp({
             locale={locale}
             isMirrorFragment={parsed.isMirrorFragment}
             apiBaseUrl={apiBaseUrl}
+            realtimeBaseUrl={realtimeBaseUrl}
             pipelineOptions={mergedPipelineOptions}
             onOpenRpcPicker={(caip2, name) => {
               setRpcModal({ caip2, name });
@@ -244,6 +253,7 @@ export function PayApp({
             locale={locale}
             isMirrorFragment={parsed.isMirrorFragment}
             apiBaseUrl={apiBaseUrl}
+            realtimeBaseUrl={realtimeBaseUrl}
             pipelineOptions={mergedPipelineOptions}
             onOpenRpcPicker={(caip2, name) => {
               setRpcModal({ caip2, name });

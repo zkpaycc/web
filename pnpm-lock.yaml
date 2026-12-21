@@ -348,6 +348,8 @@ importers:
 
   apps/pos: {}
 
+  apps/realtime: {}
+
   packages/i18n:
     dependencies:
       react:

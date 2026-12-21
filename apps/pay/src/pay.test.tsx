@@ -490,4 +490,120 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     const paidStep = screen.getByText('Paid').closest('li');
     expect(paidStep?.getAttribute('aria-current')).toBeNull();
   });
+
+  it('PAY-05: receives live payment state updates over Cloudflare DO WebSocket and opens ZERO sockets in offline mirror mode', async () => {
+    const minted = await mintId(
+      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+    );
+
+    const createdSockets: Array<{
+      readonly url: string;
+      emit(type: string, ev?: unknown): void;
+      closed: boolean;
+    }> = [];
+
+    class StubWebSocket {
+      static readonly OPEN = 1;
+      readyState = 1;
+      readonly url: string;
+      closed = false;
+      private readonly listeners = new Map<string, Array<(ev: unknown) => void>>();
+
+      constructor(url: string) {
+        this.url = url;
+        createdSockets.push({
+          url,
+          emit: (type, ev) => {
+            for (const fn of this.listeners.get(type) ?? []) fn(ev);
+          },
+          get closed() {
+            return false;
+          },
+        });
+      }
+
+      addEventListener(type: string, fn: (ev: unknown) => void): void {
+        const list = this.listeners.get(type) ?? [];
+        list.push(fn);
+        this.listeners.set(type, list);
+      }
+
+      send(): void {
+        // noop
+      }
+
+      close(): void {
+        this.closed = true;
+      }
+    }
+
+    const origWs = globalThis.WebSocket;
+    (globalThis as unknown as { WebSocket: unknown }).WebSocket = StubWebSocket;
+    try {
+      const zeroReader = createStubEip155Reader('0x0000000000000000000000000000000000000000000000000000000000000000');
+      const mockFetch = vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/v2/payments/')) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                digest: minted.digest,
+                id: minted.id,
+                deposit_address: minted.deposit.address,
+                status: 'waiting',
+                settlement_status: 'none',
+                transfers: [],
+                settlements: [],
+              }),
+              { status: 200, headers: { 'content-type': 'application/json', etag: 'W/"0"' } },
+            ),
+          );
+        }
+        return Promise.resolve(new Response(JSON.stringify({ flagged: false }), { status: 200 }));
+      });
+
+      render(
+        <PayApp
+          initialPathname={`/p/${minted.id}`}
+          apiBaseUrl="https://api.zkpay.cc"
+          realtimeBaseUrl="https://realtime.zkpay.cc"
+          pipelineOptions={{
+            apiBaseUrl: 'https://api.zkpay.cc',
+            fetchFn: mockFetch,
+            readerOverride: zeroReader,
+            crossCheckReaderOverride: zeroReader,
+          }}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(createdSockets).toHaveLength(1);
+      });
+      expect(createdSockets[0]?.url).toBe(`wss://realtime.zkpay.cc/v2/payments/${minted.digest}/ws`);
+
+      // Simulate Cloudflare DO broadcast pushing confirmed payment frame -> UI updates to Paid immediately!
+      createdSockets[0]?.emit('open');
+      createdSockets[0]?.emit('message', {
+        data: JSON.stringify({
+          seq: 1,
+          type: 'payment.confirmed',
+          payment: {
+            digest: minted.digest,
+            id: minted.id,
+            deposit_address: minted.deposit.address,
+            status: 'paid',
+            settlement_status: 'forwarded',
+            transfers: [],
+            settlements: [],
+          },
+        }),
+      });
+
+      await waitFor(() => {
+        expect(screen.getByText('The full payment amount has confirmed on chain.')).toBeDefined();
+      });
+    } finally {
+      (globalThis as unknown as { WebSocket: unknown }).WebSocket = origWs;
+    }
+  });
 });

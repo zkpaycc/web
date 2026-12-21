@@ -12,6 +12,7 @@ export interface OrderScreenProps {
   readonly locale: SupportedLocale;
   readonly isMirrorFragment: boolean;
   readonly apiBaseUrl: string | null;
+  readonly realtimeBaseUrl?: string | null;
   readonly pipelineOptions?: PipelineOptions;
   readonly onOpenRpcPicker?: (caip2: string, networkName: string) => void;
   readonly onNavigate?: (href: string) => void;
@@ -39,6 +40,7 @@ export function OrderScreen({
   locale,
   isMirrorFragment,
   apiBaseUrl,
+  realtimeBaseUrl = null,
   pipelineOptions,
   onOpenRpcPicker,
   onNavigate,
@@ -125,6 +127,7 @@ export function OrderScreen({
         locale={locale}
         isMirrorFragment={isMirrorFragment}
         apiBaseUrl={apiBaseUrl}
+        realtimeBaseUrl={realtimeBaseUrl}
         {...(pipelineOptions !== undefined ? { pipelineOptions } : {})}
         {...(onOpenRpcPicker !== undefined ? { onOpenRpcPicker } : {})}
         {...(onNavigate !== undefined ? { onNavigate } : {})}
@@ -159,6 +162,7 @@ export function OrderScreen({
           locale={locale}
           isMirrorFragment={isMirrorFragment}
           apiBaseUrl={apiBaseUrl}
+          realtimeBaseUrl={realtimeBaseUrl}
           {...(pipelineOptions !== undefined ? { pipelineOptions } : {})}
           {...(onOpenRpcPicker !== undefined ? { onOpenRpcPicker } : {})}
           {...(onNavigate !== undefined ? { onNavigate } : {})}

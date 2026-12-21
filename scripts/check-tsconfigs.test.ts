@@ -37,6 +37,7 @@ describe('check-tsconfigs', () => {
       'apps/dashboard/tsconfig.json',
       'apps/pay/tsconfig.json',
       'apps/pos/tsconfig.json',
+      'apps/realtime/tsconfig.json',
       'packages/i18n/tsconfig.json',
       'packages/ui/tsconfig.json',
       'packages/wallets/tsconfig.json',
