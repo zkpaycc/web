@@ -273,6 +273,18 @@ export function auditSecurityConfig(rootDir: string): SecurityViolation[] {
           });
         }
       }
+      if (/(?:CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|cloudflare\/wrangler-action)/.test(wfContent)) {
+        violations.push({
+          file: wfRel,
+          message: 'GitHub Actions must not hold Cloudflare tokens or deploy directly; use local keyless wrangler OAuth (D-185)',
+        });
+      }
+      if (entry.startsWith('deploy-')) {
+        violations.push({
+          file: wfRel,
+          message: 'Cloudflare deploy workflows in GitHub Actions are forbidden; deploy locally via pnpm deploy:* (D-185)',
+        });
+      }
     }
 
     const ciPath = path.join(workflowsDir, 'ci.yml');

@@ -17,7 +17,11 @@
     "typecheck": "tsc --noEmit && pnpm -r typecheck",
     "test": "vitest run",
     "test:e2e": "pnpm --filter @zkpay/pay test:e2e",
-    "build": "pnpm -r --if-present build"
+    "build": "pnpm -r --if-present build",
+    "deploy:pay": "bash scripts/deploy-live.sh pay",
+    "deploy:dashboard": "bash scripts/deploy-live.sh dashboard",
+    "deploy:realtime": "bash scripts/deploy-live.sh realtime",
+    "deploy:all": "bash scripts/deploy-live.sh all"
   },
   "dependencies": {
     "@mysten/sui": "3.2.0",

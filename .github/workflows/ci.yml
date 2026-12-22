@@ -58,7 +58,7 @@ jobs:
         working-directory: web
         run: pnpm check:tsconfigs
 
-      - name: Lint, hygiene, and security header/CSP checks (DS-03, UX-03, SEC-06, D-93, D-168)
+      - name: Lint, hygiene, and security header/CSP checks (DS-03, UX-03, SEC-06, D-93, D-168, D-185)
         working-directory: web
         run: pnpm lint
 
@@ -66,12 +66,14 @@ jobs:
         working-directory: web
         run: pnpm typecheck
 
-      - name: Run unit, accessibility, and component tests (TEST-07)
+      - name: Run unit, accessibility, component, and realtime worker tests (TEST-07)
         working-directory: web
         run: pnpm test
 
-      - name: Build web apps and verify apps/pay JS gzip budget (<= 256 KB)
+      - name: Build web apps and verify Pages headers, redirects, DO config, no-ethers & JS gzip budgets (<= 256 KB)
         working-directory: web
+        env:
+          VITE_ROUTE_MODE: hosted
         run: |
           pnpm build
           node - <<'JS'
@@ -80,20 +82,64 @@ jobs:
           import zlib from 'node:zlib';
 
           const maxBytes = 262144;
-          const assetsDir = path.join('apps', 'pay', 'dist', 'assets');
-          let totalGzip = 0;
-          for (const file of fs.readdirSync(assetsDir)) {
-            if (!file.endsWith('.js')) continue;
-            const buf = fs.readFileSync(path.join(assetsDir, file));
-            if (/\bethers(?:project)?\b/i.test(buf.toString('utf8'))) {
-              throw new Error(`pay: forbidden ethers reference found in ${file}`);
+          for (const app of [
+            { name: 'pay', dir: 'apps/pay/dist' },
+            { name: 'dashboard', dir: 'apps/dashboard/dist' },
+          ]) {
+            const headersPath = path.join(app.dir, '_headers');
+            const redirectsPath = path.join(app.dir, '_redirects');
+            if (!fs.existsSync(headersPath)) throw new Error(`${app.name}: missing _headers in dist`);
+            if (!fs.existsSync(redirectsPath)) throw new Error(`${app.name}: missing _redirects in dist`);
+
+            const headers = fs.readFileSync(headersPath, 'utf8');
+            for (const required of [
+              "frame-ancestors 'none'",
+              'Strict-Transport-Security:',
+              'preload',
+              'Referrer-Policy: no-referrer',
+              'X-Content-Type-Options: nosniff',
+              'Permissions-Policy:',
+            ]) {
+              if (!headers.includes(required)) {
+                throw new Error(`${app.name}: _headers missing "${required}"`);
+              }
             }
-            totalGzip += zlib.gzipSync(buf, { level: 9 }).byteLength;
+
+            const redirects = fs.readFileSync(redirectsPath, 'utf8');
+            if (!redirects.includes('/* /index.html 200')) {
+              throw new Error(`${app.name}: _redirects missing SPA fallback`);
+            }
+            if (app.name === 'pay' && !redirects.includes('/P/* /index.html 200')) {
+              throw new Error('pay: _redirects missing /P/* rule');
+            }
+
+            const assetsDir = path.join(app.dir, 'assets');
+            let totalGzip = 0;
+            for (const file of fs.readdirSync(assetsDir)) {
+              if (!file.endsWith('.js')) continue;
+              const buf = fs.readFileSync(path.join(assetsDir, file));
+              if (/\bethers(?:project)?\b/i.test(buf.toString('utf8'))) {
+                throw new Error(`${app.name}: forbidden ethers reference found in ${file}`);
+              }
+              totalGzip += zlib.gzipSync(buf, { level: 9 }).byteLength;
+            }
+            console.log(`${app.name}: total gzipped JS = ${totalGzip} bytes (budget: ${maxBytes})`);
+            if (totalGzip > maxBytes) {
+              throw new Error(`${app.name}: gzipped JS bundle (${totalGzip}) exceeds budget (${maxBytes})`);
+            }
           }
-          console.log(`pay: total gzipped JS = ${totalGzip} bytes (budget: ${maxBytes})`);
-          if (totalGzip > maxBytes) {
-            throw new Error(`pay: gzipped JS bundle (${totalGzip}) exceeds budget (${maxBytes})`);
+
+          const toml = fs.readFileSync('apps/realtime/wrangler.toml', 'utf8');
+          for (const required of [
+            'name = "zkpay-realtime"',
+            'class_name = "PaymentChannelDO"',
+            'new_sqlite_classes = ["PaymentChannelDO"]',
+          ]) {
+            if (!toml.includes(required)) {
+              throw new Error(`apps/realtime/wrangler.toml missing "${required}"`);
+            }
           }
+          console.log('OK: apps/realtime/wrangler.toml Durable Object config validated');
           JS
 
       - name: Verify deterministic mirror builds (PAY-09)
