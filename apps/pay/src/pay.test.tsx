@@ -1331,6 +1331,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       );
       await waitFor(() => {
         expect(screen.getByText(/Send at least 0\.0003313 SOL/)).toBeDefined();
+        expect(screen.getByRole('button', { name: 'Pay 0.01 SOL with Phantom' })).toBeDefined();
       });
       fireEvent.click(screen.getByRole('button', { name: 'Pay 0.01 SOL with Phantom' }));
       await waitFor(() => {
@@ -1401,8 +1402,8 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       );
       await waitFor(() => {
         expect(screen.getByRole('button', { name: 'Connect Solana wallet & Forward now' })).toBeDefined();
+        expect(screen.getByRole('button', { name: /Create the payment address's token account/ })).toBeDefined();
       });
-      expect(screen.getByRole('button', { name: /Create the payment address's token account/ })).toBeDefined();
       fireEvent.click(screen.getByRole('button', { name: 'Connect Solana wallet & Forward now' }));
       await waitFor(() => {
         expect(screen.getByText(/SolanaBroadcastSig777/)).toBeDefined();
@@ -1463,7 +1464,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     expect(screen.queryByText('Payment link ready')).toBeNull();
     unmountEvmBad();
 
-    // 2. Solana executable destination is refused (`solana_executable`); valid unfunded destination mints cleanly
+    // 2. Solana executable destination is refused (`destination_executable`); valid unfunded destination mints cleanly
     const solCreateReader: SolanaReader = {
       getGenesisHash: vi.fn().mockResolvedValue('5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'),
       getAccountInfo: vi.fn().mockImplementation((addr: string) => {
@@ -1512,7 +1513,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     });
     unmountSol();
 
-    // 3. Sui existing object ID is refused (`sui_is_object`); valid Sui address mints cleanly
+    // 3. Sui existing object ID is refused (`destination_is_object`); valid Sui address mints cleanly
     const suiCreateReader: SuiReader = {
       chainIdentifier: vi.fn().mockResolvedValue('4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S'),
       getObject: vi.fn().mockImplementation((addr: string) =>
