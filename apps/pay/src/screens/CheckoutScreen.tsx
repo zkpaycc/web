@@ -1,3 +1,10 @@
+import { digest, type SolanaReader } from '@zkpay/core';
+import {
+  TOKEN_2022_PROGRAM_ID,
+  computeFreshDestinationMinimum,
+  formatSolanaAddress,
+} from '@zkpay/family-solana';
+import { SUI_NATIVE_COIN_TYPE } from '@zkpay/family-sui';
 import { formatDisplayAmount, formatExactDecimal, validateReturnUrl, type SupportedLocale } from '@zkpay/i18n';
 import type { Payment } from '@zkpay/sdk';
 import {
@@ -23,10 +30,21 @@ import {
   type TimelineStep,
 } from '@zkpay/ui';
 import {
+  CLASSIC_SPL_ATA_SIZE,
+  TOKEN_2022_MIN_ATA_SIZE,
   connectEvmWallet,
   discoverEip6963Wallets,
+  discoverSolanaWallets,
+  discoverSuiWallets,
+  fetchSolanaAccountExists,
+  fetchSolanaMinimumRent,
+  fetchSolanaMintInfo,
   sendEvmPayerTransfer,
+  sendSolanaPayerTransfer,
+  sendSuiPayerTransfer,
   type DetectedEvmWallet,
+  type SolanaWalletAdapter,
+  type SuiWalletAdapter,
 } from '@zkpay/wallets';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import type { Address } from 'viem';
@@ -39,6 +57,16 @@ import {
 } from '../pipeline.ts';
 import { formatPayHref } from '../router.ts';
 import { formatQuoteExpirySafe } from '../rpc.ts';
+
+const DEFAULT_SOLANA_EMPTY_RENT_LAMPORTS = 329_600n;
+const DEFAULT_SOLANA_CLASSIC_ATA_RENT_LAMPORTS = 754_000n;
+const DEFAULT_SOLANA_T22_ATA_RENT_LAMPORTS = 770_000n;
+
+function formatSolLamportsCeil(lamports: bigint, decimals = 7): string {
+  const factor = 10n ** BigInt(9 - decimals);
+  const rounded = (lamports + factor - 1n) / factor;
+  return formatExactDecimal(rounded * factor, 9, Math.min(5, decimals));
+}
 
 const EXCHANGES = ['Binance', 'Coinbase', 'OKX', 'Bybit', 'Kraken', 'Other'] as const;
 type ExchangeChoice = (typeof EXCHANGES)[number];
@@ -120,17 +148,26 @@ export function CheckoutScreen({
   const [activeTab, setActiveTab] = useState<'wallet' | 'scan' | 'exchange'>('scan');
   const [exchange, setExchange] = useState<ExchangeChoice>('Binance');
   const [detectedEvmWallets, setDetectedEvmWallets] = useState<readonly DetectedEvmWallet[]>([]);
+  const [detectedSolanaWallets, setDetectedSolanaWallets] = useState<readonly SolanaWalletAdapter[]>([]);
+  const [detectedSuiWallets, setDetectedSuiWallets] = useState<readonly SuiWalletAdapter[]>([]);
+  const [solanaState, setSolanaState] = useState<{
+    readonly nativeMinLamports?: bigint;
+    readonly destinationEmpty?: boolean;
+    readonly ataExists?: boolean;
+    readonly ataRentLamports?: bigint;
+  }>({});
   const [txHash, setTxHash] = useState<string | null>(null);
   const [walletError, setWalletError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [prefundStatus, setPrefundStatus] = useState<'idle' | 'requesting' | 'ready' | 'unavailable'>('idle');
 
   useEffect(() => {
-    const wallets = discoverEip6963Wallets();
-    setDetectedEvmWallets(wallets);
-    if (wallets.length > 0) {
-      setActiveTab('wallet');
-    }
+    const evmWallets = discoverEip6963Wallets();
+    const solWallets = discoverSolanaWallets();
+    const suiWallets = discoverSuiWallets();
+    setDetectedEvmWallets(evmWallets);
+    setDetectedSolanaWallets(solWallets);
+    setDetectedSuiWallets(suiWallets);
   }, []);
 
   useEffect(() => {
@@ -330,6 +367,102 @@ export function CheckoutScreen({
 
   // Hosted Solana ATA pre-funding helper on Exchange tab (`SWP-12`, `PAY-10`)
   const okRes: VerifiedPaymentPipelineResult | null = result?.ok === true ? result : null;
+
+  useEffect(() => {
+    if (okRes === null) return;
+    const fam = okRes.decoded.familyName;
+    if (
+      (fam === 'eip155' && detectedEvmWallets.length > 0) ||
+      (fam === 'solana' && detectedSolanaWallets.length > 0) ||
+      (fam === 'sui' && detectedSuiWallets.length > 0)
+    ) {
+      setActiveTab('wallet');
+    }
+  }, [okRes, detectedEvmWallets.length, detectedSolanaWallets.length, detectedSuiWallets.length]);
+
+  useEffect(() => {
+    if (okRes === null || okRes.decoded.familyName !== 'solana') {
+      setSolanaState({});
+      return;
+    }
+    let cancelled = false;
+    const isCancelled = (): boolean => cancelled;
+    const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
+    const rpcUrl = okRes.activeRpcUrl;
+    const reader = pipelineOptions?.readerOverride as SolanaReader | undefined;
+
+    if (okRes.decoded.terms.asset === undefined) {
+      void (async () => {
+        let rent0 = DEFAULT_SOLANA_EMPTY_RENT_LAMPORTS;
+        if (rpcUrl !== undefined) {
+          try {
+            rent0 = await fetchSolanaMinimumRent(rpcUrl, 0, fetchFn);
+          } catch {
+            // Keep default rent estimate when RPC omits rent read
+          }
+        }
+        let destEmpty = false;
+        if (reader !== undefined && typeof reader.getBalance === 'function') {
+          try {
+            destEmpty = (await reader.getBalance(okRes.destinationFormatted)) === 0n;
+          } catch {
+            destEmpty = false;
+          }
+        }
+        const nativeMinLamports = destEmpty ? computeFreshDestinationMinimum(rent0) : rent0;
+        if (!isCancelled()) {
+          setSolanaState({ nativeMinLamports, destinationEmpty: destEmpty });
+        }
+      })();
+    } else {
+      const depositAta =
+        typeof okRes.deposit.extras['depositAta'] === 'string'
+          ? okRes.deposit.extras['depositAta']
+          : undefined;
+      const tokenProgram =
+        typeof okRes.deposit.extras['tokenProgram'] === 'string'
+          ? okRes.deposit.extras['tokenProgram']
+          : undefined;
+      void (async () => {
+        let ataExists = false;
+        if (depositAta !== undefined) {
+          if (reader !== undefined && typeof reader.getAccountInfo === 'function') {
+            try {
+              ataExists = (await reader.getAccountInfo(depositAta)) !== null;
+            } catch {
+              ataExists = false;
+            }
+          } else if (rpcUrl !== undefined) {
+            try {
+              ataExists = await fetchSolanaAccountExists(rpcUrl, depositAta, fetchFn);
+            } catch {
+              ataExists = false;
+            }
+          }
+        }
+        const isT22 = tokenProgram === TOKEN_2022_PROGRAM_ID;
+        const ataSize = isT22 ? TOKEN_2022_MIN_ATA_SIZE : CLASSIC_SPL_ATA_SIZE;
+        let ataRentLamports = isT22
+          ? DEFAULT_SOLANA_T22_ATA_RENT_LAMPORTS
+          : DEFAULT_SOLANA_CLASSIC_ATA_RENT_LAMPORTS;
+        if (!ataExists && rpcUrl !== undefined) {
+          try {
+            ataRentLamports = await fetchSolanaMinimumRent(rpcUrl, ataSize, fetchFn);
+          } catch {
+            // Keep default ATA rent estimate when RPC omits rent read
+          }
+        }
+        if (!isCancelled()) {
+          setSolanaState({ ataExists, ataRentLamports });
+        }
+      })();
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [okRes, pipelineOptions?.fetchFn, pipelineOptions?.readerOverride]);
+
   useEffect(() => {
     if (
       !isHosted() ||
@@ -337,6 +470,7 @@ export function CheckoutScreen({
       okRes === null ||
       okRes.decoded.familyName !== 'solana' ||
       okRes.decoded.terms.asset === undefined ||
+      solanaState.ataExists === true ||
       apiBaseUrl === null ||
       apiBaseUrl.length === 0
     ) {
@@ -515,6 +649,18 @@ export function CheckoutScreen({
       ? Number.parseInt(result.display.caip2.split(':')[1] ?? '0', 10)
       : 0;
 
+  const solanaNativeEmpty =
+    result.decoded.familyName === 'solana' &&
+    result.decoded.terms.asset === undefined &&
+    onChainAtomic === 0n;
+  const solanaNativeMin = solanaState.nativeMinLamports ?? DEFAULT_SOLANA_EMPTY_RENT_LAMPORTS;
+  const solanaBelowNativeMin =
+    solanaNativeEmpty && expectedAtomic !== undefined && expectedAtomic < solanaNativeMin;
+  const solanaTokenNeedsAta =
+    result.decoded.familyName === 'solana' &&
+    result.decoded.terms.asset !== undefined &&
+    solanaState.ataExists === false;
+
   const handleWalletPay = async (wallet: DetectedEvmWallet): Promise<void> => {
     if (expectedAtomic === undefined || expectedAtomic <= 0n || evmChainId <= 0) return;
     setSending(true);
@@ -533,6 +679,90 @@ export function CheckoutScreen({
         tokenAddress,
       });
       setTxHash(hash);
+    } catch (err: unknown) {
+      setWalletError(
+        err instanceof Error
+          ? err.message
+          : "Didn't send? Try again or use another way to pay.",
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleSolanaWalletPay = async (wallet: SolanaWalletAdapter): Promise<void> => {
+    if (expectedAtomic === undefined || expectedAtomic <= 0n || solanaBelowNativeMin) return;
+    const rpcUrl = result.activeRpcUrl;
+    if (rpcUrl === undefined) {
+      setWalletError('No Solana RPC configured. Add an RPC source or copy the address.');
+      return;
+    }
+    setSending(true);
+    setWalletError(null);
+    try {
+      const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
+      const referenceAddress = formatSolanaAddress(digest(result.decoded.payload));
+      const chain = result.display.testnet ? 'solana:devnet' : 'solana:mainnet';
+      let tokenCfg:
+        | { readonly mint: string; readonly tokenProgramId: string; readonly decimals: number }
+        | undefined;
+      if (result.decoded.terms.asset !== undefined) {
+        const mint =
+          typeof result.deposit.extras['mint'] === 'string'
+            ? result.deposit.extras['mint']
+            : result.display.contractAddress;
+        const tokenProgramId =
+          typeof result.deposit.extras['tokenProgram'] === 'string'
+            ? result.deposit.extras['tokenProgram']
+            : undefined;
+        if (mint === undefined) {
+          throw new Error('Unable to resolve Solana token mint for transfer');
+        }
+        let decimals = result.display.decimals;
+        let resolvedProgramId = tokenProgramId;
+        if (result.display.registryAsset === undefined || resolvedProgramId === undefined) {
+          const mintInfo = await fetchSolanaMintInfo(rpcUrl, mint, fetchFn);
+          decimals = mintInfo.decimals;
+          resolvedProgramId = mintInfo.tokenProgramId;
+        }
+        tokenCfg = { mint, tokenProgramId: resolvedProgramId, decimals };
+      }
+      const sig = await sendSolanaPayerTransfer({
+        wallet,
+        rpcUrl,
+        chain,
+        depositAddress: result.deposit.address,
+        amountAtomic: expectedAtomic,
+        referenceAddress,
+        ...(tokenCfg !== undefined ? { token: tokenCfg } : {}),
+        fetchFn,
+      });
+      setTxHash(sig);
+    } catch (err: unknown) {
+      setWalletError(
+        err instanceof Error
+          ? err.message
+          : "Didn't send? Try again or use another way to pay.",
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleSuiWalletPay = async (wallet: SuiWalletAdapter): Promise<void> => {
+    if (expectedAtomic === undefined || expectedAtomic <= 0n) return;
+    setSending(true);
+    setWalletError(null);
+    try {
+      const coinType = result.display.contractAddress ?? SUI_NATIVE_COIN_TYPE;
+      const txDigest = await sendSuiPayerTransfer({
+        wallet,
+        chain: result.display.caip2,
+        depositAddress: result.deposit.address,
+        amountAtomic: expectedAtomic,
+        coinType,
+      });
+      setTxHash(txDigest);
     } catch (err: unknown) {
       setWalletError(
         err instanceof Error
@@ -679,6 +909,27 @@ export function CheckoutScreen({
             {...addressBlockProps}
           />
 
+          {solanaNativeEmpty ? (
+            <Banner tone="info" icon="info">
+              Send at least {formatSolLamportsCeil(solanaNativeMin)} SOL. A smaller SOL payment to
+              this address is refused by the network, and your SOL stays with you.
+              {solanaState.destinationEmpty === true
+                ? ' The recipient account currently holds 0 SOL, so the first payment must clear its rent minimum.'
+                : ''}
+            </Banner>
+          ) : null}
+
+          {solanaTokenNeedsAta ? (
+            <p className="zk-field__hint">
+              Your wallet also pays about{' '}
+              {formatSolLamportsCeil(
+                solanaState.ataRentLamports ?? DEFAULT_SOLANA_CLASSIC_ATA_RENT_LAMPORTS,
+                5,
+              )}{' '}
+              SOL to open this address&apos;s {symbol} account.
+            </p>
+          ) : null}
+
           {isReusable ? (
             <p className="zk-field__hint">
               Always copy this address from the seller&apos;s page, not from your wallet history.
@@ -765,6 +1016,56 @@ export function CheckoutScreen({
                           off-chain signatures.
                         </p>
                       </div>
+                    ) : result.decoded.familyName === 'solana' && detectedSolanaWallets.length > 0 ? (
+                      <div className="zk-stack">
+                        {solanaBelowNativeMin ? (
+                          <Banner tone="warning" icon="alert">
+                            This payment asks for less than the network&apos;s minimum for an empty
+                            address.
+                          </Banner>
+                        ) : null}
+                        {detectedSolanaWallets.map((w) => (
+                          <Button
+                            key={w.name}
+                            variant="primary"
+                            busy={sending}
+                            disabled={expectedAtomic === undefined || isPaid || solanaBelowNativeMin}
+                            onClick={() => {
+                              void handleSolanaWalletPay(w);
+                            }}
+                          >
+                            {formattedAmount !== null
+                              ? `Pay ${formattedAmount.display} ${symbol} with ${w.name}`
+                              : `Open ${w.name}`}
+                          </Button>
+                        ))}
+                        <p className="zk-field__hint">
+                          Plain transfer only — builds a direct transfer to this payment address
+                          with the payment digest reference.
+                        </p>
+                      </div>
+                    ) : result.decoded.familyName === 'sui' && detectedSuiWallets.length > 0 ? (
+                      <div className="zk-stack">
+                        {detectedSuiWallets.map((w) => (
+                          <Button
+                            key={w.name}
+                            variant="primary"
+                            busy={sending}
+                            disabled={expectedAtomic === undefined || isPaid}
+                            onClick={() => {
+                              void handleSuiWalletPay(w);
+                            }}
+                          >
+                            {formattedAmount !== null
+                              ? `Pay ${formattedAmount.display} ${symbol} with ${w.name}`
+                              : `Open ${w.name}`}
+                          </Button>
+                        ))}
+                        <p className="zk-field__hint">
+                          Plain coin transfer only — your wallet will never be asked for approvals
+                          or off-chain signatures.
+                        </p>
+                      </div>
                     ) : (
                       <div className="zk-stack">
                         <p className="zk-field__hint">
@@ -824,10 +1125,11 @@ export function CheckoutScreen({
 
                     {result.decoded.familyName === 'solana' &&
                     result.decoded.terms.asset !== undefined &&
-                    prefundStatus === 'unavailable' ? (
+                    (prefundStatus === 'unavailable' ||
+                      (solanaTokenNeedsAta && (!isHosted() || apiBaseUrl === null))) ? (
                       <Banner tone="warning" icon="alert">
                         This address isn&apos;t ready to receive {symbol} from exchanges yet. Pay
-                        from a wallet (which opens the token account automatically), or ask the
+                        from a wallet (the Wallet tab creates it in the same step), or ask the
                         seller to activate it.
                       </Banner>
                     ) : null}
