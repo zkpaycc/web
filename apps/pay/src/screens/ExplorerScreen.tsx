@@ -1,6 +1,16 @@
-import { IdError, decodeId, digest, digestHex, encodeId, parse, paymentRef } from '@zkpay/core';
+import {
+  IdError,
+  decodeId,
+  digest,
+  digestHex,
+  encodeId,
+  parse,
+  paymentRef,
+  type Candidate,
+} from '@zkpay/core';
 import { formatExactDecimal, type SupportedLocale } from '@zkpay/i18n';
 import { SPEC_REF } from '@zkpay/registry';
+import type { Payment } from '@zkpay/sdk';
 import {
   AddressBlock,
   Banner,
@@ -21,8 +31,12 @@ import {
   useUiStrings,
 } from '@zkpay/ui';
 import { connectEvmWallet, discoverEip6963Wallets, sendEvmSweepTx } from '@zkpay/wallets';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { Address, Hex } from 'viem';
+import {
+  isExplorerHistoryEnabled,
+  setExplorerHistoryEnabled,
+} from '../explorer/history.ts';
 import {
   runPaymentPipeline,
   type PaymentPipelineResult,
@@ -51,16 +65,22 @@ function bytesToHex(bytes: Uint8Array): string {
 export interface ExplorerHomeProps {
   readonly isMirrorFragment: boolean;
   readonly merchantMode: boolean;
+  readonly apiBaseUrl?: string | null;
+  readonly fetchFn?: typeof fetch;
   readonly onNavigate: (href: string) => void;
 }
 
 export function ExplorerHomeScreen({
   isMirrorFragment,
   merchantMode,
+  apiBaseUrl = null,
+  fetchFn = globalThis.fetch,
   onNavigate,
 }: ExplorerHomeProps): ReactElement {
   const [input, setInput] = useState('');
   const [lookupMsg, setLookupMsg] = useState<string | null>(null);
+  const [needsZkpayInput, setNeedsZkpayInput] = useState<string | null>(null);
+  const [historyOptIn, setHistoryOptIn] = useState<boolean>(() => isExplorerHistoryEnabled());
   const [orderIds, setOrderIds] = useState<readonly string[]>([]);
   const [entries, setEntries] = useState<readonly WatchEntry[]>([]);
   const [importText, setImportText] = useState('');
@@ -74,10 +94,78 @@ export function ExplorerHomeScreen({
     reloadWatch();
   }, []);
 
-  const handleLookup = (rawInput: string): void => {
+  const lookupViaZkpayApi = useCallback(
+    async (
+      cand: Extract<Candidate, { readonly kind: 'paymentRef' | 'digest' | 'shortLink' }>,
+    ): Promise<void> => {
+      if (apiBaseUrl === null || apiBaseUrl.length === 0) {
+        setLookupMsg('zkpay API is unavailable in this build. Paste a full zkpay1... payment id instead.');
+        return;
+      }
+      const base = apiBaseUrl.replace(/\/+$/, '');
+      try {
+        if (cand.kind === 'shortLink') {
+          let pathname = '';
+          try {
+            pathname = new URL(cand.url).pathname;
+          } catch {
+            pathname = cand.url;
+          }
+          if (pathname.startsWith('/o/')) {
+            const handle = pathname.slice(3).replace(/\/+$/, '');
+            const res = await fetchFn(`${base}/v2/orders/${encodeURIComponent(handle)}`, {
+              headers: { accept: 'application/json' },
+            });
+            if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
+            const body = (await res.json()) as { payments?: Array<{ id?: string }> };
+            const ids = (body.payments ?? [])
+              .map((p) => p.id)
+              .filter((x): x is string => typeof x === 'string');
+            if (ids.length === 0) {
+              setLookupMsg('No payments found for that order handle.');
+              return;
+            }
+            setOrderIds(ids);
+            return;
+          }
+          const key = pathname.startsWith('/r/')
+            ? pathname.slice(3).replace(/\/+$/, '')
+            : cand.url;
+          const res = await fetchFn(`${base}/v2/payments/${encodeURIComponent(key)}`, {
+            headers: { accept: 'application/json' },
+          });
+          if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
+          const body = (await res.json()) as { id?: string };
+          if (typeof body.id !== 'string' || body.id.length === 0) {
+            setLookupMsg('Payment record not found in zkpay.');
+            return;
+          }
+          onNavigate(formatPayHref(`/x/${body.id}`, undefined, isMirrorFragment));
+          return;
+        }
+        const key = cand.kind === 'digest' ? cand.digest : cand.ref;
+        const res = await fetchFn(`${base}/v2/payments/${encodeURIComponent(key)}`, {
+          headers: { accept: 'application/json' },
+        });
+        if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
+        const body = (await res.json()) as { id?: string };
+        if (typeof body.id !== 'string' || body.id.length === 0) {
+          setLookupMsg('Payment record not found in zkpay.');
+          return;
+        }
+        onNavigate(formatPayHref(`/x/${body.id}`, undefined, isMirrorFragment));
+      } catch {
+        setLookupMsg("Couldn't reach zkpay to look that up. Paste the full zkpay1... payment id to inspect offline.");
+      }
+    },
+    [apiBaseUrl, fetchFn, isMirrorFragment, onNavigate],
+  );
+
+  const handleLookup = (rawInput: string, overrideOptIn?: boolean): void => {
     const trimmed = rawInput.trim();
     if (trimmed.length === 0) return;
     setLookupMsg(null);
+    setNeedsZkpayInput(null);
     setOrderIds([]);
 
     const parsed = parse(trimmed);
@@ -119,12 +207,19 @@ export function ExplorerHomeScreen({
         return;
       }
       const serverCand = parsed.items.find(
-        (c) => c.kind === 'paymentRef' || c.kind === 'digest' || c.kind === 'shortLink',
+        (c): c is Extract<typeof c, { kind: 'paymentRef' | 'digest' | 'shortLink' }> =>
+          c.kind === 'paymentRef' || c.kind === 'digest' || c.kind === 'shortLink',
       );
       if (serverCand !== undefined) {
-        setLookupMsg(
-          'Needs zkpay to look up. This page works without zkpay, so it does not ask automatically.',
-        );
+        const enabled = overrideOptIn ?? historyOptIn;
+        if (!enabled) {
+          setNeedsZkpayInput(trimmed);
+          setLookupMsg(
+            'Needs zkpay to look up. This page works without zkpay, so it does not ask.',
+          );
+          return;
+        }
+        void lookupViaZkpayApi(serverCand);
         return;
       }
       const txCand = parsed.items.find((c) => c.kind === 'txHash');
@@ -150,6 +245,11 @@ export function ExplorerHomeScreen({
     setLookupMsg(
       'This id is damaged — a character was changed or lost. Copy it again from the source. Nothing was sent.',
     );
+  };
+
+  const toggleHistoryOptIn = (next: boolean): void => {
+    setExplorerHistoryEnabled(next);
+    setHistoryOptIn(next);
   };
 
   const handleImport = async (fmt: 'json' | 'csv' | 'jsonl'): Promise<void> => {
@@ -193,7 +293,40 @@ export function ExplorerHomeScreen({
           </Button>
         </div>
 
-        {lookupMsg !== null ? <Banner tone="warning" icon="alert">{lookupMsg}</Banner> : null}
+        <label className="zk-row">
+          <input
+            type="checkbox"
+            checked={historyOptIn}
+            onChange={(e) => {
+              toggleHistoryOptIn(e.target.checked);
+            }}
+          />
+          <span>Use zkpay for faster history</span>
+        </label>
+        <p className="zk-field__hint">
+          {historyOptIn
+            ? "Your RPC provider sees which addresses you look up. zkpay doesn't, unless you turn on faster history."
+            : "Your RPC provider sees which addresses you look up. zkpay doesn't."}
+        </p>
+
+        {lookupMsg !== null ? (
+          <Banner tone="warning" icon="alert">
+            <div className="zk-row">
+              <span>{lookupMsg}</span>
+              {needsZkpayInput !== null ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    toggleHistoryOptIn(true);
+                    handleLookup(needsZkpayInput, true);
+                  }}
+                >
+                  Enable zkpay lookup
+                </Button>
+              ) : null}
+            </div>
+          </Banner>
+        ) : null}
 
         {orderIds.length > 0 ? (
           <div className="zk-stack">
@@ -390,6 +523,14 @@ export function ExplorerRecordScreen({
 }: ExplorerRecordProps): ReactElement {
   const strings = useUiStrings();
   const [result, setResult] = useState<PaymentPipelineResult | null>(null);
+  const [historyOptIn, setHistoryOptIn] = useState<boolean>(() => isExplorerHistoryEnabled());
+  const [apiHistory, setApiHistory] = useState<
+    | { readonly kind: 'idle' }
+    | { readonly kind: 'loading' }
+    | { readonly kind: 'loaded'; readonly payment: Payment }
+    | { readonly kind: 'not_found' }
+    | { readonly kind: 'unreachable' }
+  >({ kind: 'idle' });
   const [watchLabel, setWatchLabel] = useState('');
   const [watchSaved, setWatchSaved] = useState(false);
   const [forwardTxHash, setForwardTxHash] = useState<string | null>(null);
@@ -405,14 +546,61 @@ export function ExplorerRecordScreen({
     void runPaymentPipeline(idText, {
       ...pipelineOptions,
       mode: 'explorer',
-      apiBaseUrl: pipelineOptions?.apiBaseUrl !== undefined ? pipelineOptions.apiBaseUrl : apiBaseUrl,
+      apiBaseUrl: null,
     }).then((res) => {
       if (!cancelled) setResult(res);
     });
     return () => {
       cancelled = true;
     };
-  }, [idText, apiBaseUrl, pipelineOptions]);
+  }, [idText, pipelineOptions]);
+
+  const verifiedDigest = result?.ok === true ? result.digestHex : null;
+  const effectiveApiUrl = apiBaseUrl;
+
+  useEffect(() => {
+    if (!historyOptIn || verifiedDigest === null) {
+      setApiHistory({ kind: 'idle' });
+      return;
+    }
+    if (effectiveApiUrl === null || effectiveApiUrl.length === 0) {
+      setApiHistory({ kind: 'unreachable' });
+      return;
+    }
+    let cancelled = false;
+    const isCancelled = (): boolean => cancelled;
+    setApiHistory({ kind: 'loading' });
+    const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
+    void fetchFn(`${effectiveApiUrl.replace(/\/+$/, '')}/v2/payments/${verifiedDigest}`, {
+      headers: { accept: 'application/json' },
+    })
+      .then(async (res) => {
+        if (isCancelled()) return;
+        if (res.status === 404) {
+          setApiHistory({ kind: 'not_found' });
+          return;
+        }
+        if (!res.ok) {
+          setApiHistory({ kind: 'unreachable' });
+          return;
+        }
+        const payment = (await res.json()) as Payment;
+        if (!isCancelled()) {
+          setApiHistory({ kind: 'loaded', payment });
+        }
+      })
+      .catch(() => {
+        if (!isCancelled()) setApiHistory({ kind: 'unreachable' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [historyOptIn, verifiedDigest, effectiveApiUrl, pipelineOptions?.fetchFn]);
+
+  const toggleHistoryOptIn = (next: boolean): void => {
+    setExplorerHistoryEnabled(next);
+    setHistoryOptIn(next);
+  };
 
   if (result === null) {
     return (
@@ -546,11 +734,11 @@ export function ExplorerRecordScreen({
     result.decoded.terms.quoteExpiry !== undefined
       ? formatQuoteExpirySafe(result.decoded.terms.quoteExpiry)
       : null;
+  const optInApiPayment = apiHistory.kind === 'loaded' ? apiHistory.payment : null;
   const paidInFull =
-    result.apiPayment?.status === 'paid' ||
+    optInApiPayment?.status === 'paid' ||
     (expectedAtomic !== undefined && balanceAtomic >= expectedAtomic && expectedAtomic > 0n);
 
-  // Human- and agent-friendly structured summary (`D-172`)
   const structuredSummary = JSON.stringify(
     {
       ref: result.paymentRef,
@@ -581,8 +769,8 @@ export function ExplorerRecordScreen({
       anchor_verified: true,
       cross_check: result.crossCheck.kind,
       rpc_source: result.activeRpcUrl ?? null,
-      api_status: result.apiPayment?.status ?? null,
-      settlement_status: result.apiPayment?.settlement_status ?? null,
+      api_status: optInApiPayment?.status ?? null,
+      settlement_status: optInApiPayment?.settlement_status ?? null,
     },
     null,
     2,
@@ -662,28 +850,32 @@ export function ExplorerRecordScreen({
 
     return (
       <div className="zk-stack">
-        <Banner tone="info" icon="info" surface="trust">
-          <strong>Merchant &amp; Recovery Forward Tool</strong> — Anyone may forward confirmed funds
-          from this payment address. The immutable contract sends 99.5% strictly to the bound
-          recipient address and 0.5% to the zkpay treasury. Payers never need to use this screen.
-        </Banner>
+        <div data-testid="explorer-forward-header" data-source="local">
+          <Banner tone="info" icon="info" surface="trust">
+            <strong>Merchant &amp; Recovery Forward Tool</strong> — Anyone may forward confirmed funds
+            from this payment address. The immutable contract sends 99.5% strictly to the bound
+            recipient address and 0.5% to the zkpay treasury. Payers never need to use this screen.
+          </Banner>
+        </div>
 
-        <ForwardPreview
-          destination={result.destinationFormatted}
-          networkName={result.display.networkName}
-          lines={[
-            {
-              assetLabel: symbol,
-              grossDisplay: `${formatExactDecimal(balanceAtomic, result.display.decimals, 2)} ${symbol}`,
-              merchantDisplay: `${formatExactDecimal(split.merchant, result.display.decimals, 2)} ${symbol}`,
-              feeDisplay: `${formatExactDecimal(split.fee, result.display.decimals, 2)} ${symbol}`,
-              dustBlocked: balanceAtomic <= 1n,
-            },
-          ]}
-        />
+        <div data-testid="explorer-forward-summary-sheet" data-source="local">
+          <ForwardPreview
+            destination={result.destinationFormatted}
+            networkName={result.display.networkName}
+            lines={[
+              {
+                assetLabel: symbol,
+                grossDisplay: `${formatExactDecimal(balanceAtomic, result.display.decimals, 2)} ${symbol}`,
+                merchantDisplay: `${formatExactDecimal(split.merchant, result.display.decimals, 2)} ${symbol}`,
+                feeDisplay: `${formatExactDecimal(split.fee, result.display.decimals, 2)} ${symbol}`,
+                dustBlocked: balanceAtomic <= 1n,
+              },
+            ]}
+          />
+        </div>
 
         <div className="zk-card zk-stack">
-          <div className="zk-row">
+          <div className="zk-row" data-testid="explorer-forward-asset-actions" data-source="local">
             {result.decoded.familyName === 'eip155' ? (
               <Button
                 variant="primary"
@@ -718,24 +910,30 @@ export function ExplorerRecordScreen({
           ) : null}
           {forwardErr !== null ? <Banner tone="warning" icon="alert">{forwardErr}</Banner> : null}
 
-          <Disclosure label="Recover without a browser wallet (zkpay-recover CLI)" defaultOpen={true}>
-            <div className="zk-stack">
-              <bdi dir="ltr" translate="no" className="zk-mono">
-                {recoverCmd}
-              </bdi>
-              <CopyButton value={recoverCmd} label="Copy recover command" />
-            </div>
-          </Disclosure>
+          <div data-testid="explorer-forward-recovery-panel" data-source="local">
+            <Disclosure label="Recover without a browser wallet (zkpay-recover CLI)" defaultOpen={true}>
+              <div className="zk-stack">
+                <bdi dir="ltr" translate="no" className="zk-mono">
+                  {recoverCmd}
+                </bdi>
+                <CopyButton value={recoverCmd} label="Copy recover command" />
+              </div>
+            </Disclosure>
+          </div>
         </div>
       </div>
     );
   }
 
-  // Record Area (`/x/<id>`): strictly read-only, ZERO wallet-connect controls (`EXP-01`, `D-172`)
+  const apiKnownTransfers =
+    optInApiPayment?.transfers.filter((t) => t.match !== 'unknown_asset') ?? [];
+  const apiUnknownTokenTransfers =
+    optInApiPayment?.transfers.filter((t) => t.match === 'unknown_asset') ?? [];
+  const apiSettlements = optInApiPayment?.settlements ?? [];
+
   return (
     <div className="zk-stack">
-      {/* 1. Payment Summary (human- & agent-friendly hierarchy) */}
-      <section className="zk-card zk-stack">
+      <section className="zk-card zk-stack" data-testid="explorer-record-summary" data-source="local">
         <div className="zk-row">
           <h1>Payment Record</h1>
           <NetworkBadge networkName={result.display.networkName} testnet={result.display.testnet} />
@@ -755,22 +953,26 @@ export function ExplorerRecordScreen({
           </Button>
         </div>
 
-        <AddressBlock
-          address={result.deposit.address}
-          networkName={result.display.networkName}
-          caseSensitive={result.decoded.familyName === 'solana'}
-          variant="checked"
-        />
+        <div data-testid="explorer-record-payment-address" data-source="local">
+          <AddressBlock
+            address={result.deposit.address}
+            networkName={result.display.networkName}
+            caseSensitive={result.decoded.familyName === 'solana'}
+            variant="checked"
+          />
+        </div>
 
-        <AddressBlock
-          address={result.destinationFormatted}
-          networkName={result.display.networkName}
-          label="Final destination — do not send directly here"
-          caseSensitive={result.destinationCaseSensitive}
-          variant="checked"
-          showCopyButton={false}
-          note={strings.destinationDoNotSendNote}
-        />
+        <div data-testid="explorer-record-bound-destination" data-source="local">
+          <AddressBlock
+            address={result.destinationFormatted}
+            networkName={result.display.networkName}
+            label="Final destination — do not send directly here"
+            caseSensitive={result.destinationCaseSensitive}
+            variant="checked"
+            showCopyButton={false}
+            note={strings.destinationDoNotSendNote}
+          />
+        </div>
 
         <div className="zk-row">
           <TextField
@@ -796,12 +998,10 @@ export function ExplorerRecordScreen({
         </div>
       </section>
 
-      {/* 2. Transfers & Balances (with RPC source named) */}
-      <section className="zk-card zk-stack">
+      <section className="zk-card zk-stack" data-testid="explorer-record-balances" data-source="local">
         <h2>Balances &amp; Payouts</h2>
         <span className="zk-field__hint">
           Source: {result.activeRpcUrl ?? 'Offline (no RPC configured)'}
-          {result.apiPayment !== null ? ' + zkpay API' : ''}
         </span>
         <table className="zk-table">
           <thead>
@@ -813,7 +1013,7 @@ export function ExplorerRecordScreen({
             </tr>
           </thead>
           <tbody>
-            <tr>
+            <tr data-source="local">
               <td>{result.display.networkName}</td>
               <td>{symbol}</td>
               <td className="zk-mono">
@@ -829,40 +1029,173 @@ export function ExplorerRecordScreen({
         </table>
       </section>
 
-      {/* 3. Receive Card: suppressed whenever `!decoded.payable` (`SPEC.md` §3.1); expanded while unpaid otherwise (`D-172`) */}
-      {result.decoded.payable ? (
-        <section className="zk-card">
-          <Disclosure label="Receive card (payment QR)" defaultOpen={!paidInFull}>
-            <div className="zk-stack">
-              <NetworkBand assetLabel={symbol} networkName={result.display.networkName} />
-              <PaymentQR
-                request={
-                  result.paymentRequest.kind === 'uri'
-                    ? result.paymentRequest.uri
-                    : result.deposit.address
-                }
-                kind={result.paymentRequest.kind === 'uri' ? 'uri' : 'address'}
-                fallbackAddress={result.deposit.address}
-                caption={`Send ${symbol} on ${result.display.networkName}`}
-                networkName={result.display.networkName}
-              />
-            </div>
-          </Disclosure>
-        </section>
-      ) : (
-        <Banner tone="warning" icon="alert" surface="trust">
-          This payment record contains unknown must-understand term(s) (
-          {result.decoded.unknownTerms
-            .filter((t) => t.mustUnderstand)
-            .map((t) => `0x${t.tag.toString(16).padStart(2, '0')}`)
-            .join(', ')}
-          ). New payment QR controls are hidden, while balances and recovery forwarding remain
-          available.
-        </Banner>
-      )}
+      <section className="zk-card zk-stack" data-testid="explorer-record-history" data-source="local">
+        <div className="zk-row">
+          <h2>History</h2>
+          <label className="zk-row">
+            <input
+              type="checkbox"
+              checked={historyOptIn}
+              onChange={(e) => {
+                toggleHistoryOptIn(e.target.checked);
+              }}
+            />
+            <span>Use zkpay for faster history</span>
+          </label>
+        </div>
+        <p className="zk-field__hint">
+          {historyOptIn
+            ? "Your RPC provider sees which addresses you look up. zkpay doesn't, unless you turn on faster history."
+            : "Your RPC provider sees which addresses you look up. zkpay doesn't."}
+        </p>
 
-      {/* 4. Technical Verification & Anatomy (collapsed by default per `D-172`) */}
-      <section className="zk-card">
+        <div data-source="local">
+          <p className="zk-field__hint">
+            On-chain balance from {result.activeRpcUrl ?? 'local RPC'}:{' '}
+            <bdi dir="ltr" className="zk-mono">
+              {formatExactDecimal(balanceAtomic, result.display.decimals, 2)} {symbol}
+            </bdi>
+          </p>
+        </div>
+
+        {historyOptIn ? (
+          <div className="zk-stack" data-source="api" data-testid="explorer-record-api-history">
+            {apiHistory.kind === 'loading' ? (
+              <p className="zk-field__hint">Loading faster history from zkpay...</p>
+            ) : apiHistory.kind === 'unreachable' ? (
+              <Banner tone="info" icon="info">
+                Couldn&apos;t reach zkpay for faster history. Showing on-chain data only.
+              </Banner>
+            ) : apiHistory.kind === 'not_found' ? (
+              <p className="zk-field__hint">Not registered with zkpay (no records from zkpay).</p>
+            ) : optInApiPayment !== null ? (
+              <div className="zk-stack">
+                {apiKnownTransfers.length > 0 ? (
+                  <div className="zk-stack">
+                    <h3>Transfers (from zkpay)</h3>
+                    <table className="zk-table">
+                      <thead>
+                        <tr>
+                          <th>Amount</th>
+                          <th>Asset</th>
+                          <th>Match</th>
+                          <th>Status</th>
+                          <th>Source</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {apiKnownTransfers.map((t, idx) => (
+                          <tr key={`${t.tx_hash}-${String(idx)}`} data-source="api">
+                            <td className="zk-mono">{t.amount}</td>
+                            <td className="zk-mono">{t.asset}</td>
+                            <td>{t.match}</td>
+                            <td>{t.status}</td>
+                            <td>from zkpay</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+
+                {apiSettlements.length > 0 ? (
+                  <div className="zk-stack">
+                    <h3>Settlements (from zkpay)</h3>
+                    <table className="zk-table">
+                      <thead>
+                        <tr>
+                          <th>Kind</th>
+                          <th>To recipient</th>
+                          <th>Fee</th>
+                          <th>Tx</th>
+                          <th>Source</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {apiSettlements.map((s, idx) => (
+                          <tr key={`${s.tx_hash}-${String(idx)}`} data-source="api">
+                            <td>{s.kind}</td>
+                            <td className="zk-mono">{s.merchant_amount}</td>
+                            <td className="zk-mono">{s.fee_amount}</td>
+                            <td className="zk-mono">{s.tx_hash.slice(0, 12)}...</td>
+                            <td>from zkpay</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+
+                {apiUnknownTokenTransfers.length > 0 ? (
+                  <div className="zk-stack" data-source="api" data-testid="explorer-record-unknown-tokens">
+                    <Disclosure label={`Unknown tokens (${String(apiUnknownTokenTransfers.length)})`} defaultOpen={true}>
+                      <table className="zk-table">
+                        <thead>
+                          <tr>
+                            <th>Token</th>
+                            <th>Atomic amount</th>
+                            <th>Source</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {apiUnknownTokenTransfers.map((t, idx) => (
+                            <tr key={`${t.tx_hash}-${String(idx)}`} data-source="api">
+                              <td className="zk-mono">Unknown token {t.asset}</td>
+                              <td className="zk-mono">{t.amount}</td>
+                              <td>from zkpay</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </Disclosure>
+                  </div>
+                ) : null}
+
+                {apiKnownTransfers.length === 0 &&
+                apiSettlements.length === 0 &&
+                apiUnknownTokenTransfers.length === 0 ? (
+                  <p className="zk-field__hint">No transfers recorded yet (from zkpay).</p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+
+      <div data-testid="explorer-record-receive-card" data-source="local">
+        {result.decoded.payable ? (
+          <section className="zk-card">
+            <Disclosure label="Receive card (payment QR)" defaultOpen={!paidInFull}>
+              <div className="zk-stack">
+                <NetworkBand assetLabel={symbol} networkName={result.display.networkName} />
+                <PaymentQR
+                  request={
+                    result.paymentRequest.kind === 'uri'
+                      ? result.paymentRequest.uri
+                      : result.deposit.address
+                  }
+                  kind={result.paymentRequest.kind === 'uri' ? 'uri' : 'address'}
+                  fallbackAddress={result.deposit.address}
+                  caption={`Send ${symbol} on ${result.display.networkName}`}
+                  networkName={result.display.networkName}
+                />
+              </div>
+            </Disclosure>
+          </section>
+        ) : (
+          <Banner tone="warning" icon="alert" surface="trust">
+            This payment record contains unknown must-understand term(s) (
+            {result.decoded.unknownTerms
+              .filter((t) => t.mustUnderstand)
+              .map((t) => `0x${t.tag.toString(16).padStart(2, '0')}`)
+              .join(', ')}
+            ). New payment QR controls are hidden, while balances and recovery forwarding remain
+            available.
+          </Banner>
+        )}
+      </div>
+
+      <section className="zk-card" data-testid="explorer-record-anatomy" data-source="local">
         <Disclosure
           label="Technical verification & anatomy"
           defaultOpen={state.open.includes('anatomy')}

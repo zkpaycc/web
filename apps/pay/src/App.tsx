@@ -13,6 +13,7 @@ import {
   UiProvider,
 } from '@zkpay/ui';
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { isHosted } from './buildMode.ts';
 import type { PipelineOptions } from './pipeline.ts';
 import { formatPayHref, parsePayLocation } from './router.ts';
 import { getRpcUrlsForNetwork, saveCustomRpcUrl } from './rpc.ts';
@@ -20,6 +21,26 @@ import { CheckoutScreen } from './screens/CheckoutScreen.tsx';
 import { CreateScreen } from './screens/CreateScreen.tsx';
 import { ExplorerHomeScreen, ExplorerRecordScreen } from './screens/ExplorerScreen.tsx';
 import { OrderScreen } from './screens/OrderScreen.tsx';
+
+const LOCALE_STORAGE_KEY = 'zkpay.locale';
+
+function readSavedLocale(): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    return localStorage.getItem(LOCALE_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveSelectedLocale(locale: SupportedLocale): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
 
 export interface PayAppProps {
   /** Initial pathname override (for SSR/tests). Defaults to `window.location.pathname`. */
@@ -35,12 +56,12 @@ export interface PayAppProps {
 }
 
 const DEFAULT_API_URL: string | null =
-  typeof import.meta.env['VITE_API_URL'] === 'string'
+  isHosted() && typeof import.meta.env['VITE_API_URL'] === 'string'
     ? import.meta.env['VITE_API_URL']
     : null;
 
 const DEFAULT_REALTIME_URL: string | null =
-  typeof import.meta.env['VITE_REALTIME_URL'] === 'string'
+  isHosted() && typeof import.meta.env['VITE_REALTIME_URL'] === 'string'
     ? import.meta.env['VITE_REALTIME_URL']
     : null;
 
@@ -57,6 +78,7 @@ export function PayApp({
   }));
   const [locale, setLocale] = useState<SupportedLocale>(() =>
     resolveLocale({
+      saved: readSavedLocale(),
       browserLocales: typeof navigator !== 'undefined' ? [...navigator.languages] : ['en'],
     }),
   );
@@ -68,6 +90,7 @@ export function PayApp({
   const [shortLinkError, setShortLinkError] = useState<string | null>(null);
 
   const parsed = useMemo(() => parsePayLocation(loc.pathname, loc.hash), [loc.pathname, loc.hash]);
+  const isMirrorRouting = !isHosted() || parsed.isMirrorFragment;
   const strings = useMemo(() => createUiStrings(locale), [locale]);
 
   useEffect(() => {
@@ -195,7 +218,7 @@ export function PayApp({
           <Button
             variant={route.kind === 'home' || route.kind === 'explorer_home' ? 'primary' : 'quiet'}
             onClick={() => {
-              navigate(formatPayHref('/x', undefined, parsed.isMirrorFragment));
+              navigate(formatPayHref('/x', undefined, isMirrorRouting));
             }}
           >
             Explorer
@@ -203,7 +226,7 @@ export function PayApp({
           <Button
             variant={route.kind === 'create' ? 'primary' : 'quiet'}
             onClick={() => {
-              navigate(formatPayHref('/new', undefined, parsed.isMirrorFragment));
+              navigate(formatPayHref('/new', undefined, isMirrorRouting));
             }}
           >
             Create link
@@ -214,7 +237,11 @@ export function PayApp({
           <Button
             variant="quiet"
             onClick={() => {
-              setLocale((l) => (l === 'en' ? 'ar' : 'en'));
+              setLocale((l) => {
+                const next: SupportedLocale = l === 'en' ? 'ar' : 'en';
+                saveSelectedLocale(next);
+                return next;
+              });
             }}
           >
             {locale === 'en' ? 'العربية (RTL)' : 'English'}
@@ -237,7 +264,7 @@ export function PayApp({
           <CheckoutScreen
             idText={route.id}
             locale={locale}
-            isMirrorFragment={parsed.isMirrorFragment}
+            isMirrorFragment={isMirrorRouting}
             apiBaseUrl={apiBaseUrl}
             realtimeBaseUrl={realtimeBaseUrl}
             pipelineOptions={mergedPipelineOptions}
@@ -251,7 +278,7 @@ export function PayApp({
             ids={route.ids}
             {...(route.state.opt !== undefined ? { initialOpt: route.state.opt } : {})}
             locale={locale}
-            isMirrorFragment={parsed.isMirrorFragment}
+            isMirrorFragment={isMirrorRouting}
             apiBaseUrl={apiBaseUrl}
             realtimeBaseUrl={realtimeBaseUrl}
             pipelineOptions={mergedPipelineOptions}
@@ -265,7 +292,7 @@ export function PayApp({
             idText={route.id}
             state={route.state}
             locale={locale}
-            isMirrorFragment={parsed.isMirrorFragment}
+            isMirrorFragment={isMirrorRouting}
             apiBaseUrl={apiBaseUrl}
             pipelineOptions={mergedPipelineOptions}
             onNavigate={navigate}
@@ -281,22 +308,24 @@ export function PayApp({
             <Button
               variant="secondary"
               onClick={() => {
-                navigate(formatPayHref('/x', undefined, parsed.isMirrorFragment));
+                navigate(formatPayHref('/x', undefined, isMirrorRouting));
               }}
             >
               Back to Explorer
             </Button>
           </section>
         ) : route.kind === 'create' ? (
-          <CreateScreen isMirrorFragment={parsed.isMirrorFragment} onNavigate={navigate} />
+          <CreateScreen isMirrorFragment={isMirrorRouting} onNavigate={navigate} />
         ) : route.kind === 'short_payment' || route.kind === 'short_order' ? (
           <section className="zk-card">
             <p>Resolving short link...</p>
           </section>
         ) : (
           <ExplorerHomeScreen
-            isMirrorFragment={parsed.isMirrorFragment}
+            isMirrorFragment={isMirrorRouting}
             merchantMode={route.state.mode === 'merchant'}
+            apiBaseUrl={apiBaseUrl}
+            {...(pipelineOptions?.fetchFn !== undefined ? { fetchFn: pipelineOptions.fetchFn } : {})}
             onNavigate={navigate}
           />
         )}

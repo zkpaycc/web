@@ -1,6 +1,10 @@
 export const PAY_APP_NAME = '@zkpay/pay' as const;
 
 export * from './App.tsx';
+export * from './buildMode.ts';
+export * from './explorer/forward/sources.ts';
+export * from './explorer/history.ts';
+export * from './explorer/record/sources.ts';
 export * from './pipeline.ts';
 export * from './router.ts';
 export * from './rpc.ts';

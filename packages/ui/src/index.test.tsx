@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createUiStrings } from '../../i18n/src/messages.ts';
 import {
@@ -17,6 +17,7 @@ import {
   UiProvider,
   contrastRatio,
   stateTone,
+  useAnnounce,
   type ThemeTokens,
 } from './index.ts';
 
@@ -195,5 +196,65 @@ describe('@zkpay/ui (DS-01, DS-02, DS-04, D-73, D-172)', () => {
     expect(screen.getByText(/quantum_settled_v9/)).toBeDefined();
     expect(screen.getByText(strings.destinationDoNotSendNote)).toBeDefined();
     expect(screen.getByText('99.50')).toBeDefined();
+  });
+
+  it('PAY-08: StateCard renders localized heading and body from strings.statuses for all 13 D-98 statuses in light and dark themes', () => {
+    const arStrings = createUiStrings('ar');
+
+    for (const theme of ['light', 'dark'] as const) {
+      document.documentElement.setAttribute('data-theme', theme);
+      for (const localeStrings of [strings, arStrings] as const) {
+        for (const status of KNOWN_STATUSES) {
+          const entry = localeStrings.statuses[status];
+          expect(entry).toBeDefined();
+          if (entry === undefined) continue;
+
+          const { container, unmount } = render(
+            <UiProvider strings={localeStrings}>
+              <StateCard status={status} />
+            </UiProvider>,
+          );
+
+          expect(container.textContent).toContain(entry.heading);
+          expect(container.textContent).toContain(entry.happened);
+          expect(container.textContent).toContain(entry.safe);
+          expect(container.textContent).toContain(entry.now);
+          unmount();
+        }
+      }
+    }
+    document.documentElement.removeAttribute('data-theme');
+  });
+
+  it('PAY-08: LiveRegion announces messages via useAnnounce() politely without moving focus', async () => {
+    function AnnounceHarness() {
+      const announce = useAnnounce();
+      return (
+        <Button
+          onClick={() => {
+            announce('Paid. The full payment amount has confirmed on chain.');
+          }}
+        >
+          Trigger update
+        </Button>
+      );
+    }
+
+    render(
+      <UiProvider strings={strings}>
+        <AnnounceHarness />
+      </UiProvider>,
+    );
+
+    const btn = screen.getByRole('button', { name: 'Trigger update' });
+    btn.focus();
+    fireEvent.click(btn);
+
+    const liveRegion = screen.getByRole('status');
+    expect(liveRegion.getAttribute('aria-live')).toBe('polite');
+    await waitFor(() => {
+      expect(liveRegion.textContent).toContain('Paid. The full payment amount has confirmed on chain.');
+    });
+    expect(document.activeElement).toBe(btn);
   });
 });

@@ -18,6 +18,7 @@ import {
   StopScreen,
   Tabs,
   WarningBanner,
+  useAnnounce,
   useUiStrings,
   type TimelineStep,
 } from '@zkpay/ui';
@@ -27,8 +28,9 @@ import {
   sendEvmPayerTransfer,
   type DetectedEvmWallet,
 } from '@zkpay/wallets';
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import type { Address } from 'viem';
+import { isHosted } from '../buildMode.ts';
 import {
   runPaymentPipeline,
   type PaymentPipelineResult,
@@ -110,6 +112,8 @@ export function CheckoutScreen({
   onNavigate,
 }: CheckoutScreenProps): ReactElement {
   const strings = useUiStrings();
+  const announce = useAnnounce();
+  const prevStatusRef = useRef<string | null>(null);
   const [result, setResult] = useState<PaymentPipelineResult | null>(null);
   const [livePayment, setLivePayment] = useState<Payment | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -328,6 +332,7 @@ export function CheckoutScreen({
   const okRes: VerifiedPaymentPipelineResult | null = result?.ok === true ? result : null;
   useEffect(() => {
     if (
+      !isHosted() ||
       activeTab !== 'exchange' ||
       okRes === null ||
       okRes.decoded.familyName !== 'solana' ||
@@ -364,6 +369,37 @@ export function CheckoutScreen({
       Math.min(2, okRes.display.decimals),
     );
   }, [okRes, locale]);
+
+  const resolvedStatus = useMemo((): string | null => {
+    if (okRes === null) return null;
+    const activePayment = livePayment ?? okRes.apiPayment;
+    if (activePayment?.status !== undefined) return activePayment.status;
+    const expected = okRes.decoded.terms.amount;
+    if (expected === undefined) return 'arrivals';
+    const onChain = okRes.balances.reduce((acc, b) => acc + b.amount, 0n);
+    if (onChain >= expected && expected > 0n) return 'confirming';
+    if (onChain > 0n) return 'partial';
+    return 'waiting';
+  }, [okRes, livePayment]);
+
+  useEffect(() => {
+    prevStatusRef.current = null;
+  }, [idText]);
+
+  useEffect(() => {
+    if (resolvedStatus === null) return;
+    if (prevStatusRef.current !== null && prevStatusRef.current !== resolvedStatus) {
+      const entry = Object.hasOwn(strings.statuses, resolvedStatus)
+        ? strings.statuses[resolvedStatus]
+        : undefined;
+      const msg =
+        entry !== undefined
+          ? `${entry.heading}. ${entry.happened}`
+          : `${strings.unknownStatus.heading(resolvedStatus)}. ${strings.unknownStatus.happened}`;
+      announce(msg);
+    }
+    prevStatusRef.current = resolvedStatus;
+  }, [resolvedStatus, strings, announce]);
 
   if (result === null) {
     return (
@@ -470,7 +506,7 @@ export function CheckoutScreen({
   const explorerRecordHref = formatPayHref(`/x/${result.id}`, undefined, isMirrorFragment);
   const returnUrlCheck =
     payment?.redirect_url !== null && payment?.redirect_url !== undefined
-      ? validateReturnUrl(payment.redirect_url, { allowLocalhost: true })
+      ? validateReturnUrl(payment.redirect_url, { allowLocalhost: import.meta.env.DEV })
       : null;
 
   const primaryWallet = detectedEvmWallets[0];
@@ -657,13 +693,7 @@ export function CheckoutScreen({
           {/* Status & Timeline */}
           {isPaid ? (
             <div className="zk-stack">
-              <StateCard
-                status={currentStatus}
-                heading="Paid"
-                happened="The full payment amount has confirmed on chain."
-                safe="Funds are bound to the recipient and forwarded automatically."
-                now="No further action is needed. Save your receipt below."
-              />
+              <StateCard status={currentStatus} />
               {returnUrlCheck !== null && returnUrlCheck.ok ? (
                 <Link href={returnUrlCheck.url}>
                   Return to {returnUrlCheck.domain.display}

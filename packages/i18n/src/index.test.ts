@@ -28,11 +28,66 @@ describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
     expect(puny?.isPunycode).toBe(true);
     expect(puny?.display).toContain('xn--pypal-4ve.com');
 
+    const unicodeIdn = displayDomain('https://münchen.de/order/1');
+    expect(unicodeIdn?.isPunycode).toBe(true);
+    expect(unicodeIdn?.hostname).toBe('xn--mnchen-3ya.de');
+    expect(unicodeIdn?.display).toContain('xn--mnchen-3ya.de');
+
     expect(validateReturnUrl('javascript:alert(1)').ok).toBe(false);
+    expect(validateReturnUrl('data:text/html,<h1>x</h1>').ok).toBe(false);
+    expect(validateReturnUrl('//evil.com/phish').ok).toBe(false);
+    expect(validateReturnUrl('   //evil.com/phish').ok).toBe(false);
     expect(validateReturnUrl('http://shop.example.com').ok).toBe(false);
+    expect(validateReturnUrl('https://1.2.3.4/thanks').ok).toBe(false);
+    expect(validateReturnUrl('https://127.0.0.1/thanks').ok).toBe(false);
+    expect(validateReturnUrl('http://127.0.0.1:5173/ok', { allowLocalhost: true }).ok).toBe(false);
+    expect(validateReturnUrl('https://2130706433/thanks').ok).toBe(false);
+    expect(validateReturnUrl('https://[::1]/thanks').ok).toBe(false);
+    expect(validateReturnUrl('https://[2001:db8::1]/thanks').ok).toBe(false);
+    expect(validateReturnUrl('http://localhost:5173/ok').ok).toBe(false);
+    expect(validateReturnUrl('https://localhost:5173/ok').ok).toBe(false);
     expect(validateReturnUrl('http://localhost:5173/ok', { allowLocalhost: true }).ok).toBe(true);
     expect(validateReturnUrl('https://user:pass@shop.example.com').ok).toBe(false);
-    expect(validateReturnUrl('https://shop.example.com/thanks').ok).toBe(true);
+    expect(validateReturnUrl('https://user@shop.example.com').ok).toBe(false);
+    expect(validateReturnUrl('https://@shop.example.com').ok).toBe(false);
+
+    const validHttps = validateReturnUrl('https://shop.example.com/thanks?order=42');
+    expect(validHttps.ok).toBe(true);
+    if (validHttps.ok) {
+      expect(validHttps.url).toBe('https://shop.example.com/thanks?order=42');
+      expect(validHttps.domain.display).toBe('shop.example.com');
+    }
+
+    const validIdn = validateReturnUrl('https://münchen.de/thanks');
+    expect(validIdn.ok).toBe(true);
+    if (validIdn.ok) {
+      expect(validIdn.domain.isPunycode).toBe(true);
+      expect(validIdn.domain.display).toContain('xn--mnchen-3ya.de');
+    }
+  });
+
+  it('PAY-08: translates all 13 payment statuses in Arabic with zero English fallbacks', () => {
+    const en = createUiStrings('en');
+    const ar = createUiStrings('ar');
+    const keys = Object.keys(en.statuses);
+    expect(keys).toHaveLength(13);
+    expect(Object.keys(ar.statuses).sort()).toEqual([...keys].sort());
+
+    for (const key of keys) {
+      const enEntry = en.statuses[key];
+      const arEntry = ar.statuses[key];
+      expect(enEntry).toBeDefined();
+      expect(arEntry).toBeDefined();
+      if (enEntry === undefined || arEntry === undefined) continue;
+      expect(arEntry.heading.length).toBeGreaterThan(0);
+      expect(arEntry.happened.length).toBeGreaterThan(0);
+      expect(arEntry.safe.length).toBeGreaterThan(0);
+      expect(arEntry.now.length).toBeGreaterThan(0);
+      expect(arEntry.heading).not.toBe(enEntry.heading);
+      expect(arEntry.happened).not.toBe(enEntry.happened);
+      expect(arEntry.safe).not.toBe(enEntry.safe);
+      expect(arEntry.now).not.toBe(enEntry.now);
+    }
   });
 
   it('resolves locales, RTL direction, exact decimals, and screen-reader address spelling', () => {

@@ -12,3 +12,10 @@ class_name = "PaymentChannelDO"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["PaymentChannelDO"]
+
+[env.staging]
+name = "zkpay-realtime-staging"
+
+[[env.staging.durable_objects.bindings]]
+name = "PAYMENT_CHANNEL"
+class_name = "PaymentChannelDO"

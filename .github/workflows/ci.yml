@@ -69,3 +69,38 @@ jobs:
       - name: Build web apps
         working-directory: web
         run: pnpm build
+
+      - name: Verify deterministic mirror builds (PAY-09)
+        working-directory: web
+        env:
+          SOURCE_DATE_EPOCH: '1700000000'
+        run: |
+          pnpm --filter @zkpay/pay build:mirror
+          HASH1=$(sha256sum apps/pay/dist-mirror/index.html | awk '{print $1}')
+          rm -rf apps/pay/dist-mirror
+          pnpm --filter @zkpay/pay build:mirror
+          HASH2=$(sha256sum apps/pay/dist-mirror/index.html | awk '{print $1}')
+          echo "Single-file mirror SHA-256 run 1: ${HASH1}"
+          echo "Single-file mirror SHA-256 run 2: ${HASH2}"
+          if [ "${HASH1}" != "${HASH2}" ]; then
+            echo "ERROR: Mirror build is not deterministic!"
+            exit 1
+          fi
+          grep -q "sha256-" apps/pay/dist-mirror/index.html
+          if grep -q "unsafe-inline" apps/pay/dist-mirror/index.html; then
+            echo "ERROR: Mirror CSP must not allow unsafe-inline"
+            exit 1
+          fi
+
+          pnpm --filter @zkpay/pay build:ipfs
+          grep -q './assets/' apps/pay/dist-ipfs/index.html
+          IPFS_HASH1=$(cd apps/pay/dist-ipfs && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | awk '{print $1}')
+          rm -rf apps/pay/dist-ipfs
+          pnpm --filter @zkpay/pay build:ipfs
+          IPFS_HASH2=$(cd apps/pay/dist-ipfs && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | awk '{print $1}')
+          echo "Static IPFS mirror SHA-256 run 1: ${IPFS_HASH1}"
+          echo "Static IPFS mirror SHA-256 run 2: ${IPFS_HASH2}"
+          if [ "${IPFS_HASH1}" != "${IPFS_HASH2}" ]; then
+            echo "ERROR: Static IPFS mirror build is not deterministic!"
+            exit 1
+          fi

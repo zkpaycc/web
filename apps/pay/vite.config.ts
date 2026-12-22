@@ -6,6 +6,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
 const isSingleFileMirror = process.env['VITE_MIRROR_SINGLEFILE'] === '1';
+const isMirrorBuild = process.env['VITE_ROUTE_MODE'] === 'mirror' || isSingleFileMirror;
 
 /**
  * For single-file offline mirror builds (`PAY-09`), computes exact SHA-256 CSP hashes AFTER
@@ -58,6 +59,7 @@ function singleFileMirrorCspPlugin(): Plugin {
 }
 
 export default defineConfig({
+  base: isMirrorBuild ? './' : '/',
   plugins: [
     react(),
     ...(isSingleFileMirror ? [viteSingleFile(), singleFileMirrorCspPlugin()] : []),
@@ -66,7 +68,7 @@ export default defineConfig({
     port: 5173,
     headers: {
       'Content-Security-Policy':
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https: wss: http://127.0.0.1:* http://localhost:*; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: wss: http://127.0.0.1:* http://localhost:*; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
     },
@@ -74,5 +76,22 @@ export default defineConfig({
   build: {
     target: 'es2024',
     sourcemap: false,
+    copyPublicDir: !isSingleFileMirror,
+    ...(isSingleFileMirror
+      ? {}
+      : {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                groups: [
+                  {
+                    name: 'build-mode',
+                    test: /[/\\]src[/\\]buildMode\.ts$/,
+                  },
+                ],
+              },
+            },
+          },
+        }),
   },
 });
