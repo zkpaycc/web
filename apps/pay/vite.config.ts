@@ -8,10 +8,18 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 const isSingleFileMirror = process.env['VITE_MIRROR_SINGLEFILE'] === '1';
 const isMirrorBuild = process.env['VITE_ROUTE_MODE'] === 'mirror' || isSingleFileMirror;
 
-/**
- * For single-file offline mirror builds (`PAY-09`), computes exact SHA-256 CSP hashes AFTER
- * `vite-plugin-singlefile` emits the inlined HTML, keeping strict CSP with ZERO `'unsafe-inline'`.
- */
+const DEV_SECURITY_HEADERS = {
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'none'; connect-src 'self' https: wss: http://127.0.0.1:* http://localhost:*; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy':
+    'accelerometer=(), autoplay=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()',
+} as const;
+
 function singleFileMirrorCspPlugin(): Plugin {
   return {
     name: 'zkpay-mirror-csp-hashes',
@@ -22,7 +30,16 @@ function singleFileMirrorCspPlugin(): Plugin {
       const htmlPath = path.join(outDir, 'index.html');
       if (!fs.existsSync(htmlPath)) return;
 
-      const html = fs.readFileSync(htmlPath, 'utf8');
+      // Escape raw NUL bytes inside inline <script> blocks so HTML5 parsers never replace
+      // U+0000 with U+FFFD (which both corrupts JS literals and invalidates CSP sha256 hashes).
+      const html = fs
+        .readFileSync(htmlPath, 'utf8')
+        .replaceAll('\r\n', '\n')
+        .replace(
+          /(<script[^>]*>)([\s\S]*?)(<\/script>)/gi,
+          (_m, open: string, body: string, close: string) =>
+            `${open}${body.replaceAll('\0', '\\x00')}${close}`,
+        );
       const hashTags = (tag: 'script' | 'style'): string[] => {
         const re = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'gi');
         const hashes: string[] = [];
@@ -44,6 +61,9 @@ function singleFileMirrorCspPlugin(): Plugin {
         `script-src ${scriptHashes.join(' ')}`,
         `style-src ${styleHashes.join(' ')}`,
         "img-src 'self' data:",
+        "font-src 'none'",
+        "object-src 'none'",
+        "frame-src 'none'",
         "connect-src https: wss: http://127.0.0.1:* http://localhost:*",
         "base-uri 'none'",
         "form-action 'none'",
@@ -66,12 +86,11 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
-    headers: {
-      'Content-Security-Policy':
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: wss: http://127.0.0.1:* http://localhost:*; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'no-referrer',
-    },
+    headers: DEV_SECURITY_HEADERS,
+  },
+  preview: {
+    port: 4173,
+    headers: DEV_SECURITY_HEADERS,
   },
   build: {
     target: 'es2024',

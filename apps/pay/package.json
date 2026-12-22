@@ -27,6 +27,7 @@
     "build:mirror": "VITE_ROUTE_MODE=mirror VITE_MIRROR_SINGLEFILE=1 vite build --outDir dist-mirror",
     "build:ipfs": "VITE_ROUTE_MODE=mirror vite build --outDir dist-ipfs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   }
 }

@@ -12,9 +12,11 @@
     "check:tsconfigs": "node scripts/check-tsconfigs.ts",
     "check:logical": "node scripts/check-logical-classes.ts",
     "check:hygiene": "node scripts/check-no-analytics.ts",
-    "lint": "eslint . && node scripts/check-logical-classes.ts && node scripts/check-no-analytics.ts",
+    "check:security": "node scripts/check-security-headers.ts",
+    "lint": "eslint . && node scripts/check-logical-classes.ts && node scripts/check-no-analytics.ts && node scripts/check-security-headers.ts",
     "typecheck": "tsc --noEmit && pnpm -r typecheck",
     "test": "vitest run",
+    "test:e2e": "pnpm --filter @zkpay/pay test:e2e",
     "build": "pnpm -r --if-present build"
   },
   "dependencies": {
@@ -32,7 +34,9 @@
     "viem": "2.58.14"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
     "@testing-library/dom": "10.4.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.12",
@@ -42,6 +46,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "eslint": "10.17.0",
     "jsdom": "31.3.0",
+    "jsqr": "1.4.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-eslint": "8.76.0",
     "vite": "8.4.4",

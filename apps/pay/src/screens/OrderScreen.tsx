@@ -227,20 +227,42 @@ export function OrderScreen({
       ) : null}
 
       <div role="radiogroup" aria-label="Payment options" className="zk-stack">
-        {visibleOptions.map((opt) => {
+        {visibleOptions.map((opt, visibleIdx) => {
           const amt =
             opt.decoded.terms.amount !== undefined
               ? formatDisplayAmount(opt.decoded.terms.amount, opt.display.decimals, locale, 2).display
               : 'Any amount';
+          const isUnavailable = opt.unsupportedReason !== undefined;
           return (
-            <div key={opt.id} className="zk-card zk-row">
-              <div className="zk-stack">
-                <div className="zk-row">
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              aria-checked={selectedIndex === opt.index}
+              disabled={isUnavailable}
+              className="zk-card zk-row"
+              onClick={() => {
+                if (!isUnavailable) setSelectedIndex(opt.index);
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft') {
+                  return;
+                }
+                e.preventDefault();
+                const delta = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+                const nextIdx = (visibleIdx + delta + visibleOptions.length) % visibleOptions.length;
+                const group = e.currentTarget.parentElement;
+                const radios = group?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+                radios?.[nextIdx]?.focus();
+              }}
+            >
+              <span className="zk-stack">
+                <span className="zk-row">
                   <strong>
                     {amt} {opt.symbol}
                   </strong>
                   <NetworkBadge networkName={opt.display.networkName} testnet={opt.display.testnet} />
-                </div>
+                </span>
                 {opt.differentDestinationInFamily ? (
                   <span className="zk-field__error">
                     This option pays a different recipient ({opt.destination.slice(0, 6)}...
@@ -250,19 +272,13 @@ export function OrderScreen({
                 {opt.unsupportedReason !== undefined ? (
                   <span className="zk-field__error">{opt.unsupportedReason}</span>
                 ) : null}
-              </div>
-              <Button
-                variant={opt.differentDestinationInFamily || opt.unsupportedReason !== undefined ? 'secondary' : 'primary'}
-                disabled={opt.unsupportedReason !== undefined}
-                onClick={() => {
-                  setSelectedIndex(opt.index);
-                }}
-              >
-                {opt.unsupportedReason !== undefined
+              </span>
+              <span className="zk-badge">
+                {isUnavailable
                   ? 'Unavailable'
                   : `Select ${opt.symbol} on ${opt.display.networkName}`}
-              </Button>
-            </div>
+              </span>
+            </button>
           );
         })}
       </div>

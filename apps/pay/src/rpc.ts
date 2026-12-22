@@ -67,7 +67,10 @@ export function getRpcUrlsForNetwork(caip2: string, overrideUrls?: readonly stri
   return [...new Set([...custom, ...pub])];
 }
 
-export function createReaderForFamily(family: string, rpcUrl: string): unknown {
+export function createReaderForFamily(
+  family: string,
+  rpcUrl: string | readonly string[],
+): unknown {
   if (family === 'eip155') {
     return createEip155Reader(rpcUrl);
   }

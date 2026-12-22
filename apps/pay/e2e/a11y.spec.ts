@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+import { assertAccessible, getE2eGoldenIds, installLocalFirstNetwork } from './fixtures.ts';
+
+test.describe('TEST-07 & PAY-08: WCAG 2.2 AA axe-core accessibility across primary routes in light and dark themes', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`has zero axe violations in ${theme} theme across /p/<id>, /x/<id>, /create, and /o/<ids>`, async ({
+      page,
+    }) => {
+      const ids = await getE2eGoldenIds();
+      await installLocalFirstNetwork(page, {
+        evmDepositAddress: ids.evmBaseUsdc.deposit.address,
+      });
+
+      const applyTheme = async (): Promise<void> => {
+        await page.evaluate((t) => {
+          document.documentElement.setAttribute('data-theme', t);
+        }, theme);
+      };
+
+      // 1. /p/<id> checkout screen
+      await page.goto(`/p/${ids.evmBaseUsdc.id}`);
+      await expect(page.getByText('Contract verified')).toBeVisible();
+      await applyTheme();
+      await assertAccessible(page, `/p/<id> (${theme})`);
+
+      // Open PaymentDetailsDrawer and check accessibility
+      await page.getByRole('button', { name: 'Payment details' }).first().click();
+      await expect(page.getByText('Final destination - do not send directly here.')).toBeVisible();
+      await assertAccessible(page, `/p/<id> PaymentDetailsDrawer (${theme})`);
+      await page.getByRole('button', { name: 'Close' }).click();
+
+      // Open ProblemSolverDialog and check accessibility
+      await page.getByRole('button', { name: 'Problem?' }).click();
+      await expect(page.getByRole('heading', { name: 'Problem with your payment?' })).toBeVisible();
+      await assertAccessible(page, `/p/<id> ProblemSolverDialog (${theme})`);
+      await page.getByRole('button', { name: 'Close' }).click();
+
+      // 2. /x/<id> explorer record & /x/<id>#area=forward
+      await page.goto(`/x/${ids.evmBaseUsdc.id}`);
+      await expect(page.getByRole('heading', { name: 'Payment Record' })).toBeVisible();
+      await applyTheme();
+      await assertAccessible(page, `/x/<id> (${theme})`);
+
+      await page.goto(`/x/${ids.evmBaseUsdc.id}#area=forward`);
+      await expect(page.getByText('Merchant & Recovery Forward Tool')).toBeVisible();
+      await applyTheme();
+      await assertAccessible(page, `/x/<id>#area=forward (${theme})`);
+
+      // 3. /create (Create Payment Link)
+      await page.goto('/create');
+      await expect(page.getByRole('heading', { name: /Create a payment link/ })).toBeVisible();
+      await applyTheme();
+      await assertAccessible(page, `/create (${theme})`);
+
+      // 4. /o/<id1>,<id2> (Order view)
+      await page.goto(`/o/${ids.evmBaseUsdc.id},${ids.evmEthUsdcAltDest.id}`);
+      await expect(page.getByRole('heading', { name: 'Choose how to pay' })).toBeVisible();
+      await applyTheme();
+      await assertAccessible(page, `/o/<ids> (${theme})`);
+    });
+  }
+});
