@@ -26,6 +26,7 @@ import {
   schemeConstants as suiSchemeConstants,
   suiAdapter,
 } from '@zkpay/family-sui';
+import { buildImmutablePublishTx } from '@zkpay/family-sui/sweep';
 import { createUiStrings } from '@zkpay/i18n';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { mintId } from '@zkpay/sdk';
@@ -116,7 +117,7 @@ function loadSolanaFixtureProgramData(authorityOption: 0 | 1 = 0): {
 } {
   const elfPath = path.resolve(
     import.meta.dirname,
-    '../../../../ts-sdk/packages/family-solana/test/fixtures/zkpay.so',
+    '../test/fixtures/zkpay.so',
   );
   const committedElf = Uint8Array.from(fs.readFileSync(elfPath));
   const programAccountData = new Uint8Array(36);
@@ -132,13 +133,13 @@ function loadSolanaFixtureProgramData(authorityOption: 0 | 1 = 0): {
 }
 
 function loadPatchedSuiModule(): Uint8Array {
-  const suiSchemePath = path.resolve(
-    import.meta.dirname,
-    '../../../../ts-sdk/packages/family-sui/src/schemes/sui-1.gen.ts',
-  );
-  const suiSchemeSource = fs.readFileSync(suiSchemePath, 'utf8');
-  const b64Match = /modulesBase64:\s*Object\.freeze\(\["([^"]+)"\]\)/.exec(suiSchemeSource);
-  const rawModBin = atob(b64Match?.[1] ?? '');
+  const tx = buildImmutablePublishTx(SUI_DEST);
+  const publishCmd = tx.getData().commands.find((cmd) => cmd.$kind === 'Publish');
+  const modB64 = publishCmd?.$kind === 'Publish' ? publishCmd.Publish.modules[0] : undefined;
+  if (modB64 === undefined) {
+    throw new Error('Failed to load committed sui/1 module bytes from @zkpay/family-sui/sweep');
+  }
+  const rawModBin = atob(modB64);
   const rawModBytes = Uint8Array.from(rawModBin, (ch) => ch.charCodeAt(0));
   return patchMoveModuleSelfAddress(rawModBytes, parseSuiAddress(SUI_PACKAGE_ID));
 }

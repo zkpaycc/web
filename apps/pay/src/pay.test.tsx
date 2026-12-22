@@ -24,6 +24,7 @@ import {
   patchMoveModuleSelfAddress,
   schemeConstants as suiSchemeConstants,
 } from '@zkpay/family-sui';
+import { buildImmutablePublishTx } from '@zkpay/family-sui/sweep';
 import { createUiStrings } from '@zkpay/i18n';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { mintId } from '@zkpay/sdk';
@@ -931,14 +932,11 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     const SUI_REGISTRY_ID = '0x1111111111111111111111111111111111111111111111111111111111111111';
     const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
 
-    const suiSchemePath = path.resolve(
-      import.meta.dirname,
-      '../../../../ts-sdk/packages/family-sui/src/schemes/sui-1.gen.ts',
-    );
-    const suiSchemeSource = fs.readFileSync(suiSchemePath, 'utf8');
-    const b64Match = /modulesBase64:\s*Object\.freeze\(\["([^"]+)"\]\)/.exec(suiSchemeSource);
-    expect(b64Match?.[1]).toBeDefined();
-    const rawModBin = atob(b64Match?.[1] ?? '');
+    const publishTx = buildImmutablePublishTx(SUI_DEST);
+    const publishCmd = publishTx.getData().commands.find((cmd) => cmd.$kind === 'Publish');
+    const modB64 = publishCmd?.$kind === 'Publish' ? publishCmd.Publish.modules[0] : undefined;
+    expect(modB64).toBeDefined();
+    const rawModBin = atob(modB64 ?? '');
     const rawModBytes = Uint8Array.from(rawModBin, (ch) => ch.charCodeAt(0));
     const patchedModule = patchMoveModuleSelfAddress(rawModBytes, parseSuiAddress(SUI_PACKAGE_ID));
 
@@ -1141,7 +1139,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
 
     const elfPath = path.resolve(
       import.meta.dirname,
-      '../../../../ts-sdk/packages/family-solana/test/fixtures/zkpay.so',
+      '../test/fixtures/zkpay.so',
     );
     const committedElf = Uint8Array.from(fs.readFileSync(elfPath));
 
