@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           repository: zkpaycc/ts-sdk
-          ref: bbd6423a19637ce50539b397e7ef4a59176f3bc3
+          ref: ${{ vars.TS_SDK_REF || 'main' }}
           path: ts-sdk
 
       - name: Setup pnpm

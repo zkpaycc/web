@@ -8,7 +8,7 @@ export type DashboardScreen =
   | { readonly kind: 'onboarding' }
   | { readonly kind: 'home' }
   | { readonly kind: 'payments'; readonly searchParams: URLSearchParams }
-  | { readonly kind: 'payment_detail'; readonly digest: string }
+  | { readonly kind: 'payment_detail'; readonly paymentId: string }
   | { readonly kind: 'forwards'; readonly searchParams: URLSearchParams }
   | { readonly kind: 'exceptions'; readonly searchParams: URLSearchParams }
   | { readonly kind: 'links'; readonly searchParams: URLSearchParams }
@@ -42,7 +42,7 @@ export function parseDashboardLocation(pathname: string, search: string): Parsed
   if (path.startsWith('/payments/')) {
     return {
       testMode,
-      screen: { kind: 'payment_detail', digest: decodeURIComponent(path.slice('/payments/'.length)) },
+      screen: { kind: 'payment_detail', paymentId: decodeURIComponent(path.slice('/payments/'.length)) },
     };
   }
   if (path === '/forwards') return { testMode, screen: { kind: 'forwards', searchParams: sp } };

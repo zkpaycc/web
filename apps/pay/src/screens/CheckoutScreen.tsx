@@ -192,9 +192,7 @@ export function CheckoutScreen({
     };
   }, [idText, apiBaseUrl, pipelineOptions]);
 
-  // Live realtime updates via Cloudflare DO WebSocket Hibernation + ETag/304 polling fallback (`PAY-05`).
-  // Strictly skipped on offline mirrors (`apiBaseUrl === null`, `TEST-04`).
-  const liveDigest = result?.ok === true ? result.digestHex : null;
+  const liveId = result?.ok === true ? result.id : null;
   const terminalReached =
     livePayment !== null &&
     (livePayment.status === 'paid' ||
@@ -203,7 +201,7 @@ export function CheckoutScreen({
     (livePayment.settlement_status === 'forwarded' || livePayment.settlement_status === 'settled');
 
   useEffect(() => {
-    if (liveDigest === null || apiBaseUrl === null || apiBaseUrl.length === 0 || terminalReached) {
+    if (liveId === null || apiBaseUrl === null || apiBaseUrl.length === 0 || terminalReached) {
       return;
     }
 
@@ -228,7 +226,7 @@ export function CheckoutScreen({
         if (lastEtag !== null) {
           headers['if-none-match'] = lastEtag;
         }
-        const resp = await fetchFn(`${apiClean}/v2/payments/${liveDigest}`, { headers });
+        const resp = await fetchFn(`${apiClean}/v2/payments/${encodeURIComponent(liveId)}`, { headers });
         if (isCancelled()) return;
         if (resp.status === 304) return;
         if (!resp.ok) return;
@@ -281,7 +279,7 @@ export function CheckoutScreen({
       }
 
       try {
-        const socket = new WebSocket(`${wsBase}/v2/payments/${liveDigest}/ws`);
+        const socket = new WebSocket(`${wsBase}/v2/payments/${encodeURIComponent(liveId)}/ws`);
         ws = socket;
 
         socket.addEventListener('open', () => {
@@ -366,7 +364,7 @@ export function CheckoutScreen({
         }
       }
     };
-  }, [liveDigest, apiBaseUrl, realtimeBaseUrl, terminalReached, pipelineOptions?.fetchFn]);
+  }, [liveId, apiBaseUrl, realtimeBaseUrl, terminalReached, pipelineOptions?.fetchFn]);
 
   // Hosted Solana ATA pre-funding helper on Exchange tab (`SWP-12`, `PAY-10`)
   const okRes: VerifiedPaymentPipelineResult | null = result?.ok === true ? result : null;
@@ -481,7 +479,7 @@ export function CheckoutScreen({
     let cancelled = false;
     const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
     const origin = window.location.origin;
-    const endpoint = `${origin}/api/solana/tx/${okRes.digestHex}`;
+    const endpoint = `${origin}/api/solana/tx/${encodeURIComponent(okRes.id)}`;
     void fetchFn(endpoint, { headers: { accept: 'application/json' } })
       .then((res) => {
         if (cancelled) return;
@@ -547,7 +545,7 @@ export function CheckoutScreen({
     };
 
     const isCancelled = (): boolean => cancelled;
-    void fetchFn(`${apiBaseUrl.replace(/\/$/, '')}/v2/payments/${okRes.digestHex}/prefund`, {
+    void fetchFn(`${apiBaseUrl.replace(/\/$/, '')}/v2/payments/${encodeURIComponent(okRes.id)}/prefund`, {
       method: 'POST',
     })
       .then(async (res) => {

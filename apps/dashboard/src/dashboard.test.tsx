@@ -199,7 +199,12 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
                   swept_by: null,
                   block_time: '2026-12-20T00:00:00Z',
                   payments: [
-                    { digest: 'aa'.repeat(32), ref: '7W301-Z651K', merchant_reference: 'inv-1' },
+                    {
+                      id: 'zkpay1qtestpaymentid0000000000000000000000000000000000000000000000',
+                      digest: 'aa'.repeat(32),
+                      ref: '7W301-Z651K',
+                      merchant_reference: 'inv-1',
+                    },
                   ],
                 },
               ],

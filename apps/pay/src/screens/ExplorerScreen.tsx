@@ -150,32 +150,10 @@ export function ExplorerHomeScreen({
             setOrderIds(ids);
             return;
           }
-          const key = pathname.startsWith('/r/')
-            ? pathname.slice(3).replace(/\/+$/, '')
-            : cand.url;
-          const res = await fetchFn(`${base}/v2/payments/${encodeURIComponent(key)}`, {
-            headers: { accept: 'application/json' },
-          });
-          if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
-          const body = (await res.json()) as { id?: string };
-          if (typeof body.id !== 'string' || body.id.length === 0) {
-            setLookupMsg('Payment record not found in zkpay.');
-            return;
-          }
-          onNavigate(formatPayHref(`/x/${body.id}`, undefined, isMirrorFragment));
+          setLookupMsg('Paste the full zkpay1... payment id to inspect offline.');
           return;
         }
-        const key = cand.kind === 'digest' ? cand.digest : cand.ref;
-        const res = await fetchFn(`${base}/v2/payments/${encodeURIComponent(key)}`, {
-          headers: { accept: 'application/json' },
-        });
-        if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
-        const body = (await res.json()) as { id?: string };
-        if (typeof body.id !== 'string' || body.id.length === 0) {
-          setLookupMsg('Payment record not found in zkpay.');
-          return;
-        }
-        onNavigate(formatPayHref(`/x/${body.id}`, undefined, isMirrorFragment));
+        setLookupMsg('Paste the full zkpay1... payment id to inspect offline.');
       } catch {
         setLookupMsg("Couldn't reach zkpay to look that up. Paste the full zkpay1... payment id to inspect offline.");
       }
@@ -643,7 +621,7 @@ export function ExplorerRecordScreen({
   }, [idText, pipelineOptions]);
 
   const verifiedResult = result?.ok === true ? result : null;
-  const verifiedDigest = verifiedResult?.digestHex ?? null;
+  const verifiedId = verifiedResult?.id ?? null;
   const effectiveApiUrl = apiBaseUrl;
 
   useEffect(() => {
@@ -702,7 +680,7 @@ export function ExplorerRecordScreen({
   }, [verifiedResult, pipelineOptions?.readerOverride, pipelineOptions?.fetchFn]);
 
   useEffect(() => {
-    if (!historyOptIn || verifiedDigest === null) {
+    if (!historyOptIn || verifiedId === null) {
       setApiHistory({ kind: 'idle' });
       return;
     }
@@ -714,7 +692,7 @@ export function ExplorerRecordScreen({
     const isCancelled = (): boolean => cancelled;
     setApiHistory({ kind: 'loading' });
     const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
-    void fetchFn(`${effectiveApiUrl.replace(/\/+$/, '')}/v2/payments/${verifiedDigest}`, {
+    void fetchFn(`${effectiveApiUrl.replace(/\/+$/, '')}/v2/payments/${encodeURIComponent(verifiedId)}`, {
       headers: { accept: 'application/json' },
     })
       .then(async (res) => {
@@ -738,7 +716,7 @@ export function ExplorerRecordScreen({
     return () => {
       cancelled = true;
     };
-  }, [historyOptIn, verifiedDigest, effectiveApiUrl, pipelineOptions?.fetchFn]);
+  }, [historyOptIn, verifiedId, effectiveApiUrl, pipelineOptions?.fetchFn]);
 
   const toggleHistoryOptIn = (next: boolean): void => {
     setExplorerHistoryEnabled(next);

@@ -6,6 +6,7 @@ import type {
   CfWebSocketRequestResponsePairCtor,
   RealtimeEnv,
 } from './cf-types.ts';
+import { verifyOidcBearerToken } from './oidc-verify.ts';
 
 export type {
   CfDurableObjectNamespace,
@@ -14,11 +15,12 @@ export type {
   CfWebSocket,
   RealtimeEnv,
 } from './cf-types.ts';
+export { clearOidcJwksCache, verifyOidcBearerToken } from './oidc-verify.ts';
 
-const DIGEST_HEX_RE = /^[0-9a-f]{64}$/;
-const WS_PATH_RE = /^\/v2\/payments\/([0-9a-f]{64})\/ws$/;
-const PUBLISH_PATH_RE = /^\/internal\/publish\/([0-9a-f]{64})$/;
-const MAX_PUBLISH_BODY_BYTES = 131_072; // 128 KiB
+const PAYMENT_ID_PART = 'zkpay1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{20,512}';
+const WS_PATH_RE = new RegExp(`^/v2/payments/(${PAYMENT_ID_PART})/ws$`);
+const PUBLISH_PATH_RE = new RegExp(`^/internal/publish/(${PAYMENT_ID_PART})$`);
+const MAX_PUBLISH_BODY_BYTES = 131_072;
 const MAX_SOCKETS_PER_CHANNEL = 1_000;
 
 export interface RuntimeConstructors {
@@ -43,21 +45,6 @@ function getGlobalRuntimeConstructors(): RuntimeConstructors {
   };
 }
 
-/**
- * Constant-time UTF-8 string equality check to prevent timing attacks on the internal push secret.
- */
-export function timingSafeStringEqual(a: string, b: string): boolean {
-  const enc = new TextEncoder();
-  const aBytes = enc.encode(a);
-  const bBytes = enc.encode(b);
-  const maxLen = Math.max(aBytes.length, bBytes.length);
-  let diff = aBytes.length ^ bBytes.length;
-  for (let i = 0; i < maxLen; i += 1) {
-    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
-  }
-  return diff === 0;
-}
-
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -70,11 +57,6 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
-/**
- * One Durable Object instance per active payment digest (`PAYMENT_CHANNEL`).
- * Uses Cloudflare WebSocket Hibernation (`acceptWebSocket` + `setWebSocketAutoResponse('ping','pong')`)
- * so idle checkout tabs consume `$0` compute RAM/CPU while waiting for on-chain payment events.
- */
 export class PaymentChannelDO {
   private readonly ctx: CfDurableObjectState;
   private readonly ctors: RuntimeConstructors | undefined;
@@ -92,7 +74,6 @@ export class PaymentChannelDO {
       ).WebSocketRequestResponsePair;
 
     if (pairCtor !== undefined) {
-      // Responds to client 'ping' frames at the Cloudflare edge WITHOUT waking the hibernated DO!
       this.ctx.setWebSocketAutoResponse(new pairCtor('ping', 'pong'));
     }
   }
@@ -100,7 +81,6 @@ export class PaymentChannelDO {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
 
-    // 1. Internal publish broadcast from `apps/relay`
     if (request.method === 'POST' && url.pathname === '/publish') {
       const text = await request.text();
       if (new TextEncoder().encode(text).byteLength > MAX_PUBLISH_BODY_BYTES) {
@@ -124,7 +104,6 @@ export class PaymentChannelDO {
       return jsonResponse({ delivered }, 200);
     }
 
-    // 2. Public WebSocket upgrade for checkout clients
     const upgradeHeader = request.headers.get('upgrade');
     if (upgradeHeader === null || upgradeHeader.toLowerCase() !== 'websocket') {
       return jsonResponse({ error: 'upgrade_required' }, 426);
@@ -139,8 +118,7 @@ export class PaymentChannelDO {
     const client = pair[0];
     const server = pair[1];
 
-    const digestTag = url.searchParams.get('digest');
-    this.ctx.acceptWebSocket(server, digestTag !== null && DIGEST_HEX_RE.test(digestTag) ? [digestTag] : []);
+    this.ctx.acceptWebSocket(server);
 
     if (runtime.createUpgradeResponse !== undefined) {
       return runtime.createUpgradeResponse(client);
@@ -150,9 +128,7 @@ export class PaymentChannelDO {
     return new Response(null, init);
   }
 
-  webSocketMessage(): void {
-    // Clients only send 'ping' (handled by auto-response at the edge without waking this DO).
-  }
+  webSocketMessage(): void {}
 
   webSocketClose(ws: CfWebSocket, code: number, reason: string): void {
     try {
@@ -171,12 +147,6 @@ export class PaymentChannelDO {
   }
 }
 
-/**
- * Cloudflare Worker entrypoint:
- * - `GET /healthz` -> 200 ok
- * - `GET /v2/payments/:digest/ws` -> upgrades to hibernating `PaymentChannelDO` for `:digest`
- * - `POST /internal/publish/:digest` -> authenticated fan-out from `apps/relay` to all watchers
- */
 export const realtimeWorker = {
   async fetch(request: Request, env: RealtimeEnv): Promise<Response> {
     const url = new URL(request.url);
@@ -196,7 +166,6 @@ export const realtimeWorker = {
       });
     }
 
-    // Public WebSocket checkout subscription
     const wsMatch = WS_PATH_RE.exec(url.pathname);
     if (wsMatch !== null) {
       if (request.method !== 'GET') {
@@ -206,47 +175,67 @@ export const realtimeWorker = {
       if (upgradeHeader === null || upgradeHeader.toLowerCase() !== 'websocket') {
         return jsonResponse({ error: 'upgrade_required' }, 426);
       }
-      const digest = wsMatch[1];
-      if (digest === undefined) {
-        return jsonResponse({ error: 'invalid_digest' }, 400);
+      const paymentId = wsMatch[1];
+      if (paymentId === undefined) {
+        return jsonResponse({ error: 'invalid_payment_id' }, 400);
       }
-      const id = env.PAYMENT_CHANNEL.idFromName(digest);
+      const id = env.PAYMENT_CHANNEL.idFromName(paymentId);
       const stub = env.PAYMENT_CHANNEL.get(id);
-      return stub.fetch(`https://do.internal/ws?digest=${digest}`, {
+      return stub.fetch('https://do.internal/ws', {
         method: 'GET',
         headers: request.headers,
       });
     }
 
-    // Internal authenticated publish from `apps/relay`
     const pubMatch = PUBLISH_PATH_RE.exec(url.pathname);
     if (pubMatch !== null) {
       if (request.method !== 'POST') {
         return jsonResponse({ error: 'method_not_allowed' }, 405);
       }
-      const expectedSecret = env.REALTIME_PUSH_SECRET;
-      if (expectedSecret === undefined || expectedSecret.length === 0) {
-        return jsonResponse({ error: 'realtime_secret_unconfigured' }, 503);
+      const audience = env.REALTIME_OIDC_AUDIENCE?.trim();
+      const allowedEmail = env.REALTIME_OIDC_ALLOWED_EMAIL?.trim();
+      if (
+        audience === undefined ||
+        audience.length === 0 ||
+        allowedEmail === undefined ||
+        allowedEmail.length === 0
+      ) {
+        return jsonResponse({ error: 'realtime_oidc_unconfigured' }, 503);
       }
       const authHeader = request.headers.get('authorization');
       if (authHeader === null || !authHeader.startsWith('Bearer ')) {
         return jsonResponse({ error: 'unauthorized' }, 401);
       }
       const token = authHeader.slice('Bearer '.length);
-      if (!timingSafeStringEqual(token, expectedSecret)) {
+      const allowedIssuers =
+        env.REALTIME_OIDC_ISSUERS !== undefined && env.REALTIME_OIDC_ISSUERS.trim().length > 0
+          ? env.REALTIME_OIDC_ISSUERS.split(',')
+              .map((s) => s.trim())
+              .filter((s) => s.length > 0)
+          : undefined;
+      const valid = await verifyOidcBearerToken(token, {
+        audience,
+        allowedEmail,
+        ...(env.REALTIME_OIDC_JWKS_URL !== undefined
+          ? { jwksUrl: env.REALTIME_OIDC_JWKS_URL }
+          : {}),
+        ...(allowedIssuers !== undefined ? { allowedIssuers } : {}),
+        ...(env.jwksFetchFn !== undefined ? { fetchFn: env.jwksFetchFn } : {}),
+      });
+      if (!valid) {
         return jsonResponse({ error: 'unauthorized' }, 401);
       }
 
-      const digest = pubMatch[1];
-      if (digest === undefined) {
-        return jsonResponse({ error: 'invalid_digest' }, 400);
+      const paymentId = pubMatch[1];
+      if (paymentId === undefined) {
+        return jsonResponse({ error: 'invalid_payment_id' }, 400);
       }
       const rawBody = await request.text();
       if (new TextEncoder().encode(rawBody).byteLength > MAX_PUBLISH_BODY_BYTES) {
         return jsonResponse({ error: 'payload_too_large' }, 413);
       }
 
-      const id = env.PAYMENT_CHANNEL.idFromName(digest);
+      const id = env.PAYMENT_CHANNEL.idFromName(paymentId);
       const stub = env.PAYMENT_CHANNEL.get(id);
       return stub.fetch('https://do.internal/publish', {
         method: 'POST',
@@ -255,9 +244,8 @@ export const realtimeWorker = {
       });
     }
 
-    // Helpful 400 when digest path looks malformed instead of generic 404
     if (url.pathname.startsWith('/v2/payments/') || url.pathname.startsWith('/internal/publish/')) {
-      return jsonResponse({ error: 'invalid_digest' }, 400);
+      return jsonResponse({ error: 'invalid_payment_id' }, 400);
     }
 
     return jsonResponse({ error: 'not_found' }, 404);

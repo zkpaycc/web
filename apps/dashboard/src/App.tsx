@@ -347,7 +347,7 @@ export function DashboardApp({
         ) : screen.kind === 'payment_detail' ? (
           <PaymentDetailScreen
             api={api}
-            digest={screen.digest}
+            paymentId={screen.paymentId}
             payHost={payHost}
             destinations={destinations}
           />

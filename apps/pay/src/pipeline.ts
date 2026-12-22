@@ -400,7 +400,7 @@ export async function runPaymentPipeline(
       return { payment: null, degraded: false };
     }
     try {
-      const res = await fetchFn(`${base.replace(/\/$/, '')}/v2/payments/${idDigestHex}`, {
+      const res = await fetchFn(`${base.replace(/\/$/, '')}/v2/payments/${encodeURIComponent(trimmed.toLowerCase())}`, {
         headers: { accept: 'application/json' },
       });
       if (res.status === 404) {

@@ -140,57 +140,37 @@ export function PayApp({
     };
   }, [initialPathname]);
 
-  // Resolve short links (`/r/<digest>`, `/o/<handle>`) once via hosted API then rewrite to canonical local-first URL (`PAY-01`)
   const routeKind = parsed.route.kind;
-  const routeKey =
-    parsed.route.kind === 'short_payment'
-      ? parsed.route.digest
-      : parsed.route.kind === 'short_order'
-        ? parsed.route.handle
-        : '';
+  const routeKey = parsed.route.kind === 'short_order' ? parsed.route.handle : '';
 
   useEffect(() => {
-    if (routeKind !== 'short_payment' && routeKind !== 'short_order') return;
+    if (routeKind !== 'short_order') return;
     if (apiBaseUrl === null || apiBaseUrl.length === 0) {
-      setShortLinkError('Short links require zkpay API. Use the full /p/<id> or /o#<ids> link offline.');
+      setShortLinkError('Order short links require zkpay API. Use the full /o#<ids> link offline.');
       return;
     }
     const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
     const base = apiBaseUrl.replace(/\/$/, '');
     let cancelled = false;
 
-    if (routeKind === 'short_payment') {
-      void fetchFn(`${base}/v2/payments/${encodeURIComponent(routeKey)}`)
-        .then(async (res) => {
-          if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
-          const body = (await res.json()) as { id?: string };
-          if (!cancelled && typeof body.id === 'string') {
-            navigate(formatPayHref(`/p/${body.id}`, undefined, parsed.isMirrorFragment));
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setShortLinkError('Unable to resolve short payment link.');
-        });
-    } else {
-      void fetchFn(`${base}/v2/orders/${encodeURIComponent(routeKey)}`)
-        .then(async (res) => {
-          if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
-          const body = (await res.json()) as { payments?: Array<{ id?: string }> };
-          const ids = (body.payments ?? [])
-            .map((p) => p.id)
-            .filter((x): x is string => typeof x === 'string');
-          if (!cancelled && ids.length > 0) {
-            navigate(
-              parsed.isMirrorFragment
-                ? `/#/o/${ids.join(',')}`
-                : `/o#${ids.join(',')}`,
-            );
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setShortLinkError('Unable to resolve short order link.');
-        });
-    }
+    void fetchFn(`${base}/v2/orders/${encodeURIComponent(routeKey)}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
+        const body = (await res.json()) as { payments?: Array<{ id?: string }> };
+        const ids = (body.payments ?? [])
+          .map((p) => p.id)
+          .filter((x): x is string => typeof x === 'string');
+        if (!cancelled && ids.length > 0) {
+          navigate(
+            parsed.isMirrorFragment
+              ? `/#/o/${ids.join(',')}`
+              : `/o#${ids.join(',')}`,
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setShortLinkError('Unable to resolve short order link.');
+      });
 
     return () => {
       cancelled = true;
@@ -325,7 +305,7 @@ export function PayApp({
               : {})}
             onNavigate={navigate}
           />
-        ) : route.kind === 'short_payment' || route.kind === 'short_order' ? (
+        ) : route.kind === 'short_order' ? (
           <section className="zk-card zk-stack">
             <h1>Resolving short link...</h1>
             <p className="zk-field__hint">

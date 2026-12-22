@@ -19,7 +19,6 @@ export type PayRoute =
   | { readonly kind: 'pay'; readonly id: string; readonly uppercased: boolean; readonly state: PayStateParams }
   | { readonly kind: 'order'; readonly ids: readonly string[]; readonly state: PayStateParams }
   | { readonly kind: 'short_order'; readonly handle: string; readonly state: PayStateParams }
-  | { readonly kind: 'short_payment'; readonly digest: string; readonly state: PayStateParams }
   | { readonly kind: 'explorer_home'; readonly state: PayStateParams }
   | { readonly kind: 'explorer_record'; readonly id: string; readonly state: PayStateParams }
   | { readonly kind: 'explorer_address'; readonly family: string; readonly address: string; readonly state: PayStateParams }
@@ -158,15 +157,6 @@ export function parsePayLocation(pathname: string, hash: string): {
     };
   }
 
-  if (effectivePath.startsWith('/r/')) {
-    const digest = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3))).toLowerCase();
-    return {
-      route: { kind: 'short_payment', digest, state: parseStateParams(stateQuery) },
-      isMirrorFragment,
-    };
-  }
-
-  // Uppercase printed QR route `/P/<ID>` -> lowercased to `/p/<id>` only when strictly all-uppercase (`PAY-01`, `T2`)
   if (effectivePath.startsWith('/P/')) {
     const rawId = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3)));
     const id = normalizeStrictUppercaseId(rawId);

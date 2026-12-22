@@ -401,8 +401,8 @@ export class DashboardApiClient {
     return this.request(`/v2/payments?${qs.toString()}`, { slot: 'payments-list' });
   }
 
-  getPayment(key: string): Promise<Payment> {
-    return this.request(`/v2/payments/${encodeURIComponent(key)}`, { slot: 'payment-detail' });
+  getPayment(id: string): Promise<Payment> {
+    return this.request(`/v2/payments/${encodeURIComponent(id)}`, { slot: 'payment-detail' });
   }
 
   registerPayment(
@@ -423,13 +423,13 @@ export class DashboardApiClient {
   }
 
   recordResolution(
-    key: string,
+    id: string,
     body: {
       readonly resolution: 'marked_paid' | 'refunded' | 'ignored' | null;
       readonly refund_tx_hash?: string;
     },
   ): Promise<Payment> {
-    return this.request(`/v2/payments/${encodeURIComponent(key)}/resolution`, {
+    return this.request(`/v2/payments/${encodeURIComponent(id)}/resolution`, {
       method: 'POST',
       body,
     });

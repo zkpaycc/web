@@ -608,7 +608,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       await waitFor(() => {
         expect(createdSockets).toHaveLength(1);
       });
-      expect(createdSockets[0]?.url).toBe(`wss://realtime.zkpay.cc/v2/payments/${minted.digest}/ws`);
+      expect(createdSockets[0]?.url).toBe(`wss://realtime.zkpay.cc/v2/payments/${minted.id}/ws`);
 
       // Simulate Cloudflare DO broadcast pushing confirmed payment frame -> UI updates to Paid immediately!
       createdSockets[0]?.emit('open');
@@ -789,9 +789,8 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     }
     unmountFwd();
 
-    // 2. Home ref lookup while OFF shows "Needs zkpay..." + enable action, and makes zero requests until enabled
     const homeFetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ id: minted.id, digest: minted.digest }), {
+      new Response(JSON.stringify({ handle: '01H9X3Y5Z7K2', payments: [{ id: minted.id, digest: minted.digest }] }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       }),
@@ -808,12 +807,11 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       />,
     );
     const lookupInput = screen.getByLabelText('Payment id, checkout link, or address');
-    fireEvent.change(lookupInput, { target: { value: minted.ref } });
+    fireEvent.change(lookupInput, { target: { value: 'https://pay.zkpay.cc/o/01H9X3Y5Z7K2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
     expect(screen.getByText(/Needs zkpay to look up/)).toBeDefined();
     expect(homeFetch).not.toHaveBeenCalled();
 
-    // Clicking enable turns on opt-in, persists to localStorage, and resolves via API
     fireEvent.click(screen.getByRole('button', { name: 'Enable zkpay lookup' }));
     expect(localStorage.getItem(EXPLORER_HISTORY_STORAGE_KEY)).toBe('on');
     await waitFor(() => {

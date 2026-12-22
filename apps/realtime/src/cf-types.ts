@@ -1,8 +1,3 @@
-/**
- * Minimal, strict type declarations for the Cloudflare Workers & Durable Objects
- * WebSocket Hibernation runtime API (keeps `@zkpay/realtime` zero-dependency and strictly typed).
- */
-
 export interface CfWebSocket {
   send(message: string | ArrayBuffer | ArrayBufferView): void;
   close(code?: number, reason?: string): void;
@@ -52,6 +47,9 @@ export interface CfDurableObjectState {
 
 export interface RealtimeEnv {
   readonly PAYMENT_CHANNEL: CfDurableObjectNamespace;
-  /** Shared bearer secret verified in constant time on `POST /internal/publish/:digest`. */
-  readonly REALTIME_PUSH_SECRET?: string;
+  readonly REALTIME_OIDC_AUDIENCE?: string;
+  readonly REALTIME_OIDC_ALLOWED_EMAIL?: string;
+  readonly REALTIME_OIDC_JWKS_URL?: string;
+  readonly REALTIME_OIDC_ISSUERS?: string;
+  readonly jwksFetchFn?: typeof fetch;
 }

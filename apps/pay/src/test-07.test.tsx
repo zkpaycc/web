@@ -654,10 +654,10 @@ describe('TEST-07: QR version, error-correction bounds, and independent decode p
     expect(solAddrDecoded.decoded).toBe(solMinted.deposit.address);
     expect(solAddrDecoded.version).toBeLessThanOrEqual(6);
 
-    const solTxReqUrl = `solana:https://pay.zkpay.cc/api/solana/tx/${solMinted.digest}`;
+    const solTxReqUrl = `solana:https://pay.zkpay.cc/api/solana/tx/${solMinted.id}`;
     const solTxDecoded = decodeQrIndependently(solTxReqUrl, 'M');
     expect(solTxDecoded.decoded).toBe(solTxReqUrl);
-    expect(solTxDecoded.version).toBeLessThanOrEqual(6);
+    expect(solTxDecoded.version).toBeLessThanOrEqual(14);
 
     // Sui bare address (ECC H <= V8) and sui:pay URI (ECC M <= V14, zero registry=)
     const suiMinted = await mintId(
@@ -691,7 +691,7 @@ describe('TEST-07: QR version, error-correction bounds, and independent decode p
     );
     const card = container.querySelector('.zk-qr-card');
     expect(card?.getAttribute('data-qr-ecc')).toBe('M');
-    expect(Number(card?.getAttribute('data-qr-version'))).toBeLessThanOrEqual(6);
+    expect(Number(card?.getAttribute('data-qr-version'))).toBeLessThanOrEqual(14);
   });
 });
 
@@ -1055,7 +1055,7 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
     expect(safeHtml).toContain('&lt;script&gt;');
   });
 
-  it('shows hosted Solana V6 Transaction Request QR only when /api/solana/tx/<digest> returns 200, and polls ATA pre-funding over RPC', async () => {
+  it('shows hosted Solana Transaction Request QR only when /api/solana/tx/<id> returns 200, and polls ATA pre-funding over RPC', async () => {
     const mintedSol = await mintId(
       { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
       { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
@@ -1098,7 +1098,7 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
     };
 
     const hostedFetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
-      if (url.includes(`/api/solana/tx/${mintedSol.digest}`)) {
+      if (url.includes(`/api/solana/tx/${mintedSol.id}`)) {
         return Promise.resolve(new Response(JSON.stringify({ label: 'zkpay' }), { status: 200 }));
       }
       if (url.includes('/prefund') && init?.method === 'POST') {
@@ -1126,7 +1126,7 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
     await waitFor(() => {
       const card = container.querySelector('.zk-qr-card');
       expect(card?.getAttribute('data-qr-ecc')).toBe('M');
-      expect(Number(card?.getAttribute('data-qr-version'))).toBeLessThanOrEqual(7);
+      expect(Number(card?.getAttribute('data-qr-version'))).toBeLessThanOrEqual(14);
       expect(card?.textContent).toContain('prepare the transaction');
     });
 

@@ -1,4 +1,4 @@
-import { digestHex, parse } from '@zkpay/core';
+import { encodeId, parse } from '@zkpay/core';
 import type { ForwardLedgerItem, Payment } from '@zkpay/sdk';
 import {
   AddressBlock,
@@ -170,7 +170,7 @@ export function PaymentsListScreen({
       const parsed = parse(trimmedQ);
       if (parsed.kind === 'id') {
         setError(null);
-        onNavigate(dashboardHref(`/payments/${digestHex(parsed.id.payload)}`, testMode));
+        onNavigate(dashboardHref(`/payments/${encodeId(parsed.id.payload)}`, testMode));
         return;
       }
       if (parsed.kind === 'error') {
@@ -178,12 +178,6 @@ export function PaymentsListScreen({
         return;
       }
       if (parsed.kind === 'candidates') {
-        const digestCand = parsed.items.find((c) => c.kind === 'digest');
-        if (digestCand !== undefined) {
-          setError(null);
-          onNavigate(dashboardHref(`/payments/${digestCand.digest}`, testMode));
-          return;
-        }
         const refCand = parsed.items.find((c) => c.kind === 'paymentRef');
         if (refCand !== undefined) {
           effectiveQ = refCand.ref;
@@ -284,9 +278,9 @@ export function PaymentsListScreen({
                 : isPaymentDestinationPinned(p.id, destinations)
                   ? 'pinned'
                   : 'unpinned';
-            const href = dashboardHref(`/payments/${p.digest}`, testMode);
+            const href = dashboardHref(`/payments/${p.id}`, testMode);
             return (
-              <tr key={p.digest}>
+              <tr key={p.id}>
                 <td>
                   <Link
                     href={href}
@@ -334,17 +328,14 @@ export function PaymentsListScreen({
 
 export interface PaymentDetailScreenProps {
   readonly api: DashboardApiClient;
-  readonly digest: string;
+  readonly paymentId: string;
   readonly payHost: string;
   readonly destinations: readonly DestinationRecord[];
 }
 
-/**
- * Payment detail + Transfer-Only Refund helper with server-persisted `refund_tx_hash` (`DASH-05`, `DASH-09`, `D-71`, `D-172`).
- */
 export function PaymentDetailScreen({
   api,
-  digest,
+  paymentId,
   payHost,
   destinations,
 }: PaymentDetailScreenProps): ReactElement {
@@ -356,7 +347,7 @@ export function PaymentDetailScreen({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void api.getPayment(digest).then((p) => {
+    void api.getPayment(paymentId).then((p) => {
       setPayment(p);
       const firstFrom = p.transfers[0]?.from;
       if (firstFrom !== undefined && firstFrom !== null) {
@@ -370,7 +361,7 @@ export function PaymentDetailScreen({
     }).catch((err: unknown) => {
       setError(err instanceof Error ? err.message : 'Failed to load payment');
     });
-  }, [api, digest]);
+  }, [api, paymentId]);
 
   if (error !== null) {
     return <Banner tone="danger" icon="alert">{error}</Banner>;
@@ -416,7 +407,7 @@ export function PaymentDetailScreen({
         amountAtomic,
         tokenAddress,
       });
-      const updated = await api.recordResolution(payment.digest, {
+      const updated = await api.recordResolution(payment.id, {
         resolution: 'refunded',
         refund_tx_hash: tx,
       });
@@ -431,7 +422,7 @@ export function PaymentDetailScreen({
   const handlePersistManualRefund = async (): Promise<void> => {
     setError(null);
     try {
-      const updated = await api.recordResolution(payment.digest, {
+      const updated = await api.recordResolution(payment.id, {
         resolution: 'refunded',
         ...(refundTxHash.trim().length > 0 ? { refund_tx_hash: refundTxHash.trim() } : {}),
       });
@@ -666,11 +657,11 @@ export function ForwardsLedgerScreen({
                 {expandedTx === row.tx_hash ? (
                   <ul className="zk-stack">
                     {row.payments.map((cp) => (
-                      <li key={cp.digest}>
+                      <li key={cp.id}>
                         <Link
-                          href={dashboardHref(`/payments/${cp.digest}`, testMode)}
+                          href={dashboardHref(`/payments/${cp.id}`, testMode)}
                           onClick={() => {
-                            onNavigate(dashboardHref(`/payments/${cp.digest}`, testMode));
+                            onNavigate(dashboardHref(`/payments/${cp.id}`, testMode));
                           }}
                         >
                           {cp.ref}
@@ -734,12 +725,12 @@ export function ExceptionsScreen({
           </thead>
           <tbody>
             {items.map((p) => (
-              <tr key={p.digest}>
+              <tr key={p.id}>
                 <td>
                   <Link
-                    href={dashboardHref(`/payments/${p.digest}`, testMode)}
+                    href={dashboardHref(`/payments/${p.id}`, testMode)}
                     onClick={() => {
-                      onNavigate(dashboardHref(`/payments/${p.digest}`, testMode));
+                      onNavigate(dashboardHref(`/payments/${p.id}`, testMode));
                     }}
                   >
                     {p.ref}

@@ -5,6 +5,10 @@ compatibility_date = "2026-12-01"
 [observability]
 enabled = true
 
+[vars]
+REALTIME_OIDC_AUDIENCE = "https://rt.zkpay.cc"
+REALTIME_OIDC_ALLOWED_EMAIL = "zkpay-relay@zkpay-518416.iam.gserviceaccount.com"
+
 [[durable_objects.bindings]]
 name = "PAYMENT_CHANNEL"
 class_name = "PaymentChannelDO"
@@ -12,10 +16,3 @@ class_name = "PaymentChannelDO"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["PaymentChannelDO"]
-
-[env.staging]
-name = "zkpay-realtime-staging"
-
-[[env.staging.durable_objects.bindings]]
-name = "PAYMENT_CHANNEL"
-class_name = "PaymentChannelDO"
