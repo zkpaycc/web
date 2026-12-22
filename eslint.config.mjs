@@ -9,6 +9,7 @@ export default defineConfig(
       '**/coverage/**',
       '**/dist/**',
       '**/dist-mirror/**',
+      '**/dist-ipfs/**',
       '**/node_modules/**',
       'playwright-report/**',
       'test-results/**',

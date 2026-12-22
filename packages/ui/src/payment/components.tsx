@@ -643,13 +643,23 @@ export function StateCard({
 }: StateCardProps): ReactElement {
   const strings = useUiStrings();
   const mapped = stateTone(status);
+  const catalogEntry =
+    mapped.known && Object.hasOwn(strings.statuses, status)
+      ? strings.statuses[status]
+      : undefined;
 
   const resolvedHeading = mapped.known
-    ? (heading ?? status)
+    ? (heading ?? catalogEntry?.heading ?? status)
     : strings.unknownStatus.heading(status);
-  const resolvedHappened = mapped.known ? (happened ?? '') : strings.unknownStatus.happened;
-  const resolvedSafe = mapped.known ? (safe ?? '') : strings.unknownStatus.safe;
-  const resolvedNow = mapped.known ? (now ?? '') : strings.unknownStatus.now;
+  const resolvedHappened = mapped.known
+    ? (happened ?? catalogEntry?.happened ?? '')
+    : strings.unknownStatus.happened;
+  const resolvedSafe = mapped.known
+    ? (safe ?? catalogEntry?.safe ?? '')
+    : strings.unknownStatus.safe;
+  const resolvedNow = mapped.known
+    ? (now ?? catalogEntry?.now ?? '')
+    : strings.unknownStatus.now;
 
   return (
     <Banner tone={mapped.tone} icon={mapped.icon}>

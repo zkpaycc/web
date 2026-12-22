@@ -11,11 +11,17 @@ import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { mintId } from '@zkpay/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  EXPLORER_HISTORY_STORAGE_KEY,
+  FORWARD_LOCAL,
   PAY_APP_NAME,
   PayApp,
+  RECORD_LOCAL,
+  ROUTE_MODE,
   exportWatchCsv,
   exportWatchJson,
   importWatchFile,
+  isHosted,
+  isMirror,
   listWatchEntries,
   parsePayLocation,
   runPaymentPipeline,
@@ -23,6 +29,7 @@ import {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
 });
 
 const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
@@ -602,8 +609,297 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       await waitFor(() => {
         expect(screen.getByText('The full payment amount has confirmed on chain.')).toBeDefined();
       });
+
+      // LiveRegion announces status transition without moving focus (`PAY-08`)
+      await waitFor(() => {
+        const liveRegion = screen.getByRole('status');
+        expect(liveRegion.textContent).toContain('Paid');
+      });
     } finally {
       (globalThis as unknown as { WebSocket: unknown }).WebSocket = origWs;
     }
+  });
+
+  it('PAY-07: renders click-only return link for valid HTTPS and IDN punycode URLs, and hides IP-literal / protocol-relative / javascript URLs', async () => {
+    const minted = await mintId(
+      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+    );
+    const reader = createStubEip155Reader();
+
+    const cases: ReadonlyArray<{
+      readonly redirectUrl: string;
+      readonly expectedVisible: boolean;
+      readonly expectedText?: string;
+    }> = [
+      { redirectUrl: 'https://shop.acme.com/thanks', expectedVisible: true, expectedText: 'Return to shop.acme.com' },
+      { redirectUrl: 'https://münchen.de/done', expectedVisible: true, expectedText: 'xn--mnchen-3ya.de' },
+      { redirectUrl: 'https://1.2.3.4/thanks', expectedVisible: false },
+      { redirectUrl: 'https://[::1]/thanks', expectedVisible: false },
+      { redirectUrl: '//evil.com/phish', expectedVisible: false },
+      { redirectUrl: 'javascript:alert(1)', expectedVisible: false },
+      { redirectUrl: 'http://shop.acme.com/thanks', expectedVisible: false },
+      { redirectUrl: 'https://user:pass@shop.acme.com/thanks', expectedVisible: false },
+    ];
+
+    for (const tc of cases) {
+      const mockFetch = vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/v2/payments/')) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                digest: minted.digest,
+                id: minted.id,
+                deposit_address: minted.deposit.address,
+                status: 'paid',
+                settlement_status: 'forwarded',
+                redirect_url: tc.redirectUrl,
+                transfers: [],
+                settlements: [],
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            ),
+          );
+        }
+        return Promise.resolve(new Response(JSON.stringify({ flagged: false }), { status: 200 }));
+      });
+
+      const { unmount } = render(
+        <PayApp
+          initialPathname={`/p/${minted.id}`}
+          apiBaseUrl="https://api.zkpay.cc"
+          pipelineOptions={{
+            apiBaseUrl: 'https://api.zkpay.cc',
+            fetchFn: mockFetch,
+            readerOverride: reader,
+            crossCheckReaderOverride: reader,
+          }}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('The full payment amount has confirmed on chain.')).toBeDefined();
+      });
+
+      const returnLink = screen.queryByRole('link', { name: /Return to /i });
+      if (tc.expectedVisible) {
+        expect(returnLink).not.toBeNull();
+        expect(returnLink?.textContent).toContain(tc.expectedText ?? '');
+        expect(returnLink?.getAttribute('href')).not.toContain(minted.id);
+      } else {
+        expect(returnLink).toBeNull();
+      }
+      unmount();
+    }
+  });
+
+  it('PAY-08 & PAY-09: persists selected locale in localStorage and exposes buildMode helpers', () => {
+    expect(ROUTE_MODE).toBe('hosted');
+    expect(isHosted()).toBe(true);
+    expect(isMirror()).toBe(false);
+
+    const { unmount } = render(<PayApp initialPathname="/x" apiBaseUrl={null} />);
+    expect(document.documentElement.dir).toBe('ltr');
+    fireEvent.click(screen.getByRole('button', { name: 'العربية (RTL)' }));
+    expect(localStorage.getItem('zkpay.locale')).toBe('ar');
+    expect(document.documentElement.dir).toBe('rtl');
+    unmount();
+
+    render(<PayApp initialPathname="/x" apiBaseUrl={null} />);
+    expect(document.documentElement.lang).toBe('ar');
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByRole('button', { name: 'English' })).toBeDefined();
+  });
+
+  it('EXP-09: gates Explorer zkpay API calls behind opt-in toggle (OFF = zero requests, ON = transfers/settlements/unknown tokens, blocked = local intact)', async () => {
+    const minted = await mintId(
+      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+    );
+    const reader = createStubEip155Reader();
+
+    // 1. Default OFF: ZERO calls to zkpay API on Record AND Forward areas; all RECORD_LOCAL / FORWARD_LOCAL testids present
+    const spyFetch = vi.fn().mockRejectedValue(new Error('Should not be called while opt-in is OFF'));
+    const { unmount: unmountOff } = render(
+      <PayApp
+        initialPathname={`/x/${minted.id}`}
+        apiBaseUrl="https://api.zkpay.cc"
+        pipelineOptions={{
+          fetchFn: spyFetch,
+          readerOverride: reader,
+          crossCheckReaderOverride: reader,
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Payment Record')).toBeDefined();
+    });
+    expect(spyFetch).not.toHaveBeenCalled();
+    expect(localStorage.getItem(EXPLORER_HISTORY_STORAGE_KEY)).toBeNull();
+
+    for (const name of RECORD_LOCAL) {
+      const el = screen.getByTestId(`explorer-record-${name}`);
+      expect(el.getAttribute('data-source')).toBe('local');
+    }
+    expect(screen.queryByTestId('explorer-record-api-history')).toBeNull();
+    unmountOff();
+
+    const { unmount: unmountFwd } = render(
+      <PayApp
+        initialPathname={`/x/${minted.id}`}
+        initialHash="#area=forward"
+        apiBaseUrl="https://api.zkpay.cc"
+        pipelineOptions={{
+          fetchFn: spyFetch,
+          readerOverride: reader,
+          crossCheckReaderOverride: reader,
+        }}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/Merchant & Recovery Forward Tool/)).toBeDefined();
+    });
+    expect(spyFetch).not.toHaveBeenCalled();
+    for (const name of FORWARD_LOCAL) {
+      const el = screen.getByTestId(`explorer-forward-${name}`);
+      expect(el.getAttribute('data-source')).toBe('local');
+    }
+    unmountFwd();
+
+    // 2. Home ref lookup while OFF shows "Needs zkpay..." + enable action, and makes zero requests until enabled
+    const homeFetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ id: minted.id, digest: minted.digest }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    const { unmount: unmountHome } = render(
+      <PayApp
+        initialPathname="/x"
+        apiBaseUrl="https://api.zkpay.cc"
+        pipelineOptions={{
+          fetchFn: homeFetch,
+          readerOverride: reader,
+          crossCheckReaderOverride: reader,
+        }}
+      />,
+    );
+    const lookupInput = screen.getByLabelText('Payment id, checkout link, or address');
+    fireEvent.change(lookupInput, { target: { value: minted.ref } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+    expect(screen.getByText(/Needs zkpay to look up/)).toBeDefined();
+    expect(homeFetch).not.toHaveBeenCalled();
+
+    // Clicking enable turns on opt-in, persists to localStorage, and resolves via API
+    fireEvent.click(screen.getByRole('button', { name: 'Enable zkpay lookup' }));
+    expect(localStorage.getItem(EXPLORER_HISTORY_STORAGE_KEY)).toBe('on');
+    await waitFor(() => {
+      expect(homeFetch).toHaveBeenCalledTimes(1);
+    });
+    unmountHome();
+
+    // 3. ON state on Record: fetches GET /v2/payments/{digest}, renders transfers & settlements "from zkpay" with data-source="api",
+    //    and routes unknown_asset into "Unknown tokens"
+    const historyFetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          digest: minted.digest,
+          id: minted.id,
+          deposit_address: minted.deposit.address,
+          status: 'paid',
+          settlement_status: 'forwarded',
+          transfers: [
+            {
+              tx_hash: '0x1111111111111111111111111111111111111111111111111111111111111111',
+              network: 'eip155:8453',
+              asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
+              amount: '25000000',
+              from: '0x2222222222222222222222222222222222222222',
+              block_number: '100',
+              block_time: '2026-12-20T00:00:00Z',
+              confirmations: 12,
+              confirmations_required: 12,
+              match: 'expected',
+              source: 'log:1',
+              status: 'confirmed',
+            },
+            {
+              tx_hash: '0x2222222222222222222222222222222222222222222222222222222222222222',
+              network: 'eip155:8453',
+              asset: 'eip155:8453/erc20:0x9999999999999999999999999999999999999999',
+              amount: '777',
+              from: '0x2222222222222222222222222222222222222222',
+              block_number: '101',
+              block_time: '2026-12-20T00:01:00Z',
+              confirmations: 12,
+              confirmations_required: 12,
+              match: 'unknown_asset',
+              source: 'log:2',
+              status: 'confirmed',
+            },
+          ],
+          settlements: [
+            {
+              tx_hash: '0x3333333333333333333333333333333333333333333333333333333333333333',
+              network: 'eip155:8453',
+              asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
+              kind: 'swept',
+              merchant_amount: '24875000',
+              fee_amount: '125000',
+              swept_by: null,
+              block_time: '2026-12-20T00:02:00Z',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+
+    const { unmount: unmountOn } = render(
+      <PayApp
+        initialPathname={`/x/${minted.id}`}
+        apiBaseUrl="https://api.zkpay.cc"
+        pipelineOptions={{
+          fetchFn: historyFetch,
+          readerOverride: reader,
+          crossCheckReaderOverride: reader,
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Transfers (from zkpay)')).toBeDefined();
+    });
+    expect(historyFetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('explorer-record-api-history').getAttribute('data-source')).toBe('api');
+    expect(screen.getByText('Settlements (from zkpay)')).toBeDefined();
+    expect(screen.getByText('24875000')).toBeDefined();
+    const unknownTokens = screen.getByTestId('explorer-record-unknown-tokens');
+    expect(unknownTokens.getAttribute('data-source')).toBe('api');
+    expect(unknownTokens.textContent).toContain('Unknown token eip155:8453/erc20:0x9999999999999999999999999999999999999999');
+    unmountOn();
+
+    // 4. ON + zkpay blocked: all RECORD_LOCAL elements stay intact and API slot shows fallback line
+    const blockedHistoryFetch = vi.fn().mockRejectedValue(new Error('Blocked by network'));
+    render(
+      <PayApp
+        initialPathname={`/x/${minted.id}`}
+        apiBaseUrl="https://api.zkpay.cc"
+        pipelineOptions={{
+          fetchFn: blockedHistoryFetch,
+          readerOverride: reader,
+          crossCheckReaderOverride: reader,
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Couldn't reach zkpay for faster history/)).toBeDefined();
+    });
+    for (const name of RECORD_LOCAL) {
+      expect(screen.getByTestId(`explorer-record-${name}`).getAttribute('data-source')).toBe('local');
+    }
+    expect(screen.getByTestId('explorer-record-api-history').getAttribute('data-source')).toBe('api');
   });
 });

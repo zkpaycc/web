@@ -4,6 +4,13 @@ import { createContext, useCallback, useContext, useState, type ReactElement, ty
  * Required strings contract passed into `@zkpay/ui` from the host app (`design-system.md`).
  * `@zkpay/ui` NEVER imports `@zkpay/i18n`, keeping components pure and independently testable.
  */
+export interface StatusCopyContract {
+  readonly heading: string;
+  readonly happened: string;
+  readonly safe: string;
+  readonly now: string;
+}
+
 export interface UiStringsContract {
   readonly addressLabel: (networkName: string) => string;
   readonly copyAddress: (networkName: string) => string;
@@ -41,6 +48,7 @@ export interface UiStringsContract {
     readonly safe: string;
     readonly now: string;
   };
+  readonly statuses: Readonly<Record<string, StatusCopyContract>>;
   readonly stops: {
     readonly damaged: { readonly heading: string; readonly body: string };
     readonly mixedCase: { readonly heading: string; readonly body: string };
