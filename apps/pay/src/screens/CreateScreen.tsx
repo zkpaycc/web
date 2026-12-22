@@ -120,6 +120,12 @@ export function CreateScreen({
         );
       }
 
+      if (destBytes.every((b) => b === 0)) {
+        throw new Error(
+          'Destination refused (destination_zero_address): the zero address cannot be used as a payout destination.',
+        );
+      }
+
       const rpcUrls = getRpcUrlsForNetwork(network, rpcOverrideUrls);
       const reader =
         readerOverride ??

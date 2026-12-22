@@ -326,8 +326,11 @@ export function PayApp({
             onNavigate={navigate}
           />
         ) : route.kind === 'short_payment' || route.kind === 'short_order' ? (
-          <section className="zk-card">
-            <p>Resolving short link...</p>
+          <section className="zk-card zk-stack">
+            <h1>Resolving short link...</h1>
+            <p className="zk-field__hint">
+              Short links redirect once to the full local-first payment URL.
+            </p>
           </section>
         ) : (
           <ExplorerHomeScreen

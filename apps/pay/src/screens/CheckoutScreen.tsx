@@ -49,6 +49,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import type { Address } from 'viem';
 import { isHosted } from '../buildMode.ts';
+import { ProblemSolverDialog } from '../components/ProblemSolverDialog.tsx';
 import {
   runPaymentPipeline,
   type PaymentPipelineResult,
@@ -145,6 +146,8 @@ export function CheckoutScreen({
   const [result, setResult] = useState<PaymentPipelineResult | null>(null);
   const [livePayment, setLivePayment] = useState<Payment | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [problemOpen, setProblemOpen] = useState(false);
+  const [solanaTxReqUri, setSolanaTxReqUri] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'wallet' | 'scan' | 'exchange'>('scan');
   const [exchange, setExchange] = useState<ExchangeChoice>('Binance');
   const [detectedEvmWallets, setDetectedEvmWallets] = useState<readonly DetectedEvmWallet[]>([]);
@@ -466,33 +469,110 @@ export function CheckoutScreen({
   useEffect(() => {
     if (
       !isHosted() ||
+      okRes === null ||
+      okRes.decoded.familyName !== 'solana' ||
+      apiBaseUrl === null ||
+      apiBaseUrl.length === 0 ||
+      typeof window === 'undefined'
+    ) {
+      setSolanaTxReqUri(null);
+      return;
+    }
+    let cancelled = false;
+    const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
+    const origin = window.location.origin;
+    const endpoint = `${origin}/api/solana/tx/${okRes.digestHex}`;
+    void fetchFn(endpoint, { headers: { accept: 'application/json' } })
+      .then((res) => {
+        if (cancelled) return;
+        if (res.ok) {
+          setSolanaTxReqUri(`solana:${endpoint}`);
+        } else {
+          setSolanaTxReqUri(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSolanaTxReqUri(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [okRes, apiBaseUrl, pipelineOptions?.fetchFn]);
+
+  useEffect(() => {
+    if (
+      !isHosted() ||
       activeTab !== 'exchange' ||
       okRes === null ||
       okRes.decoded.familyName !== 'solana' ||
       okRes.decoded.terms.asset === undefined ||
-      solanaState.ataExists === true ||
+      solanaState.ataExists !== false ||
       apiBaseUrl === null ||
       apiBaseUrl.length === 0
     ) {
       return;
     }
     let cancelled = false;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
     setPrefundStatus('requesting');
     const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
+    const reader = pipelineOptions?.readerOverride as SolanaReader | undefined;
+    const depositAta =
+      typeof okRes.deposit.extras['depositAta'] === 'string'
+        ? okRes.deposit.extras['depositAta']
+        : undefined;
+    const rpcUrl = okRes.activeRpcUrl;
+
+    const recheckAta = async (): Promise<boolean> => {
+      if (depositAta === undefined) return false;
+      try {
+        const exists =
+          reader !== undefined && typeof reader.getAccountInfo === 'function'
+            ? (await reader.getAccountInfo(depositAta)) !== null
+            : rpcUrl !== undefined
+              ? await fetchSolanaAccountExists(rpcUrl, depositAta, fetchFn)
+              : false;
+        if (exists && !cancelled) {
+          setSolanaState((prev) => ({ ...prev, ataExists: true }));
+          setPrefundStatus('ready');
+          if (pollTimer !== undefined) {
+            clearInterval(pollTimer);
+            pollTimer = undefined;
+          }
+        }
+        return exists;
+      } catch {
+        return false;
+      }
+    };
+
+    const isCancelled = (): boolean => cancelled;
     void fetchFn(`${apiBaseUrl.replace(/\/$/, '')}/v2/payments/${okRes.digestHex}/prefund`, {
       method: 'POST',
     })
-      .then((res) => {
-        if (cancelled) return;
-        setPrefundStatus(res.ok ? 'ready' : 'unavailable');
+      .then(async (res) => {
+        if (isCancelled()) return;
+        if (!res.ok) {
+          setPrefundStatus('unavailable');
+          return;
+        }
+        const alreadyExists = await recheckAta();
+        if (!alreadyExists && !isCancelled()) {
+          pollTimer = setInterval(() => {
+            void recheckAta();
+          }, 3_000);
+        }
       })
       .catch(() => {
-        if (!cancelled) setPrefundStatus('unavailable');
+        if (!isCancelled()) setPrefundStatus('unavailable');
       });
     return () => {
       cancelled = true;
+      if (pollTimer !== undefined) {
+        clearInterval(pollTimer);
+      }
     };
-  }, [activeTab, okRes, apiBaseUrl, pipelineOptions?.fetchFn]);
+  }, [activeTab, okRes, solanaState.ataExists, apiBaseUrl, pipelineOptions?.fetchFn, pipelineOptions?.readerOverride]);
 
   const formattedAmount = useMemo(() => {
     if (okRes === null || okRes.decoded.terms.amount === undefined) return null;
@@ -555,6 +635,58 @@ export function CheckoutScreen({
     }
     if (stop.kind === 'anchor_failed') {
       return <StopScreen heading={strings.stops.anchorFailed.heading} body={strings.stops.anchorFailed.body} />;
+    }
+    if (stop.kind === 'rpc_unreachable') {
+      const symbol =
+        stop.display.symbol ??
+        (stop.decoded.terms.asset !== undefined ? 'base units (unknown decimals)' : 'native');
+      const amtDisplay =
+        stop.decoded.terms.amount !== undefined
+          ? formatDisplayAmount(
+              stop.decoded.terms.amount,
+              stop.display.decimals,
+              locale,
+              Math.min(2, stop.display.decimals),
+            ).display
+          : null;
+      return (
+        <section className="zk-card zk-stack">
+          <h1>
+            {amtDisplay !== null
+              ? `Pay ${amtDisplay} ${symbol} on ${stop.display.networkName}`
+              : `Pay ${symbol} on ${stop.display.networkName}`}
+          </h1>
+          <div className="zk-row">
+            <NetworkBadge networkName={stop.display.networkName} testnet={stop.display.testnet} />
+            <AssetLine
+              {...(stop.display.symbol !== undefined ? { registrySymbol: stop.display.symbol } : {})}
+              networkName={stop.display.networkName}
+              {...(stop.display.contractAddress !== undefined
+                ? { contractAddress: stop.display.contractAddress }
+                : {})}
+            />
+          </div>
+          <Banner tone="warning" icon="alert" surface="trust">
+            <div className="zk-stack">
+              <strong>Can&apos;t reach the {stop.display.networkName} network right now.</strong>
+              <span>
+                This network requires a live contract check before the payment address can be shown.
+                Switch to another network source or retry.
+              </span>
+              {onOpenRpcPicker !== undefined ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    onOpenRpcPicker(stop.display.caip2, stop.display.networkName);
+                  }}
+                >
+                  Change network source
+                </Button>
+              ) : null}
+            </div>
+          </Banner>
+        </section>
+      );
     }
     if (stop.kind === 'mismatch') {
       const msg = strings.stops.addressMismatch(stop.source);
@@ -869,6 +1001,11 @@ export function CheckoutScreen({
       {/* 3. Main responsive 2-column checkout grid (1-col mobile, 2-col desktop >= 768px) */}
       <div className="zk-pay-grid">
         <div className="zk-card zk-stack">
+          <h1>
+            {formattedAmount !== null
+              ? `Pay ${formattedAmount.display} ${symbol} on ${result.display.networkName}`
+              : `Pay ${symbol} on ${result.display.networkName}`}
+          </h1>
           <div className="zk-row">
             <NetworkBadge networkName={result.display.networkName} testnet={result.display.testnet} />
             <NetworkBand assetLabel={symbol} networkName={result.display.networkName} />
@@ -902,12 +1039,14 @@ export function CheckoutScreen({
           ) : null}
 
           {/* Single prominent copyable address: the payment (deposit) address ONLY (`D-172`) */}
-          <AddressBlock
-            address={result.deposit.address}
-            networkName={result.display.networkName}
-            caseSensitive={result.decoded.familyName === 'solana'}
-            {...addressBlockProps}
-          />
+          <div data-pay-control="true">
+            <AddressBlock
+              address={result.deposit.address}
+              networkName={result.display.networkName}
+              caseSensitive={result.decoded.familyName === 'solana'}
+              {...addressBlockProps}
+            />
+          </div>
 
           {solanaNativeEmpty ? (
             <Banner tone="info" icon="info">
@@ -935,10 +1074,16 @@ export function CheckoutScreen({
               Always copy this address from the seller&apos;s page, not from your wallet history.
             </p>
           ) : (
-            <p className="zk-field__hint">
-              Your wallet may warn that you&apos;ve never sent to this address. That&apos;s expected:
-              every payment gets a fresh address.
-            </p>
+            <div className="zk-stack">
+              <p className="zk-field__hint">
+                Your wallet may warn that you&apos;ve never sent to this address. That&apos;s expected:
+                every payment gets a fresh address.
+              </p>
+              <p className="zk-field__hint">
+                If your wallet says this address looks similar to one you used before, stop. Copy it
+                again from this page and check the marked group.
+              </p>
+            </div>
           )}
 
           {/* Status & Timeline */}
@@ -981,7 +1126,7 @@ export function CheckoutScreen({
         </div>
 
         {/* Right column: Desktop 1-click detected wallet + QR + Exchange guide */}
-        <div className="zk-card zk-stack">
+        <div className="zk-card zk-stack" data-pay-control="true">
           <Tabs
             ariaLabel="Ways to pay"
             activeId={activeTab}
@@ -1093,13 +1238,24 @@ export function CheckoutScreen({
                 content: (
                   <PaymentQR
                     request={
-                      result.paymentRequest.kind === 'uri'
-                        ? result.paymentRequest.uri
-                        : result.deposit.address
+                      result.decoded.familyName === 'solana' && solanaTxReqUri !== null
+                        ? solanaTxReqUri
+                        : result.paymentRequest.kind === 'uri'
+                          ? result.paymentRequest.uri
+                          : result.deposit.address
                     }
-                    kind={result.paymentRequest.kind === 'uri' ? 'uri' : 'address'}
+                    kind={
+                      (result.decoded.familyName === 'solana' && solanaTxReqUri !== null) ||
+                      result.paymentRequest.kind === 'uri'
+                        ? 'uri'
+                        : 'address'
+                    }
                     fallbackAddress={result.deposit.address}
-                    caption={qrCaption}
+                    caption={
+                      result.decoded.familyName === 'solana' && solanaTxReqUri !== null
+                        ? `This QR asks ${typeof window !== 'undefined' ? window.location.host : 'pay.zkpay.cc'} to prepare the transaction. Your wallet will show where it sends; check it against the address on this page.`
+                        : qrCaption
+                    }
                     networkName={result.display.networkName}
                   />
                 ),
@@ -1122,6 +1278,28 @@ export function CheckoutScreen({
                         </Button>
                       ))}
                     </div>
+
+                    <p className="zk-field__hint">
+                      {exchange} withdrawal route for {result.display.networkName} is not yet tested
+                      by zkpay. Verify the network label carefully in {exchange} before withdrawing.
+                    </p>
+
+                    {result.decoded.familyName === 'solana' &&
+                    result.decoded.terms.asset !== undefined &&
+                    prefundStatus === 'requesting' ? (
+                      <Banner tone="info" icon="info">
+                        Getting this address ready for exchange payments. Wait for the ready tick
+                        before withdrawing from an exchange.
+                      </Banner>
+                    ) : null}
+
+                    {result.decoded.familyName === 'solana' &&
+                    result.decoded.terms.asset !== undefined &&
+                    prefundStatus === 'ready' ? (
+                      <Banner tone="success" icon="check">
+                        Ready for exchange payments — {symbol} token account confirmed on chain.
+                      </Banner>
+                    ) : null}
 
                     {result.decoded.familyName === 'solana' &&
                     result.decoded.terms.asset !== undefined &&
@@ -1155,6 +1333,15 @@ export function CheckoutScreen({
                       </li>
                     </ol>
 
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setProblemOpen(true);
+                      }}
+                    >
+                      Already sent? Check transaction hash (TxID)
+                    </Button>
+
                     {result.decoded.familyName === 'eip155' && result.decoded.terms.asset === undefined ? (
                       <p className="zk-field__hint">
                         A few services send native coin with too little gas. If yours fails, the
@@ -1184,7 +1371,7 @@ export function CheckoutScreen({
       </div>
 
       {/* Calm 1-line footer */}
-      <footer className="zk-row zk-field__hint">
+      <div className="zk-row zk-field__hint">
         <Button
           variant="quiet"
           onClick={() => {
@@ -1192,6 +1379,14 @@ export function CheckoutScreen({
           }}
         >
           {strings.paymentDetailsTitle}
+        </Button>
+        <Button
+          variant="quiet"
+          onClick={() => {
+            setProblemOpen(true);
+          }}
+        >
+          Problem?
         </Button>
         <Link
           href={explorerRecordHref}
@@ -1206,7 +1401,49 @@ export function CheckoutScreen({
           Read-only record
         </Link>
         <span>Ref: {result.paymentRef}</span>
-      </footer>
+      </div>
+
+      {result.decoded.familyName === 'eip155' ||
+      result.decoded.familyName === 'solana' ||
+      result.decoded.familyName === 'sui' ? (
+        <ProblemSolverDialog
+          open={problemOpen}
+          onClose={() => {
+            setProblemOpen(false);
+          }}
+          expected={{
+            id: result.id,
+            family: result.decoded.familyName,
+            caip2: result.display.caip2,
+            networkName: result.display.networkName,
+            testnet: result.display.testnet,
+            depositAddress: result.deposit.address,
+            ...(typeof result.deposit.extras['depositAta'] === 'string'
+              ? { depositAta: result.deposit.extras['depositAta'] }
+              : {}),
+            destinationAddress: result.destinationFormatted,
+            ...(result.display.contractAddress !== undefined
+              ? { expectedAssetContract: result.display.contractAddress }
+              : {}),
+            expectedSymbol: symbol,
+          }}
+          paymentRef={result.paymentRef}
+          explorerRecordHref={explorerRecordHref}
+          apiBaseUrl={apiBaseUrl}
+          {...(pipelineOptions?.rpcOverrideUrls !== undefined
+            ? { rpcOverrideUrls: pipelineOptions.rpcOverrideUrls }
+            : {})}
+          {...(pipelineOptions?.fetchFn !== undefined ? { fetchFn: pipelineOptions.fetchFn } : {})}
+          {...(onNavigate !== undefined ? { onNavigate } : {})}
+          {...(onOpenRpcPicker !== undefined
+            ? {
+                onOpenRpcPicker: () => {
+                  onOpenRpcPicker(result.display.caip2, result.display.networkName);
+                },
+              }
+            : {})}
+        />
+      ) : null}
 
       <PaymentDetailsDrawer
         open={detailsOpen}

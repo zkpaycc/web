@@ -63,6 +63,7 @@ import {
 } from '../pipeline.ts';
 import { formatPayHref, type PayStateParams } from '../router.ts';
 import { createReaderForFamily, formatQuoteExpirySafe } from '../rpc.ts';
+import { lookupTransaction, type TxLookupResult } from '../tx-lookup.ts';
 import {
   exportWatchCsv,
   exportWatchJson,
@@ -98,6 +99,8 @@ export function ExplorerHomeScreen({
 }: ExplorerHomeProps): ReactElement {
   const [input, setInput] = useState('');
   const [lookupMsg, setLookupMsg] = useState<string | null>(null);
+  const [txLookupResult, setTxLookupResult] = useState<TxLookupResult | null>(null);
+  const [txLookingUp, setTxLookingUp] = useState(false);
   const [needsZkpayInput, setNeedsZkpayInput] = useState<string | null>(null);
   const [historyOptIn, setHistoryOptIn] = useState<boolean>(() => isExplorerHistoryEnabled());
   const [orderIds, setOrderIds] = useState<readonly string[]>([]);
@@ -184,6 +187,7 @@ export function ExplorerHomeScreen({
     const trimmed = rawInput.trim();
     if (trimmed.length === 0) return;
     setLookupMsg(null);
+    setTxLookupResult(null);
     setNeedsZkpayInput(null);
     setOrderIds([]);
 
@@ -243,9 +247,18 @@ export function ExplorerHomeScreen({
       }
       const txCand = parsed.items.find((c) => c.kind === 'txHash');
       if (txCand !== undefined) {
-        setLookupMsg(
-          `Transaction hash detected (${txCand.hash.slice(0, 12)}...). Look it up in a block explorer.`,
-        );
+        const enabled = overrideOptIn ?? historyOptIn;
+        setTxLookingUp(true);
+        void lookupTransaction(txCand.hash, {
+          apiBaseUrl: enabled ? apiBaseUrl : null,
+          fetchFn,
+        })
+          .then((res) => {
+            setTxLookupResult(res);
+          })
+          .finally(() => {
+            setTxLookingUp(false);
+          });
         return;
       }
     }
@@ -327,6 +340,57 @@ export function ExplorerHomeScreen({
             ? "Your RPC provider sees which addresses you look up. zkpay doesn't, unless you turn on faster history."
             : "Your RPC provider sees which addresses you look up. zkpay doesn't."}
         </p>
+
+        {txLookingUp ? <p className="zk-field__hint">Inspecting transaction over public RPCs...</p> : null}
+
+        {txLookupResult !== null ? (
+          <div className="zk-stack" data-testid="explorer-tx-lookup-result" data-tx-status={txLookupResult.status}>
+            <Banner
+              tone={
+                txLookupResult.status === 'matched'
+                  ? 'success'
+                  : txLookupResult.status === 'pending'
+                    ? 'info'
+                    : txLookupResult.status === 'failed'
+                      ? 'danger'
+                      : 'warning'
+              }
+              icon={txLookupResult.status === 'matched' ? 'check' : 'alert'}
+            >
+              <div className="zk-stack">
+                <strong>{txLookupResult.headline}</strong>
+                <span>{txLookupResult.explanation}</span>
+                {txLookupResult.apiEnrichment?.paymentId !== undefined ? (
+                  <Link
+                    href={formatPayHref(
+                      `/x/${txLookupResult.apiEnrichment.paymentId}`,
+                      undefined,
+                      isMirrorFragment,
+                    )}
+                    onClick={() => {
+                      if (txLookupResult.apiEnrichment?.paymentId !== undefined) {
+                        onNavigate(
+                          formatPayHref(
+                            `/x/${txLookupResult.apiEnrichment.paymentId}`,
+                            undefined,
+                            isMirrorFragment,
+                          ),
+                        );
+                      }
+                    }}
+                  >
+                    Open matched payment record (/x)
+                  </Link>
+                ) : null}
+                {txLookupResult.explorerTxUrl !== undefined ? (
+                  <Link href={txLookupResult.explorerTxUrl} external>
+                    View transaction on block explorer
+                  </Link>
+                ) : null}
+              </div>
+            </Banner>
+          </div>
+        ) : null}
 
         {lookupMsg !== null ? (
           <Banner tone="warning" icon="alert">
@@ -699,7 +763,11 @@ export function ExplorerRecordScreen({
         />
       );
     }
-    if (stop.kind === 'unsupported' || stop.kind === 'anchor_failed') {
+    if (
+      stop.kind === 'unsupported' ||
+      stop.kind === 'anchor_failed' ||
+      stop.kind === 'rpc_unreachable'
+    ) {
       const dec = stop.decoded;
       const dBytes = digest(dec.payload);
       const dHex = digestHex(dec.payload);
@@ -713,9 +781,11 @@ export function ExplorerRecordScreen({
         <div className="zk-stack">
           <Banner tone="warning" icon="alert" surface="trust">
             <strong>
-              {stop.kind === 'anchor_failed'
-                ? strings.stops.anchorFailed.heading
-                : strings.stops.unsupported.heading}
+              {stop.kind === 'rpc_unreachable'
+                ? `Can't reach the ${stop.display.networkName} network right now`
+                : stop.kind === 'anchor_failed'
+                  ? strings.stops.anchorFailed.heading
+                  : strings.stops.unsupported.heading}
             </strong>{' '}
             — {stop.reason}. Payment controls are disabled; showing decoded read-only record anatomy.
           </Banner>

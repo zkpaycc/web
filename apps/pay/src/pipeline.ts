@@ -42,11 +42,18 @@ export type VerificationStop =
   | { readonly kind: 'unknown_term'; readonly decoded: DecodedId; readonly tags: readonly number[] }
   | { readonly kind: 'anchor_failed'; readonly decoded: DecodedId; readonly reason: string }
   | {
+      readonly kind: 'rpc_unreachable';
+      readonly decoded: DecodedId;
+      readonly display: ResolvedPaymentAssetDisplay;
+      readonly reason: string;
+    }
+  | {
       readonly kind: 'mismatch';
       readonly decoded: DecodedId;
       readonly source: string;
       readonly derivedAddress: string;
       readonly conflictingAddress: string;
+      readonly hosts?: readonly string[];
     };
 
 export type CrossCheckState =
@@ -142,10 +149,14 @@ async function readFactoryDepositAddress(
   factoryAddress: Address,
   destinationAddress: Address,
   digest32Hex: Hex,
-): Promise<Uint8Array | null> {
+): Promise<
+  | { readonly kind: 'ok'; readonly bytes: Uint8Array }
+  | { readonly kind: 'not_deployed' }
+  | { readonly kind: 'rpc_error' }
+> {
   try {
     const code = await reader.getCode(factoryAddress);
-    if (code.length === 0) return null;
+    if (code.length === 0) return { kind: 'not_deployed' };
 
     const calldata = encodeFunctionData({
       abi: DEPOSIT_ADDRESS_VIEW_ABI,
@@ -161,9 +172,9 @@ async function readFactoryDepositAddress(
       functionName: 'depositAddress',
       data: bytesToHex(raw),
     });
-    return hexToBytes(decodedAddr);
+    return { kind: 'ok', bytes: hexToBytes(decodedAddr) };
   } catch {
-    return null;
+    return { kind: 'rpc_error' };
   }
 }
 
@@ -259,15 +270,28 @@ export async function runPaymentPipeline(
   const rpcUrls = getRpcUrlsForNetwork(display.caip2, options.rpcOverrideUrls);
   const primaryRpcUrl = rpcUrls[0];
   const secondaryRpcUrl = rpcUrls[1] ?? rpcUrls[0];
+  const hostLabel = (url: string | undefined): string => {
+    if (url === undefined) return display.networkName;
+    try {
+      return new URL(url).host;
+    } catch {
+      return url;
+    }
+  };
 
   const primaryReader =
     options.readerOverride ??
-    (primaryRpcUrl !== undefined ? createReaderForFamily(familyName, primaryRpcUrl) : undefined);
+    (rpcUrls.length > 0 ? createReaderForFamily(familyName, rpcUrls) : undefined);
+  const canUseSecondaryUrl =
+    secondaryRpcUrl !== undefined &&
+    (familyName !== 'sui' || secondaryRpcUrl.toLowerCase().includes('graphql'));
   const secondaryReader =
     options.crossCheckReaderOverride ??
-    (secondaryRpcUrl !== undefined
-      ? createReaderForFamily(familyName, secondaryRpcUrl)
-      : primaryReader);
+    (options.readerOverride !== undefined
+      ? options.readerOverride
+      : canUseSecondaryUrl
+        ? createReaderForFamily(familyName, secondaryRpcUrl)
+        : primaryReader);
 
   // 2. Anchor check (offline on eip155; chain read on solana/sui)
   const anchorRes = await adapter.checkAnchor(
@@ -285,11 +309,38 @@ export async function runPaymentPipeline(
     return {
       ok: false,
       stop: {
-        kind: 'anchor_failed',
+        kind: 'rpc_unreachable',
         decoded,
-        reason: `Unable to verify ${familyName}/${String(decoded.fields.scheme)} contract anchor (${anchorRes.reason})`,
+        display,
+        reason: anchorRes.reason,
       },
     };
+  }
+
+  // Independent second-RPC anchor disagreement check for chain-read families (solana/sui, `TEST-07`)
+  if (
+    decoded.familyName !== 'eip155' &&
+    (options.crossCheckReaderOverride !== undefined ||
+      (primaryRpcUrl !== undefined && secondaryRpcUrl !== undefined && secondaryRpcUrl !== primaryRpcUrl)) &&
+    secondaryReader !== undefined &&
+    secondaryReader !== primaryReader
+  ) {
+    const secondAnchor = await adapter.checkAnchor(decoded, { reader: secondaryReader });
+    if (secondAnchor.status === 'unsupported') {
+      const h1 = hostLabel(primaryRpcUrl);
+      const h2 = hostLabel(secondaryRpcUrl);
+      return {
+        ok: false,
+        stop: {
+          kind: 'mismatch',
+          decoded,
+          source: `${h1} and ${h2} (${display.networkName})`,
+          derivedAddress: 'verified',
+          conflictingAddress: secondAnchor.reason,
+          hosts: [h1, h2],
+        },
+      };
+    }
   }
 
   const verifiedAnchor = anchorRes.anchor;
@@ -310,27 +361,29 @@ export async function runPaymentPipeline(
 
   const factoryCrossCheckPromise: Promise<{
     readonly ok: boolean;
+    readonly rpcFailed?: boolean;
     readonly mismatch?: string;
     readonly agreed?: boolean;
   }> = (async () => {
     if (decoded.familyName !== 'eip155') return { ok: true };
-    if (secondaryReader === undefined) return { ok: false };
+    if (secondaryReader === undefined) return { ok: false, rpcFailed: true };
     const factoryAddr = adapter.formatAddress(
       verifiedAnchor.anchor,
       decoded.fields.networkRef,
     ) as Address;
     const destAddr = destinationFormatted as Address;
-    const onChainBytes = await readFactoryDepositAddress(
+    const onChain = await readFactoryDepositAddress(
       secondaryReader as Eip155Reader,
       factoryAddr,
       destAddr,
       `0x${idDigestHex}`,
     );
-    if (onChainBytes === null) return { ok: false };
-    if (!bytesEqual(onChainBytes, deposit.raw)) {
+    if (onChain.kind === 'rpc_error') return { ok: false, rpcFailed: true };
+    if (onChain.kind === 'not_deployed') return { ok: false, rpcFailed: false };
+    if (!bytesEqual(onChain.bytes, deposit.raw)) {
       return {
         ok: false,
-        mismatch: adapter.formatAddress(onChainBytes, decoded.fields.networkRef),
+        mismatch: adapter.formatAddress(onChain.bytes, decoded.fields.networkRef),
       };
     }
     return { ok: true, agreed: true };
@@ -432,14 +485,22 @@ export async function runPaymentPipeline(
       network: display.caip2,
       source: 'factory',
     });
+    const h1 = hostLabel(primaryRpcUrl);
+    const h2 = hostLabel(secondaryRpcUrl);
+    const hosts = h1 === h2 ? [h1] : [h1, h2];
+    const sourceLabel =
+      secondaryRpcUrl !== undefined && primaryRpcUrl !== undefined && secondaryRpcUrl !== primaryRpcUrl
+        ? `the ${display.networkName} network (${h1} vs ${h2})`
+        : `the ${display.networkName} network (${h2})`;
     return {
       ok: false,
       stop: {
         kind: 'mismatch',
         decoded,
-        source: `the ${display.networkName} network`,
+        source: sourceLabel,
         derivedAddress: deposit.address,
         conflictingAddress: factoryRes.mismatch,
+        hosts,
       },
     };
   }
@@ -466,7 +527,12 @@ export async function runPaymentPipeline(
   if (apiRes.agreed === true) agreeingSources.push('zkpay');
   const apiPayment: Payment | null = apiRes.payment;
   const apiDegraded = apiRes.degraded;
-  const rpcDegraded = balRes.failed;
+  const rpcDegraded =
+    balRes.failed ||
+    (decoded.familyName === 'eip155' &&
+      factoryRes.rpcFailed === true &&
+      destinationCheck.status === 'unchecked' &&
+      destinationCheck.reason === 'reader-failed');
 
   let crossCheck: CrossCheckState;
   if (agreeingSources.length > 0) {

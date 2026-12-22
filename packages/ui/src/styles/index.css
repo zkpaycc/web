@@ -498,6 +498,12 @@ body {
   border: 1px solid var(--zk-border);
   background: var(--zk-qr-bg);
   color: var(--zk-qr-fg);
+  --zk-accent: #1d4ed8;
+  --zk-text: #0f172a;
+  --zk-text-muted: #475569;
+  --zk-border: #cbd5e1;
+  --zk-border-strong: #64748b;
+  --zk-focus: #1d4ed8;
 }
 
 .zk-qr-card svg {
@@ -569,6 +575,20 @@ body {
   border: 1px solid var(--zk-border);
   border-radius: var(--zk-radius-lg);
   background: var(--zk-surface);
+  color: var(--zk-text);
+  font: inherit;
+  text-align: start;
+}
+
+button.zk-card {
+  width: 100%;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+button.zk-card:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .zk-stack {
