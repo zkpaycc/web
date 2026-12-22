@@ -1,3 +1,5 @@
+import { DESTINATION_REFUSAL_CODES } from '@zkpay/core';
+import type { Snapshot } from '@zkpay/registry';
 import { mintId, type AssetInput, type MintedId } from '@zkpay/sdk';
 import {
   AddressBlock,
@@ -11,19 +13,56 @@ import {
 } from '@zkpay/ui';
 import { useMemo, useState, type ReactElement } from 'react';
 import { formatPayHref } from '../router.ts';
-import { PAY_REGISTRY } from '../rpc.ts';
+import {
+  PAY_ADAPTERS,
+  PAY_REGISTRY,
+  createReaderForFamily,
+  getRpcUrlsForNetwork,
+} from '../rpc.ts';
 
 export interface CreateScreenProps {
   readonly isMirrorFragment: boolean;
   readonly onNavigate: (href: string) => void;
+  readonly readerOverride?: unknown;
+  readonly rpcOverrideUrls?: readonly string[];
+  readonly snapshotOverride?: Snapshot;
 }
 
-/**
- * Offline public Create tool (`/new`, `EXP-03`, `D-174`):
- * mints v2 payment IDs 100% locally in the browser using `@zkpay/sdk` `mintId` (byte-identical to
- * Node SDK), supporting both official launch assets (native + USDC + USDT) and permissionless custom tokens.
- */
-export function CreateScreen({ isMirrorFragment, onNavigate }: CreateScreenProps): ReactElement {
+function hexToBytes(hex: string): Uint8Array {
+  const clean = hex.replace(/^0x/i, '');
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i += 1) {
+    out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function formatDestinationRefusal(code: string, family: string): string {
+  if (code === DESTINATION_REFUSAL_CODES.eip155.rejectsNative) {
+    return `Destination refused (${code}): this contract address rejected a 1-wei native transfer probe.`;
+  }
+  if (code === DESTINATION_REFUSAL_CODES.solana.executable) {
+    return `Destination refused (${code}): executable Solana program accounts cannot receive payouts.`;
+  }
+  if (code === DESTINATION_REFUSAL_CODES.solana.tokenAccount) {
+    return `Destination refused (${code}): use your Solana wallet owner address, not a token account (ATA).`;
+  }
+  if (code === DESTINATION_REFUSAL_CODES.solana.programOwned) {
+    return `Destination refused (${code}): Solana payout destination must be owned by the System Program.`;
+  }
+  if (code === DESTINATION_REFUSAL_CODES.sui.isObject) {
+    return `Destination refused (${code}): this Sui ID belongs to an existing on-chain object, not a wallet address.`;
+  }
+  return `Destination refused on ${family} (${code}).`;
+}
+
+export function CreateScreen({
+  isMirrorFragment,
+  onNavigate,
+  readerOverride,
+  rpcOverrideUrls,
+  snapshotOverride,
+}: CreateScreenProps): ReactElement {
   const launchNetworks = useMemo(
     () =>
       PAY_REGISTRY.listNetworks().filter(
@@ -39,18 +78,85 @@ export function CreateScreen({ isMirrorFragment, onNavigate }: CreateScreenProps
   const [customTokenDecimals, setCustomTokenDecimals] = useState('6');
   const [amount, setAmount] = useState('25.00');
   const [minted, setMinted] = useState<MintedId | null>(null);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [destWarning, setDestWarning] = useState<string | null>(null);
 
   const selectedNetwork = PAY_REGISTRY.getNetwork(network);
   const officialAssets = useMemo(() => {
-    const snap = PAY_REGISTRY.getSnapshot();
+    const snap = snapshotOverride ?? PAY_REGISTRY.getSnapshot();
     return snap.assets.filter((a) => a.network === network);
-  }, [network]);
+  }, [network, snapshotOverride]);
 
   const handleMint = async (): Promise<void> => {
     setError(null);
+    setDestWarning(null);
     setMinted(null);
+    setChecking(true);
     try {
+      const net = selectedNetwork;
+      if (net === undefined) {
+        throw new Error(`Unknown network ${network}`);
+      }
+      const adapter = PAY_ADAPTERS.getByFamily(net.family);
+      if (adapter === undefined) {
+        throw new Error(`Unsupported family ${net.family}`);
+      }
+
+      const trimmedDest = destination.trim();
+      if (trimmedDest.length === 0) {
+        throw new Error('Enter a payout destination address.');
+      }
+
+      let destBytes: Uint8Array;
+      try {
+        destBytes = adapter.parseAddress(trimmedDest);
+      } catch (err: unknown) {
+        throw new Error(
+          err instanceof Error
+            ? `Invalid ${net.family} destination address: ${err.message}`
+            : `Invalid ${net.family} destination address`,
+          { cause: err },
+        );
+      }
+
+      const rpcUrls = getRpcUrlsForNetwork(network, rpcOverrideUrls);
+      const reader =
+        readerOverride ??
+        (rpcUrls[0] !== undefined ? createReaderForFamily(net.family, rpcUrls[0]) : undefined);
+      if (reader === undefined) {
+        throw new Error(
+          `Destination could not be verified on ${net.name} (no RPC configured). Nothing was minted.`,
+        );
+      }
+
+      const networkRefBytes = hexToBytes(net.networkRef);
+      const destCheck = await adapter.checkDestination(destBytes, networkRefBytes, reader);
+      if (destCheck.status === 'refused') {
+        throw new Error(formatDestinationRefusal(destCheck.code, net.family));
+      }
+      if (destCheck.status === 'unchecked') {
+        throw new Error(
+          `Destination could not be verified against ${net.name} RPC (${destCheck.reason}). Nothing was minted.`,
+        );
+      }
+
+      if (net.family === 'eip155') {
+        const evmReader = reader as { getCode?: (addr: string) => Promise<Uint8Array> };
+        if (typeof evmReader.getCode === 'function') {
+          try {
+            const code = await evmReader.getCode(adapter.formatAddress(destBytes, networkRefBytes));
+            if (code.length > 0) {
+              setDestWarning(
+                'Payments sent on the wrong network to this address can be forwarded by anyone. If someone else controls this address on another network, they would receive them.',
+              );
+            }
+          } catch {
+            // Non-fatal advisory check
+          }
+        }
+      }
+
       let assetInput: AssetInput;
       if (assetChoice === 'custom') {
         const decimals = Number.parseInt(customTokenDecimals, 10);
@@ -76,12 +182,15 @@ export function CreateScreen({ isMirrorFragment, onNavigate }: CreateScreenProps
           ...(trimmedAmount.length > 0 ? { amount: trimmedAmount } : {}),
         },
         {
-          destination: destination.trim(),
+          destination: trimmedDest,
+          ...(snapshotOverride !== undefined ? { snapshot: snapshotOverride } : {}),
         },
       );
       setMinted(result);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -135,6 +244,12 @@ export function CreateScreen({ isMirrorFragment, onNavigate }: CreateScreenProps
         }
         hint="Funds sent to this payment link can only ever move to this address. Use a self-custody wallet or multisig you control on this network."
       />
+      <p className="zk-field__hint">
+        Using an exchange deposit address?{' '}
+        <Link href="https://zkpay.cc/docs/destinations" external>
+          Read destination setup guidance
+        </Link>
+      </p>
 
       <div className="zk-field">
         <label className="zk-field__label" htmlFor="create-asset">
@@ -184,8 +299,21 @@ export function CreateScreen({ isMirrorFragment, onNavigate }: CreateScreenProps
         placeholder="25.00"
       />
 
+      {selectedNetwork?.family === 'eip155' && assetChoice === 'native' ? (
+        <p className="zk-field__hint">
+          A few services send native coin with too little gas. If a payer&apos;s exchange withdrawal
+          fails, the money stays with their exchange.
+        </p>
+      ) : null}
+
+      <p className="zk-field__hint">
+        zkpay takes 0.5% when funds are forwarded, rounded up to the token&apos;s smallest unit. The
+        rest goes straight to your address.
+      </p>
+
       <Button
         variant="primary"
+        busy={checking}
         onClick={() => {
           void handleMint();
         }}
@@ -194,6 +322,7 @@ export function CreateScreen({ isMirrorFragment, onNavigate }: CreateScreenProps
       </Button>
 
       {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
+      {destWarning !== null ? <Banner tone="warning" icon="alert">{destWarning}</Banner> : null}
 
       {minted !== null ? (
         <div className="zk-card zk-stack">

@@ -1,22 +1,44 @@
 // @vitest-environment jsdom
+import fs from 'node:fs';
+import path from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   CORE_TERM_TAGS,
   FAMILY_CODES,
   encodeId,
   type Eip155Reader,
+  type SolanaAccountInfo,
+  type SolanaReader,
+  type SuiReader,
 } from '@zkpay/core';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/family-evm';
+import {
+  BPF_LOADER_UPGRADEABLE_ID,
+  SYSTEM_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
+  decodeSolanaPubkeyRaw,
+  schemeConstants as solanaSchemeConstants,
+} from '@zkpay/family-solana';
+import {
+  parseSuiAddress,
+  patchMoveModuleSelfAddress,
+  schemeConstants as suiSchemeConstants,
+} from '@zkpay/family-sui';
+import { createUiStrings } from '@zkpay/i18n';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { mintId } from '@zkpay/sdk';
+import { UiProvider } from '@zkpay/ui';
+import { decodeBase58, encodeBase58, type WalletStandardWallet } from '@zkpay/wallets';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  CreateScreen,
   EXPLORER_HISTORY_STORAGE_KEY,
   FORWARD_LOCAL,
   PAY_APP_NAME,
   PayApp,
   RECORD_LOCAL,
   ROUTE_MODE,
+  SUI_PAY_URI_VERIFIED,
   exportWatchCsv,
   exportWatchJson,
   importWatchFile,
@@ -901,5 +923,640 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       expect(screen.getByTestId(`explorer-record-${name}`).getAttribute('data-source')).toBe('local');
     }
     expect(screen.getByTestId('explorer-record-api-history').getAttribute('data-source')).toBe('api');
+  });
+
+  it('PAY-13 & EXP-07: keeps sui:pay URI hidden while unverified, shows Sui coin-objects & address-balance separately, and runs Sui wallet checkout & forward PTB', async () => {
+    expect(SUI_PAY_URI_VERIFIED).toBe(false);
+
+    const SUI_MAINNET_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
+    const SUI_PACKAGE_ID = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const SUI_REGISTRY_ID = '0x1111111111111111111111111111111111111111111111111111111111111111';
+    const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
+
+    const suiSchemePath = path.resolve(
+      import.meta.dirname,
+      '../../../../ts-sdk/packages/family-sui/src/schemes/sui-1.gen.ts',
+    );
+    const suiSchemeSource = fs.readFileSync(suiSchemePath, 'utf8');
+    const b64Match = /modulesBase64:\s*Object\.freeze\(\["([^"]+)"\]\)/.exec(suiSchemeSource);
+    expect(b64Match?.[1]).toBeDefined();
+    const rawModBin = atob(b64Match?.[1] ?? '');
+    const rawModBytes = Uint8Array.from(rawModBin, (ch) => ch.charCodeAt(0));
+    const patchedModule = patchMoveModuleSelfAddress(rawModBytes, parseSuiAddress(SUI_PACKAGE_ID));
+
+    const snap = structuredClone(getSnapshot());
+    const sc = suiSchemeConstants();
+    const existingSuiDep = snap.schemeDeployments.find(
+      (d) => d.caip2 === 'sui:mainnet' && d.scheme === 'sui/1',
+    );
+    if (existingSuiDep !== undefined) {
+      existingSuiDep.status = 'active';
+      existingSuiDep.anchor = SUI_REGISTRY_ID;
+      existingSuiDep.treasury = sc.treasury;
+    } else {
+      snap.schemeDeployments.push({
+        caip2: 'sui:mainnet',
+        scheme: 'sui/1',
+        status: 'active',
+        anchor: SUI_REGISTRY_ID,
+        treasury: sc.treasury,
+        deployTx: '0x0',
+        deployBlock: 1,
+      });
+    }
+
+    const mintedSui = await mintId(
+      { network: 'sui:mainnet', asset: 'USDC', amount: '25.00' },
+      { destination: SUI_DEST, snapshot: snap },
+    );
+
+    const suiReader: SuiReader = {
+      chainIdentifier: vi.fn().mockResolvedValue(SUI_MAINNET_CHAIN_ID),
+      getObject: vi.fn().mockImplementation((id: string) => {
+        if (id.toLowerCase() === SUI_REGISTRY_ID) {
+          return Promise.resolve({
+            objectId: SUI_REGISTRY_ID,
+            type: `${SUI_PACKAGE_ID}::deposit::Registry`,
+            content: { ownerType: 'Shared' },
+          });
+        }
+        return Promise.resolve(null);
+      }),
+      getPackage: vi.fn().mockResolvedValue({
+        packageId: SUI_PACKAGE_ID,
+        modules: { deposit: patchedModule },
+        upgradeCapId: null,
+      }),
+      getBalance: vi.fn().mockResolvedValue({
+        totalBalance: 25_000_000n,
+        coinObjectsBalance: 15_000_000n,
+        addressBalance: 10_000_000n,
+      }),
+      listCoins: vi.fn().mockResolvedValue([
+        {
+          coinObjectId: '0x3333333333333333333333333333333333333333333333333333333333333333',
+          version: '7',
+          digest: '11111111111111111111111111111111',
+          balance: 15_000_000n,
+        },
+      ]),
+    };
+
+    // 1. Default pipeline keeps sui:pay HIDDEN (bare address only), while explicit opt-in exposes sui:pay without registry=
+    const defaultSuiRes = await runPaymentPipeline(mintedSui.id, {
+      apiBaseUrl: null,
+      readerOverride: suiReader,
+    });
+    expect(defaultSuiRes.ok).toBe(true);
+    if (defaultSuiRes.ok) {
+      expect(defaultSuiRes.paymentRequest).toEqual({
+        kind: 'address',
+        address: mintedSui.deposit.address,
+      });
+    }
+
+    const verifiedSuiRes = await runPaymentPipeline(mintedSui.id, {
+      apiBaseUrl: null,
+      readerOverride: suiReader,
+      suiPayUriVerified: true,
+    });
+    expect(verifiedSuiRes.ok).toBe(true);
+    if (verifiedSuiRes.ok) {
+      expect(verifiedSuiRes.paymentRequest.kind).toBe('uri');
+      if (verifiedSuiRes.paymentRequest.kind === 'uri') {
+        expect(verifiedSuiRes.paymentRequest.uri.startsWith('sui:pay?')).toBe(true);
+        expect(verifiedSuiRes.paymentRequest.uri).not.toContain('registry=');
+      }
+    }
+
+    // Register a Wallet Standard Sui wallet (Slush)
+    const signAndExecuteMock = vi.fn().mockResolvedValue({ digest: 'SuiExecutedDigest42' });
+    const slushWallet: WalletStandardWallet = {
+      name: 'Slush',
+      chains: ['sui:mainnet'],
+      accounts: [
+        {
+          address: SUI_DEST,
+          publicKey: new Uint8Array(32).fill(7),
+          chains: ['sui:mainnet'],
+          features: ['sui:signAndExecuteTransaction'],
+        },
+      ],
+      features: {
+        'standard:connect': {
+          connect: vi.fn().mockResolvedValue({
+            accounts: [
+              {
+                address: SUI_DEST,
+                publicKey: new Uint8Array(32).fill(7),
+                chains: ['sui:mainnet'],
+                features: ['sui:signAndExecuteTransaction'],
+              },
+            ],
+          }),
+        },
+        'sui:signAndExecuteTransaction': {
+          signAndExecuteTransaction: signAndExecuteMock,
+        },
+      },
+    };
+    const onAppReady = (ev: Event): void => {
+      const detail = (ev as CustomEvent<{ register: (...w: WalletStandardWallet[]) => void }>).detail;
+      detail.register(slushWallet);
+    };
+    window.addEventListener('wallet-standard:app-ready', onAppReady);
+
+    try {
+      // 2. Sui Checkout: bare address QR (no sui:pay in DOM) + Slush wallet coin transfer button
+      const { container: checkoutContainer, unmount: unmountCheckout } = render(
+        <PayApp
+          initialPathname={`/p/${mintedSui.id}`}
+          apiBaseUrl={null}
+          pipelineOptions={{ apiBaseUrl: null, readerOverride: suiReader }}
+        />,
+      );
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Pay 25.00 USDC with Slush' })).toBeDefined();
+      });
+
+      // Switch to Scan tab and verify sui:pay stays completely hidden (ECC H bare address)
+      fireEvent.click(screen.getByRole('tab', { name: 'Scan' }));
+      expect(checkoutContainer.textContent).not.toContain('sui:pay');
+      expect(checkoutContainer.querySelector('.zk-qr-card')?.getAttribute('data-qr-ecc')).toBe('H');
+
+      // Switch back to Wallet tab and pay via Slush
+      fireEvent.click(screen.getByRole('tab', { name: 'Wallet' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Pay 25.00 USDC with Slush' }));
+      await waitFor(() => {
+        expect(signAndExecuteMock).toHaveBeenCalledTimes(1);
+        expect(screen.getByText(/Transfer sent/)).toBeDefined();
+      });
+      unmountCheckout();
+
+      // 3. Sui Explorer Record: separate coin-objects (15.00) and address-balance (10.00) rows + Receive card hides sui:pay
+      const { container: recContainer, unmount: unmountRec } = render(
+        <PayApp
+          initialPathname={`/x/${mintedSui.id}`}
+          apiBaseUrl={null}
+          pipelineOptions={{ apiBaseUrl: null, readerOverride: suiReader }}
+        />,
+      );
+      await waitFor(() => {
+        expect(screen.getByText('Payment Record')).toBeDefined();
+      });
+      const coinObjectsRow = recContainer.querySelector('[data-balance-form="coin-objects"]');
+      const addrBalRow = recContainer.querySelector('[data-balance-form="address-balance"]');
+      expect(coinObjectsRow?.textContent).toContain('15.00 USDC');
+      expect(addrBalRow?.textContent).toContain('10.00 USDC');
+      expect(recContainer.textContent).not.toContain('sui:pay');
+      unmountRec();
+
+      // 4. Sui Explorer Forward: renders both sweep_coins & sweep_balance legs and executes Sui PTB via Slush
+      render(
+        <PayApp
+          initialPathname={`/x/${mintedSui.id}`}
+          initialHash="#area=forward"
+          apiBaseUrl={null}
+          pipelineOptions={{ apiBaseUrl: null, readerOverride: suiReader }}
+        />,
+      );
+      await waitFor(() => {
+        expect(screen.getByText('USDC (coin-objects / sweep_coins)')).toBeDefined();
+      });
+      expect(screen.getByText('USDC (address-balance / sweep_balance)')).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: 'Connect Sui wallet & Forward now' }));
+      await waitFor(() => {
+        expect(signAndExecuteMock).toHaveBeenCalledTimes(2);
+        expect(screen.getByText(/SuiExecutedDigest42/)).toBeDefined();
+      });
+    } finally {
+      window.removeEventListener('wallet-standard:app-ready', onAppReady);
+    }
+  });
+
+  it('PAY-11 & EXP-04: renders Solana empty-deposit native rent note, ATA creation rent line, ProgramData anchor details, and executes Solana wallet pay & forward', async () => {
+    const SOL_MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
+    const SOL_PROGRAM_ID = '7zkPay11111111111111111111111111111111111111';
+    const SOL_PROGRAM_DATA_ID = 'BPFLoaderUpgradeab1e11111111111111111111112';
+    const SOL_DEST = 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m';
+    const BLOCKHASH = encodeBase58(new Uint8Array(32).fill(0x22));
+
+    const elfPath = path.resolve(
+      import.meta.dirname,
+      '../../../../ts-sdk/packages/family-solana/test/fixtures/zkpay.so',
+    );
+    const committedElf = Uint8Array.from(fs.readFileSync(elfPath));
+
+    const programAccountData = new Uint8Array(36);
+    new DataView(programAccountData.buffer).setUint32(0, 2, true);
+    programAccountData.set(decodeSolanaPubkeyRaw(SOL_PROGRAM_DATA_ID), 4);
+
+    const programDataBytes = new Uint8Array(45 + committedElf.length);
+    new DataView(programDataBytes.buffer).setUint32(0, 3, true);
+    new DataView(programDataBytes.buffer).setBigUint64(4, 123_456_789n, true);
+    programDataBytes[12] = 0; // no upgrade authority (immutable)
+    programDataBytes.set(committedElf, 45);
+
+    const snap = structuredClone(getSnapshot());
+    const solConst = solanaSchemeConstants();
+    const existingSolDep = snap.schemeDeployments.find(
+      (d) => d.caip2 === 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' && d.scheme === 'solana/1',
+    );
+    if (existingSolDep !== undefined) {
+      existingSolDep.status = 'active';
+      existingSolDep.anchor = SOL_PROGRAM_ID;
+      existingSolDep.treasury = solConst.treasury;
+    } else {
+      snap.schemeDeployments.push({
+        caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        scheme: 'solana/1',
+        status: 'active',
+        anchor: SOL_PROGRAM_ID,
+        treasury: solConst.treasury,
+        deployTx: '0x0',
+        deployBlock: 1,
+      });
+    }
+
+    const mintedSolNative = await mintId(
+      { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'SOL', amount: '0.01' },
+      { destination: SOL_DEST, snapshot: snap },
+    );
+    const mintedSolUsdc = await mintId(
+      { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
+      { destination: SOL_DEST, snapshot: snap },
+    );
+
+    const makeSolReader = (opts: {
+      readonly depositLamports: bigint;
+      readonly destLamports: bigint;
+      readonly tokenBalance: bigint | null;
+      readonly ataExists: boolean;
+    }): SolanaReader => ({
+      getGenesisHash: vi.fn().mockResolvedValue(SOL_MAINNET_GENESIS),
+      getAccountInfo: vi.fn().mockImplementation((addr: string): Promise<SolanaAccountInfo | null> => {
+        if (addr === SOL_PROGRAM_ID) {
+          return Promise.resolve({
+            lamports: 1_000_000n,
+            owner: BPF_LOADER_UPGRADEABLE_ID,
+            executable: true,
+            data: programAccountData,
+          });
+        }
+        if (addr === SOL_PROGRAM_DATA_ID) {
+          return Promise.resolve({
+            lamports: 10_000_000n,
+            owner: BPF_LOADER_UPGRADEABLE_ID,
+            executable: false,
+            data: programDataBytes,
+          });
+        }
+        if (addr === SOL_DEST) {
+          return Promise.resolve({
+            lamports: opts.destLamports,
+            owner: SYSTEM_PROGRAM_ID,
+            executable: false,
+            data: new Uint8Array(0),
+          });
+        }
+        if (opts.ataExists) {
+          return Promise.resolve({
+            lamports: 754_000n,
+            owner: TOKEN_PROGRAM_ID,
+            executable: false,
+            data: new Uint8Array(165),
+          });
+        }
+        return Promise.resolve(null);
+      }),
+      getBalance: vi.fn().mockImplementation((addr: string) =>
+        Promise.resolve(addr === SOL_DEST ? opts.destLamports : opts.depositLamports),
+      ),
+      getTokenAccountBalance: vi.fn().mockResolvedValue(opts.tokenBalance),
+      getSignaturesForAddress: vi.fn().mockResolvedValue([]),
+    });
+
+    const mockSolRpcFetch = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+      const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+        method?: string;
+        params?: unknown[];
+      };
+      if (body.method === 'getMinimumBalanceForRentExemption') {
+        const sz = Number(body.params?.[0] ?? 0);
+        return Promise.resolve(
+          new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: sz === 0 ? 329_600 : 754_000 }), {
+            status: 200,
+          }),
+        );
+      }
+      if (body.method === 'getLatestBlockhash') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: 1,
+              result: { value: { blockhash: BLOCKHASH, lastValidBlockHeight: 9999 } },
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      if (body.method === 'sendTransaction') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: 'SolanaBroadcastSig777' }), {
+            status: 200,
+          }),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { value: null } }), { status: 200 }));
+    });
+
+    const signTxMock = vi.fn().mockImplementation((input: { transaction: Uint8Array }) =>
+      Promise.resolve([{ signedTransaction: input.transaction }]),
+    );
+    const phantomWallet: WalletStandardWallet = {
+      name: 'Phantom',
+      chains: ['solana:mainnet'],
+      accounts: [
+        {
+          address: SOL_DEST,
+          publicKey: decodeBase58(SOL_DEST),
+          chains: ['solana:mainnet'],
+          features: ['solana:signTransaction'],
+        },
+      ],
+      features: {
+        'standard:connect': {
+          connect: vi.fn().mockResolvedValue({
+            accounts: [
+              {
+                address: SOL_DEST,
+                publicKey: decodeBase58(SOL_DEST),
+                chains: ['solana:mainnet'],
+                features: ['solana:signTransaction'],
+              },
+            ],
+          }),
+        },
+        'solana:signTransaction': {
+          supportedTransactionVersions: ['legacy', 0],
+          signTransaction: signTxMock,
+        },
+      },
+    };
+    const onAppReady = (ev: Event): void => {
+      const detail = (ev as CustomEvent<{ register: (...w: WalletStandardWallet[]) => void }>).detail;
+      detail.register(phantomWallet);
+    };
+    window.addEventListener('wallet-standard:app-ready', onAppReady);
+
+    try {
+      // 1. Solana Native SOL checkout on empty deposit shows native rent note and pays via Phantom
+      const emptySolReader = makeSolReader({
+        depositLamports: 0n,
+        destLamports: 0n,
+        tokenBalance: null,
+        ataExists: false,
+      });
+      const { unmount: unmountNative } = render(
+        <PayApp
+          initialPathname={`/p/${mintedSolNative.id}`}
+          apiBaseUrl={null}
+          pipelineOptions={{
+            apiBaseUrl: null,
+            readerOverride: emptySolReader,
+            fetchFn: mockSolRpcFetch,
+          }}
+        />,
+      );
+      await waitFor(() => {
+        expect(screen.getByText(/Send at least 0\.0003313 SOL/)).toBeDefined();
+        expect(screen.getByRole('button', { name: 'Pay 0.01 SOL with Phantom' })).toBeDefined();
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Pay 0.01 SOL with Phantom' }));
+      await waitFor(() => {
+        expect(signTxMock).toHaveBeenCalledTimes(1);
+        expect(screen.getByText(/Transfer sent/)).toBeDefined();
+      });
+      unmountNative();
+
+      // 2. Solana SPL USDC checkout with missing deposit ATA shows ATA creation rent line
+      const { unmount: unmountUsdc } = render(
+        <PayApp
+          initialPathname={`/p/${mintedSolUsdc.id}`}
+          apiBaseUrl={null}
+          pipelineOptions={{
+            apiBaseUrl: null,
+            readerOverride: emptySolReader,
+            fetchFn: mockSolRpcFetch,
+          }}
+        />,
+      );
+      await waitFor(() => {
+        expect(screen.getByText(/Your wallet also pays about 0\.00076 SOL to open this address's USDC account/)).toBeDefined();
+      });
+      unmountUsdc();
+
+      // 3. Solana Explorer Record shows ProgramData anchor verification details & repeatable CLI commands
+      const fundedSolReader = makeSolReader({
+        depositLamports: 100_000_000n,
+        destLamports: 1_000_000n,
+        tokenBalance: 25_000_000n,
+        ataExists: false,
+      });
+      const { unmount: unmountRec } = render(
+        <PayApp
+          initialPathname={`/x/${mintedSolUsdc.id}`}
+          initialHash="#open=anatomy"
+          apiBaseUrl={null}
+          pipelineOptions={{
+            apiBaseUrl: null,
+            readerOverride: fundedSolReader,
+            fetchFn: mockSolRpcFetch,
+          }}
+        />,
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('explorer-record-anchor-details')).toBeDefined();
+      });
+      const anchorDetails = screen.getByTestId('explorer-record-anchor-details');
+      expect(anchorDetails.getAttribute('data-source')).toBe('local');
+      expect(anchorDetails.textContent).toContain(SOL_PROGRAM_ID);
+      expect(anchorDetails.textContent).toContain(SOL_PROGRAM_DATA_ID);
+      expect(anchorDetails.textContent).toContain('no upgrade authority (immutable)');
+      expect(anchorDetails.textContent).toContain(`solana-verify get-program-hash ${SOL_PROGRAM_ID}`);
+      unmountRec();
+
+      // 4. Solana Explorer Forward executes v0 sweep + exposes Create Token Account when ATA missing
+      render(
+        <PayApp
+          initialPathname={`/x/${mintedSolUsdc.id}`}
+          initialHash="#area=forward"
+          apiBaseUrl={null}
+          pipelineOptions={{
+            apiBaseUrl: null,
+            readerOverride: fundedSolReader,
+            fetchFn: mockSolRpcFetch,
+          }}
+        />,
+      );
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Connect Solana wallet & Forward now' })).toBeDefined();
+        expect(screen.getByRole('button', { name: /Create the payment address's token account/ })).toBeDefined();
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Connect Solana wallet & Forward now' }));
+      await waitFor(() => {
+        expect(screen.getByText(/SolanaBroadcastSig777/)).toBeDefined();
+      });
+    } finally {
+      window.removeEventListener('wallet-standard:app-ready', onAppReady);
+    }
+  });
+
+  it('EXP-03, EXP-04, EXP-07 & D-111: CreateScreen runs RPC destination checks across EVM, Solana, and Sui and refuses bad destinations', async () => {
+    const SOL_PROGRAM_ID = '7zkPay11111111111111111111111111111111111111';
+    const SOL_DEST = 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m';
+    const SUI_REGISTRY_ID = '0x1111111111111111111111111111111111111111111111111111111111111111';
+    const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
+
+    const snap = structuredClone(ACTIVE_BASE_SNAPSHOT);
+    snap.schemeDeployments.push(
+      {
+        caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        scheme: 'solana/1',
+        status: 'active',
+        anchor: SOL_PROGRAM_ID,
+        treasury: solanaSchemeConstants().treasury,
+        deployTx: '0x0',
+        deployBlock: 1,
+      },
+      {
+        caip2: 'sui:mainnet',
+        scheme: 'sui/1',
+        status: 'active',
+        anchor: SUI_REGISTRY_ID,
+        treasury: suiSchemeConstants().treasury,
+        deployTx: '0x0',
+        deployBlock: 1,
+      },
+    );
+
+    // 1. EVM destination rejecting 1-wei native probe is refused (`destination_rejects_native`)
+    const rejectingEvmReader: Eip155Reader = {
+      getCode: vi.fn().mockResolvedValue(new Uint8Array(0)),
+      getBalance: vi.fn().mockResolvedValue(0n),
+      call: vi.fn().mockResolvedValue(Uint8Array.from([0x00])),
+    };
+    const { unmount: unmountEvmBad } = render(
+      <PayApp
+        initialPathname="/new"
+        apiBaseUrl={null}
+        pipelineOptions={{ apiBaseUrl: null, readerOverride: rejectingEvmReader }}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+      target: { value: MERCHANT_DEST },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    await waitFor(() => {
+      expect(screen.getByText(/destination_rejects_native/)).toBeDefined();
+    });
+    expect(screen.queryByText('Payment link ready')).toBeNull();
+    unmountEvmBad();
+
+    // 2. Solana executable destination is refused (`destination_executable`); valid unfunded destination mints cleanly
+    const solCreateReader: SolanaReader = {
+      getGenesisHash: vi.fn().mockResolvedValue('5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'),
+      getAccountInfo: vi.fn().mockImplementation((addr: string) => {
+        if (addr === SOL_PROGRAM_ID) {
+          return Promise.resolve({
+            lamports: 1_000_000n,
+            owner: BPF_LOADER_UPGRADEABLE_ID,
+            executable: true,
+            data: new Uint8Array(36),
+          });
+        }
+        return Promise.resolve(null);
+      }),
+      getBalance: vi.fn().mockResolvedValue(0n),
+      getTokenAccountBalance: vi.fn().mockResolvedValue(null),
+      getSignaturesForAddress: vi.fn().mockResolvedValue([]),
+    };
+    const { unmount: unmountSol } = render(
+      <UiProvider strings={createUiStrings('en')}>
+        <CreateScreen
+          isMirrorFragment={false}
+          onNavigate={vi.fn()}
+          readerOverride={solCreateReader}
+          snapshotOverride={snap}
+        />
+      </UiProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('Network'), {
+      target: { value: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' },
+    });
+    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+      target: { value: SOL_PROGRAM_ID },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    await waitFor(() => {
+      expect(screen.getByText(/destination_executable/)).toBeDefined();
+    });
+    expect(screen.queryByText('Payment link ready')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+      target: { value: SOL_DEST },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    await waitFor(() => {
+      expect(screen.getByText('Payment link ready')).toBeDefined();
+    });
+    unmountSol();
+
+    // 3. Sui existing object ID is refused (`destination_is_object`); valid Sui address mints cleanly
+    const suiCreateReader: SuiReader = {
+      chainIdentifier: vi.fn().mockResolvedValue('4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S'),
+      getObject: vi.fn().mockImplementation((addr: string) =>
+        Promise.resolve(
+          addr.toLowerCase() === SUI_REGISTRY_ID
+            ? { objectId: SUI_REGISTRY_ID, type: '0x2::object::Object' }
+            : null,
+        ),
+      ),
+      getPackage: vi.fn().mockResolvedValue(null),
+      getBalance: vi.fn().mockResolvedValue({
+        totalBalance: 0n,
+        coinObjectsBalance: 0n,
+        addressBalance: 0n,
+      }),
+      listCoins: vi.fn().mockResolvedValue([]),
+    };
+    render(
+      <UiProvider strings={createUiStrings('en')}>
+        <CreateScreen
+          isMirrorFragment={false}
+          onNavigate={vi.fn()}
+          readerOverride={suiCreateReader}
+          snapshotOverride={snap}
+        />
+      </UiProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('Network'), { target: { value: 'sui:mainnet' } });
+    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+      target: { value: SUI_REGISTRY_ID },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    await waitFor(() => {
+      expect(screen.getByText(/destination_is_object/)).toBeDefined();
+    });
+    expect(screen.queryByText('Payment link ready')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+      target: { value: SUI_DEST },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    await waitFor(() => {
+      expect(screen.getByText('Payment link ready')).toBeDefined();
+    });
   });
 });

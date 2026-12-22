@@ -7,7 +7,10 @@ import {
   parse,
   paymentRef,
   type Candidate,
+  type SolanaReader,
+  type SuiReader,
 } from '@zkpay/core';
+import { TOKEN_2022_PROGRAM_ID, computeSolanaFee } from '@zkpay/family-solana';
 import { formatExactDecimal, type SupportedLocale } from '@zkpay/i18n';
 import { SPEC_REF } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
@@ -29,8 +32,24 @@ import {
   StopScreen,
   TextField,
   useUiStrings,
+  type ForwardSplitLine,
 } from '@zkpay/ui';
-import { connectEvmWallet, discoverEip6963Wallets, sendEvmSweepTx } from '@zkpay/wallets';
+import {
+  CLASSIC_SPL_ATA_SIZE,
+  TOKEN_2022_MIN_ATA_SIZE,
+  buildCreateAtaIdempotentInstruction,
+  connectEvmWallet,
+  discoverEip6963Wallets,
+  discoverSolanaWallets,
+  discoverSuiWallets,
+  fetchSolanaAccountExists,
+  fetchSolanaMinimumRent,
+  kitInstructionToWire,
+  sendEvmSweepTx,
+  sendSolanaOperatorInstructions,
+  sendSuiSweepTx,
+  type KitLikeInstruction,
+} from '@zkpay/wallets';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { Address, Hex } from 'viem';
 import {
@@ -43,7 +62,7 @@ import {
   type PipelineOptions,
 } from '../pipeline.ts';
 import { formatPayHref, type PayStateParams } from '../router.ts';
-import { formatQuoteExpirySafe } from '../rpc.ts';
+import { createReaderForFamily, formatQuoteExpirySafe } from '../rpc.ts';
 import {
   exportWatchCsv,
   exportWatchJson,
@@ -536,6 +555,10 @@ export function ExplorerRecordScreen({
   const [forwardTxHash, setForwardTxHash] = useState<string | null>(null);
   const [forwardErr, setForwardErr] = useState<string | null>(null);
   const [forwarding, setForwarding] = useState(false);
+  const [solanaAtaState, setSolanaAtaState] = useState<{
+    readonly exists: boolean | null;
+    readonly rentLamports: bigint;
+  }>({ exists: null, rentLamports: 754_000n });
 
   const isForwardArea = state.area === 'forward';
   const isExportView = state.view === 'export';
@@ -555,8 +578,64 @@ export function ExplorerRecordScreen({
     };
   }, [idText, pipelineOptions]);
 
-  const verifiedDigest = result?.ok === true ? result.digestHex : null;
+  const verifiedResult = result?.ok === true ? result : null;
+  const verifiedDigest = verifiedResult?.digestHex ?? null;
   const effectiveApiUrl = apiBaseUrl;
+
+  useEffect(() => {
+    if (
+      verifiedResult === null ||
+      verifiedResult.decoded.familyName !== 'solana' ||
+      verifiedResult.decoded.terms.asset === undefined
+    ) {
+      setSolanaAtaState({ exists: null, rentLamports: 754_000n });
+      return;
+    }
+    const depositAta =
+      typeof verifiedResult.deposit.extras['depositAta'] === 'string'
+        ? verifiedResult.deposit.extras['depositAta']
+        : undefined;
+    if (depositAta === undefined) return;
+    const isT22 = verifiedResult.deposit.extras['tokenProgram'] === TOKEN_2022_PROGRAM_ID;
+    const ataSize = isT22 ? TOKEN_2022_MIN_ATA_SIZE : CLASSIC_SPL_ATA_SIZE;
+    let cancelled = false;
+    const isCancelled = (): boolean => cancelled;
+    const reader = pipelineOptions?.readerOverride as SolanaReader | undefined;
+    const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
+    const rpcUrl = verifiedResult.activeRpcUrl;
+
+    void (async () => {
+      let exists = false;
+      if (reader !== undefined && typeof reader.getAccountInfo === 'function') {
+        try {
+          exists = (await reader.getAccountInfo(depositAta)) !== null;
+        } catch {
+          exists = false;
+        }
+      } else if (rpcUrl !== undefined) {
+        try {
+          exists = await fetchSolanaAccountExists(rpcUrl, depositAta, fetchFn);
+        } catch {
+          exists = false;
+        }
+      }
+      let rentLamports = isT22 ? 770_000n : 754_000n;
+      if (!exists && rpcUrl !== undefined) {
+        try {
+          rentLamports = await fetchSolanaMinimumRent(rpcUrl, ataSize, fetchFn);
+        } catch {
+          // Keep default rent estimate
+        }
+      }
+      if (!isCancelled()) {
+        setSolanaAtaState({ exists, rentLamports });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [verifiedResult, pipelineOptions?.readerOverride, pipelineOptions?.fetchFn]);
 
   useEffect(() => {
     if (!historyOptIn || verifiedDigest === null) {
@@ -764,6 +843,11 @@ export function ExplorerRecordScreen({
         value_hex: bytesToHex(t.value),
       })),
       on_chain_balance_atomic: balanceAtomic.toString(10),
+      balance_forms: result.balances.map((b) => ({
+        form: b.form ?? 'balance',
+        amount_atomic: b.amount.toString(10),
+        account: b.account ?? null,
+      })),
       payment_address: result.deposit.address,
       bound_destination: result.destinationFormatted,
       anchor_verified: true,
@@ -800,16 +884,52 @@ export function ExplorerRecordScreen({
     );
   }
 
-  // Separate Forward Area (`EXP-02`: kept off payer routes, merchant & recovery only!)
+  // Separate Forward Area (`EXP-02`, `EXP-04`, `EXP-07`: kept off payer routes, merchant & recovery only!)
   if (isForwardArea) {
-    // Exact 50-bps ceil fee math (`D-28`, `D-139`): <= 1 base unit refused (`merchant = 0`)
-    const split =
-      balanceAtomic <= 1n
-        ? { merchant: 0n, fee: 0n }
+    const compute50BpsSplit = (amt: bigint): { readonly merchant: bigint; readonly fee: bigint } => {
+      if (amt <= 1n) return { merchant: 0n, fee: 0n };
+      const fee = amt / 200n + (amt % 200n === 0n ? 0n : 1n);
+      return { merchant: amt - fee, fee };
+    };
+
+    const forwardLines: ForwardSplitLine[] =
+      result.decoded.familyName === 'sui' && result.balances.length > 0
+        ? result.balances.map((bal) => {
+            const legSplit = compute50BpsSplit(bal.amount);
+            const formLabel =
+              bal.form === 'coin-objects'
+                ? `${symbol} (coin-objects / sweep_coins)`
+                : bal.form === 'address-balance'
+                  ? `${symbol} (address-balance / sweep_balance)`
+                  : symbol;
+            return {
+              assetLabel: formLabel,
+              grossDisplay: `${formatExactDecimal(bal.amount, result.display.decimals, 2)} ${symbol}`,
+              merchantDisplay: `${formatExactDecimal(legSplit.merchant, result.display.decimals, 2)} ${symbol}`,
+              feeDisplay: `${formatExactDecimal(legSplit.fee, result.display.decimals, 2)} ${symbol}`,
+              dustBlocked: bal.amount <= 1n,
+            };
+          })
         : (() => {
-            const fee = balanceAtomic / 200n + (balanceAtomic % 200n === 0n ? 0n : 1n);
-            return { merchant: balanceAtomic - fee, fee };
+            const split =
+              result.decoded.familyName === 'solana'
+                ? computeSolanaFee(balanceAtomic)
+                : compute50BpsSplit(balanceAtomic);
+            return [
+              {
+                assetLabel: symbol,
+                grossDisplay: `${formatExactDecimal(balanceAtomic, result.display.decimals, 2)} ${symbol}`,
+                merchantDisplay: `${formatExactDecimal(split.merchant, result.display.decimals, 2)} ${symbol}`,
+                feeDisplay: `${formatExactDecimal(split.fee, result.display.decimals, 2)} ${symbol}`,
+                dustBlocked: balanceAtomic <= 1n,
+              },
+            ];
           })();
+
+    const hasForwardableBalance =
+      result.decoded.familyName === 'sui'
+        ? result.balances.some((b) => b.amount > 1n)
+        : balanceAtomic > 1n;
 
     const handleEvmForward = async (): Promise<void> => {
       if (result.decoded.familyName !== 'eip155') return;
@@ -846,6 +966,148 @@ export function ExplorerRecordScreen({
       }
     };
 
+    const handleSolanaForward = async (): Promise<void> => {
+      if (result.decoded.familyName !== 'solana') return;
+      const wallets = discoverSolanaWallets();
+      const firstWallet = wallets[0];
+      if (firstWallet === undefined) {
+        setForwardErr('No Solana browser wallet detected. Use the zkpay-recover CLI command below.');
+        return;
+      }
+      const rpcUrl = result.activeRpcUrl;
+      if (rpcUrl === undefined) {
+        setForwardErr('No Solana RPC configured.');
+        return;
+      }
+      setForwarding(true);
+      setForwardErr(null);
+      try {
+        const { buildSweep } = await import('@zkpay/family-solana/sweep');
+        const { publicKey } = await firstWallet.connect();
+        const sender = publicKey.toBase58();
+        const unsigned = buildSweep(result.decoded, result.anchor, [result.display.assetRef], {
+          sender,
+          assetDetails: [{ asset: result.display.assetRef, amount: balanceAtomic }],
+        });
+        const payload = unsigned.payload as { readonly instructions: readonly KitLikeInstruction[] };
+        const wireInstructions = payload.instructions.map(kitInstructionToWire);
+        const chain = result.display.testnet ? 'solana:devnet' : 'solana:mainnet';
+        const sig = await sendSolanaOperatorInstructions({
+          wallet: firstWallet,
+          rpcUrl,
+          chain,
+          feePayer: sender,
+          instructions: wireInstructions,
+          requireV0: true,
+          ...(pipelineOptions?.fetchFn !== undefined ? { fetchFn: pipelineOptions.fetchFn } : {}),
+        });
+        setForwardTxHash(sig);
+      } catch (err: unknown) {
+        setForwardErr(err instanceof Error ? err.message : String(err));
+      } finally {
+        setForwarding(false);
+      }
+    };
+
+    const handleSolanaCreateAta = async (): Promise<void> => {
+      if (result.decoded.familyName !== 'solana' || result.decoded.terms.asset === undefined) return;
+      const wallets = discoverSolanaWallets();
+      const firstWallet = wallets[0];
+      if (firstWallet === undefined) {
+        setForwardErr('No Solana browser wallet detected.');
+        return;
+      }
+      const rpcUrl = result.activeRpcUrl;
+      const depositAta =
+        typeof result.deposit.extras['depositAta'] === 'string'
+          ? result.deposit.extras['depositAta']
+          : undefined;
+      const mint =
+        typeof result.deposit.extras['mint'] === 'string'
+          ? result.deposit.extras['mint']
+          : undefined;
+      const tokenProgramId =
+        typeof result.deposit.extras['tokenProgram'] === 'string'
+          ? result.deposit.extras['tokenProgram']
+          : undefined;
+      if (rpcUrl === undefined || depositAta === undefined || mint === undefined || tokenProgramId === undefined) {
+        setForwardErr('Unable to derive Solana token account parameters.');
+        return;
+      }
+      setForwarding(true);
+      setForwardErr(null);
+      try {
+        const { publicKey } = await firstWallet.connect();
+        const sender = publicKey.toBase58();
+        const ix = buildCreateAtaIdempotentInstruction({
+          payer: sender,
+          ata: depositAta,
+          owner: result.deposit.address,
+          mint,
+          tokenProgramId,
+        });
+        const chain = result.display.testnet ? 'solana:devnet' : 'solana:mainnet';
+        const sig = await sendSolanaOperatorInstructions({
+          wallet: firstWallet,
+          rpcUrl,
+          chain,
+          feePayer: sender,
+          instructions: [ix],
+          ...(pipelineOptions?.fetchFn !== undefined ? { fetchFn: pipelineOptions.fetchFn } : {}),
+        });
+        setForwardTxHash(sig);
+        setSolanaAtaState((prev) => ({ ...prev, exists: true }));
+      } catch (err: unknown) {
+        setForwardErr(err instanceof Error ? err.message : String(err));
+      } finally {
+        setForwarding(false);
+      }
+    };
+
+    const handleSuiForward = async (): Promise<void> => {
+      if (result.decoded.familyName !== 'sui') return;
+      const wallets = discoverSuiWallets();
+      const firstWallet = wallets[0];
+      if (firstWallet === undefined) {
+        setForwardErr('No Sui browser wallet detected. Use the zkpay-recover CLI command below.');
+        return;
+      }
+      setForwarding(true);
+      setForwardErr(null);
+      try {
+        const { buildSweep } = await import('@zkpay/family-sui/sweep');
+        const accounts = await firstWallet.connect();
+        const sender = accounts[0]?.address;
+        if (sender === undefined) {
+          throw new Error(`${firstWallet.name} returned no Sui account`);
+        }
+        const suiReader =
+          (pipelineOptions?.readerOverride as SuiReader | undefined) ??
+          (result.activeRpcUrl !== undefined
+            ? (createReaderForFamily('sui', result.activeRpcUrl) as SuiReader)
+            : undefined);
+        const addressBal =
+          result.balances.find((b) => b.form === 'address-balance')?.amount ?? 0n;
+        const unsigned = await buildSweep(result.decoded, result.anchor, [result.display.assetRef], {
+          sender,
+          ...(suiReader !== undefined ? { reader: suiReader } : {}),
+          addressBalancesByAsset: { [result.display.caip19]: addressBal },
+        });
+        const payload = unsigned.payload as { readonly transaction: unknown };
+        const txDigest = await sendSuiSweepTx({
+          wallet: firstWallet,
+          chain: result.display.caip2,
+          address: sender,
+          transaction: payload.transaction,
+        });
+        setForwardTxHash(txDigest);
+      } catch (err: unknown) {
+        setForwardErr(err instanceof Error ? err.message : String(err));
+      } finally {
+        setForwarding(false);
+      }
+    };
+
     const recoverCmd = `npx zkpay-recover sweep ${result.id} --rpc ${result.activeRpcUrl ?? '<RPC_URL>'} --key env:SWEEPER_KEY`;
 
     return (
@@ -862,15 +1124,7 @@ export function ExplorerRecordScreen({
           <ForwardPreview
             destination={result.destinationFormatted}
             networkName={result.display.networkName}
-            lines={[
-              {
-                assetLabel: symbol,
-                grossDisplay: `${formatExactDecimal(balanceAtomic, result.display.decimals, 2)} ${symbol}`,
-                merchantDisplay: `${formatExactDecimal(split.merchant, result.display.decimals, 2)} ${symbol}`,
-                feeDisplay: `${formatExactDecimal(split.fee, result.display.decimals, 2)} ${symbol}`,
-                dustBlocked: balanceAtomic <= 1n,
-              },
-            ]}
+            lines={forwardLines}
           />
         </div>
 
@@ -880,12 +1134,48 @@ export function ExplorerRecordScreen({
               <Button
                 variant="primary"
                 busy={forwarding}
-                disabled={balanceAtomic <= 1n}
+                disabled={!hasForwardableBalance}
                 onClick={() => {
                   void handleEvmForward();
                 }}
               >
                 Connect wallet &amp; Forward now
+              </Button>
+            ) : result.decoded.familyName === 'solana' ? (
+              <>
+                <Button
+                  variant="primary"
+                  busy={forwarding}
+                  disabled={!hasForwardableBalance}
+                  onClick={() => {
+                    void handleSolanaForward();
+                  }}
+                >
+                  Connect Solana wallet &amp; Forward now
+                </Button>
+                {result.decoded.terms.asset !== undefined && solanaAtaState.exists === false ? (
+                  <Button
+                    variant="secondary"
+                    busy={forwarding}
+                    onClick={() => {
+                      void handleSolanaCreateAta();
+                    }}
+                  >
+                    Create the payment address&apos;s token account (~
+                    {formatExactDecimal(solanaAtaState.rentLamports, 9, 5)} SOL rent)
+                  </Button>
+                ) : null}
+              </>
+            ) : result.decoded.familyName === 'sui' ? (
+              <Button
+                variant="primary"
+                busy={forwarding}
+                disabled={!hasForwardableBalance}
+                onClick={() => {
+                  void handleSuiForward();
+                }}
+              >
+                Connect Sui wallet &amp; Forward now
               </Button>
             ) : (
               <p className="zk-field__hint">
@@ -1013,18 +1303,67 @@ export function ExplorerRecordScreen({
             </tr>
           </thead>
           <tbody>
-            <tr data-source="local">
-              <td>{result.display.networkName}</td>
-              <td>{symbol}</td>
-              <td className="zk-mono">
-                {formatExactDecimal(balanceAtomic, result.display.decimals, 2)} {symbol}
-              </td>
-              <td className="zk-mono">
-                {expectedAtomic !== undefined
-                  ? `${formatExactDecimal(expectedAtomic, result.display.decimals, 2)} ${symbol}`
-                  : 'Reusable / open'}
-              </td>
-            </tr>
+            {result.decoded.familyName === 'sui' && result.balances.length > 0 ? (
+              <>
+                {result.balances.map((bal, idx) => {
+                  const formLabel =
+                    bal.form === 'coin-objects'
+                      ? `${symbol} (Coin objects)`
+                      : bal.form === 'address-balance'
+                        ? `${symbol} (Address balance)`
+                        : symbol;
+                  return (
+                    <tr
+                      key={`${bal.asset.caip19}-${bal.form ?? String(idx)}`}
+                      data-source="local"
+                      data-balance-form={bal.form ?? 'balance'}
+                    >
+                      <td>{result.display.networkName}</td>
+                      <td>{formLabel}</td>
+                      <td className="zk-mono">
+                        {formatExactDecimal(bal.amount, result.display.decimals, 2)} {symbol}
+                      </td>
+                      <td className="zk-mono">
+                        {idx === 0
+                          ? expectedAtomic !== undefined
+                            ? `${formatExactDecimal(expectedAtomic, result.display.decimals, 2)} ${symbol}`
+                            : 'Reusable / open'
+                          : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+                <tr data-source="local" data-balance-form="total">
+                  <td>{result.display.networkName}</td>
+                  <td>
+                    <strong>{symbol} (Total)</strong>
+                  </td>
+                  <td className="zk-mono">
+                    <strong>
+                      {formatExactDecimal(balanceAtomic, result.display.decimals, 2)} {symbol}
+                    </strong>
+                  </td>
+                  <td className="zk-mono">
+                    {expectedAtomic !== undefined
+                      ? `${formatExactDecimal(expectedAtomic, result.display.decimals, 2)} ${symbol}`
+                      : 'Reusable / open'}
+                  </td>
+                </tr>
+              </>
+            ) : (
+              <tr data-source="local">
+                <td>{result.display.networkName}</td>
+                <td>{symbol}</td>
+                <td className="zk-mono">
+                  {formatExactDecimal(balanceAtomic, result.display.decimals, 2)} {symbol}
+                </td>
+                <td className="zk-mono">
+                  {expectedAtomic !== undefined
+                    ? `${formatExactDecimal(expectedAtomic, result.display.decimals, 2)} ${symbol}`
+                    : 'Reusable / open'}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </section>
@@ -1168,6 +1507,22 @@ export function ExplorerRecordScreen({
             <Disclosure label="Receive card (payment QR)" defaultOpen={!paidInFull}>
               <div className="zk-stack">
                 <NetworkBand assetLabel={symbol} networkName={result.display.networkName} />
+                {result.decoded.familyName === 'solana' &&
+                result.decoded.terms.asset === undefined &&
+                balanceAtomic === 0n ? (
+                  <p className="zk-field__hint">
+                    This address is empty right now, so a SOL payment must be at least 0.00033 SOL.
+                    A smaller one fails in your wallet and nothing is lost.
+                  </p>
+                ) : null}
+                {result.decoded.familyName === 'solana' &&
+                result.decoded.terms.asset !== undefined &&
+                solanaAtaState.exists === false ? (
+                  <Banner tone="info" icon="info">
+                    Not ready for token payments from exchanges yet. Pay from a wallet on the
+                    checkout page.
+                  </Banner>
+                ) : null}
                 <PaymentQR
                   request={
                     result.paymentRequest.kind === 'uri'
@@ -1223,6 +1578,81 @@ export function ExplorerRecordScreen({
               <strong>Nonce</strong>:{' '}
               <bdi dir="ltr" className="zk-mono">{bytesToHex(result.decoded.fields.nonce)}</bdi>
             </div>
+            {result.decoded.familyName === 'solana' ? (
+              <div className="zk-stack" data-testid="explorer-record-anchor-details" data-source="local">
+                <strong>Solana anchor verification (ProgramData)</strong>
+                <div>
+                  Program ID:{' '}
+                  <bdi dir="ltr" className="zk-mono">
+                    {typeof result.anchor.constants['programId'] === 'string'
+                      ? result.anchor.constants['programId']
+                      : bytesToHex(result.decoded.fields.anchor)}
+                  </bdi>
+                </div>
+                {typeof result.anchor.constants['programData'] === 'string' ? (
+                  <div>
+                    ProgramData:{' '}
+                    <bdi dir="ltr" className="zk-mono">
+                      {result.anchor.constants['programData']}
+                    </bdi>
+                  </div>
+                ) : null}
+                <div>Upgrade authority: no upgrade authority (immutable)</div>
+                {typeof result.anchor.constants['programHash'] === 'string' ? (
+                  <div>
+                    Program hash:{' '}
+                    <bdi dir="ltr" className="zk-mono">
+                      {result.anchor.constants['programHash']}
+                    </bdi>
+                  </div>
+                ) : null}
+                {typeof result.anchor.constants['deploySlot'] === 'string' ? (
+                  <div>
+                    Deploy slot:{' '}
+                    <bdi dir="ltr" className="zk-mono">
+                      {result.anchor.constants['deploySlot']}
+                    </bdi>
+                  </div>
+                ) : null}
+                {typeof result.anchor.constants['programId'] === 'string' ? (
+                  <p className="zk-field__hint">
+                    Repeat independently:{' '}
+                    <bdi dir="ltr" className="zk-mono">
+                      solana program show {result.anchor.constants['programId']}
+                    </bdi>
+                    {' · '}
+                    <bdi dir="ltr" className="zk-mono">
+                      solana-verify get-program-hash {result.anchor.constants['programId']}
+                    </bdi>
+                    {' · '}
+                    <bdi dir="ltr" className="zk-mono">
+                      solana genesis-hash
+                    </bdi>
+                  </p>
+                ) : null}
+              </div>
+            ) : result.decoded.familyName === 'sui' ? (
+              <div className="zk-stack" data-testid="explorer-record-anchor-details" data-source="local">
+                <strong>Sui anchor verification (immutable package)</strong>
+                {typeof result.anchor.constants['packageId'] === 'string' ? (
+                  <div>
+                    Package ID:{' '}
+                    <bdi dir="ltr" className="zk-mono">
+                      {result.anchor.constants['packageId']}
+                    </bdi>
+                  </div>
+                ) : null}
+                {typeof result.anchor.constants['registryId'] === 'string' ? (
+                  <div>
+                    Registry ID:{' '}
+                    <bdi dir="ltr" className="zk-mono">
+                      {result.anchor.constants['registryId']}
+                    </bdi>
+                  </div>
+                ) : null}
+                <div>UpgradeCap: none (immutable package bytecode verified)</div>
+              </div>
+            ) : null}
             {quoteExpiryInfo !== null ? (
               <div>
                 <strong>Quote expiry (advisory)</strong>:{' '}

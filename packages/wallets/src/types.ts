@@ -27,17 +27,44 @@ export interface DetectedEvmWallet {
   readonly provider: Eip1193Provider;
 }
 
+export interface WalletStandardAccount {
+  readonly address: string;
+  readonly publicKey: Uint8Array;
+  readonly chains: readonly string[];
+  readonly features: readonly string[];
+}
+
+export interface WalletStandardWallet {
+  readonly name: string;
+  readonly icon?: string;
+  readonly chains: readonly string[];
+  readonly accounts: readonly WalletStandardAccount[];
+  readonly features: Readonly<Record<string, unknown>>;
+}
+
 export interface SolanaWalletAdapter {
   readonly name: string;
+  readonly icon?: string;
+  readonly source?: 'wallet-standard' | 'injected';
+  readonly supportedTransactionVersions?: readonly ('legacy' | 0)[];
   readonly publicKey?: { toBase58(): string } | null;
   connect(): Promise<{ readonly publicKey: { toBase58(): string } }>;
   disconnect?(): Promise<void>;
   signMessage?(message: Uint8Array): Promise<{ readonly signature: Uint8Array } | Uint8Array>;
-  signAndSendTransaction?(tx: unknown): Promise<{ readonly signature: string }>;
+  signTransaction?(input: {
+    readonly transaction: Uint8Array;
+    readonly chain?: string;
+  }): Promise<{ readonly signedTransaction: Uint8Array }>;
+  signAndSendTransaction?(input: {
+    readonly transaction: Uint8Array;
+    readonly chain?: string;
+  }): Promise<{ readonly signature: string }>;
 }
 
 export interface SuiWalletAdapter {
   readonly name: string;
+  readonly icon?: string;
+  readonly source?: 'wallet-standard' | 'injected';
   readonly accounts: ReadonlyArray<{ readonly address: string }>;
   connect(): Promise<ReadonlyArray<{ readonly address: string }>>;
   disconnect?(): Promise<void>;

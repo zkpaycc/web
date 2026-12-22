@@ -85,6 +85,12 @@ export type PaymentPipelineResult =
   | VerifiedPaymentPipelineResult
   | { readonly ok: false; readonly stop: VerificationStop };
 
+/**
+ * Explicit gate for `sui:pay` payment request URIs (`PAY-13`, `EXP-07`, `WAL-07`):
+ * remains `false` until live Sui wallet testing confirms where `sui:pay` lands funds.
+ */
+export const SUI_PAY_URI_VERIFIED = false as const;
+
 export interface PipelineOptions {
   /**
    * Pipeline mode (`SPEC.md` §3.1):
@@ -102,6 +108,8 @@ export interface PipelineOptions {
   readonly readerOverride?: unknown;
   /** Optional second reader override for independent factory `depositAddress` cross-check. */
   readonly crossCheckReaderOverride?: unknown;
+  /** Explicit override for the `sui:pay` URI gate (defaults to `SUI_PAY_URI_VERIFIED`). */
+  readonly suiPayUriVerified?: boolean;
 }
 
 function bytesToHex(bytes: Uint8Array): Hex {
@@ -472,8 +480,22 @@ export async function runPaymentPipeline(
     crossCheck = { kind: 'computed_here' };
   }
 
-  // 5. Build chain-native payment request and verify its address matches our derived deposit
-  const paymentRequest = adapter.paymentRequest(decoded, deposit);
+  // 5. Build chain-native payment request and enforce per-family QR gates (`D-24`, `PAY-13`, `D-91`)
+  const rawPaymentRequest = adapter.paymentRequest(decoded, deposit);
+  let paymentRequest: PaymentRequest = rawPaymentRequest;
+  if (decoded.familyName === 'sui') {
+    const suiUriAllowed = options.suiPayUriVerified ?? SUI_PAY_URI_VERIFIED;
+    if (!suiUriAllowed) {
+      paymentRequest = { kind: 'address', address: deposit.address };
+    } else if (rawPaymentRequest.kind === 'uri') {
+      const hasForbiddenRegistryParam = /[?&]registry=/i.test(rawPaymentRequest.uri);
+      if (hasForbiddenRegistryParam || rawPaymentRequest.address !== deposit.address) {
+        paymentRequest = { kind: 'address', address: deposit.address };
+      }
+    }
+  } else if (rawPaymentRequest.address !== deposit.address) {
+    paymentRequest = { kind: 'address', address: deposit.address };
+  }
 
   return {
     ok: true,

@@ -315,7 +315,16 @@ export function PayApp({
             </Button>
           </section>
         ) : route.kind === 'create' ? (
-          <CreateScreen isMirrorFragment={isMirrorRouting} onNavigate={navigate} />
+          <CreateScreen
+            isMirrorFragment={isMirrorRouting}
+            {...(mergedPipelineOptions.readerOverride !== undefined
+              ? { readerOverride: mergedPipelineOptions.readerOverride }
+              : {})}
+            {...(mergedPipelineOptions.rpcOverrideUrls !== undefined
+              ? { rpcOverrideUrls: mergedPipelineOptions.rpcOverrideUrls }
+              : {})}
+            onNavigate={navigate}
+          />
         ) : route.kind === 'short_payment' || route.kind === 'short_order' ? (
           <section className="zk-card">
             <p>Resolving short link...</p>
