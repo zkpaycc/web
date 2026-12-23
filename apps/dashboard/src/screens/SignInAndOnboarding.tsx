@@ -40,7 +40,6 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
   const [error, setError] = useState<string | null>(null);
   const [pendingSession, setPendingSession] = useState<DashboardSession | null>(null);
   const [merchantName, setMerchantName] = useState('');
-  const [alertEmail, setAlertEmail] = useState('');
 
   const finishAuth = async (session: DashboardSession): Promise<void> => {
     api.setToken(session.token);
@@ -188,7 +187,6 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
     try {
       const profile = await api.createMerchant({
         display_name: merchantName.trim() || 'My Store',
-        ...(alertEmail.trim().length > 0 ? { alert_email: alertEmail.trim() } : {}),
       });
       onSignedIn(pendingSession, profile);
     } catch (err: unknown) {
@@ -213,14 +211,6 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
           value={merchantName}
           onChange={setMerchantName}
           placeholder="Acme Goods"
-        />
-        <TextField
-          label="Alert email (optional)"
-          kind="email"
-          value={alertEmail}
-          onChange={setAlertEmail}
-          placeholder="security@acme.example"
-          hint="We email this address when your payout address changes. It can never be used to change anything or to recover the account."
         />
         <Button
           variant="primary"

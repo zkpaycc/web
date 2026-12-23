@@ -187,10 +187,8 @@ export function ProblemSolverDialog({
                     ) : null}
                     {lookupResult.apiEnrichment !== undefined ? (
                       <span className="zk-field__hint" data-source="api">
-                        zkpay API status: {lookupResult.apiEnrichment.status ?? 'recorded'}
-                        {lookupResult.apiEnrichment.paymentRef !== undefined
-                          ? ` (Ref ${lookupResult.apiEnrichment.paymentRef})`
-                          : ''}
+                        zkpay API status: {lookupResult.apiEnrichment.status} (Ref{' '}
+                        {lookupResult.apiEnrichment.paymentRef})
                       </span>
                     ) : null}
                   </div>

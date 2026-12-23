@@ -29,10 +29,8 @@ export interface TxLookupExpectedContext {
 }
 
 export interface TxLookupApiEnrichment {
-  readonly paymentId?: string;
-  readonly paymentRef?: string;
-  readonly status?: string;
-  readonly match?: string;
+  readonly paymentRef: string;
+  readonly status: string;
 }
 
 export interface TxLookupResult {
@@ -143,51 +141,29 @@ async function fetchHostedTransferEnrichment(
   txHash: string,
   fetchFn: typeof fetch,
 ): Promise<TxLookupApiEnrichment | undefined> {
-  if (apiBaseUrl === undefined || apiBaseUrl === null || apiBaseUrl.length === 0) {
+  if (
+    apiBaseUrl === undefined ||
+    apiBaseUrl === null ||
+    apiBaseUrl.length === 0 ||
+    caip2 === undefined
+  ) {
     return undefined;
   }
   try {
     const base = apiBaseUrl.replace(/\/+$/, '');
-    const qs = new URLSearchParams({ tx_hash: txHash });
-    if (caip2 !== undefined) qs.set('network', caip2);
+    const qs = new URLSearchParams({ network: caip2, tx_hash: txHash });
     const res = await fetchFn(`${base}/v2/transfers?${qs.toString()}`, {
       headers: { accept: 'application/json' },
     });
     if (!res.ok) return undefined;
     const body = (await res.json()) as {
-      items?: Array<{
-        payment_id?: string;
-        payment_ref?: string;
-        payment_status?: string;
-        status?: string;
-        match?: string;
+      data?: ReadonlyArray<{
+        payment: { readonly ref: string; readonly status: string } | null;
       }>;
-      payment_id?: string;
-      payment_ref?: string;
-      payment_status?: string;
-      status?: string;
-      match?: string;
     };
-    const item = Array.isArray(body.items) ? body.items[0] : body;
-    if (item === undefined) return undefined;
-    const paymentId = typeof item.payment_id === 'string' ? item.payment_id : undefined;
-    const paymentRef = typeof item.payment_ref === 'string' ? item.payment_ref : undefined;
-    const status =
-      typeof item.payment_status === 'string'
-        ? item.payment_status
-        : typeof item.status === 'string'
-          ? item.status
-          : undefined;
-    const match = typeof item.match === 'string' ? item.match : undefined;
-    if (paymentId === undefined && paymentRef === undefined && status === undefined) {
-      return undefined;
-    }
-    return {
-      ...(paymentId !== undefined ? { paymentId } : {}),
-      ...(paymentRef !== undefined ? { paymentRef } : {}),
-      ...(status !== undefined ? { status } : {}),
-      ...(match !== undefined ? { match } : {}),
-    };
+    const payment = body.data?.find((transfer) => transfer.payment !== null)?.payment;
+    if (payment === undefined || payment === null) return undefined;
+    return { paymentRef: payment.ref, status: payment.status };
   } catch {
     return undefined;
   }

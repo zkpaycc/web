@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { paymentRef } from '@zkpay/core';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/family-evm';
+import { createUiStrings } from '@zkpay/i18n';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { mintId, type Payment } from '@zkpay/sdk';
+import { UiProvider } from '@zkpay/ui';
 import type { Eip1193Provider } from '@zkpay/wallets';
+import { hexToBytes } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DASHBOARD_APP_NAME,
   DashboardApiClient,
@@ -16,9 +20,12 @@ import {
   isPaymentDestinationPinned,
   parseDashboardLocation,
   verifyDestinationOwnerProof,
+  type DashboardSession,
   type DestinationRecord,
   type MerchantProfile,
+  type WebhookEndpointRow,
 } from './index.ts';
+import { LinksScreen } from './screens/LinksScreen.tsx';
 
 afterEach(() => {
   cleanup();
@@ -44,6 +51,35 @@ function buildActiveSnapshot(): Snapshot {
 }
 
 const ACTIVE_SNAPSHOT = buildActiveSnapshot();
+
+const OWNER_CAIP10 = `eip155:8453:${OWNER_ACCOUNT.address}`;
+const OWNER_SESSION: DashboardSession = {
+  token: 'owner-jwt',
+  account: OWNER_CAIP10,
+  family: 'eip155',
+};
+const OWNER_MERCHANT: MerchantProfile = {
+  id: 'm-1',
+  display_name: 'Acme',
+  owner_wallet: OWNER_CAIP10,
+  role: 'owner',
+  created_at: '2026-12-20T00:00:00Z',
+};
+
+type StubRoute = (init: RequestInit | undefined) => { readonly status?: number; readonly body: unknown };
+
+function stubApi(routes: Readonly<Record<string, StubRoute>>) {
+  return vi.fn<typeof fetch>().mockImplementation((input, init) => {
+    const { pathname } = new URL(input as string);
+    const route = routes[`${init?.method ?? 'GET'} ${pathname}`];
+    const { status = 200, body } = route?.(init) ?? { body: { data: [], next_cursor: null } };
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
+  });
+}
+
+function parseBody(init: RequestInit | undefined): Record<string, unknown> {
+  return JSON.parse(init?.body as string) as Record<string, unknown>;
+}
 
 describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
   it('DASH-01: parses live and /test prefix routes accurately', () => {
@@ -225,7 +261,6 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       display_name: 'Acme',
       owner_wallet: `eip155:8453:${OWNER_ACCOUNT.address}`,
       role: 'staff',
-      alert_email: null,
       created_at: '2026-12-20T00:00:00Z',
     };
 
@@ -309,5 +344,149 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     } finally {
       globalThis.fetch = origFetch;
     }
+  });
+
+  describe('onboarding', () => {
+    const announceWallet = (): void => {
+      const provider: Eip1193Provider = {
+        request: ({ method }) =>
+          Promise.resolve(
+            { eth_requestAccounts: [OWNER_ACCOUNT.address], eth_chainId: '0x2105', personal_sign: '0x01' }[method],
+          ),
+      };
+      window.dispatchEvent(
+        new CustomEvent('eip6963:announceProvider', {
+          detail: { info: { uuid: 'w-1', name: 'Test Wallet', rdns: 'test.wallet', icon: '' }, provider },
+        }),
+      );
+    };
+
+    beforeEach(() => {
+      window.addEventListener('eip6963:requestProvider', announceWallet);
+    });
+
+    afterEach(() => {
+      window.removeEventListener('eip6963:requestProvider', announceWallet);
+    });
+
+    it('creates a merchant from a display name only, with no email field', async () => {
+      let created: Record<string, unknown> | undefined;
+      const fetchFn = stubApi({
+        'GET /v2/auth/nonce': () => ({ body: { nonce: 'nonce12345678' } }),
+        'POST /v2/auth/session': () => ({ body: { token: 'owner-jwt', account: OWNER_CAIP10 } }),
+        'GET /v2/merchants/me': () => ({ status: 404, body: { error: { code: 'not_found', message: 'none' } } }),
+        'POST /v2/merchants': (init) => {
+          created = parseBody(init);
+          return { body: OWNER_MERCHANT };
+        },
+      });
+      render(<DashboardApp initialPath="/signin" fetchFn={fetchFn} />);
+
+      fireEvent.click(screen.getByRole('button', { name: /EVM wallet/ }));
+      const nameField = await screen.findByLabelText('Business or display name');
+      expect(screen.getAllByRole('textbox')).toEqual([nameField]);
+
+      fireEvent.change(nameField, { target: { value: 'Acme' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create merchant account' }));
+      await waitFor(() => {
+        expect(created).toEqual({ display_name: 'Acme' });
+      });
+    });
+  });
+
+  it('invoice form has no email field and sends only the customer name', async () => {
+    const destination = `eip155:8453:${PAYOUT_DEST}`;
+    const signedText = `zkpay owner action: set destination ${destination}`;
+    const activeDestination: DestinationRecord = {
+      id: 'dest-1',
+      family: 'eip155',
+      destination,
+      status: 'active',
+      signed_text: signedText,
+      owner_signature: await OWNER_ACCOUNT.signMessage({ message: signedText }),
+      created_at: '2026-12-20T00:00:00Z',
+      updated_at: '2026-12-20T00:00:00Z',
+    };
+    let order: Record<string, unknown> | undefined;
+    const fetchFn = stubApi({
+      'POST /v2/payments': (init) => {
+        const digest = new Headers(init?.headers).get('idempotency-key') ?? '';
+        return {
+          body: { ...parseBody(init), digest, ref: paymentRef(hexToBytes(`0x${digest}`)), destination },
+        };
+      },
+      'POST /v2/orders': (init) => {
+        order = parseBody(init);
+        return { body: { handle: 'h-1', payments: [] } };
+      },
+    });
+    render(
+      <UiProvider strings={createUiStrings('en')}>
+        <LinksScreen
+          api={new DashboardApiClient({ baseUrl: 'https://api.zkpay.cc', token: 'owner-jwt', fetchFn })}
+          merchant={OWNER_MERCHANT}
+          destinations={[activeDestination]}
+          testMode={false}
+          payHost="pay.zkpay.cc"
+          createMode
+          snapshotOverride={ACTIVE_SNAPSHOT}
+          onNavigate={() => {}}
+        />
+      </UiProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Invoice details/ }));
+    fireEvent.change(screen.getByLabelText('Customer name'), { target: { value: ' Ada ' } });
+    expect(screen.queryByLabelText(/email/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mint & register link' }));
+    await waitFor(() => {
+      expect(order?.['customer']).toEqual({ name: 'Ada' });
+    });
+  });
+
+  it('team screen keeps the no-recovery notice and shows no alert email', () => {
+    render(
+      <DashboardApp
+        initialPath="/settings/team"
+        initialSession={OWNER_SESSION}
+        initialMerchant={OWNER_MERCHANT}
+        fetchFn={stubApi({})}
+      />,
+    );
+
+    expect(screen.getByText(/There is no recovery wallet and no owner replacement/)).toBeDefined();
+    expect(screen.queryByText(/email/i)).toBeNull();
+  });
+
+  it('webhooks screen says which endpoints are failing or disabled and how to re-enable them', async () => {
+    const endpoint = (status: WebhookEndpointRow['status']): WebhookEndpointRow => ({
+      id: `ep-${status}`,
+      url: `https://${status}.example/hook`,
+      status,
+      envelope_version: 2,
+      types: null,
+      failing_since: null,
+      created_at: '2026-12-01T00:00:00Z',
+    });
+    const fetchFn = stubApi({
+      'GET /v2/webhook-endpoints': () => ({
+        body: { data: [endpoint('active'), endpoint('failing'), endpoint('disabled')], next_cursor: null },
+      }),
+    });
+    render(
+      <DashboardApp
+        initialPath="/webhooks"
+        initialSession={OWNER_SESSION}
+        initialMerchant={OWNER_MERCHANT}
+        fetchFn={fetchFn}
+      />,
+    );
+
+    const notices = await screen.findAllByText(/chooses "Send test ping"/);
+    expect(notices.map((notice) => notice.textContent)).toEqual([
+      expect.stringMatching(/^https:\/\/failing\.example\/hook is failing/),
+      expect.stringMatching(/^https:\/\/disabled\.example\/hook is disabled/),
+    ]);
   });
 });

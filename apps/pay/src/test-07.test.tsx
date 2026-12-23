@@ -734,7 +734,26 @@ describe('PAY-10 & TEST-07: Problem Solver & TxID lookup across EVM, Solana, and
         return Promise.resolve(
           new Response(
             JSON.stringify({
-              items: [{ payment_id: 'zkpay1matched', payment_ref: '7W301-Z651K', payment_status: 'paid' }],
+              data: [
+                {
+                  network: 'eip155:8453',
+                  tx_hash: EVM_TX,
+                  source: '0',
+                  asset: `eip155:8453/erc20:${BASE_USDC}`,
+                  amount: '1',
+                  status: 'confirmed',
+                  payment: null,
+                },
+                {
+                  network: 'eip155:8453',
+                  tx_hash: EVM_TX,
+                  source: '1',
+                  asset: `eip155:8453/erc20:${BASE_USDC}`,
+                  amount: '1',
+                  status: 'confirmed',
+                  payment: { ref: '7W301-Z651K', status: 'paid', network: 'eip155:8453' },
+                },
+              ],
             }),
             { status: 200 },
           ),
@@ -770,7 +789,7 @@ describe('PAY-10 & TEST-07: Problem Solver & TxID lookup across EVM, Solana, and
       fetchFn: matchedFetch,
     });
     expect(matched.status).toBe('matched');
-    expect(matched.apiEnrichment?.paymentRef).toBe('7W301-Z651K');
+    expect(matched.apiEnrichment).toEqual({ paymentRef: '7W301-Z651K', status: 'paid' });
 
     // 2. Wrong network (sent to deposit on Ethereum instead of Base, zero zkpay API calls when offline)
     const wrongNetFetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {

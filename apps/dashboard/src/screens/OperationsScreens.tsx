@@ -22,6 +22,21 @@ import { buildRecoveryKit, type RecoveryKitBundle } from '../verification.ts';
 // Webhooks Screen (`DASH-07`)
 // ---------------------------------------------------------------------------
 
+function EndpointHealthNotice({ endpoint }: { readonly endpoint: WebhookEndpointRow }): ReactElement | null {
+  if (endpoint.status !== 'failing' && endpoint.status !== 'disabled') return null;
+  const disabled = endpoint.status === 'disabled';
+  return (
+    <Banner tone={disabled ? 'danger' : 'warning'} icon="alert">
+      {endpoint.url}{' '}
+      {disabled
+        ? 'is disabled after 7 days of failed deliveries and receives no new events.'
+        : 'is failing: no delivery has succeeded for at least 24 hours. After 7 days it is disabled.'}{' '}
+      To re-enable it, the owner fixes the receiver, then chooses "Send test ping" below. It turns
+      active once it answers with a 2xx status; reload this page to check.
+    </Banner>
+  );
+}
+
 export function WebhooksScreen({
   api,
   isOwner,
@@ -106,6 +121,9 @@ export function WebhooksScreen({
         )}
         {statusMsg !== null ? <Banner tone="success" icon="check">{statusMsg}</Banner> : null}
         {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
+        {endpoints.map((ep) => (
+          <EndpointHealthNotice key={ep.id} endpoint={ep} />
+        ))}
 
         <div className="zk-table-wrap">
           <table className="zk-table">
@@ -706,10 +724,9 @@ export function TeamAndSettingsScreen({
     <section className="zk-card zk-stack">
       <h1>Team Operational Wallets</h1>
       <Banner tone="info" icon="info">
-        Alert email: <strong>{merchant.alert_email ?? 'Not set'}</strong>. There is no recovery
-        wallet and no owner replacement (D-127): if the owner wallet is lost, create a new merchant
-        account with a new wallet. Existing payment links keep forwarding to their bound payout
-        destinations automatically.
+        There is no recovery wallet and no owner replacement (D-127): if the owner wallet is lost,
+        create a new merchant account with a new wallet. Existing payment links keep forwarding to
+        their bound payout destinations automatically.
       </Banner>
 
       {isOwner ? (
