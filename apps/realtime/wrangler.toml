@@ -7,7 +7,7 @@ enabled = true
 
 [vars]
 REALTIME_OIDC_AUDIENCE = "https://rt.zkpay.cc"
-REALTIME_OIDC_ALLOWED_EMAIL = "zkpay-relay@zkpay-518416.iam.gserviceaccount.com"
+REALTIME_OIDC_ALLOWED_EMAIL = "zkpay-worker@zkpay-518416.iam.gserviceaccount.com"
 
 [[durable_objects.bindings]]
 name = "PAYMENT_CHANNEL"
