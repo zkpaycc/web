@@ -204,7 +204,7 @@ export interface TextFieldProps {
   readonly label: string;
   readonly value: string;
   readonly onChange: (next: string) => void;
-  readonly kind?: 'text' | 'address' | 'id' | 'amount' | 'email' | 'url';
+  readonly kind?: 'text' | 'address' | 'id' | 'amount' | 'url';
   readonly placeholder?: string;
   readonly hint?: string;
   readonly error?: string;
@@ -239,7 +239,7 @@ export function TextField({
       <input
         id={id}
         name={name}
-        type={kind === 'email' ? 'email' : kind === 'url' ? 'url' : 'text'}
+        type={kind === 'url' ? 'url' : 'text'}
         className={isCodeLike ? 'zk-field__input zk-mono' : 'zk-field__input'}
         value={value}
         placeholder={placeholder}

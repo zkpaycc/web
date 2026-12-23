@@ -18,7 +18,6 @@ export interface MerchantProfile {
   readonly owner_wallet: string;
   readonly role: 'owner' | 'staff';
   readonly account?: string;
-  readonly alert_email: string | null;
   readonly created_at: string;
 }
 
@@ -316,10 +315,7 @@ export class DashboardApiClient {
     return this.request('/v2/merchants/me');
   }
 
-  createMerchant(body: {
-    readonly display_name: string;
-    readonly alert_email?: string;
-  }): Promise<MerchantProfile> {
+  createMerchant(body: { readonly display_name: string }): Promise<MerchantProfile> {
     return this.request('/v2/merchants', { method: 'POST', body });
   }
 
@@ -440,7 +436,7 @@ export class DashboardApiClient {
     readonly payments: readonly string[];
     readonly label?: string;
     readonly merchant_reference?: string;
-    readonly customer?: { readonly name?: string; readonly email?: string };
+    readonly customer?: { readonly name: string };
     readonly due_date?: string;
   }): Promise<Order> {
     return this.request('/v2/orders', { method: 'POST', body });

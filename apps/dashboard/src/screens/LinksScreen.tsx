@@ -58,7 +58,6 @@ export function LinksScreen({
   const [fiatMode, setFiatMode] = useState(false);
   const [customerRef, setCustomerRef] = useState('');
   const [invoiceCustomerName, setInvoiceCustomerName] = useState('');
-  const [invoiceCustomerEmail, setInvoiceCustomerEmail] = useState('');
   const [invoiceDueDate, setInvoiceDueDate] = useState('');
   const [invoiceLabel, setInvoiceLabel] = useState('');
   const [belowThresholdNote, setBelowThresholdNote] = useState<string | null>(null);
@@ -296,13 +295,8 @@ export function LinksScreen({
         ...(invoiceLabel.trim().length > 0 ? { label: invoiceLabel.trim() } : {}),
         ...(merchantReference !== undefined ? { merchant_reference: merchantReference } : {}),
         ...(invoiceDueDate.trim().length > 0 ? { due_date: invoiceDueDate.trim() } : {}),
-        ...(invoiceCustomerName.trim().length > 0 || invoiceCustomerEmail.trim().length > 0
-          ? {
-              customer: {
-                ...(invoiceCustomerName.trim().length > 0 ? { name: invoiceCustomerName.trim() } : {}),
-                ...(invoiceCustomerEmail.trim().length > 0 ? { email: invoiceCustomerEmail.trim() } : {}),
-              },
-            }
+        ...(invoiceCustomerName.trim().length > 0
+          ? { customer: { name: invoiceCustomerName.trim() } }
           : {}),
       });
 
@@ -458,7 +452,6 @@ export function LinksScreen({
             <div className="zk-stack">
               <TextField label="Invoice label" value={invoiceLabel} onChange={setInvoiceLabel} placeholder="Invoice #1042" />
               <TextField label="Customer name" value={invoiceCustomerName} onChange={setInvoiceCustomerName} />
-              <TextField label="Customer email" kind="email" value={invoiceCustomerEmail} onChange={setInvoiceCustomerEmail} />
               <TextField label="Due date (YYYY-MM-DD)" value={invoiceDueDate} onChange={setInvoiceDueDate} />
             </div>
           </Disclosure>
