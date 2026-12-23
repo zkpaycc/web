@@ -2,9 +2,6 @@ import { encodeFunctionData, getAddress, toHex, type Address, type Hex } from 'v
 import { createSiweMessage } from 'viem/siwe';
 import type { DetectedEvmWallet, Eip1193Provider, Eip6963ProviderDetail } from './types.ts';
 
-/**
- * Strictly transfer-only ERC-20 ABI (`D-71`: payers NEVER approve, permit, or sign off-chain allowances).
- */
 const ERC20_TRANSFER_ONLY_ABI = [
   {
     type: 'function',
@@ -20,12 +17,25 @@ const ERC20_TRANSFER_ONLY_ABI = [
 
 export const ERC20_TRANSFER_SELECTOR = '0xa9059cbb' as const;
 
+const CHAIN_SYNC_TIMEOUT_MS = 2_500;
+const CHAIN_SYNC_POLL_MS = 100;
+
+export interface EvmAddChainParams {
+  readonly chainName: string;
+  readonly nativeCurrency: {
+    readonly name: string;
+    readonly symbol: string;
+    readonly decimals: number;
+  };
+  readonly rpcUrls: readonly string[];
+  readonly blockExplorerUrls?: readonly string[];
+}
+
 export interface EvmPayerTransferRequest {
   readonly chainId: number;
   readonly from: Address;
   readonly depositAddress: Address;
   readonly amountAtomic: bigint;
-  /** `null` for native coin; ERC-20 contract address for token transfers. */
   readonly tokenAddress: Address | null;
 }
 
@@ -36,11 +46,22 @@ export interface BuiltEvmTransferTx {
   readonly data: Hex;
 }
 
-/**
- * Builds a strictly transfer-only EVM transaction (`D-71`):
- * - Native coin: `{ to: depositAddress, value: amountAtomic, data: '0x' }`
- * - ERC-20 token: `{ to: tokenAddress, value: '0x0', data: transfer(depositAddress, amountAtomic) }`
- */
+export class EvmNetworkMismatchError extends Error {
+  readonly expectedChainId: number;
+  readonly actualChainId: number | null;
+
+  constructor(expectedChainId: number, actualChainId: number | null) {
+    super(
+      actualChainId === null
+        ? `Wallet did not switch to chain ${String(expectedChainId)}. Switch networks in your wallet and try again.`
+        : `Wallet is on chain ${String(actualChainId)}, expected chain ${String(expectedChainId)}. Switch networks in your wallet and try again.`,
+    );
+    this.name = 'EvmNetworkMismatchError';
+    this.expectedChainId = expectedChainId;
+    this.actualChainId = actualChainId;
+  }
+}
+
 export function buildEvmPayerTransferTx(req: EvmPayerTransferRequest): BuiltEvmTransferTx {
   if (req.amountAtomic <= 0n) {
     throw new RangeError('Transfer amount must be positive');
@@ -71,9 +92,55 @@ export function buildEvmPayerTransferTx(req: EvmPayerTransferRequest): BuiltEvmT
   };
 }
 
-/**
- * Discovers browser-injected EVM wallets via EIP-6963, falling back to `window.ethereum` (`WAL-08`).
- */
+function parseChainIdValue(raw: unknown): number | null {
+  if (typeof raw === 'number' && Number.isInteger(raw) && raw > 0) {
+    return raw;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (/^0x[0-9a-f]+$/i.test(trimmed)) {
+      const parsed = Number.parseInt(trimmed, 16);
+      return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+    }
+    if (/^\d+$/.test(trimmed)) {
+      const parsed = Number.parseInt(trimmed, 10);
+      return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+    }
+  }
+  return null;
+}
+
+function isUnrecognizedChainError(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false;
+  const e = err as {
+    code?: unknown;
+    data?: { originalError?: { code?: unknown } };
+    cause?: { code?: unknown };
+  };
+  return (
+    e.code === 4902 ||
+    e.data?.originalError?.code === 4902 ||
+    e.cause?.code === 4902
+  );
+}
+
+function collectInjectedFallback(
+  win: Window,
+  found: Map<string, DetectedEvmWallet>,
+): void {
+  if (found.size > 0) return;
+  const legacy = (win as unknown as { ethereum?: Eip1193Provider & { isMetaMask?: boolean } }).ethereum;
+  if (legacy !== undefined) {
+    found.set('injected-ethereum', {
+      family: 'eip155',
+      id: 'injected-ethereum',
+      name: legacy.isMetaMask === true ? 'MetaMask' : 'Browser Wallet',
+      rdns: legacy.isMetaMask === true ? 'io.metamask' : 'injected.ethereum',
+      provider: legacy,
+    });
+  }
+}
+
 export function discoverEip6963Wallets(
   win: Window | undefined = typeof window !== 'undefined' ? window : undefined,
 ): DetectedEvmWallet[] {
@@ -97,20 +164,84 @@ export function discoverEip6963Wallets(
   win.dispatchEvent(new Event('eip6963:requestProvider'));
   win.removeEventListener('eip6963:announceProvider', onAnnounce);
 
-  if (found.size === 0) {
-    const legacy = (win as unknown as { ethereum?: Eip1193Provider }).ethereum;
-    if (legacy !== undefined) {
-      found.set('injected-ethereum', {
-        family: 'eip155',
-        id: 'injected-ethereum',
-        name: 'Browser Wallet',
-        rdns: 'injected.ethereum',
-        provider: legacy,
-      });
+  collectInjectedFallback(win, found);
+  return [...found.values()];
+}
+
+export function subscribeEip6963Wallets(
+  onWallets: (wallets: readonly DetectedEvmWallet[]) => void,
+  win: Window | undefined = typeof window !== 'undefined' ? window : undefined,
+): () => void {
+  if (win === undefined) return () => {};
+  const found = new Map<string, DetectedEvmWallet>();
+
+  const emit = (): void => {
+    const snapshot = new Map(found);
+    collectInjectedFallback(win, snapshot);
+    onWallets([...snapshot.values()]);
+  };
+
+  const onAnnounce = (ev: Event): void => {
+    const detail = (ev as CustomEvent<Partial<Eip6963ProviderDetail> | undefined>).detail;
+    if (detail?.info === undefined || detail.provider === undefined) return;
+    found.set(detail.info.uuid, {
+      family: 'eip155',
+      id: detail.info.uuid,
+      name: detail.info.name,
+      rdns: detail.info.rdns,
+      ...(detail.info.icon.length > 0 ? { icon: detail.info.icon } : {}),
+      provider: detail.provider,
+    });
+    emit();
+  };
+
+  win.addEventListener('eip6963:announceProvider', onAnnounce);
+  win.dispatchEvent(new Event('eip6963:requestProvider'));
+  emit();
+
+  return () => {
+    win.removeEventListener('eip6963:announceProvider', onAnnounce);
+  };
+}
+
+export async function readVerifiedEvmChainId(provider: Eip1193Provider): Promise<number | null> {
+  const rawChainId = await provider.request({ method: 'eth_chainId' });
+  const chainId = parseChainIdValue(rawChainId);
+  if (chainId === null) return null;
+
+  try {
+    const rawNetVersion = await provider.request({ method: 'net_version' });
+    const netVersion = parseChainIdValue(rawNetVersion);
+    if (netVersion !== null && netVersion !== chainId) {
+      return null;
     }
+  } catch {
+    // Some EIP-1193 providers omit legacy net_version
   }
 
-  return [...found.values()];
+  return chainId;
+}
+
+export async function getConnectedEvmWallet(provider: Eip1193Provider): Promise<{
+  readonly address: Address;
+  readonly chainId: number;
+} | null> {
+  try {
+    const raw = await provider.request({ method: 'eth_accounts' });
+    const accounts: readonly string[] = Array.isArray(raw)
+      ? raw.filter((item): item is string => typeof item === 'string')
+      : [];
+    const first = accounts[0];
+    if (first === undefined) return null;
+    const chainId = await readVerifiedEvmChainId(provider);
+    if (chainId === null) return null;
+    return {
+      address: getAddress(first),
+      chainId,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function connectEvmWallet(provider: Eip1193Provider): Promise<{
@@ -123,22 +254,65 @@ export async function connectEvmWallet(provider: Eip1193Provider): Promise<{
     throw new Error('Wallet returned no accounts');
   }
   const chainIdHex = (await provider.request({ method: 'eth_chainId' })) as string;
+  const parsed = parseChainIdValue(chainIdHex);
+  if (parsed === null) {
+    throw new Error('Wallet returned an invalid chain ID');
+  }
   return {
     address: getAddress(first),
-    chainId: Number.parseInt(chainIdHex, 16),
+    chainId: parsed,
   };
+}
+
+async function waitForChainSync(
+  provider: Eip1193Provider,
+  targetChainId: number,
+  timeoutMs: number,
+): Promise<number | null> {
+  const immediate = await readVerifiedEvmChainId(provider);
+  if (immediate === targetChainId) return targetChainId;
+
+  const deadline = Date.now() + timeoutMs;
+  let lastSeen = immediate;
+
+  while (Date.now() < deadline) {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        cleanup();
+        resolve();
+      }, CHAIN_SYNC_POLL_MS);
+
+      const onChain = (raw: unknown): void => {
+        if (parseChainIdValue(raw) === targetChainId) {
+          cleanup();
+          resolve();
+        }
+      };
+
+      const cleanup = (): void => {
+        clearTimeout(timer);
+        provider.removeListener?.('chainChanged', onChain);
+      };
+
+      provider.on?.('chainChanged', onChain);
+    });
+
+    lastSeen = await readVerifiedEvmChainId(provider);
+    if (lastSeen === targetChainId) return targetChainId;
+  }
+
+  return lastSeen;
 }
 
 export async function switchOrAddEvmChain(
   provider: Eip1193Provider,
   chainId: number,
-  addParams?: {
-    readonly chainName: string;
-    readonly nativeCurrency: { readonly name: string; readonly symbol: string; readonly decimals: number };
-    readonly rpcUrls: readonly string[];
-    readonly blockExplorerUrls?: readonly string[];
-  },
+  addParams?: EvmAddChainParams,
+  options?: { readonly syncTimeoutMs?: number },
 ): Promise<void> {
+  const already = await readVerifiedEvmChainId(provider);
+  if (already === chainId) return;
+
   const hexChainId = `0x${chainId.toString(16)}`;
   try {
     await provider.request({
@@ -146,8 +320,7 @@ export async function switchOrAddEvmChain(
       params: [{ chainId: hexChainId }],
     });
   } catch (err: unknown) {
-    const code = (err as { code?: number } | null)?.code;
-    if (code === 4902 && addParams !== undefined) {
+    if (isUnrecognizedChainError(err) && addParams !== undefined && addParams.rpcUrls.length > 0) {
       await provider.request({
         method: 'wallet_addEthereumChain',
         params: [
@@ -156,41 +329,74 @@ export async function switchOrAddEvmChain(
             chainName: addParams.chainName,
             nativeCurrency: addParams.nativeCurrency,
             rpcUrls: [...addParams.rpcUrls],
-            ...(addParams.blockExplorerUrls !== undefined
+            ...(addParams.blockExplorerUrls !== undefined && addParams.blockExplorerUrls.length > 0
               ? { blockExplorerUrls: [...addParams.blockExplorerUrls] }
               : {}),
           },
         ],
       });
-      return;
+    } else {
+      throw err;
     }
-    throw err;
   }
+
+  const synced = await waitForChainSync(
+    provider,
+    chainId,
+    options?.syncTimeoutMs ?? CHAIN_SYNC_TIMEOUT_MS,
+  );
+  if (synced !== chainId) {
+    throw new EvmNetworkMismatchError(chainId, synced);
+  }
+}
+
+async function ensureAuthorizedSenderOnChain(
+  provider: Eip1193Provider,
+  expectedFrom: Address,
+  expectedChainId: number,
+): Promise<Address> {
+  const rawExisting = await provider.request({ method: 'eth_accounts' });
+  const existing: readonly string[] = Array.isArray(rawExisting)
+    ? rawExisting.filter((item): item is string => typeof item === 'string')
+    : [];
+  const normalizedTarget = expectedFrom.toLowerCase();
+  if (existing.some((a) => a.toLowerCase() === normalizedTarget)) {
+    return expectedFrom;
+  }
+
+  const requested = (await provider.request({ method: 'eth_requestAccounts' })) as readonly string[];
+  const authorized = requested[0];
+  if (authorized === undefined) {
+    throw new Error('Wallet returned no authorized accounts after switching networks');
+  }
+
+  const chainAfter = await readVerifiedEvmChainId(provider);
+  if (chainAfter !== expectedChainId) {
+    throw new EvmNetworkMismatchError(expectedChainId, chainAfter);
+  }
+  return getAddress(authorized);
 }
 
 export async function sendEvmPayerTransfer(
   provider: Eip1193Provider,
   req: EvmPayerTransferRequest,
-  addChainParams?: Parameters<typeof switchOrAddEvmChain>[2],
+  addChainParams?: EvmAddChainParams,
 ): Promise<Hex> {
   await switchOrAddEvmChain(provider, req.chainId, addChainParams);
-  const currentHex = (await provider.request({ method: 'eth_chainId' })) as string;
-  const currentChain = Number.parseInt(currentHex, 16);
-  if (currentChain !== req.chainId) {
-    throw new Error(`Wallet network mismatch: expected chain ${String(req.chainId)}, got ${String(currentChain)}`);
+
+  const verifiedChain = await readVerifiedEvmChainId(provider);
+  if (verifiedChain !== req.chainId) {
+    throw new EvmNetworkMismatchError(req.chainId, verifiedChain);
   }
 
-  const tx = buildEvmPayerTransferTx(req);
+  const sender = await ensureAuthorizedSenderOnChain(provider, req.from, req.chainId);
+  const tx = buildEvmPayerTransferTx({ ...req, from: sender });
   return (await provider.request({
     method: 'eth_sendTransaction',
     params: [tx],
   })) as Hex;
 }
 
-/**
- * Sends a merchant/explorer Forward (`sweep` / `sweepMany`) transaction through a connected EVM wallet.
- * Never exposed on payer checkout routes (`D-71`).
- */
 export async function sendEvmSweepTx(
   provider: Eip1193Provider,
   params: {
@@ -199,13 +405,20 @@ export async function sendEvmSweepTx(
     readonly to: Address;
     readonly data: Hex;
   },
+  addChainParams?: EvmAddChainParams,
 ): Promise<Hex> {
-  await switchOrAddEvmChain(provider, params.chainId);
+  await switchOrAddEvmChain(provider, params.chainId, addChainParams);
+  const verifiedChain = await readVerifiedEvmChainId(provider);
+  if (verifiedChain !== params.chainId) {
+    throw new EvmNetworkMismatchError(params.chainId, verifiedChain);
+  }
+
+  const sender = await ensureAuthorizedSenderOnChain(provider, params.from, params.chainId);
   return (await provider.request({
     method: 'eth_sendTransaction',
     params: [
       {
-        from: getAddress(params.from),
+        from: sender,
         to: getAddress(params.to),
         value: '0x0',
         data: params.data,
@@ -214,9 +427,6 @@ export async function sendEvmSweepTx(
   })) as Hex;
 }
 
-/**
- * Builds an exact EIP-4361 SIWE message using `viem/siwe` (`AUTH-01`, `DASH-01`, `D-93`).
- */
 export function buildEvmSiweMessage(params: {
   readonly domain: string;
   readonly address: Address;
@@ -260,9 +470,6 @@ export async function signEvmPersonalMessage(
   })) as Hex;
 }
 
-/**
- * Subscribes to EIP-1193 `accountsChanged`, `chainChanged`, and `disconnect` events (`DASH-01`).
- */
 export function watchEvmWalletEvents(
   provider: Eip1193Provider,
   handlers: {
@@ -278,8 +485,8 @@ export function watchEvmWalletEvents(
     handlers.onAccountsChanged(Array.isArray(raw) ? raw.map(String) : []);
   };
   const onChain = (raw: unknown): void => {
-    const parsed = typeof raw === 'string' ? Number.parseInt(raw, 16) : Number(raw);
-    if (Number.isFinite(parsed)) handlers.onChainChanged(parsed);
+    const parsed = parseChainIdValue(raw);
+    if (parsed !== null) handlers.onChainChanged(parsed);
   };
   const onDisc = (): void => {
     handlers.onDisconnect();

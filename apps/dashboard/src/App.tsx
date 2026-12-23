@@ -1,6 +1,15 @@
 import { createUiStrings } from '@zkpay/i18n';
 import type { Snapshot } from '@zkpay/registry';
-import { Banner, Button, SkipLink, UiProvider } from '@zkpay/ui';
+import {
+  Banner,
+  Button,
+  Icon,
+  IconButton,
+  SkipLink,
+  UiProvider,
+  ZkpayLogo,
+  type IconName,
+} from '@zkpay/ui';
 import {
   discoverEip6963Wallets,
   signEvmPersonalMessage,
@@ -47,6 +56,22 @@ const DEFAULT_PAY_HOST =
     : 'pay.zkpay.cc';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const THEME_STORAGE_KEY = 'zkpay.theme';
+
+function readSavedTheme(): 'system' | 'light' | 'dark' {
+  try {
+    if (typeof localStorage === 'undefined') return 'system';
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    return raw === 'light' || raw === 'dark' ? raw : 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+function shortAccount(account: string): string {
+  const addr = account.split(':').slice(2).join(':') || account;
+  return addr.length > 14 ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr;
+}
 
 export interface DashboardAppProps {
   readonly apiBaseUrl?: string;
@@ -84,12 +109,37 @@ export function DashboardApp({
     };
   });
 
+  const [theme, setTheme] = useState<'system' | 'light' | 'dark'>(readSavedTheme);
   const [session, setSession] = useState<DashboardSession | null>(() =>
     initialSession !== undefined ? initialSession : loadSessionFromStorage(),
   );
   const [merchant, setMerchant] = useState<MerchantProfile | null>(initialMerchant ?? null);
   const [destinations, setDestinations] = useState<readonly DestinationRecord[]>([]);
   const [recentDestChange, setRecentDestChange] = useState<DestinationChangeRow | null>(null);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      if (theme === 'system') document.documentElement.removeAttribute('data-theme');
+      else document.documentElement.setAttribute('data-theme', theme);
+    }
+  }, [theme]);
+
+  const isDarkActive =
+    theme === 'dark' ||
+    (theme === 'system' &&
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+  const toggleTheme = (): void => {
+    const next = isDarkActive ? 'light' : 'dark';
+    setTheme(next);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const api = useMemo(
     () =>
@@ -134,7 +184,6 @@ export function DashboardApp({
     navigate('/signin');
   }, [api, navigate, session]);
 
-  // Listen for EIP-1193 `accountsChanged` / `disconnect` -> immediate logout (`DASH-01`, code review #60)
   useEffect(() => {
     if (session === null || session.family !== 'eip155') return;
     const provider = evmProviderOverride ?? discoverEip6963Wallets()[0]?.provider;
@@ -149,7 +198,7 @@ export function DashboardApp({
         }
       },
       onChainChanged: () => {
-        // Session is bound to account only; chain switch keeps session active (`DASH-01`)
+        // Session is bound to account only
       },
       onDisconnect: () => {
         void performLogout();
@@ -202,217 +251,281 @@ export function DashboardApp({
 
   const { testMode, screen } = parsed;
   const isOwner = merchant?.role === 'owner';
+  const showShell =
+    session !== null &&
+    merchant !== null &&
+    screen.kind !== 'signin' &&
+    screen.kind !== 'onboarding';
+
+  const navBtn = (
+    label: string,
+    icon: IconName,
+    active: boolean,
+    path: string,
+  ): ReactElement => (
+    <button
+      key={label}
+      type="button"
+      className={['zk-dash-nav__item', active ? 'zk-dash-nav__item--active' : '']
+        .filter(Boolean)
+        .join(' ')}
+      aria-current={active ? 'page' : undefined}
+      onClick={() => {
+        navigate(dashboardHref(path, testMode));
+      }}
+    >
+      <Icon name={icon} className="zk-icon--sm" />
+      <span>{label}</span>
+    </button>
+  );
+
+  if (!showShell) {
+    return (
+      <UiProvider strings={strings}>
+        <SkipLink />
+        <main id="main-content" className="zk-auth-shell">
+          <div className="zk-auth-card zk-stack">
+            <div className="zk-row zk-row--between">
+              <span className="zk-brand">
+                <ZkpayLogo />
+                <span>zkpay</span>
+                <span className="zk-brand__tag">Dashboard</span>
+              </span>
+              <IconButton
+                icon={isDarkActive ? 'sun' : 'moon'}
+                label={isDarkActive ? 'Switch to light theme' : 'Switch to dark theme'}
+                variant="quiet"
+                className="zk-utility-btn"
+                onClick={toggleTheme}
+              />
+            </div>
+
+            {session === null || screen.kind === 'signin' ? (
+              <SignInScreen
+                api={api}
+                onSignedIn={(nextSession, profile) => {
+                  saveSessionToStorage(nextSession);
+                  setSession(nextSession);
+                  setMerchant(profile);
+                  navigate(profile !== null ? dashboardHref('/', testMode) : '/onboarding');
+                }}
+              />
+            ) : (
+              <OnboardingScreen
+                api={api}
+                session={session}
+                payHost={payHost}
+                onSignAction={signAction}
+                onNavigate={navigate}
+              />
+            )}
+          </div>
+        </main>
+      </UiProvider>
+    );
+  }
 
   return (
     <UiProvider strings={strings}>
-      <SkipLink />
-      <header className="zk-container zk-row">
-        <strong>zkpay Dashboard</strong>
-        {testMode ? <span className="zk-badge">TEST MODE</span> : null}
+      <div className="zk-dash-shell">
+        <SkipLink />
+        {testMode ? (
+          <div className="zk-dash-test-ribbon">
+            TEST MODE — Testnet data only. Switch to Live when accepting real payments.
+          </div>
+        ) : null}
 
-        {session !== null && merchant !== null ? (
-          <nav className="zk-row" aria-label="Dashboard navigation">
-            <Button
-              variant={screen.kind === 'home' ? 'primary' : 'quiet'}
-              onClick={() => {
-                navigate(dashboardHref('/', testMode));
-              }}
-            >
-              Home
-            </Button>
-            <Button
-              variant={screen.kind === 'payments' || screen.kind === 'payment_detail' ? 'primary' : 'quiet'}
-              onClick={() => {
-                navigate(dashboardHref('/payments', testMode));
-              }}
-            >
-              Payments
-            </Button>
-            <Button
-              variant={screen.kind === 'forwards' ? 'primary' : 'quiet'}
-              onClick={() => {
-                navigate(dashboardHref('/forwards', testMode));
-              }}
-            >
-              Forwards
-            </Button>
-            <Button
-              variant={screen.kind === 'exceptions' ? 'primary' : 'quiet'}
-              onClick={() => {
-                navigate(dashboardHref('/exceptions', testMode));
-              }}
-            >
-              Exceptions
-            </Button>
-            <Button
-              variant={screen.kind === 'links' || screen.kind === 'links_new' ? 'primary' : 'quiet'}
-              onClick={() => {
-                navigate(dashboardHref('/links', testMode));
-              }}
-            >
-              Links
-            </Button>
-            <Button
-              variant={screen.kind === 'webhooks' ? 'primary' : 'quiet'}
-              onClick={() => {
-                navigate(dashboardHref('/webhooks', testMode));
-              }}
-            >
-              Webhooks
-            </Button>
-            <Button
-              variant={screen.kind === 'api_keys' ? 'primary' : 'quiet'}
-              onClick={() => {
-                navigate(dashboardHref('/developers/keys', testMode));
-              }}
-            >
-              API Keys
-            </Button>
-            <Button
-              variant={screen.kind === 'destinations' || screen.kind === 'destinations_history' ? 'primary' : 'quiet'}
-              onClick={() => {
-                navigate(dashboardHref('/settings/destinations', testMode));
-              }}
-            >
-              Destinations
-            </Button>
-            <Button
-              variant={screen.kind === 'team' ? 'primary' : 'quiet'}
-              onClick={() => {
-                navigate(dashboardHref('/settings/team', testMode));
-              }}
-            >
-              Team
-            </Button>
+        <div className="zk-dash-body">
+          <aside className="zk-dash-sidebar">
+            <div className="zk-row zk-row--between">
+              <span className="zk-brand">
+                <ZkpayLogo />
+                <span>zkpay</span>
+              </span>
+              {testMode ? (
+                <span className="zk-badge zk-badge--testnet">TEST</span>
+              ) : (
+                <span className="zk-badge zk-badge--success">LIVE</span>
+              )}
+            </div>
+
             <Button
               variant="secondary"
+              fullWidth
               onClick={() => {
                 navigate(dashboardHref('/', !testMode));
               }}
             >
               {testMode ? 'Switch to Live' : 'Switch to Test Mode'}
             </Button>
-            <Button
-              variant="quiet"
-              onClick={() => {
-                void performLogout();
-              }}
-            >
-              Sign out
-            </Button>
-          </nav>
-        ) : null}
-      </header>
 
-      <main id="main-content" className="zk-container zk-stack">
-        {/* 7-day Destination Change Trust Notice visible on every route for every role (`DASH-03`, `D-171`) */}
-        {session !== null && recentDestChange !== null ? (
-          <Banner tone="warning" icon="alert" surface="trust">
-            Payout address for {recentDestChange.family} ({recentDestChange.action}):{' '}
-            <bdi dir="ltr" className="zk-mono">
-              {recentDestChange.old ?? 'none'} -&gt; {recentDestChange.new ?? 'retired'}
-            </bdi>{' '}
-            signed by {recentDestChange.signed_by} on {recentDestChange.applied_at}. Not you? Your
-            owner wallet is no longer safe — stop sharing links from this account and open a new
-            account with a new wallet.
-          </Banner>
-        ) : null}
+            <nav className="zk-dash-nav" aria-label="Dashboard navigation">
+              <span className="zk-dash-nav__section">Overview</span>
+              {navBtn('Home', 'home', screen.kind === 'home', '/')}
+              {navBtn(
+                'Payments',
+                'receipt',
+                screen.kind === 'payments' || screen.kind === 'payment_detail',
+                '/payments',
+              )}
+              {navBtn('Forwards', 'swap', screen.kind === 'forwards', '/forwards')}
+              {navBtn('Exceptions', 'alert', screen.kind === 'exceptions', '/exceptions')}
 
-        {session === null || screen.kind === 'signin' ? (
-          <SignInScreen
-            api={api}
-            onSignedIn={(nextSession, profile) => {
-              saveSessionToStorage(nextSession);
-              setSession(nextSession);
-              setMerchant(profile);
-              navigate(profile !== null ? dashboardHref('/', testMode) : '/onboarding');
-            }}
-          />
-        ) : screen.kind === 'onboarding' || merchant === null ? (
-          <OnboardingScreen
-            api={api}
-            session={session}
-            payHost={payHost}
-            onSignAction={signAction}
-            onNavigate={navigate}
-          />
-        ) : screen.kind === 'payments' ? (
-          <PaymentsListScreen
-            api={api}
-            testMode={testMode}
-            searchParams={screen.searchParams}
-            destinations={destinations}
-            onNavigate={navigate}
-          />
-        ) : screen.kind === 'payment_detail' ? (
-          <PaymentDetailScreen
-            api={api}
-            paymentId={screen.paymentId}
-            payHost={payHost}
-            destinations={destinations}
-          />
-        ) : screen.kind === 'forwards' ? (
-          <ForwardsLedgerScreen
-            api={api}
-            testMode={testMode}
-            searchParams={screen.searchParams}
-            onNavigate={navigate}
-          />
-        ) : screen.kind === 'exceptions' ? (
-          <ExceptionsScreen
-            api={api}
-            testMode={testMode}
-            payHost={payHost}
-            onNavigate={navigate}
-          />
-        ) : screen.kind === 'links' || screen.kind === 'links_new' ? (
-          <LinksScreen
-            api={api}
-            merchant={merchant}
-            destinations={destinations}
-            testMode={testMode}
-            payHost={payHost}
-            createMode={screen.kind === 'links_new'}
-            {...(snapshotOverride !== undefined ? { snapshotOverride } : {})}
-            onNavigate={navigate}
-          />
-        ) : screen.kind === 'webhooks' ? (
-          <WebhooksScreen api={api} isOwner={isOwner} onSignAction={signAction} />
-        ) : screen.kind === 'api_keys' ? (
-          <ApiKeysScreen
-            api={api}
-            isOwner={isOwner}
-            testMode={testMode}
-            onSignAction={signAction}
-          />
-        ) : screen.kind === 'destinations' || screen.kind === 'destinations_history' ? (
-          <DestinationsScreen
-            api={api}
-            isOwner={isOwner}
-            destinations={destinations}
-            historyMode={screen.kind === 'destinations_history'}
-            onSignAction={signAction}
-            onChanged={reloadMerchantData}
-          />
-        ) : screen.kind === 'team' ||
-          screen.kind === 'settings_payments' ||
-          screen.kind === 'recovery_kit' ? (
-          <TeamAndSettingsScreen
-            api={api}
-            merchant={merchant}
-            mode={screen.kind}
-            testMode={testMode}
-            onSignAction={signAction}
-          />
-        ) : (
-          <HomeScreen
-            api={api}
-            testMode={testMode}
-            destinations={destinations}
-            onNavigate={navigate}
-          />
-        )}
-      </main>
+              <span className="zk-dash-nav__section">Accept Payments</span>
+              {navBtn(
+                'Links',
+                'link',
+                screen.kind === 'links' || screen.kind === 'links_new',
+                '/links',
+              )}
+
+              <span className="zk-dash-nav__section">Developers</span>
+              {navBtn('Webhooks', 'webhook', screen.kind === 'webhooks', '/webhooks')}
+              {navBtn('API Keys', 'key', screen.kind === 'api_keys', '/developers/keys')}
+
+              <span className="zk-dash-nav__section">Settings</span>
+              {navBtn(
+                'Destinations',
+                'wallet',
+                screen.kind === 'destinations' || screen.kind === 'destinations_history',
+                '/settings/destinations',
+              )}
+              {navBtn('Team', 'users', screen.kind === 'team', '/settings/team')}
+              {navBtn(
+                'Payment settings',
+                'settings',
+                screen.kind === 'settings_payments',
+                '/settings/payments',
+              )}
+              {navBtn(
+                'Recovery kit',
+                'download',
+                screen.kind === 'recovery_kit',
+                '/settings/recovery-kit',
+              )}
+            </nav>
+
+            <div className="zk-dash-sidebar__foot">
+              <div className="zk-row zk-row--between">
+                <div className="zk-stack zk-stack--xs">
+                  <strong className="zk-text-sm">{merchant.display_name ?? 'Merchant'}</strong>
+                  <bdi dir="ltr" translate="no" className="zk-mono zk-field__hint">
+                    {shortAccount(session.account)} · {merchant.role}
+                  </bdi>
+                </div>
+                <IconButton
+                  icon={isDarkActive ? 'sun' : 'moon'}
+                  label={isDarkActive ? 'Switch to light theme' : 'Switch to dark theme'}
+                  variant="quiet"
+                  className="zk-utility-btn"
+                  onClick={toggleTheme}
+                />
+              </div>
+              <Button
+                variant="quiet"
+                fullWidth
+                onClick={() => {
+                  void performLogout();
+                }}
+              >
+                <Icon name="logout" className="zk-icon--sm" />
+                <span>Sign out</span>
+              </Button>
+            </div>
+          </aside>
+
+          <main id="main-content" className="zk-dash-main zk-stack zk-stack--lg">
+            {recentDestChange !== null ? (
+              <Banner tone="warning" icon="alert" surface="trust">
+                Payout address for {recentDestChange.family} ({recentDestChange.action}):{' '}
+                <bdi dir="ltr" className="zk-mono">
+                  {recentDestChange.old ?? 'none'} -&gt; {recentDestChange.new ?? 'retired'}
+                </bdi>{' '}
+                signed by {recentDestChange.signed_by} on {recentDestChange.applied_at}. Not you?
+                Your owner wallet is no longer safe — stop sharing links from this account and open
+                a new account with a new wallet.
+              </Banner>
+            ) : null}
+
+            {screen.kind === 'payments' ? (
+              <PaymentsListScreen
+                api={api}
+                testMode={testMode}
+                searchParams={screen.searchParams}
+                destinations={destinations}
+                onNavigate={navigate}
+              />
+            ) : screen.kind === 'payment_detail' ? (
+              <PaymentDetailScreen
+                api={api}
+                paymentId={screen.paymentId}
+                payHost={payHost}
+                destinations={destinations}
+              />
+            ) : screen.kind === 'forwards' ? (
+              <ForwardsLedgerScreen
+                api={api}
+                testMode={testMode}
+                searchParams={screen.searchParams}
+                onNavigate={navigate}
+              />
+            ) : screen.kind === 'exceptions' ? (
+              <ExceptionsScreen
+                api={api}
+                testMode={testMode}
+                payHost={payHost}
+                onNavigate={navigate}
+              />
+            ) : screen.kind === 'links' || screen.kind === 'links_new' ? (
+              <LinksScreen
+                api={api}
+                merchant={merchant}
+                destinations={destinations}
+                testMode={testMode}
+                payHost={payHost}
+                createMode={screen.kind === 'links_new'}
+                {...(snapshotOverride !== undefined ? { snapshotOverride } : {})}
+                onNavigate={navigate}
+              />
+            ) : screen.kind === 'webhooks' ? (
+              <WebhooksScreen api={api} isOwner={isOwner} onSignAction={signAction} />
+            ) : screen.kind === 'api_keys' ? (
+              <ApiKeysScreen
+                api={api}
+                isOwner={isOwner}
+                testMode={testMode}
+                onSignAction={signAction}
+              />
+            ) : screen.kind === 'destinations' || screen.kind === 'destinations_history' ? (
+              <DestinationsScreen
+                api={api}
+                isOwner={isOwner}
+                destinations={destinations}
+                historyMode={screen.kind === 'destinations_history'}
+                onSignAction={signAction}
+                onChanged={reloadMerchantData}
+              />
+            ) : screen.kind === 'team' ||
+              screen.kind === 'settings_payments' ||
+              screen.kind === 'recovery_kit' ? (
+              <TeamAndSettingsScreen
+                api={api}
+                merchant={merchant}
+                mode={screen.kind}
+                testMode={testMode}
+                onSignAction={signAction}
+              />
+            ) : (
+              <HomeScreen
+                api={api}
+                testMode={testMode}
+                destinations={destinations}
+                onNavigate={navigate}
+              />
+            )}
+          </main>
+        </div>
+      </div>
     </UiProvider>
   );
 }

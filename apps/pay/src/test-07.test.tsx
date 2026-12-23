@@ -1131,11 +1131,14 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
       expect(card?.textContent).toContain('prepare the transaction');
     });
 
-    // Switch to Exchange tab -> triggers prefund and confirms ready tick via RPC read + factual Travel Rule card
-    fireEvent.click(screen.getByRole('tab', { name: 'Exchange' }));
+    // Trigger Solana SPL token account pre-funding and verify factual Travel Rule details in Payment details drawer
+    fireEvent.click(
+      screen.getByRole('button', { name: /Paying from an exchange\? Activate USDC account first/ }),
+    );
     await waitFor(() => {
-      expect(screen.getByText(/Ready for exchange payments/)).toBeDefined();
+      expect(screen.getByText(/Ready for exchange withdrawals/)).toBeDefined();
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Payment details' }));
     expect(screen.getByText(/immutable smart contract that no person or company controls/)).toBeDefined();
     expect(container.textContent).not.toMatch(/compliant|exempt/i);
   });

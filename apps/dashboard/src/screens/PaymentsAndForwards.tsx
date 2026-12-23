@@ -1,4 +1,6 @@
 import { encodeId, parse } from '@zkpay/core';
+import { getSnapshot } from '@zkpay/registry';
+import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
 import type { ForwardLedgerItem, Payment } from '@zkpay/sdk';
 import {
   AddressBlock,
@@ -16,6 +18,7 @@ import {
   connectEvmWallet,
   discoverEip6963Wallets,
   sendEvmPayerTransfer,
+  type EvmAddChainParams,
 } from '@zkpay/wallets';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { Address } from 'viem';
@@ -56,36 +59,15 @@ export function HomeScreen({
   const activeDests = destinations.filter((d) => d.status === 'active');
 
   return (
-    <div className="zk-stack">
-      <section className="zk-card zk-stack">
-        <div className="zk-row">
+    <div className="zk-stack zk-stack--lg">
+      <div className="zk-page-header">
+        <div className="zk-stack zk-stack--xs">
           <h1>{testMode ? 'Home (Test Mode Sandbox)' : 'Merchant Home'}</h1>
-          {testMode ? <span className="zk-badge">TEST MODE</span> : null}
+          <p className="zk-field__hint">
+            Funds move straight from each payment address to your pinned payout destinations. zkpay
+            never holds merchant balances.
+          </p>
         </div>
-        <p className="zk-field__hint">
-          Funds move straight from each payment address to your pinned payout destinations. zkpay
-          never holds merchant balances.
-        </p>
-
-        <div className="zk-row">
-          <div className="zk-card">
-            <strong>Recent payments</strong>
-            <div>{String(payments.length)}</div>
-          </div>
-          <div className="zk-card">
-            <strong>Settled forwards</strong>
-            <div>{String(forwards.length)}</div>
-          </div>
-          <div className="zk-card">
-            <strong>Needs attention</strong>
-            <div>{String(exceptionCount)}</div>
-          </div>
-          <div className="zk-card">
-            <strong>Active payout destinations</strong>
-            <div>{String(activeDests.length)}</div>
-          </div>
-        </div>
-
         <div className="zk-row">
           <Button
             variant="primary"
@@ -95,6 +77,31 @@ export function HomeScreen({
           >
             Create payment link
           </Button>
+        </div>
+      </div>
+
+      <div className="zk-kpi-grid">
+        <div className="zk-kpi-card">
+          <span className="zk-kpi-card__label">Recent payments</span>
+          <span className="zk-kpi-card__value">{String(payments.length)}</span>
+        </div>
+        <div className="zk-kpi-card">
+          <span className="zk-kpi-card__label">Settled forwards</span>
+          <span className="zk-kpi-card__value">{String(forwards.length)}</span>
+        </div>
+        <div className="zk-kpi-card">
+          <span className="zk-kpi-card__label">Needs attention</span>
+          <span className="zk-kpi-card__value">{String(exceptionCount)}</span>
+        </div>
+        <div className="zk-kpi-card">
+          <span className="zk-kpi-card__label">Active payout destinations</span>
+          <span className="zk-kpi-card__value">{String(activeDests.length)}</span>
+        </div>
+      </div>
+
+      <section className="zk-card zk-stack">
+        <h2>Quick actions</h2>
+        <div className="zk-row">
           <Button
             variant="secondary"
             onClick={() => {
@@ -195,7 +202,7 @@ export function PaymentsListScreen({
 
   return (
     <section className="zk-card zk-stack">
-      <div className="zk-row">
+      <div className="zk-page-header">
         <h1>Payments</h1>
         <Button
           variant="secondary"
@@ -207,7 +214,7 @@ export function PaymentsListScreen({
         </Button>
       </div>
 
-      <div className="zk-row">
+      <div className="zk-inline-form">
         <TextField
           label="Search (ref, order ref, id, digest, address, tx hash)"
           value={query}
@@ -253,23 +260,26 @@ export function PaymentsListScreen({
       {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
 
       {exportCsv !== null ? (
-        <div className="zk-card zk-stack">
+        <div className="zk-card zk-card--subtle zk-stack zk-stack--sm">
           <strong>Payments CSV ready</strong>
-          <CopyButton value={exportCsv} label="Copy CSV" />
+          <div>
+            <CopyButton value={exportCsv} label="Copy CSV" />
+          </div>
         </div>
       ) : null}
 
-      <table className="zk-table">
-        <thead>
-          <tr>
-            <th>Ref</th>
-            <th>Network</th>
-            <th>Kind</th>
-            <th>Status</th>
-            <th>Settlement</th>
-            <th>Destination check</th>
-          </tr>
-        </thead>
+      <div className="zk-table-wrap">
+        <table className="zk-table">
+          <thead>
+            <tr>
+              <th>Ref</th>
+              <th>Network</th>
+              <th>Kind</th>
+              <th>Status</th>
+              <th>Settlement</th>
+              <th>Destination check</th>
+            </tr>
+          </thead>
         <tbody>
           {items.map((p) => {
             const pinState: 'pinned' | 'unpinned' | 'unknown' =
@@ -310,7 +320,8 @@ export function PaymentsListScreen({
             );
           })}
         </tbody>
-      </table>
+        </table>
+      </div>
 
       {nextCursor !== null ? (
         <Button
@@ -400,13 +411,38 @@ export function PaymentDetailScreen({
         amountAtomic,
         tokenAddress,
       });
-      const tx = await sendEvmPayerTransfer(first.provider, {
-        chainId,
-        from: address,
-        depositAddress: refundTo.trim() as Address,
-        amountAtomic,
-        tokenAddress,
-      });
+      const snap = getSnapshot();
+      const netMeta = snap.networks.find((n) => n.caip2 === payment.network);
+      const nativeMeta = snap.assets.find(
+        (a) => a.network === payment.network && a.standard === 'native',
+      );
+      const rpcUrls = getPublicRpcs(payment.network).filter((u) => /^https?:\/\//i.test(u));
+      const addChainParams: EvmAddChainParams | undefined =
+        netMeta !== undefined && rpcUrls.length > 0
+          ? {
+              chainName: netMeta.name,
+              nativeCurrency: {
+                name: nativeMeta?.symbol === 'ETH' ? 'Ether' : (nativeMeta?.symbol ?? 'ETH'),
+                symbol: nativeMeta?.symbol ?? 'ETH',
+                decimals: nativeMeta?.decimals ?? 18,
+              },
+              rpcUrls,
+              ...(netMeta.explorers.length > 0
+                ? { blockExplorerUrls: netMeta.explorers.map((e) => e.base) }
+                : {}),
+            }
+          : undefined;
+      const tx = await sendEvmPayerTransfer(
+        first.provider,
+        {
+          chainId,
+          from: address,
+          depositAddress: refundTo.trim() as Address,
+          amountAtomic,
+          tokenAddress,
+        },
+        addChainParams,
+      );
       const updated = await api.recordResolution(payment.id, {
         resolution: 'refunded',
         refund_tx_hash: tx,
@@ -478,7 +514,8 @@ export function PaymentDetailScreen({
 
       <section className="zk-card zk-stack">
         <h2>Transfers ({String(payment.transfers.length)}) &amp; Settlements ({String(payment.settlements.length)})</h2>
-        <table className="zk-table">
+        <div className="zk-table-wrap">
+          <table className="zk-table">
           <thead>
             <tr>
               <th>Kind</th>
@@ -505,7 +542,8 @@ export function PaymentDetailScreen({
               </tr>
             ))}
           </tbody>
-        </table>
+          </table>
+        </div>
       </section>
 
       {/* Refund helper (`DASH-09`): transfer-only + mandatory exchange warning confirmation tick */}
@@ -522,7 +560,7 @@ export function PaymentDetailScreen({
           value={refundTo}
           onChange={setRefundTo}
         />
-        <label className="zk-row">
+        <label className="zk-checkbox">
           <input
             type="checkbox"
             checked={refundConfirmedNotExchange}
@@ -601,7 +639,7 @@ export function ForwardsLedgerScreen({
 
   return (
     <section className="zk-card zk-stack">
-      <div className="zk-row">
+      <div className="zk-page-header">
         <h1>Forwards (Payouts) Reconciliation Ledger</h1>
         <Button
           variant="secondary"
@@ -618,13 +656,16 @@ export function ForwardsLedgerScreen({
       </p>
 
       {csvText !== null ? (
-        <div className="zk-card zk-stack">
+        <div className="zk-card zk-card--subtle zk-stack zk-stack--sm">
           <strong>Forwards CSV ready</strong>
-          <CopyButton value={csvText} label="Copy Forwards CSV" />
+          <div>
+            <CopyButton value={csvText} label="Copy Forwards CSV" />
+          </div>
         </div>
       ) : null}
 
-      <table className="zk-table">
+      <div className="zk-table-wrap">
+        <table className="zk-table">
         <thead>
           <tr>
             <th>Sweep Tx</th>
@@ -675,7 +716,8 @@ export function ForwardsLedgerScreen({
             </tr>
           ))}
         </tbody>
-      </table>
+        </table>
+      </div>
     </section>
   );
 }
@@ -714,39 +756,43 @@ export function ExceptionsScreen({
       {items.length === 0 ? (
         <p className="zk-field__hint">No open exceptions.</p>
       ) : (
-        <table className="zk-table">
-          <thead>
-            <tr>
-              <th>Ref</th>
-              <th>Status</th>
-              <th>Network</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  <Link
-                    href={dashboardHref(`/payments/${p.id}`, testMode)}
-                    onClick={() => {
-                      onNavigate(dashboardHref(`/payments/${p.id}`, testMode));
-                    }}
-                  >
-                    {p.ref}
-                  </Link>
-                </td>
-                <td>{p.status}</td>
-                <td>{p.network}</td>
-                <td className="zk-row">
-                  <Link href={`https://${payHost}/x/${p.id}#area=forward`} external>
-                    Forward with my wallet
-                  </Link>
-                </td>
+        <div className="zk-table-wrap">
+          <table className="zk-table">
+            <thead>
+              <tr>
+                <th>Ref</th>
+                <th>Status</th>
+                <th>Network</th>
+                <th>Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {items.map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    <Link
+                      href={dashboardHref(`/payments/${p.id}`, testMode)}
+                      onClick={() => {
+                        onNavigate(dashboardHref(`/payments/${p.id}`, testMode));
+                      }}
+                    >
+                      {p.ref}
+                    </Link>
+                  </td>
+                  <td>
+                    <span className="zk-badge zk-badge--warning">{p.status}</span>
+                  </td>
+                  <td>{p.network}</td>
+                  <td className="zk-row">
+                    <Link href={`https://${payHost}/x/${p.id}#area=forward`} external>
+                      Forward with my wallet
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

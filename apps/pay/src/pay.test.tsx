@@ -723,7 +723,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
 
     const { unmount } = render(<PayApp initialPathname="/x" apiBaseUrl={null} />);
     expect(document.documentElement.dir).toBe('ltr');
-    fireEvent.click(screen.getByRole('button', { name: 'العربية (RTL)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'العربية' }));
     expect(localStorage.getItem('zkpay.locale')).toBe('ar');
     expect(document.documentElement.dir).toBe('rtl');
     unmount();
@@ -1075,13 +1075,11 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         expect(screen.getByRole('button', { name: 'Pay 25.00 USDC with Slush' })).toBeDefined();
       });
 
-      // Switch to Scan tab and verify sui:pay stays completely hidden (ECC H bare address)
-      fireEvent.click(screen.getByRole('tab', { name: 'Scan' }));
+      // QR is always visible alongside wallet CTA — verify sui:pay stays completely hidden (ECC H bare address)
       expect(checkoutContainer.textContent).not.toContain('sui:pay');
       expect(checkoutContainer.querySelector('.zk-qr-card')?.getAttribute('data-qr-ecc')).toBe('H');
 
-      // Switch back to Wallet tab and pay via Slush
-      fireEvent.click(screen.getByRole('tab', { name: 'Wallet' }));
+      // Pay directly via Slush
       fireEvent.click(screen.getByRole('button', { name: 'Pay 25.00 USDC with Slush' }));
       await waitFor(() => {
         expect(signAndExecuteMock).toHaveBeenCalledTimes(1);
@@ -1554,5 +1552,88 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     await waitFor(() => {
       expect(screen.getByText('Payment link ready')).toBeDefined();
     });
+  });
+
+  it('keeps checkout header distraction-free, removes Exchange tab, and switches EVM wallets off Mainnet before sending on Sepolia', async () => {
+    const mintedSepolia = await mintId(
+      { network: 'eip155:11155111', asset: 'ETH', amount: '0.01' },
+      { destination: MERCHANT_DEST, snapshot: getSnapshot() },
+    );
+
+    const reader = createStubEip155Reader('0x0000000000000000000000000000000000000000000000000000000000000000');
+    let activeChainHex = '0x1';
+    const walletCalls: Array<{ method: string; params: unknown }> = [];
+    const provider = {
+      request: vi.fn().mockImplementation(({ method, params }: { method: string; params?: unknown }) => {
+        walletCalls.push({ method, params });
+        if (method === 'eth_accounts' || method === 'eth_requestAccounts') {
+          return Promise.resolve(['0x70997970C51812dc3A010C7d01b50e0d17dc79C8']);
+        }
+        if (method === 'eth_chainId') return Promise.resolve(activeChainHex);
+        if (method === 'net_version') return Promise.resolve(String(Number.parseInt(activeChainHex, 16)));
+        if (method === 'wallet_switchEthereumChain') {
+          activeChainHex = '0xaa36a7';
+          return Promise.resolve(null);
+        }
+        if (method === 'eth_sendTransaction') {
+          return Promise.resolve(
+            '0x9999999999999999999999999999999999999999999999999999999999999999',
+          );
+        }
+        return Promise.resolve(null);
+      }),
+    };
+
+    const announce = (): void => {
+      window.dispatchEvent(
+        new CustomEvent('eip6963:announceProvider', {
+          detail: {
+            info: { uuid: 'mm-test', name: 'MetaMask', icon: '', rdns: 'io.metamask' },
+            provider,
+          },
+        }),
+      );
+    };
+    window.addEventListener('eip6963:requestProvider', announce);
+
+    try {
+      render(
+        <PayApp
+          initialPathname={`/p/${mintedSepolia.id}`}
+          apiBaseUrl={null}
+          pipelineOptions={{
+            apiBaseUrl: null,
+            readerOverride: reader,
+            crossCheckReaderOverride: reader,
+          }}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Switch MetaMask to Ethereum Sepolia' })).toBeDefined();
+      });
+
+      // Zero checkout chrome distractions and zero Exchange tab
+      expect(screen.queryByRole('button', { name: 'Explorer' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
+      expect(screen.queryByRole('tab', { name: 'Exchange' })).toBeNull();
+
+      // First click switches chain ONLY — NEVER triggers eth_sendTransaction on Mainnet!
+      fireEvent.click(screen.getByRole('button', { name: 'Switch MetaMask to Ethereum Sepolia' }));
+      await waitFor(() => {
+        expect(screen.getByText(/Switched MetaMask to Ethereum Sepolia/)).toBeDefined();
+      });
+      expect(walletCalls.some((c) => c.method === 'wallet_switchEthereumChain')).toBe(true);
+      expect(walletCalls.some((c) => c.method === 'eth_sendTransaction')).toBe(false);
+
+      // Second click on verified Ethereum Sepolia sends the transfer cleanly
+      fireEvent.click(screen.getByRole('button', { name: 'Pay 0.01 ETH with MetaMask' }));
+      await waitFor(() => {
+        expect(screen.getByText(/Transfer sent:/)).toBeDefined();
+      });
+      expect(walletCalls.filter((c) => c.method === 'eth_sendTransaction')).toHaveLength(1);
+    } finally {
+      window.removeEventListener('eip6963:requestProvider', announce);
+    }
   });
 });

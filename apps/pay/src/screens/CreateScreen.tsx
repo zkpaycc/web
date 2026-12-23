@@ -8,6 +8,7 @@ import {
   CopyButton,
   IdText,
   Link,
+  NetworkBadge,
   PaymentQR,
   TextField,
 } from '@zkpay/ui';
@@ -200,7 +201,8 @@ export function CreateScreen({
     }
   };
 
-  const checkoutPath = minted !== null ? formatPayHref(`/p/${minted.id}`, undefined, isMirrorFragment) : '';
+  const checkoutPath =
+    minted !== null ? formatPayHref(`/p/${minted.id}`, undefined, isMirrorFragment) : '';
   const checkoutFullUrl =
     minted !== null
       ? `${typeof location !== 'undefined' ? location.origin : 'https://pay.zkpay.cc'}${checkoutPath}`
@@ -208,131 +210,136 @@ export function CreateScreen({
   const printedQrUrl = minted !== null ? `HTTPS://PAY.ZKPAY.CC/P/${minted.id.toUpperCase()}` : '';
 
   return (
-    <section className="zk-card zk-stack">
-      <h1>Create a payment link (offline, no account)</h1>
-      <p className="zk-field__hint">
-        Minted strictly in your browser using the immutable zkpay protocol. Works for official
-        assets (native coin, USDC, USDT) and any custom token permissionlessly.
-      </p>
-
-      <div className="zk-field">
-        <label className="zk-field__label" htmlFor="create-network">
-          Network
-        </label>
-        <select
-          id="create-network"
-          className="zk-field__input"
-          value={network}
-          onChange={(e) => {
-            setNetwork(e.target.value);
-            setAssetChoice('native');
-          }}
-        >
-          {launchNetworks.map((n) => (
-            <option key={n.caip2} value={n.caip2}>
-              {n.name} ({n.caip2}){n.testnet ? ' [TESTNET]' : ''}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <TextField
-        label="Your payout destination address"
-        kind="address"
-        value={destination}
-        onChange={setDestination}
-        placeholder={
-          selectedNetwork?.family === 'solana'
-            ? 'Solana wallet address...'
-            : selectedNetwork?.family === 'sui'
-              ? '0x... (64-hex Sui address)'
-              : '0x...'
-        }
-        hint="Funds sent to this payment link can only ever move to this address. Use a self-custody wallet or multisig you control on this network."
-      />
-      <p className="zk-field__hint">
-        Using an exchange deposit address?{' '}
-        <Link href="https://zkpay.cc/docs/destinations" external>
-          Read destination setup guidance
-        </Link>
-      </p>
-
-      <div className="zk-field">
-        <label className="zk-field__label" htmlFor="create-asset">
-          Asset
-        </label>
-        <select
-          id="create-asset"
-          className="zk-field__input"
-          value={assetChoice}
-          onChange={(e) => {
-            setAssetChoice(e.target.value);
-          }}
-        >
-          {officialAssets.map((a) => (
-            <option key={a.id} value={a.standard === 'native' ? 'native' : a.id}>
-              {a.symbol} ({a.standard})
-            </option>
-          ))}
-          <option value="custom">Custom token contract / mint (permissionless)</option>
-        </select>
-      </div>
-
-      {assetChoice === 'custom' ? (
-        <div className="zk-row">
-          <TextField
-            label="Custom token contract / mint / coin type"
-            kind="address"
-            value={customTokenAddress}
-            onChange={setCustomTokenAddress}
-            placeholder="0x..."
-          />
-          <TextField
-            label="Token decimals"
-            kind="amount"
-            value={customTokenDecimals}
-            onChange={setCustomTokenDecimals}
-            placeholder="6"
-          />
+    <div className="zk-stack zk-stack--lg">
+      <section className="zk-card zk-card--elevated zk-stack">
+        <div className="zk-stack zk-stack--xs">
+          <h1>Create a payment link</h1>
+          <p className="zk-field__hint">
+            Minted locally in your browser using the immutable zkpay protocol — no account
+            required. Works for official assets and any custom token permissionlessly.
+          </p>
         </div>
-      ) : null}
 
-      <TextField
-        label="Amount (leave empty for reusable / open amount)"
-        kind="amount"
-        value={amount}
-        onChange={setAmount}
-        placeholder="25.00"
-      />
+        <div className="zk-grid-2">
+          <div className="zk-field">
+            <label className="zk-field__label" htmlFor="create-network">
+              Network
+            </label>
+            <select
+              id="create-network"
+              className="zk-field__input"
+              value={network}
+              onChange={(e) => {
+                setNetwork(e.target.value);
+                setAssetChoice('native');
+              }}
+            >
+              {launchNetworks.map((n) => (
+                <option key={n.caip2} value={n.caip2}>
+                  {n.name} ({n.caip2}){n.testnet ? ' [TESTNET]' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
 
-      {selectedNetwork?.family === 'eip155' && assetChoice === 'native' ? (
-        <p className="zk-field__hint">
-          A few services send native coin with too little gas. If a payer&apos;s exchange withdrawal
-          fails, the money stays with their exchange.
-        </p>
-      ) : null}
+          <div className="zk-field">
+            <label className="zk-field__label" htmlFor="create-asset">
+              Asset
+            </label>
+            <select
+              id="create-asset"
+              className="zk-field__input"
+              value={assetChoice}
+              onChange={(e) => {
+                setAssetChoice(e.target.value);
+              }}
+            >
+              {officialAssets.map((a) => (
+                <option key={a.id} value={a.standard === 'native' ? 'native' : a.id}>
+                  {a.symbol} ({a.standard})
+                </option>
+              ))}
+              <option value="custom">Custom token contract / mint (permissionless)</option>
+            </select>
+          </div>
+        </div>
 
-      <p className="zk-field__hint">
-        zkpay takes 0.5% when funds are forwarded, rounded up to the token&apos;s smallest unit. The
-        rest goes straight to your address.
-      </p>
+        {assetChoice === 'custom' ? (
+          <div className="zk-grid-2">
+            <TextField
+              label="Custom token contract / mint / coin type"
+              kind="address"
+              value={customTokenAddress}
+              onChange={setCustomTokenAddress}
+              placeholder="0x..."
+            />
+            <TextField
+              label="Token decimals"
+              kind="amount"
+              value={customTokenDecimals}
+              onChange={setCustomTokenDecimals}
+              placeholder="6"
+            />
+          </div>
+        ) : null}
 
-      <Button
-        variant="primary"
-        busy={checking}
-        onClick={() => {
-          void handleMint();
-        }}
-      >
-        Mint payment link locally
-      </Button>
+        <TextField
+          label="Your payout destination address"
+          kind="address"
+          value={destination}
+          onChange={setDestination}
+          placeholder={
+            selectedNetwork?.family === 'solana'
+              ? 'Solana wallet address...'
+              : selectedNetwork?.family === 'sui'
+                ? '0x... (64-hex Sui address)'
+                : '0x...'
+          }
+          hint="Funds sent to this payment link can only ever move to this address. Use a self-custody wallet or multisig you control on this network."
+        />
 
-      {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
-      {destWarning !== null ? <Banner tone="warning" icon="alert">{destWarning}</Banner> : null}
+        <TextField
+          label="Amount (leave empty for reusable / open amount)"
+          kind="amount"
+          value={amount}
+          onChange={setAmount}
+          placeholder="25.00"
+          hint="zkpay takes 0.5% when funds are forwarded, rounded up to the smallest unit. The rest goes straight to your address."
+        />
+
+        {selectedNetwork?.family === 'eip155' && assetChoice === 'native' ? (
+          <p className="zk-field__hint">
+            A few services send native coin with too little gas. If a payer&apos;s exchange
+            withdrawal fails, the money stays with their exchange.
+          </p>
+        ) : null}
+
+        <Button
+          variant="primary"
+          fullWidth
+          busy={checking}
+          onClick={() => {
+            void handleMint();
+          }}
+        >
+          Mint payment link locally
+        </Button>
+
+        {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
+        {destWarning !== null ? <Banner tone="warning" icon="alert">{destWarning}</Banner> : null}
+      </section>
 
       {minted !== null ? (
-        <div className="zk-card zk-stack">
-          <h2>Payment link ready</h2>
+        <section className="zk-card zk-card--elevated zk-stack">
+          <div className="zk-row zk-row--between">
+            <h2>Payment link ready</h2>
+            {selectedNetwork !== undefined ? (
+              <NetworkBadge
+                networkName={selectedNetwork.name}
+                testnet={selectedNetwork.testnet}
+              />
+            ) : null}
+          </div>
 
           <AddressBlock
             address={minted.deposit.address}
@@ -370,8 +377,8 @@ export function CreateScreen({
           />
 
           <IdText id={minted.id} />
-        </div>
+        </section>
       ) : null}
-    </section>
+    </div>
   );
 }

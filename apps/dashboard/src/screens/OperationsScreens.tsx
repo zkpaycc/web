@@ -84,7 +84,7 @@ export function WebhooksScreen({
       <section className="zk-card zk-stack">
         <h1>Webhooks</h1>
         {isOwner ? (
-          <div className="zk-row">
+          <div className="zk-inline-form">
             <TextField
               label="HTTPS webhook URL"
               kind="url"
@@ -107,7 +107,8 @@ export function WebhooksScreen({
         {statusMsg !== null ? <Banner tone="success" icon="check">{statusMsg}</Banner> : null}
         {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
 
-        <table className="zk-table">
+        <div className="zk-table-wrap">
+          <table className="zk-table">
           <thead>
             <tr>
               <th>URL</th>
@@ -139,18 +140,22 @@ export function WebhooksScreen({
               </tr>
             ))}
           </tbody>
-        </table>
+          </table>
+        </div>
       </section>
 
       <section className="zk-card zk-stack">
         <h2>Verify EIP-712 Webhook Signatures</h2>
         <pre className="zk-mono">{verifySnippet}</pre>
-        <CopyButton value={verifySnippet} label="Copy verifyWebhook snippet" />
+        <div>
+          <CopyButton value={verifySnippet} label="Copy verifyWebhook snippet" />
+        </div>
       </section>
 
       <section className="zk-card zk-stack">
         <h2>Recent Events ({String(events.length)})</h2>
-        <table className="zk-table">
+        <div className="zk-table-wrap">
+          <table className="zk-table">
           <thead>
             <tr>
               <th>Event ID</th>
@@ -182,7 +187,8 @@ export function WebhooksScreen({
               </tr>
             ))}
           </tbody>
-        </table>
+          </table>
+        </div>
       </section>
     </div>
   );
@@ -254,7 +260,7 @@ export function ApiKeysScreen({
       </Banner>
 
       {isOwner ? (
-        <div className="zk-row">
+        <div className="zk-inline-form">
           <TextField label="Key name" value={name} onChange={setName} />
           <Button
             variant="primary"
@@ -271,17 +277,20 @@ export function ApiKeysScreen({
 
       {createdSecret !== null ? (
         <Banner tone="success" icon="check">
-          <div className="zk-stack">
+          <div className="zk-stack zk-stack--xs">
             <strong>Copy this key now — it will never be shown again:</strong>
             <bdi dir="ltr" className="zk-mono">{createdSecret}</bdi>
-            <CopyButton value={createdSecret} label="Copy API key" />
+            <div>
+              <CopyButton value={createdSecret} label="Copy API key" />
+            </div>
           </div>
         </Banner>
       ) : null}
 
       {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
 
-      <table className="zk-table">
+      <div className="zk-table-wrap">
+        <table className="zk-table">
         <thead>
           <tr>
             <th>Name</th>
@@ -313,7 +322,8 @@ export function ApiKeysScreen({
             </tr>
           ))}
         </tbody>
-      </table>
+        </table>
+      </div>
     </section>
   );
 }
@@ -362,34 +372,36 @@ export function DestinationsScreen({
 
     return (
       <section className="zk-card zk-stack">
-        <div className="zk-row">
+        <div className="zk-page-header">
           <h1>Destination Change History</h1>
           <CopyButton value={csv} label="Copy audit CSV" />
         </div>
-        <table className="zk-table">
-          <thead>
-            <tr>
-              <th>Action</th>
-              <th>Family</th>
-              <th>Old</th>
-              <th>New</th>
-              <th>Signed by</th>
-              <th>Applied</th>
-            </tr>
-          </thead>
-          <tbody>
-            {changes.map((c) => (
-              <tr key={c.id}>
-                <td>{c.action}</td>
-                <td>{c.family}</td>
-                <td className="zk-mono">{c.old ?? '—'}</td>
-                <td className="zk-mono">{c.new ?? '—'}</td>
-                <td className="zk-mono">{c.signed_by}</td>
-                <td>{c.applied_at}</td>
+        <div className="zk-table-wrap">
+          <table className="zk-table">
+            <thead>
+              <tr>
+                <th>Action</th>
+                <th>Family</th>
+                <th>Old</th>
+                <th>New</th>
+                <th>Signed by</th>
+                <th>Applied</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {changes.map((c) => (
+                <tr key={c.id}>
+                  <td>{c.action}</td>
+                  <td>{c.family}</td>
+                  <td className="zk-mono">{c.old ?? '—'}</td>
+                  <td className="zk-mono">{c.new ?? '—'}</td>
+                  <td className="zk-mono">{c.signed_by}</td>
+                  <td>{c.applied_at}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     );
   }
@@ -455,9 +467,13 @@ export function DestinationsScreen({
       </p>
 
       {isOwner ? (
-        <div className="zk-stack">
-          <div className="zk-row">
+        <div className="zk-inline-form">
+          <div className="zk-field">
+            <label className="zk-field__label" htmlFor="dest-family-select">
+              Family
+            </label>
             <select
+              id="dest-family-select"
               aria-label="Destination family"
               className="zk-field__input"
               value={family}
@@ -469,28 +485,29 @@ export function DestinationsScreen({
               <option value="solana">Solana</option>
               <option value="sui">Sui</option>
             </select>
-            <TextField
-              label="New payout destination address"
-              kind="address"
-              value={newAddress}
-              onChange={setNewAddress}
-            />
-            <Button
-              variant="primary"
-              onClick={() => {
-                void handleSetDestination();
-              }}
-            >
-              Save immediately (owner signature)
-            </Button>
           </div>
+          <TextField
+            label="New payout destination address"
+            kind="address"
+            value={newAddress}
+            onChange={setNewAddress}
+          />
+          <Button
+            variant="primary"
+            onClick={() => {
+              void handleSetDestination();
+            }}
+          >
+            Save immediately (owner signature)
+          </Button>
         </div>
       ) : null}
 
       {statusMsg !== null ? <Banner tone="success" icon="check">{statusMsg}</Banner> : null}
       {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
 
-      <table className="zk-table">
+      <div className="zk-table-wrap">
+        <table className="zk-table">
         <thead>
           <tr>
             <th>Family</th>
@@ -520,7 +537,8 @@ export function DestinationsScreen({
             </tr>
           ))}
         </tbody>
-      </table>
+        </table>
+      </div>
     </section>
   );
 }
@@ -695,7 +713,7 @@ export function TeamAndSettingsScreen({
       </Banner>
 
       {isOwner ? (
-        <div className="zk-row">
+        <div className="zk-inline-form">
           <TextField
             label="Invite staff operational wallet (CAIP-10)"
             kind="address"
@@ -717,7 +735,8 @@ export function TeamAndSettingsScreen({
       {msg !== null ? <Banner tone="success" icon="check">{msg}</Banner> : null}
       {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
 
-      <table className="zk-table">
+      <div className="zk-table-wrap">
+        <table className="zk-table">
         <thead>
           <tr>
             <th>Account</th>
@@ -754,7 +773,8 @@ export function TeamAndSettingsScreen({
             </tr>
           ))}
         </tbody>
-      </table>
+        </table>
+      </div>
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   COMPUTE_BUDGET_PROGRAM_ID,
   ERC20_TRANSFER_SELECTOR,
+  EvmNetworkMismatchError,
   WALLETS_PACKAGE_NAME,
   buildCaip122Message,
   buildComputeUnitLimitInstruction,
@@ -17,8 +18,12 @@ import {
   discoverSolanaWallets,
   discoverSuiWallets,
   encodeBase58,
+  getConnectedEvmWallet,
+  sendEvmPayerTransfer,
   sendSolanaPayerTransfer,
   sendSuiPayerTransfer,
+  subscribeEip6963Wallets,
+  switchOrAddEvmChain,
   verifySignedSolanaTransferTransaction,
   watchEvmWalletEvents,
   type Eip1193Provider,
@@ -333,5 +338,112 @@ describe('@zkpay/wallets (WAL-08, D-71, D-93, D-123)', () => {
       fetchFn: mockFetch,
     });
     expect(sig).toBe('SolFallbackSig999');
+  });
+
+  it('enforces strict EVM chain switching with wallet_addEthereumChain fallback, async chain sync, and hard abort on network mismatch', async () => {
+    const sender = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
+    const deposit = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
+    const sepoliaAdd = {
+      chainName: 'Ethereum Sepolia',
+      nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+      rpcUrls: ['https://ethereum-sepolia-rpc.publicnode.com'],
+      blockExplorerUrls: ['https://sepolia.etherscan.io'],
+    };
+
+    // 1. Nested 4902 error triggers wallet_addEthereumChain and waits for chainChanged sync before eth_sendTransaction
+    let currentHex = '0x1';
+    const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+    const calls: string[] = [];
+    const addingProvider: Eip1193Provider = {
+      on: (ev, fn) => {
+        const set = listeners.get(ev) ?? new Set();
+        set.add(fn);
+        listeners.set(ev, set);
+      },
+      removeListener: (ev, fn) => {
+        listeners.get(ev)?.delete(fn);
+      },
+      request: vi.fn().mockImplementation(({ method }: { method: string }) => {
+        calls.push(method);
+        if (method === 'eth_chainId') return Promise.resolve(currentHex);
+        if (method === 'net_version') return Promise.resolve(String(Number.parseInt(currentHex, 16)));
+        if (method === 'eth_accounts') return Promise.resolve([sender]);
+        if (method === 'wallet_switchEthereumChain') {
+          const wrapped = Object.assign(new Error('Unrecognized chain'), {
+            code: -32603,
+            data: { originalError: { code: 4902 } },
+          });
+          return Promise.reject(wrapped);
+        }
+        if (method === 'wallet_addEthereumChain') {
+          setTimeout(() => {
+            currentHex = '0xaa36a7';
+            for (const fn of listeners.get('chainChanged') ?? []) fn('0xaa36a7');
+          }, 25);
+          return Promise.resolve(null);
+        }
+        if (method === 'eth_sendTransaction') {
+          return Promise.resolve(
+            '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          );
+        }
+        return Promise.resolve(null);
+      }),
+    };
+
+    const hash = await sendEvmPayerTransfer(
+      addingProvider,
+      {
+        chainId: 11155111,
+        from: sender,
+        depositAddress: deposit,
+        amountAtomic: 10_000_000_000_000_000n,
+        tokenAddress: null,
+      },
+      sepoliaAdd,
+    );
+    expect(hash).toBe('0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(calls).toContain('wallet_switchEthereumChain');
+    expect(calls).toContain('wallet_addEthereumChain');
+    expect(calls).toContain('eth_sendTransaction');
+
+    // 2. Provider that stays stuck on Mainnet 0x1 MUST throw EvmNetworkMismatchError and NEVER invoke eth_sendTransaction
+    const stuckSendSpy = vi.fn();
+    const stuckProvider: Eip1193Provider = {
+      request: vi.fn().mockImplementation(({ method }: { method: string }) => {
+        if (method === 'eth_chainId') return Promise.resolve('0x1');
+        if (method === 'net_version') return Promise.resolve('1');
+        if (method === 'wallet_switchEthereumChain') return Promise.resolve(null);
+        if (method === 'eth_sendTransaction') {
+          stuckSendSpy();
+          return Promise.resolve('0xbad');
+        }
+        return Promise.resolve(null);
+      }),
+    };
+
+    await expect(
+      switchOrAddEvmChain(stuckProvider, 11155111, sepoliaAdd, { syncTimeoutMs: 120 }),
+    ).rejects.toThrow(EvmNetworkMismatchError);
+    expect(stuckSendSpy).not.toHaveBeenCalled();
+
+    // 3. Silent connected-wallet probe & live EIP-6963 subscription
+    const connected = await getConnectedEvmWallet(addingProvider);
+    expect(connected).toEqual({ address: sender, chainId: 11155111 });
+
+    const seen: string[][] = [];
+    const unsub = subscribeEip6963Wallets((list) => {
+      seen.push(list.map((w) => w.name));
+    }, window);
+    window.dispatchEvent(
+      new CustomEvent('eip6963:announceProvider', {
+        detail: {
+          info: { uuid: 'mm-late', name: 'MetaMask', icon: '', rdns: 'io.metamask' },
+          provider: addingProvider,
+        },
+      }),
+    );
+    unsub();
+    expect(seen.some((names) => names.includes('MetaMask'))).toBe(true);
   });
 });

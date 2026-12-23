@@ -8,9 +8,12 @@ import {
   Banner,
   Button,
   Dialog,
+  Icon,
+  IconButton,
   RpcPicker,
   SkipLink,
   UiProvider,
+  ZkpayLogo,
 } from '@zkpay/ui';
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { isHosted } from './buildMode.ts';
@@ -23,6 +26,7 @@ import { ExplorerHomeScreen, ExplorerRecordScreen } from './screens/ExplorerScre
 import { OrderScreen } from './screens/OrderScreen.tsx';
 
 const LOCALE_STORAGE_KEY = 'zkpay.locale';
+const THEME_STORAGE_KEY = 'zkpay.theme';
 
 function readSavedLocale(): string | null {
   try {
@@ -42,16 +46,32 @@ function saveSelectedLocale(locale: SupportedLocale): void {
   }
 }
 
+function readSavedTheme(): 'system' | 'light' | 'dark' {
+  try {
+    if (typeof localStorage === 'undefined') return 'system';
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    if (raw === 'light' || raw === 'dark') return raw;
+    return 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+function saveSelectedTheme(theme: 'system' | 'light' | 'dark'): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (theme === 'system') localStorage.removeItem(THEME_STORAGE_KEY);
+    else localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export interface PayAppProps {
-  /** Initial pathname override (for SSR/tests). Defaults to `window.location.pathname`. */
   readonly initialPathname?: string;
-  /** Initial hash override (for tests). Defaults to `window.location.hash`. */
   readonly initialHash?: string;
-  /** Hosted API base URL, or `null` for strict offline mirror mode (`TEST-04`). */
   readonly apiBaseUrl?: string | null;
-  /** Optional Cloudflare Workers Durable Object WebSocket base URL (`wss://realtime.zkpay.cc`). */
   readonly realtimeBaseUrl?: string | null;
-  /** Optional pipeline overrides (for deterministic unit/E2E tests). */
   readonly pipelineOptions?: PipelineOptions;
 }
 
@@ -82,7 +102,7 @@ export function PayApp({
       browserLocales: typeof navigator !== 'undefined' ? [...navigator.languages] : ['en'],
     }),
   );
-  const [theme, setTheme] = useState<'system' | 'light' | 'dark'>('system');
+  const [theme, setTheme] = useState<'system' | 'light' | 'dark'>(readSavedTheme);
   const [rpcModal, setRpcModal] = useState<{ readonly caip2: string; readonly name: string } | null>(
     null,
   );
@@ -105,7 +125,6 @@ export function PayApp({
     }
   }, [locale, theme]);
 
-  // Canonicalize uppercase `/P/<ID>` and `#forward` URLs via `history.replaceState` (`PAY-01`, `EXP-02`)
   useEffect(() => {
     if (parsed.canonicalHref !== undefined && typeof window !== 'undefined') {
       window.history.replaceState(null, '', parsed.canonicalHref);
@@ -188,168 +207,243 @@ export function PayApp({
   }, [pipelineOptions, rpcOverrideMap]);
 
   const { route } = parsed;
+  const isCheckoutRoute =
+    route.kind === 'pay' || route.kind === 'order' || route.kind === 'short_order';
+
+  const isDarkActive =
+    theme === 'dark' ||
+    (theme === 'system' &&
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+  const toggleTheme = (): void => {
+    const next = isDarkActive ? 'light' : 'dark';
+    setTheme(next);
+    saveSelectedTheme(next);
+  };
 
   return (
     <UiProvider strings={strings}>
-      <SkipLink />
-      <header className="zk-container zk-row">
-        <strong>zkpay</strong>
-        <nav className="zk-row" aria-label="Main navigation">
-          <Button
-            variant={route.kind === 'home' || route.kind === 'explorer_home' ? 'primary' : 'quiet'}
-            onClick={() => {
-              navigate(formatPayHref('/x', undefined, isMirrorRouting));
-            }}
-          >
-            Explorer
-          </Button>
-          <Button
-            variant={route.kind === 'create' ? 'primary' : 'quiet'}
-            onClick={() => {
-              navigate(formatPayHref('/new', undefined, isMirrorRouting));
-            }}
-          >
-            Create link
-          </Button>
-        </nav>
+      <div className="zk-app">
+        <SkipLink />
 
-        <div className="zk-row">
-          <Button
-            variant="quiet"
-            onClick={() => {
-              setLocale((l) => {
-                const next: SupportedLocale = l === 'en' ? 'ar' : 'en';
-                saveSelectedLocale(next);
-                return next;
-              });
-            }}
-          >
-            {locale === 'en' ? 'العربية (RTL)' : 'English'}
-          </Button>
-          <Button
-            variant="quiet"
-            onClick={() => {
-              setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
-            }}
-          >
-            {theme === 'dark' ? 'Light theme' : 'Dark theme'}
-          </Button>
-        </div>
-      </header>
+        <header className={isCheckoutRoute ? 'zk-topbar zk-topbar--checkout' : 'zk-topbar'}>
+          <div className="zk-topbar__inner">
+            <div className="zk-row">
+              {isCheckoutRoute ? (
+                <span className="zk-brand">
+                  <ZkpayLogo />
+                  <span>zkpay</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="zk-brand"
+                  onClick={() => {
+                    navigate(formatPayHref('/x', undefined, isMirrorRouting));
+                  }}
+                >
+                  <ZkpayLogo />
+                  <span>zkpay</span>
+                </button>
+              )}
 
-      <main id="main-content" className="zk-container zk-stack">
-        {shortLinkError !== null ? <Banner tone="warning" icon="alert">{shortLinkError}</Banner> : null}
+              {!isCheckoutRoute ? (
+                <nav className="zk-nav-pills" aria-label="Main navigation">
+                  <button
+                    type="button"
+                    className={[
+                      'zk-nav-pill',
+                      route.kind === 'home' ||
+                      route.kind === 'explorer_home' ||
+                      route.kind === 'explorer_record' ||
+                      route.kind === 'explorer_address'
+                        ? 'zk-nav-pill--active'
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={() => {
+                      navigate(formatPayHref('/x', undefined, isMirrorRouting));
+                    }}
+                  >
+                    Explorer
+                  </button>
+                  <button
+                    type="button"
+                    className={[
+                      'zk-nav-pill',
+                      route.kind === 'create' ? 'zk-nav-pill--active' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={() => {
+                      navigate(formatPayHref('/new', undefined, isMirrorRouting));
+                    }}
+                  >
+                    Create link
+                  </button>
+                </nav>
+              ) : null}
+            </div>
 
-        {route.kind === 'pay' ? (
-          <CheckoutScreen
-            idText={route.id}
-            locale={locale}
-            isMirrorFragment={isMirrorRouting}
-            apiBaseUrl={apiBaseUrl}
-            realtimeBaseUrl={realtimeBaseUrl}
-            pipelineOptions={mergedPipelineOptions}
-            onOpenRpcPicker={(caip2, name) => {
-              setRpcModal({ caip2, name });
-            }}
-            onNavigate={navigate}
-          />
-        ) : route.kind === 'order' ? (
-          <OrderScreen
-            ids={route.ids}
-            {...(route.state.opt !== undefined ? { initialOpt: route.state.opt } : {})}
-            locale={locale}
-            isMirrorFragment={isMirrorRouting}
-            apiBaseUrl={apiBaseUrl}
-            realtimeBaseUrl={realtimeBaseUrl}
-            pipelineOptions={mergedPipelineOptions}
-            onOpenRpcPicker={(caip2, name) => {
-              setRpcModal({ caip2, name });
-            }}
-            onNavigate={navigate}
-          />
-        ) : route.kind === 'explorer_record' ? (
-          <ExplorerRecordScreen
-            idText={route.id}
-            state={route.state}
-            locale={locale}
-            isMirrorFragment={isMirrorRouting}
-            apiBaseUrl={apiBaseUrl}
-            pipelineOptions={mergedPipelineOptions}
-            onNavigate={navigate}
-          />
-        ) : route.kind === 'explorer_address' ? (
-          <section className="zk-card zk-stack">
-            <h1>Address view ({route.family})</h1>
-            <p className="zk-mono">{route.address}</p>
-            <p className="zk-field__hint">
-              A bare address cannot be converted back into a payment record. Paste the full payment
-              id to verify the contract anchor or forward funds.
-            </p>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                navigate(formatPayHref('/x', undefined, isMirrorRouting));
+            <div className="zk-utility-bar">
+              <Button
+                variant="quiet"
+                className="zk-utility-btn"
+                onClick={() => {
+                  setLocale((l) => {
+                    const next: SupportedLocale = l === 'en' ? 'ar' : 'en';
+                    saveSelectedLocale(next);
+                    return next;
+                  });
+                }}
+              >
+                <Icon name="globe" className="zk-icon--sm" />
+                <span>{locale === 'en' ? 'العربية' : 'English'}</span>
+              </Button>
+              <IconButton
+                icon={isDarkActive ? 'sun' : 'moon'}
+                label={isDarkActive ? 'Switch to light theme' : 'Switch to dark theme'}
+                variant="quiet"
+                className="zk-utility-btn"
+                onClick={toggleTheme}
+              />
+            </div>
+          </div>
+        </header>
+
+        <main
+          id="main-content"
+          className={[
+            'zk-container',
+            isCheckoutRoute ? 'zk-container--checkout' : '',
+            route.kind === 'create' ? 'zk-container--narrow' : '',
+            'zk-stack',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          {shortLinkError !== null ? (
+            <Banner tone="warning" icon="alert">
+              {shortLinkError}
+            </Banner>
+          ) : null}
+
+          {route.kind === 'pay' ? (
+            <CheckoutScreen
+              idText={route.id}
+              locale={locale}
+              isMirrorFragment={isMirrorRouting}
+              apiBaseUrl={apiBaseUrl}
+              realtimeBaseUrl={realtimeBaseUrl}
+              pipelineOptions={mergedPipelineOptions}
+              onOpenRpcPicker={(caip2, name) => {
+                setRpcModal({ caip2, name });
               }}
-            >
-              Back to Explorer
-            </Button>
-          </section>
-        ) : route.kind === 'create' ? (
-          <CreateScreen
-            isMirrorFragment={isMirrorRouting}
-            {...(mergedPipelineOptions.readerOverride !== undefined
-              ? { readerOverride: mergedPipelineOptions.readerOverride }
-              : {})}
-            {...(mergedPipelineOptions.rpcOverrideUrls !== undefined
-              ? { rpcOverrideUrls: mergedPipelineOptions.rpcOverrideUrls }
-              : {})}
-            onNavigate={navigate}
-          />
-        ) : route.kind === 'short_order' ? (
-          <section className="zk-card zk-stack">
-            <h1>Resolving short link...</h1>
-            <p className="zk-field__hint">
-              Short links redirect once to the full local-first payment URL.
-            </p>
-          </section>
-        ) : (
-          <ExplorerHomeScreen
-            isMirrorFragment={isMirrorRouting}
-            merchantMode={route.state.mode === 'merchant'}
-            apiBaseUrl={apiBaseUrl}
-            {...(pipelineOptions?.fetchFn !== undefined ? { fetchFn: pipelineOptions.fetchFn } : {})}
-            onNavigate={navigate}
-          />
-        )}
-      </main>
+              onNavigate={navigate}
+            />
+          ) : route.kind === 'order' ? (
+            <OrderScreen
+              ids={route.ids}
+              {...(route.state.opt !== undefined ? { initialOpt: route.state.opt } : {})}
+              locale={locale}
+              isMirrorFragment={isMirrorRouting}
+              apiBaseUrl={apiBaseUrl}
+              realtimeBaseUrl={realtimeBaseUrl}
+              pipelineOptions={mergedPipelineOptions}
+              onOpenRpcPicker={(caip2, name) => {
+                setRpcModal({ caip2, name });
+              }}
+              onNavigate={navigate}
+            />
+          ) : route.kind === 'explorer_record' ? (
+            <ExplorerRecordScreen
+              idText={route.id}
+              state={route.state}
+              locale={locale}
+              isMirrorFragment={isMirrorRouting}
+              apiBaseUrl={apiBaseUrl}
+              pipelineOptions={mergedPipelineOptions}
+              onNavigate={navigate}
+            />
+          ) : route.kind === 'explorer_address' ? (
+            <section className="zk-card zk-card--elevated zk-stack">
+              <h1>Address view ({route.family})</h1>
+              <p className="zk-mono">{route.address}</p>
+              <p className="zk-field__hint">
+                A bare address cannot be converted back into a payment record. Paste the full payment
+                id to verify the contract anchor or forward funds.
+              </p>
+              <div>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    navigate(formatPayHref('/x', undefined, isMirrorRouting));
+                  }}
+                >
+                  Back to Explorer
+                </Button>
+              </div>
+            </section>
+          ) : route.kind === 'create' ? (
+            <CreateScreen
+              isMirrorFragment={isMirrorRouting}
+              {...(mergedPipelineOptions.readerOverride !== undefined
+                ? { readerOverride: mergedPipelineOptions.readerOverride }
+                : {})}
+              {...(mergedPipelineOptions.rpcOverrideUrls !== undefined
+                ? { rpcOverrideUrls: mergedPipelineOptions.rpcOverrideUrls }
+                : {})}
+              onNavigate={navigate}
+            />
+          ) : route.kind === 'short_order' ? (
+            <section className="zk-skeleton-card zk-stack">
+              <h1>Resolving short link...</h1>
+              <p className="zk-field__hint">
+                Short links redirect once to the full local-first payment URL.
+              </p>
+            </section>
+          ) : (
+            <ExplorerHomeScreen
+              isMirrorFragment={isMirrorRouting}
+              merchantMode={route.state.mode === 'merchant'}
+              apiBaseUrl={apiBaseUrl}
+              {...(pipelineOptions?.fetchFn !== undefined ? { fetchFn: pipelineOptions.fetchFn } : {})}
+              onNavigate={navigate}
+            />
+          )}
+        </main>
 
-      <Dialog
-        open={rpcModal !== null}
-        onClose={() => {
-          setRpcModal(null);
-        }}
-        title="Change network source"
-      >
-        {rpcModal !== null ? (
-          <RpcPicker
-            networkName={rpcModal.name}
-            urls={getRpcUrlsForNetwork(rpcModal.caip2)}
-            selectedUrl={
-              rpcOverrideMap[rpcModal.caip2] ?? getRpcUrlsForNetwork(rpcModal.caip2)[0] ?? ''
-            }
-            onChange={(url) => {
-              saveCustomRpcUrl(rpcModal.caip2, url);
-              setRpcOverrideMap((prev) => ({ ...prev, [rpcModal.caip2]: url }));
-              setRpcModal(null);
-            }}
-            onAddCustom={(url) => {
-              saveCustomRpcUrl(rpcModal.caip2, url);
-              setRpcOverrideMap((prev) => ({ ...prev, [rpcModal.caip2]: url }));
-              setRpcModal(null);
-            }}
-          />
-        ) : null}
-      </Dialog>
+        <Dialog
+          open={rpcModal !== null}
+          onClose={() => {
+            setRpcModal(null);
+          }}
+          title="Change network source"
+        >
+          {rpcModal !== null ? (
+            <RpcPicker
+              networkName={rpcModal.name}
+              urls={getRpcUrlsForNetwork(rpcModal.caip2)}
+              selectedUrl={
+                rpcOverrideMap[rpcModal.caip2] ?? getRpcUrlsForNetwork(rpcModal.caip2)[0] ?? ''
+              }
+              onChange={(url) => {
+                saveCustomRpcUrl(rpcModal.caip2, url);
+                setRpcOverrideMap((prev) => ({ ...prev, [rpcModal.caip2]: url }));
+                setRpcModal(null);
+              }}
+              onAddCustom={(url) => {
+                saveCustomRpcUrl(rpcModal.caip2, url);
+                setRpcOverrideMap((prev) => ({ ...prev, [rpcModal.caip2]: url }));
+                setRpcModal(null);
+              }}
+            />
+          ) : null}
+        </Dialog>
+      </div>
     </UiProvider>
   );
 }

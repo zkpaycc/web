@@ -188,7 +188,8 @@ export class DashboardApiClient {
   }) {
     this.baseUrl = options.baseUrl.replace(/\/$/, '');
     this.token = options.token ?? null;
-    this.fetchFn = options.fetchFn ?? globalThis.fetch;
+    this.fetchFn =
+      options.fetchFn ?? ((input, init) => globalThis.fetch(input, init));
   }
 
   setToken(token: string | null): void {

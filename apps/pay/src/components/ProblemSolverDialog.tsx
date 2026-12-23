@@ -3,6 +3,7 @@ import {
   Button,
   CopyButton,
   Dialog,
+  Icon,
   Link,
   PasteButton,
   PaymentRefText,
@@ -38,10 +39,6 @@ function statusTone(status: TxLookupResult['status']): 'success' | 'info' | 'war
   return 'warning';
 }
 
-/**
- * Self-serve payer Problem Solver & client-side TxID lookup (`PAY-10`).
- * Never asks the payer to connect a wallet or sign anything (`D-71`).
- */
 export function ProblemSolverDialog({
   open,
   onClose,
@@ -97,35 +94,41 @@ export function ProblemSolverDialog({
     <Dialog open={open} onClose={handleClose} title="Problem with your payment?">
       <div className="zk-stack">
         {step === 'menu' ? (
-          <div className="zk-stack">
+          <div className="zk-stack zk-stack--sm">
             <p className="zk-field__hint">
-              Everything here checks the blockchain directly in your browser. zkpay will never ask
-              you to connect a wallet or sign a message to check or recover a payment.
+              Checks run directly in your browser against public RPCs. zkpay will never ask you to
+              connect a wallet or sign a message to check or recover a payment.
             </p>
-            <Button
-              variant="secondary"
+            <button
+              type="button"
+              className="zk-action-card"
               onClick={() => {
                 setStep('missing');
               }}
             >
-              I sent it, but nothing shows
-            </Button>
-            <Button
-              variant="secondary"
+              <strong>I sent it, but nothing shows</strong>
+              <Icon name="chevron-end" className="zk-icon--sm" />
+            </button>
+            <button
+              type="button"
+              className="zk-action-card"
               onClick={() => {
                 setStep('stuck');
               }}
             >
-              It&apos;s stuck at the payment address
-            </Button>
-            <Button
-              variant="secondary"
+              <strong>It&apos;s stuck at the payment address</strong>
+              <Icon name="chevron-end" className="zk-icon--sm" />
+            </button>
+            <button
+              type="button"
+              className="zk-action-card"
               onClick={() => {
                 setStep('refund');
               }}
             >
-              Wrong amount, wrong coin, or I want a refund
-            </Button>
+              <strong>Wrong amount, wrong coin, or I want a refund</strong>
+              <Icon name="chevron-end" className="zk-icon--sm" />
+            </button>
           </div>
         ) : null}
 
@@ -135,7 +138,7 @@ export function ProblemSolverDialog({
               Paste your transaction hash (TxID) from your wallet or exchange. We will inspect it
               directly over public {expected.family} RPCs across networks.
             </p>
-            <div className="zk-row">
+            <div className="zk-inline-form">
               <TextField
                 label="Transaction hash (TxID)"
                 kind="id"
@@ -167,9 +170,16 @@ export function ProblemSolverDialog({
             </div>
 
             {lookupResult !== null ? (
-              <div className="zk-stack" data-testid="tx-lookup-result" data-tx-status={lookupResult.status}>
-                <Banner tone={statusTone(lookupResult.status)} icon={lookupResult.status === 'matched' ? 'check' : 'alert'}>
-                  <div className="zk-stack">
+              <div
+                className="zk-stack zk-stack--sm"
+                data-testid="tx-lookup-result"
+                data-tx-status={lookupResult.status}
+              >
+                <Banner
+                  tone={statusTone(lookupResult.status)}
+                  icon={lookupResult.status === 'matched' ? 'check' : 'alert'}
+                >
+                  <div className="zk-stack zk-stack--xs">
                     <strong>{lookupResult.headline}</strong>
                     <span>{lookupResult.explanation}</span>
                     {lookupResult.recoveryHint !== undefined ? (
@@ -177,8 +187,7 @@ export function ProblemSolverDialog({
                     ) : null}
                     {lookupResult.apiEnrichment !== undefined ? (
                       <span className="zk-field__hint" data-source="api">
-                        zkpay API status:{' '}
-                        {lookupResult.apiEnrichment.status ?? 'recorded'}
+                        zkpay API status: {lookupResult.apiEnrichment.status ?? 'recorded'}
                         {lookupResult.apiEnrichment.paymentRef !== undefined
                           ? ` (Ref ${lookupResult.apiEnrichment.paymentRef})`
                           : ''}
@@ -211,7 +220,7 @@ export function ProblemSolverDialog({
         ) : null}
 
         {step === 'stuck' ? (
-          <div className="zk-stack">
+          <div className="zk-stack zk-stack--sm">
             <Banner tone="info" icon="info">
               You don&apos;t need to do anything. Money at the payment address can only go to the
               recipient&apos;s address, and they can send it on at any time.
@@ -224,7 +233,7 @@ export function ProblemSolverDialog({
         ) : null}
 
         {step === 'refund' ? (
-          <div className="zk-stack">
+          <div className="zk-stack zk-stack--sm">
             <Banner tone="info" icon="info">
               zkpay never holds funds. Anything sent to this payment address (overpayments, partial
               amounts, or a different coin) can only move to the recipient&apos;s bound address, so
@@ -237,29 +246,29 @@ export function ProblemSolverDialog({
           </div>
         ) : null}
 
-        <div className="zk-card zk-stack">
+        <div className="zk-card zk-card--subtle zk-stack zk-stack--sm">
           <strong>Need to contact the seller or inspect recovery details?</strong>
           <PaymentRefText paymentRef={paymentRef} />
           <div className="zk-row">
             <CopyButton value={contactBundle} label="Copy ref & details for seller" />
-            <Link
-              href={explorerRecordHref}
-              onClick={navigateRecord}
-            >
+            <Link href={explorerRecordHref} onClick={navigateRecord}>
               Open read-only record (/x)
             </Link>
           </div>
         </div>
 
         {step !== 'menu' ? (
-          <Button
-            variant="quiet"
-            onClick={() => {
-              setStep('menu');
-            }}
-          >
-            Back to problem choices
-          </Button>
+          <div>
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setStep('menu');
+              }}
+            >
+              <Icon name="chevron-start" className="zk-icon--sm" />
+              <span>Back to problem choices</span>
+            </Button>
+          </div>
         ) : null}
       </div>
     </Dialog>

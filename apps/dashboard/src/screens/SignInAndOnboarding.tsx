@@ -1,6 +1,7 @@
 import {
   Banner,
   Button,
+  ChainMark,
   CopyButton,
   Link,
   TextField,
@@ -199,7 +200,7 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
 
   if (pendingSession !== null) {
     return (
-      <section className="zk-card zk-stack">
+      <section className="zk-card zk-card--elevated zk-stack">
         <h1>Create merchant account</h1>
         <Banner tone="info" icon="info">
           This wallet (<bdi dir="ltr" className="zk-mono">{pendingSession.account}</bdi>) is your{' '}
@@ -223,6 +224,7 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
         />
         <Button
           variant="primary"
+          fullWidth
           busy={busy}
           onClick={() => {
             void handleCreateAccount();
@@ -236,48 +238,60 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
   }
 
   return (
-    <section className="zk-card zk-stack">
-      <h1>Sign in to zkpay Dashboard</h1>
+    <section className="zk-card zk-card--elevated zk-stack">
+      <div className="zk-stack zk-stack--xs">
+        <h1>Sign in to zkpay Dashboard</h1>
+        <p className="zk-field__hint">
+          Authenticate with an operational wallet. No passwords, no custody.
+        </p>
+      </div>
+
       <Banner tone="info" icon="info">
         This wallet is your <strong>operational wallet</strong> for signing in and managing settings
         only. Your payout destination address can — and should — be a separate cold wallet or
         multisig that receives funds.
       </Banner>
 
-      <div className="zk-row">
+      <div className="zk-stack zk-stack--sm">
         <Button
           variant="primary"
+          fullWidth
           busy={busy}
           onClick={() => {
             void handleEvmSignIn();
           }}
         >
-          Sign in with EVM wallet (SIWE)
+          <ChainMark networkName="Ethereum" />
+          <span>Sign in with EVM wallet (SIWE)</span>
         </Button>
         <Button
           variant="secondary"
+          fullWidth
           busy={busy}
           onClick={() => {
             void handleSolanaSignIn();
           }}
         >
-          Sign in with Solana wallet
+          <ChainMark networkName="Solana" />
+          <span>Sign in with Solana wallet</span>
         </Button>
         <Button
           variant="secondary"
+          fullWidth
           busy={busy}
           onClick={() => {
             void handleSuiSignIn();
           }}
         >
-          Sign in with Sui wallet
+          <ChainMark networkName="Sui" />
+          <span>Sign in with Sui wallet</span>
         </Button>
       </div>
 
       <p className="zk-field__hint">
-        Note for Solana Ledger users: hardware Ledger signing of off-chain Solana messages may not
-        be supported by all browser extensions; use a dedicated hot operational wallet for dashboard
-        sign-in and keep your cold wallet as your payout destination.
+        Solana Ledger users: off-chain message signing may not be supported in all extensions; use a
+        dedicated hot operational wallet for sign-in and keep your cold wallet as your payout
+        destination.
       </p>
 
       {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
@@ -495,7 +509,7 @@ export function OnboardingScreen({
         .
       </p>
 
-      <label className="zk-row">
+      <label className="zk-checkbox">
         <input
           type="checkbox"
           checked={generateStarterKeys}
@@ -515,6 +529,7 @@ export function OnboardingScreen({
 
       <Button
         variant="primary"
+        fullWidth
         busy={busy}
         onClick={() => {
           void handleStep1Submit();

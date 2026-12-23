@@ -1,6 +1,7 @@
 import { markedGroup } from '@zkpay/core';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { encode as encodeQr } from 'uqr';
+import { AssetMark, ChainMark } from '../base/BrandMarks.tsx';
 import { Icon } from '../base/Icon.tsx';
 import {
   Banner,
@@ -14,10 +15,6 @@ import {
 } from '../base/primitives.tsx';
 import { useUiStrings } from '../context.tsx';
 import { stateTone } from './status.ts';
-
-// ---------------------------------------------------------------------------
-// AddressBlock (`DS-04`, `D-73`, `D-172`)
-// ---------------------------------------------------------------------------
 
 export type AddressBlockProps = {
   readonly address: string;
@@ -44,20 +41,24 @@ export function AddressBlock(props: AddressBlockProps): ReactElement {
   if (props.variant === 'pending') {
     return (
       <div className="zk-address">
-        <span className="zk-address__label">{labelText}</span>
-        <span className="zk-field__hint">{strings.pendingAddress}</span>
-        <bdi
-          dir="ltr"
-          translate="no"
-          aria-hidden="true"
-          className="zk-address__groups zk-address__groups--pending"
-        >
-          {groups.map((g, idx) => (
-            <span key={idx} className="g">
-              {g}
-            </span>
-          ))}
-        </bdi>
+        <div className="zk-address__header">
+          <span className="zk-address__label">{labelText}</span>
+          <span className="zk-field__hint">{strings.pendingAddress}</span>
+        </div>
+        <div className="zk-address__box">
+          <bdi
+            dir="ltr"
+            translate="no"
+            aria-hidden="true"
+            className="zk-address__groups zk-address__groups--pending"
+          >
+            {groups.map((g, idx) => (
+              <span key={idx} className="g">
+                {g}
+              </span>
+            ))}
+          </bdi>
+        </div>
       </div>
     );
   }
@@ -67,16 +68,18 @@ export function AddressBlock(props: AddressBlockProps): ReactElement {
       <div className="zk-address">
         <span className="zk-address__label">{labelText}</span>
         <Banner tone="warning" icon="alert" surface="trust">
-          <div className="zk-stack">
+          <div className="zk-stack zk-stack--sm">
             <span>{props.uncheckedNote}</span>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setRevealed(true);
-              }}
-            >
-              {strings.revealAddress}
-            </Button>
+            <div>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setRevealed(true);
+                }}
+              >
+                {strings.revealAddress}
+              </Button>
+            </div>
           </div>
         </Banner>
       </div>
@@ -93,24 +96,44 @@ export function AddressBlock(props: AddressBlockProps): ReactElement {
 
   return (
     <div className="zk-address">
-      <span className="zk-address__label">{labelText}</span>
+      <div className="zk-address__header">
+        <span className="zk-address__label">{labelText}</span>
+        {markedValue.length > 0 && !isCollapsed ? (
+          <span className="zk-address__check-hint">
+            Check group <bdi dir="ltr" translate="no" className="zk-mono">{markedValue}</bdi>
+          </span>
+        ) : null}
+      </div>
 
       {isCollapsed ? (
-        <div className="zk-row">
+        <div className="zk-address__box zk-address__box--inline">
           <bdi dir="ltr" translate="no" className="zk-mono">
             {collapsedText}
           </bdi>
-          <Button
-            variant="quiet"
-            onClick={() => {
-              setExpanded(true);
-            }}
-          >
-            {strings.showAll}
-          </Button>
+          <div className="zk-row">
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setExpanded(true);
+              }}
+            >
+              {strings.showAll}
+            </Button>
+            {props.showCopyButton !== false ? (
+              <CopyButton
+                value={props.address}
+                label={strings.copyAddress(props.networkName)}
+                announceAfter={
+                  markedValue.length > 0
+                    ? `${strings.copied}. Check that ${markedValue} appears in the middle of the address.`
+                    : strings.copied
+                }
+              />
+            ) : null}
+          </div>
         </div>
       ) : (
-        <>
+        <div className="zk-address__box">
           <bdi dir="ltr" translate="no" className="zk-address__groups" aria-hidden="true">
             {groups.map((g, idx) => (
               <span key={idx} className={idx === index ? 'g g--marked' : 'g'}>
@@ -121,32 +144,35 @@ export function AddressBlock(props: AddressBlockProps): ReactElement {
           <span className="zk-sr-only" data-nocopy="true">
             {spoken}
           </span>
-        </>
+          {props.showCopyButton !== false || (props.collapsible === true && expanded && props.address.length > 16) ? (
+            <div className="zk-address__actions">
+              {props.showCopyButton !== false ? (
+                <CopyButton
+                  value={props.address}
+                  label={strings.copyAddress(props.networkName)}
+                  variant="secondary"
+                  className="zk-address__copy-btn"
+                  announceAfter={
+                    markedValue.length > 0
+                      ? `${strings.copied}. Check that ${markedValue} appears in the middle of the address.`
+                      : strings.copied
+                  }
+                />
+              ) : null}
+              {props.collapsible === true && expanded && props.address.length > 16 ? (
+                <Button
+                  variant="quiet"
+                  onClick={() => {
+                    setExpanded(false);
+                  }}
+                >
+                  {strings.showLess}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       )}
-
-      <div className="zk-row">
-        {props.showCopyButton !== false ? (
-          <CopyButton
-            value={props.address}
-            label={strings.copyAddress(props.networkName)}
-            announceAfter={
-              markedValue.length > 0
-                ? `${strings.copied}. Check that ${markedValue} appears in the middle of the address.`
-                : strings.copied
-            }
-          />
-        ) : null}
-        {props.collapsible === true && expanded && props.address.length > 16 ? (
-          <Button
-            variant="quiet"
-            onClick={() => {
-              setExpanded(false);
-            }}
-          >
-            {strings.showLess}
-          </Button>
-        ) : null}
-      </div>
 
       {props.variant === 'unchecked' ? (
         <Banner tone="warning" icon="alert" surface="trust">
@@ -157,10 +183,6 @@ export function AddressBlock(props: AddressBlockProps): ReactElement {
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------
-// IdText & PaymentRefText (`DS-04`, `D-113`)
-// ---------------------------------------------------------------------------
 
 export interface IdTextProps {
   readonly id: string;
@@ -173,11 +195,11 @@ export function IdText({ id, collapsible = true }: IdTextProps): ReactElement {
   const preview = id.length > 24 ? `${id.slice(0, 12)}...${id.slice(-8)} (${String(id.length)} chars)` : id;
 
   return (
-    <div className="zk-stack">
+    <div className="zk-id-box">
+      <bdi dir="ltr" translate="no" className="zk-mono zk-id-box__text">
+        {open ? id : preview}
+      </bdi>
       <div className="zk-row">
-        <bdi dir="ltr" translate="no" className="zk-mono">
-          {open ? id : preview}
-        </bdi>
         {collapsible && id.length > 24 ? (
           <Button
             variant="quiet"
@@ -201,7 +223,7 @@ export interface PaymentRefTextProps {
 
 export function PaymentRefText({ paymentRef, searchHint = false }: PaymentRefTextProps): ReactElement {
   return (
-    <span className="zk-row">
+    <span className="zk-ref">
       <bdi dir="ltr" translate="no" className="zk-mono">
         {paymentRef}
       </bdi>
@@ -212,15 +234,12 @@ export function PaymentRefText({ paymentRef, searchHint = false }: PaymentRefTex
   );
 }
 
-// ---------------------------------------------------------------------------
-// AmountBlock, AssetLine, NetworkBadge, NetworkBand (`DS-04`, `D-172`)
-// ---------------------------------------------------------------------------
-
 export interface AmountBlockProps {
   readonly display: string;
   readonly copyValue: string;
   readonly symbol: string;
   readonly variant?: 'exact' | 'remaining';
+  readonly size?: 'hero' | 'compact';
   readonly showCopyValueInline?: boolean;
 }
 
@@ -229,22 +248,40 @@ export function AmountBlock({
   copyValue,
   symbol,
   variant = 'exact',
+  size = 'compact',
   showCopyValueInline,
 }: AmountBlockProps): ReactElement {
   const strings = useUiStrings();
   const showExactAside = showCopyValueInline ?? display !== copyValue;
+  const fullPhrase = `${variant === 'remaining' ? 'Remaining: ' : 'Send '}${display} ${symbol}`;
   return (
-    <div className="zk-row">
-      <strong>
-        {variant === 'remaining' ? 'Remaining: ' : 'Send '}
-        {display} {symbol}
-      </strong>
-      {showExactAside ? (
-        <bdi dir="ltr" translate="no" className="zk-mono zk-field__hint">
-          ({copyValue})
-        </bdi>
-      ) : null}
-      <CopyButton value={copyValue} label={strings.copyAmount} variant="quiet" />
+    <div className={size === 'hero' ? 'zk-amount zk-amount--hero' : 'zk-amount'}>
+      <div className="zk-amount__main">
+        {size === 'hero' ? (
+          <>
+            <span className="zk-sr-only">{fullPhrase}</span>
+            <span className="zk-amount__value" aria-hidden="true">
+              <bdi dir="ltr" translate="no" className="zk-amount__num">
+                {display}
+              </bdi>{' '}
+              <span className="zk-amount__symbol">{symbol}</span>
+            </span>
+          </>
+        ) : (
+          <strong className="zk-amount__value">{fullPhrase}</strong>
+        )}
+        {showExactAside ? (
+          <bdi dir="ltr" translate="no" className="zk-mono zk-field__hint">
+            ({copyValue})
+          </bdi>
+        ) : null}
+      </div>
+      <CopyButton
+        value={copyValue}
+        label={strings.copyAmount}
+        variant="quiet"
+        className="zk-amount__copy"
+      />
     </div>
   );
 }
@@ -262,14 +299,16 @@ export function NetworkBadge({
 }: NetworkBadgeProps): ReactElement {
   const strings = useUiStrings();
   return (
-    <span className="zk-badge">
-      {logoUrl !== undefined ? (
-        <span className="zk-logo-plate">
+    <span className="zk-network-pill">
+      <span className="zk-logo-plate">
+        {logoUrl !== undefined ? (
           <img src={logoUrl} alt="" width={16} height={16} />
-        </span>
-      ) : null}
-      <span>{networkName}</span>
-      {testnet ? <span className="zk-badge">{strings.testnetBadge}</span> : null}
+        ) : (
+          <ChainMark networkName={networkName} />
+        )}
+      </span>
+      <span className="zk-network-pill__name">{networkName}</span>
+      {testnet ? <span className="zk-testnet-tag">{strings.testnetBadge}</span> : null}
     </span>
   );
 }
@@ -300,12 +339,14 @@ export function AssetLine({
   const isListed = registrySymbol !== undefined;
 
   return (
-    <span className="zk-row">
-      {registryLogo !== undefined ? (
-        <span className="zk-logo-plate">
+    <span className="zk-asset-line">
+      <span className="zk-logo-plate">
+        {registryLogo !== undefined ? (
           <img src={registryLogo} alt="" width={16} height={16} />
-        </span>
-      ) : null}
+        ) : (
+          <AssetMark symbol={registrySymbol} />
+        )}
+      </span>
       <span>
         {isListed
           ? `${registrySymbol} on ${networkName}`
@@ -333,23 +374,16 @@ export interface NetworkBandProps {
   readonly networkName: string;
 }
 
-/**
- * Calm positive pill on happy paths (`USDC on Base only`, `D-172`).
- */
 export function NetworkBand({ assetLabel, networkName }: NetworkBandProps): ReactElement {
   return (
     <span className="zk-network-band" data-surface="trust">
-      <Icon name="check" />
+      <Icon name="shield-check" className="zk-icon--sm" />
       <span>
         {assetLabel} on {networkName} only
       </span>
     </span>
   );
 }
-
-// ---------------------------------------------------------------------------
-// PaymentQR (`DS-04`, `D-24`, `D-172`)
-// ---------------------------------------------------------------------------
 
 export interface PaymentQRProps {
   readonly request: string;
@@ -384,7 +418,6 @@ export function PaymentQR({
     }
   }, [activePayload, ecc]);
 
-  // Build single SVG path for all dark modules so DOM stays minimal and crisp
   const pathData = useMemo(() => {
     if (qr === null) return '';
     const parts: string[] = [];
@@ -406,40 +439,44 @@ export function PaymentQR({
       data-qr-version={qr !== null ? String(qr.version) : 'error'}
       data-qr-ecc={ecc}
     >
-      <div className="zk-row">
-        {networkLogo !== undefined ? (
-          <span className="zk-logo-plate">
+      <div className="zk-qr-card__head">
+        <span className="zk-logo-plate">
+          {networkLogo !== undefined ? (
             <img src={networkLogo} alt="" width={16} height={16} />
-          </span>
-        ) : null}
-        <strong>{networkName}</strong>
+          ) : (
+            <ChainMark networkName={networkName} />
+          )}
+        </span>
+        <strong className="zk-qr-card__net">{networkName}</strong>
       </div>
 
       {qr !== null ? (
-        <svg
-          viewBox={`0 0 ${String(qr.size)} ${String(qr.size)}`}
-          role="img"
-          aria-label={caption}
-          shapeRendering="crispEdges"
-        >
-          <rect width={qr.size} height={qr.size} fill="var(--zk-qr-bg)" />
-          <path d={pathData} fill="var(--zk-qr-fg)" />
-        </svg>
+        <div className="zk-qr-card__frame">
+          <svg
+            viewBox={`0 0 ${String(qr.size)} ${String(qr.size)}`}
+            role="img"
+            aria-label={caption}
+            shapeRendering="crispEdges"
+          >
+            <rect width={qr.size} height={qr.size} fill="var(--zk-qr-bg)" />
+            <path d={pathData} fill="var(--zk-qr-fg)" />
+          </svg>
+        </div>
       ) : (
         <Banner tone="warning" icon="alert">
           Payload is too large to encode as a QR code. Copy the address or link directly instead.
         </Banner>
       )}
 
-      <p>{caption}</p>
+      <p className="zk-qr-card__caption">{caption}</p>
 
       {activeKind === 'address' ? (
-        <bdi dir="ltr" translate="no" className="zk-mono zk-field__hint">
+        <bdi dir="ltr" translate="no" className="zk-mono zk-qr-card__raw">
           {activePayload}
         </bdi>
       ) : (
         <Disclosure label={strings.qrContents}>
-          <bdi dir="ltr" translate="no" className="zk-mono zk-field__hint">
+          <bdi dir="ltr" translate="no" className="zk-mono zk-qr-card__raw">
             {activePayload}
           </bdi>
         </Disclosure>
@@ -448,6 +485,7 @@ export function PaymentQR({
       {canFallback ? (
         <Button
           variant="quiet"
+          className="zk-qr-card__toggle"
           onClick={() => {
             setUseAddressOnly((v) => !v);
           }}
@@ -459,15 +497,11 @@ export function PaymentQR({
   );
 }
 
-// ---------------------------------------------------------------------------
-// RouteBadge, PaymentDetailsDrawer & WarningBanner (`DS-04`, `D-158`, `D-160`, `D-172`)
-// ---------------------------------------------------------------------------
-
 export function RouteBadge(): ReactElement {
   const strings = useUiStrings();
   return (
-    <span className="zk-row" data-surface="trust">
-      <Icon name="check" />
+    <span className="zk-route-badge" data-surface="trust">
+      <Icon name="shield-check" className="zk-icon--sm zk-icon--verified" />
       <strong>{strings.routeBadge}</strong>
       <Toggletip label={strings.routeBadge} text={strings.routeBadgeInfo} />
     </span>
@@ -488,10 +522,6 @@ export interface PaymentDetailsDrawerProps {
   readonly explorerHref?: string;
 }
 
-/**
- * 1-tap trust drawer holding the full grouped bound destination (with explicit "do not send here"
- * warning), `RouteBadge`, token contract, payment ref, and full `IdText` (`D-158`, `D-172`).
- */
 export function PaymentDetailsDrawer({
   open,
   onClose,
@@ -509,8 +539,10 @@ export function PaymentDetailsDrawer({
   return (
     <Dialog open={open} onClose={onClose} title={strings.paymentDetailsTitle} surface="trust">
       <div className="zk-stack">
-        {routeVerified ? <RouteBadge /> : null}
-        <p className="zk-field__hint">{strings.routeBadgeInfo}</p>
+        <div className="zk-trust-summary">
+          {routeVerified ? <RouteBadge /> : null}
+          <p className="zk-field__hint">{strings.routeBadgeInfo}</p>
+        </div>
 
         <AddressBlock
           address={destination}
@@ -522,31 +554,44 @@ export function PaymentDetailsDrawer({
           note={strings.destinationDoNotSendNote}
         />
 
-        {destinationCheckNote !== undefined ? (
-          <span className="zk-field__hint">{destinationCheckNote}</span>
-        ) : null}
+        <div className="zk-kv-list">
+          {destinationCheckNote !== undefined ? (
+            <div className="zk-kv-row">
+              <span className="zk-kv-row__key">Destination check</span>
+              <span className="zk-kv-row__val">{destinationCheckNote}</span>
+            </div>
+          ) : null}
 
-        {contractAddress !== undefined ? (
-          <div>
-            <span className="zk-address__label">Token contract</span>
-            <div>
-              <bdi dir="ltr" translate="no" className="zk-mono">
+          {contractAddress !== undefined ? (
+            <div className="zk-kv-row">
+              <span className="zk-kv-row__key">Token contract</span>
+              <bdi dir="ltr" translate="no" className="zk-mono zk-kv-row__val">
                 {contractAddress}
               </bdi>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        <div>
-          <span className="zk-address__label">Payment ref</span>
-          <div>
-            <PaymentRefText paymentRef={paymentRef} />
+          <div className="zk-kv-row">
+            <span className="zk-kv-row__key">Payment ref</span>
+            <span className="zk-kv-row__val">
+              <PaymentRefText paymentRef={paymentRef} />
+            </span>
           </div>
         </div>
 
-        <div>
+        <div className="zk-stack zk-stack--xs">
           <span className="zk-address__label">Payment record</span>
           <IdText id={id} />
+        </div>
+
+        <div className="zk-kv-list">
+          <div className="zk-kv-row">
+            <span className="zk-kv-row__key">Exchange Travel Rule info</span>
+            <span className="zk-kv-row__val zk-field__hint">
+              This payment address is an immutable smart contract that no person or company
+              controls. It can only forward funds to the bound recipient address above.
+            </span>
+          </div>
         </div>
 
         <p className="zk-field__hint">
@@ -568,9 +613,6 @@ export interface WarningBannerProps {
   readonly body: string;
 }
 
-/**
- * Trust warning banner (`D-160`, `D-145`): surfaces real hazards without hiding or disabling pay controls.
- */
 export function WarningBanner({ kind, destination, body }: WarningBannerProps): ReactElement {
   const title =
     kind === 'flagged_destination'
@@ -580,7 +622,7 @@ export function WarningBanner({ kind, destination, body }: WarningBannerProps): 
         : 'Destination check warning';
   return (
     <Banner tone="warning" icon="alert" surface="trust">
-      <div className="zk-stack">
+      <div className="zk-stack zk-stack--xs">
         <strong>{title}</strong>
         <span>{body}</span>
         {destination !== undefined ? (
@@ -592,10 +634,6 @@ export function WarningBanner({ kind, destination, body }: WarningBannerProps): 
     </Banner>
   );
 }
-
-// ---------------------------------------------------------------------------
-// StatusTimeline, StateCard, ArrivalsList, RpcPicker, ForwardPreview (`DS-04`)
-// ---------------------------------------------------------------------------
 
 export interface TimelineStep {
   readonly id: 'waiting' | 'seen' | 'confirming' | 'received' | 'sent';
@@ -610,13 +648,23 @@ export function StatusTimeline({ steps }: { readonly steps: readonly TimelineSte
       {steps.map((step) => (
         <li
           key={step.id}
-          className="zk-timeline__item"
+          className={`zk-timeline__item zk-timeline__item--${step.state}`}
           aria-current={step.state === 'current' ? 'step' : undefined}
         >
-          <Icon name={step.state === 'done' ? 'check' : step.state === 'current' ? 'progress' : 'clock'} />
-          <span>
-            {step.label}
-            {step.detail !== undefined ? <span className="zk-field__hint"> — {step.detail}</span> : null}
+          <span className="zk-timeline__node" aria-hidden="true">
+            {step.state === 'done' ? (
+              <Icon name="check" className="zk-icon--xs" />
+            ) : step.state === 'current' ? (
+              <span className="zk-timeline__pulse" />
+            ) : (
+              <span className="zk-timeline__dot" />
+            )}
+          </span>
+          <span className="zk-timeline__label">
+            <span>{step.label}</span>
+            {step.detail !== undefined ? (
+              <span className="zk-field__hint"> — {step.detail}</span>
+            ) : null}
           </span>
         </li>
       ))}
@@ -663,7 +711,7 @@ export function StateCard({
 
   return (
     <Banner tone={mapped.tone} icon={mapped.icon}>
-      <div className="zk-stack">
+      <div className="zk-stack zk-stack--xs">
         <strong>
           {mapped.known ? (
             resolvedHeading
@@ -673,9 +721,9 @@ export function StateCard({
             </>
           )}
         </strong>
-        {resolvedHappened.length > 0 ? <p>{resolvedHappened}</p> : null}
-        {resolvedSafe.length > 0 ? <p>{resolvedSafe}</p> : null}
-        {resolvedNow.length > 0 ? <p>{resolvedNow}</p> : null}
+        {resolvedHappened.length > 0 ? <p className="zk-p">{resolvedHappened}</p> : null}
+        {resolvedSafe.length > 0 ? <p className="zk-p">{resolvedSafe}</p> : null}
+        {resolvedNow.length > 0 ? <p className="zk-p">{resolvedNow}</p> : null}
         {actions !== undefined ? <div className="zk-row">{actions}</div> : null}
       </div>
     </Banner>
@@ -698,37 +746,39 @@ export function ArrivalsList({
   readonly rows: readonly ArrivalRow[];
 }): ReactElement {
   return (
-    <section className="zk-stack">
-      <h3 className="zk-row">
-        <Icon name="list" />
-        {heading}
+    <section className="zk-stack zk-stack--sm">
+      <h3 className="zk-row zk-subheading">
+        <Icon name="list" className="zk-icon--sm" />
+        <span>{heading}</span>
       </h3>
-      <table className="zk-table">
-        <thead>
-          <tr>
-            <th>Amount</th>
-            <th>Sender</th>
-            <th>Time</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id}>
-              <td className="zk-mono">{r.amountText}</td>
-              <td className="zk-mono">{r.sender ?? '—'}</td>
-              <td>
-                {r.txUrl !== undefined ? (
-                  <Link href={r.txUrl} external>
-                    {r.timeText}
-                  </Link>
-                ) : (
-                  r.timeText
-                )}
-              </td>
+      <div className="zk-table-wrap">
+        <table className="zk-table">
+          <thead>
+            <tr>
+              <th>Amount</th>
+              <th>Sender</th>
+              <th>Time</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td className="zk-mono">{r.amountText}</td>
+                <td className="zk-mono">{r.sender ?? '—'}</td>
+                <td>
+                  {r.txUrl !== undefined ? (
+                    <Link href={r.txUrl} external>
+                      {r.timeText}
+                    </Link>
+                  ) : (
+                    r.timeText
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -770,22 +820,29 @@ export function RpcPicker({
   return (
     <div className="zk-stack">
       <strong>Network source for {networkName}</strong>
-      {urls.map((url) => (
-        <label key={url} className="zk-row">
-          <input
-            type="radio"
-            name={`rpc-${networkName}`}
-            checked={selectedUrl === url}
-            onChange={() => {
-              onChange(url);
-            }}
-          />
-          <bdi dir="ltr" translate="no" className="zk-mono">
-            {url}
-          </bdi>
-        </label>
-      ))}
-      <div className="zk-row">
+      <div className="zk-radio-group__list">
+        {urls.map((url) => (
+          <label
+            key={url}
+            className={['zk-radio-card', selectedUrl === url ? 'zk-radio-card--checked' : '']
+              .filter(Boolean)
+              .join(' ')}
+          >
+            <input
+              type="radio"
+              name={`rpc-${networkName}`}
+              checked={selectedUrl === url}
+              onChange={() => {
+                onChange(url);
+              }}
+            />
+            <bdi dir="ltr" translate="no" className="zk-mono zk-text-sm">
+              {url}
+            </bdi>
+          </label>
+        ))}
+      </div>
+      <div className="zk-inline-form">
         <TextField
           label="Custom RPC URL"
           kind="url"
@@ -817,10 +874,6 @@ export interface ForwardPreviewProps {
   readonly networkCostNote?: string;
 }
 
-/**
- * Shared exact split preview (`EXP-02`, `DASH-06`, `D-28`, `D-139`) used in both Explorer Forward
- * area and Merchant Dashboard self-forward.
- */
 export function ForwardPreview({
   destination,
   networkName,
@@ -829,35 +882,39 @@ export function ForwardPreview({
 }: ForwardPreviewProps): ReactElement {
   return (
     <div className="zk-card zk-stack" data-surface="trust">
-      <strong>Forward preview on {networkName}</strong>
-      <div className="zk-field__hint">
-        Destination:{' '}
-        <bdi dir="ltr" translate="no" className="zk-mono">
-          {destination}
-        </bdi>
+      <div className="zk-stack zk-stack--xs">
+        <strong>Forward preview on {networkName}</strong>
+        <div className="zk-field__hint">
+          Destination:{' '}
+          <bdi dir="ltr" translate="no" className="zk-mono">
+            {destination}
+          </bdi>
+        </div>
       </div>
-      <table className="zk-table">
-        <thead>
-          <tr>
-            <th>Asset</th>
-            <th>Balance</th>
-            <th>To recipient (99.5%)</th>
-            <th>zkpay fee (0.5% ceil)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((line) => (
-            <tr key={line.assetLabel}>
-              <td>{line.assetLabel}</td>
-              <td className="zk-mono">{line.grossDisplay}</td>
-              <td className="zk-mono">
-                {line.dustBlocked === true ? '0 (below 2 base units)' : line.merchantDisplay}
-              </td>
-              <td className="zk-mono">{line.feeDisplay}</td>
+      <div className="zk-table-wrap">
+        <table className="zk-table">
+          <thead>
+            <tr>
+              <th>Asset</th>
+              <th>Balance</th>
+              <th>To recipient (99.5%)</th>
+              <th>zkpay fee (0.5% ceil)</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {lines.map((line) => (
+              <tr key={line.assetLabel}>
+                <td>{line.assetLabel}</td>
+                <td className="zk-mono">{line.grossDisplay}</td>
+                <td className="zk-mono">
+                  {line.dustBlocked === true ? '0 (below 2 base units)' : line.merchantDisplay}
+                </td>
+                <td className="zk-mono">{line.feeDisplay}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {networkCostNote !== undefined ? <span className="zk-field__hint">{networkCostNote}</span> : null}
     </div>
   );

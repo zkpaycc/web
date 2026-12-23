@@ -1,5 +1,6 @@
 export const UI_PACKAGE_NAME = '@zkpay/ui' as const;
 
+export * from './base/BrandMarks.tsx';
 export * from './base/Icon.tsx';
 export * from './base/primitives.tsx';
 export * from './context.tsx';

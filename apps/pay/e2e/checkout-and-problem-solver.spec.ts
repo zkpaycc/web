@@ -73,8 +73,7 @@ test.describe('TEST-07 & PAY-10: Checkout wallet rail, RPC failure, mismatch sto
       ids.evmBaseUsdc.deposit.address.slice(2).toLowerCase(),
     );
 
-    // Switch to Scan tab and verify QR fallback toggle
-    await page.getByRole('tab', { name: 'Scan' }).click();
+    // QR card is always visible on desktop alongside wallet pay — verify ECC M -> H address-only fallback toggle
     const qrCard = page.locator('.zk-qr-card');
     await expect(qrCard).toHaveAttribute('data-qr-ecc', 'M');
     await page.getByRole('button', { name: /Show address-only QR/ }).click();

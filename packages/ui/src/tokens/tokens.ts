@@ -1,10 +1,5 @@
 import { computeOnAccent } from './contrast.ts';
 
-/**
- * Semantic and trust design tokens across light, dark, and high-contrast themes (`DS-01`, `D-172`).
- * Every color is `#rrggbb` sRGB so automated WCAG contrast checks verify exact rendered colors.
- */
-
 export interface ThemeTokens {
   readonly bg: string;
   readonly surface: string;
@@ -29,7 +24,6 @@ export interface ThemeTokens {
   readonly logoBg: string;
   readonly qrFg: string;
   readonly qrBg: string;
-  // Fixed trust surface tokens (`data-surface="trust"`)
   readonly trustBg: string;
   readonly trustText: string;
   readonly trustBorder: string;
@@ -47,78 +41,78 @@ export const BREAKPOINTS = Object.freeze({
   lg: '1024px',
 } as const);
 
-const LIGHT_ACCENT = '#1d4ed8';
+const LIGHT_ACCENT = '#2563eb';
 const DARK_ACCENT = '#60a5fa';
 const HIGH_CONTRAST_ACCENT = '#0037b3';
 
 export const LIGHT_TOKENS: ThemeTokens = Object.freeze({
-  bg: '#f8fafc',
+  bg: '#f6f8fa',
   surface: '#ffffff',
   surfaceRaised: '#f1f5f9',
-  text: '#0f172a',
+  text: '#090d16',
   textMuted: '#475569',
-  border: '#cbd5e1',
+  border: '#e2e8f0',
   borderStrong: '#64748b',
   accent: LIGHT_ACCENT,
   onAccent: computeOnAccent(LIGHT_ACCENT),
-  focus: '#1d4ed8',
-  success: '#15803d',
+  focus: '#2563eb',
+  success: '#047857',
   warning: '#b45309',
   danger: '#b91c1c',
   info: '#0369a1',
-  successBg: '#f0fdf4',
+  successBg: '#ecfdf5',
   warningBg: '#fffbeb',
   dangerBg: '#fef2f2',
   infoBg: '#f0f9ff',
   markBg: '#fef3c7',
-  markLine: '#92400e',
+  markLine: '#b45309',
   logoBg: '#f1f5f9',
-  qrFg: '#0f172a',
+  qrFg: '#090d16',
   qrBg: '#ffffff',
   trustBg: '#f8fafc',
-  trustText: '#0f172a',
+  trustText: '#090d16',
   trustBorder: '#475569',
-  trustVerified: '#15803d',
+  trustVerified: '#047857',
   trustUnverified: '#b45309',
   trustStopBg: '#b91c1c',
   trustStopText: '#ffffff',
-  trustBandBg: '#e0f2fe',
-  trustBandText: '#0c4a6e',
+  trustBandBg: '#eff6ff',
+  trustBandText: '#1e40af',
 });
 
 export const DARK_TOKENS: ThemeTokens = Object.freeze({
-  bg: '#0b1120',
-  surface: '#111827',
-  surfaceRaised: '#1e293b',
+  bg: '#090b10',
+  surface: '#11151f',
+  surfaceRaised: '#192030',
   text: '#f8fafc',
-  textMuted: '#cbd5e1',
-  border: '#334155',
-  borderStrong: '#94a3b8',
+  textMuted: '#b8c2d4',
+  border: '#232c3d',
+  borderStrong: '#8b95a8',
   accent: DARK_ACCENT,
   onAccent: computeOnAccent(DARK_ACCENT),
   focus: '#93c5fd',
-  success: '#4ade80',
+  success: '#34d399',
   warning: '#fbbf24',
   danger: '#f87171',
   info: '#38bdf8',
-  successBg: '#052e16',
-  warningBg: '#451a03',
-  dangerBg: '#450a0a',
-  infoBg: '#082f49',
-  markBg: '#422006',
-  markLine: '#f59e0b',
+  successBg: '#06281e',
+  warningBg: '#2e1b05',
+  dangerBg: '#310d11',
+  infoBg: '#08243a',
+  markBg: '#3b2506',
+  markLine: '#fbbf24',
   logoBg: '#f8fafc',
-  qrFg: '#0f172a',
+  qrFg: '#090d16',
   qrBg: '#ffffff',
-  trustBg: '#0f172a',
+  trustBg: '#0d121d',
   trustText: '#f8fafc',
-  trustBorder: '#94a3b8',
-  trustVerified: '#4ade80',
+  trustBorder: '#8b95a8',
+  trustVerified: '#34d399',
   trustUnverified: '#fbbf24',
   trustStopBg: '#dc2626',
   trustStopText: '#ffffff',
-  trustBandBg: '#0c4a6e',
-  trustBandText: '#e0f2fe',
+  trustBandBg: '#112545',
+  trustBandText: '#dbeafe',
 });
 
 export const HIGH_CONTRAST_TOKENS: ThemeTokens = Object.freeze({

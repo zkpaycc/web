@@ -1,6 +1,6 @@
 import { decodeId, type DecodedId } from '@zkpay/core';
 import { formatDisplayAmount, type SupportedLocale } from '@zkpay/i18n';
-import { Banner, Button, NetworkBadge } from '@zkpay/ui';
+import { AssetMark, Banner, Button, Icon, NetworkBadge } from '@zkpay/ui';
 import { useMemo, useState, type ReactElement } from 'react';
 import type { PipelineOptions } from '../pipeline.ts';
 import { PAY_ADAPTERS, resolvePaymentDisplay, type ResolvedPaymentAssetDisplay } from '../rpc.ts';
@@ -29,11 +29,6 @@ interface ParsedOption {
   readonly unsupportedReason?: string;
 }
 
-/**
- * Streamlined Order view (`PAY-06`, `D-100`, `D-172`):
- * opens directly on coin chips + network rows with an optional "Paying from an exchange?" toggle
- * and same-family destination integrity flags. One selected option renders the calm single-address checkout.
- */
 export function OrderScreen({
   ids,
   initialOpt,
@@ -49,7 +44,6 @@ export function OrderScreen({
     initialOpt !== undefined && initialOpt >= 0 && initialOpt < ids.length ? initialOpt : null,
   );
   const [selectedCoin, setSelectedCoin] = useState<string>('ALL');
-  const [exchangeMode, setExchangeMode] = useState(false);
 
   const parsed = useMemo(() => {
     const raw: Array<{
@@ -80,7 +74,7 @@ export function OrderScreen({
               decoded.fields.networkRef,
             );
           } catch {
-            // Keep hex fallback for malformed or future schemes
+            // Keep hex fallback
           }
         }
         const unsupportedReason = !decoded.payable
@@ -102,7 +96,6 @@ export function OrderScreen({
       }
     }
 
-    // Order integrity check (`D-100`): flag any option whose destination differs from the first option in its family
     const firstByFamily = new Map<string, string>();
     const options: ParsedOption[] = raw.map((item) => {
       const fam = item.decoded.familyName ?? 'unknown';
@@ -143,20 +136,21 @@ export function OrderScreen({
       <div className="zk-stack">
         <div className="zk-row">
           <Button
-            variant="secondary"
+            variant="quiet"
             onClick={() => {
               setSelectedIndex(null);
             }}
           >
-            Choose another coin or network
+            <Icon name="chevron-start" className="zk-icon--sm" />
+            <span>Choose another coin or network</span>
           </Button>
-          {activeOption.differentDestinationInFamily ? (
-            <Banner tone="warning" icon="alert" surface="trust">
-              This option pays a different recipient ({activeOption.destination.slice(0, 8)}...) than
-              other options on {activeOption.decoded.familyName}.
-            </Banner>
-          ) : null}
         </div>
+        {activeOption.differentDestinationInFamily ? (
+          <Banner tone="warning" icon="alert" surface="trust">
+            This option pays a different recipient ({activeOption.destination.slice(0, 8)}...) than
+            other options on {activeOption.decoded.familyName}.
+          </Banner>
+        ) : null}
         <CheckoutScreen
           idText={activeOption.id}
           locale={locale}
@@ -177,11 +171,14 @@ export function OrderScreen({
       : parsed.options.filter((o) => o.symbol === selectedCoin);
 
   return (
-    <section className="zk-card zk-stack">
-      <h1>Choose how to pay</h1>
-      <p className="zk-field__hint">
-        Pick one coin and network. You&apos;ll see one dedicated payment address on the next screen.
-      </p>
+    <section className="zk-card zk-card--elevated zk-stack">
+      <div className="zk-stack zk-stack--xs">
+        <h1>Choose how to pay</h1>
+        <p className="zk-field__hint">
+          Pick one coin and network. You&apos;ll see a single dedicated payment address on the next
+          screen.
+        </p>
+      </div>
 
       {parsed.invalid.length > 0 ? (
         <Banner tone="warning" icon="alert">
@@ -189,44 +186,32 @@ export function OrderScreen({
         </Banner>
       ) : null}
 
-      <div className="zk-row">
-        <Button
-          variant={selectedCoin === 'ALL' ? 'primary' : 'secondary'}
-          onClick={() => {
-            setSelectedCoin('ALL');
-          }}
-        >
-          All coins
-        </Button>
-        {parsed.coins.map((c) => (
+      {parsed.coins.length > 1 ? (
+        <div className="zk-row">
           <Button
-            key={c}
-            variant={selectedCoin === c ? 'primary' : 'secondary'}
+            variant={selectedCoin === 'ALL' ? 'primary' : 'secondary'}
             onClick={() => {
-              setSelectedCoin(c);
+              setSelectedCoin('ALL');
             }}
           >
-            {c}
+            All coins
           </Button>
-        ))}
-        <Button
-          variant="quiet"
-          onClick={() => {
-            setExchangeMode((v) => !v);
-          }}
-        >
-          {exchangeMode ? 'Hide exchange tips' : 'Paying from an exchange?'}
-        </Button>
-      </div>
-
-      {exchangeMode ? (
-        <Banner tone="info" icon="info">
-          Match the exact network name in your exchange&apos;s Withdraw screen, and add your
-          exchange&apos;s withdrawal fee so the full amount arrives.
-        </Banner>
+          {parsed.coins.map((c) => (
+            <Button
+              key={c}
+              variant={selectedCoin === c ? 'primary' : 'secondary'}
+              onClick={() => {
+                setSelectedCoin(c);
+              }}
+            >
+              <AssetMark symbol={c} />
+              <span>{c}</span>
+            </Button>
+          ))}
+        </div>
       ) : null}
 
-      <div role="radiogroup" aria-label="Payment options" className="zk-stack">
+      <div role="radiogroup" aria-label="Payment options" className="zk-stack zk-stack--sm">
         {visibleOptions.map((opt, visibleIdx) => {
           const amt =
             opt.decoded.terms.amount !== undefined
@@ -240,12 +225,17 @@ export function OrderScreen({
               role="radio"
               aria-checked={selectedIndex === opt.index}
               disabled={isUnavailable}
-              className="zk-card zk-row"
+              className="zk-option-card"
               onClick={() => {
                 if (!isUnavailable) setSelectedIndex(opt.index);
               }}
               onKeyDown={(e) => {
-                if (e.key !== 'ArrowDown' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft') {
+                if (
+                  e.key !== 'ArrowDown' &&
+                  e.key !== 'ArrowRight' &&
+                  e.key !== 'ArrowUp' &&
+                  e.key !== 'ArrowLeft'
+                ) {
                   return;
                 }
                 e.preventDefault();
@@ -256,27 +246,34 @@ export function OrderScreen({
                 radios?.[nextIdx]?.focus();
               }}
             >
-              <span className="zk-stack">
-                <span className="zk-row">
-                  <strong>
-                    {amt} {opt.symbol}
-                  </strong>
-                  <NetworkBadge networkName={opt.display.networkName} testnet={opt.display.testnet} />
+              <span className="zk-option-card__lead">
+                <span className="zk-logo-plate">
+                  <AssetMark symbol={opt.display.symbol} />
                 </span>
-                {opt.differentDestinationInFamily ? (
-                  <span className="zk-field__error">
-                    This option pays a different recipient ({opt.destination.slice(0, 6)}...
-                    {opt.destination.slice(-4)})
+                <span className="zk-stack zk-stack--xs">
+                  <span className="zk-row">
+                    <strong>
+                      {amt} {opt.symbol}
+                    </strong>
+                    <NetworkBadge
+                      networkName={opt.display.networkName}
+                      testnet={opt.display.testnet}
+                    />
                   </span>
-                ) : null}
-                {opt.unsupportedReason !== undefined ? (
-                  <span className="zk-field__error">{opt.unsupportedReason}</span>
-                ) : null}
+                  {opt.differentDestinationInFamily ? (
+                    <span className="zk-field__error">
+                      This option pays a different recipient ({opt.destination.slice(0, 6)}...
+                      {opt.destination.slice(-4)})
+                    </span>
+                  ) : null}
+                  {opt.unsupportedReason !== undefined ? (
+                    <span className="zk-field__error">{opt.unsupportedReason}</span>
+                  ) : null}
+                </span>
               </span>
-              <span className="zk-badge">
-                {isUnavailable
-                  ? 'Unavailable'
-                  : `Select ${opt.symbol} on ${opt.display.networkName}`}
+              <span className="zk-option-card__cta">
+                <span>{isUnavailable ? 'Unavailable' : 'Pay'}</span>
+                {!isUnavailable ? <Icon name="chevron-end" className="zk-icon--sm" /> : null}
               </span>
             </button>
           );

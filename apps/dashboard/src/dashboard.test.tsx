@@ -292,4 +292,22 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     expect(manifest.count).toBe(1);
     expect(manifest.files['ids.jsonl']?.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
+
+  it('invokes default globalThis.fetch without binding DashboardApiClient as this (prevents browser Illegal invocation)', async () => {
+    const origFetch = globalThis.fetch;
+    const strictFetch: typeof fetch = function (this: unknown): Promise<Response> {
+      if (this !== undefined && this !== globalThis) {
+        return Promise.reject(new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation"));
+      }
+      return Promise.resolve(new Response(JSON.stringify({ data: [], next_cursor: null }), { status: 200 }));
+    };
+    globalThis.fetch = strictFetch;
+    try {
+      const client = new DashboardApiClient({ baseUrl: 'https://api.zkpay.cc', token: 'jwt-1' });
+      const res = await client.listDestinations();
+      expect(res.data).toEqual([]);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
 });

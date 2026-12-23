@@ -11,6 +11,7 @@ export default defineConfig(
       '**/dist-mirror/**',
       '**/dist-ipfs/**',
       '**/node_modules/**',
+      '**/.wrangler/**',
       'playwright-report/**',
       'test-results/**',
     ],

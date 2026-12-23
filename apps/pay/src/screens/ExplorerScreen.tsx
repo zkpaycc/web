@@ -62,7 +62,7 @@ import {
   type PipelineOptions,
 } from '../pipeline.ts';
 import { formatPayHref, type PayStateParams } from '../router.ts';
-import { createReaderForFamily, formatQuoteExpirySafe } from '../rpc.ts';
+import { buildEvmAddChainParams, createReaderForFamily, formatQuoteExpirySafe } from '../rpc.ts';
 import { lookupTransaction, type TxLookupResult } from '../tx-lookup.ts';
 import {
   exportWatchCsv,
@@ -272,14 +272,17 @@ export function ExplorerHomeScreen({
 
   return (
     <div className="zk-stack">
-      <section className="zk-card zk-stack">
-        <h1>{merchantMode ? 'Explorer — Merchant Mode (Offline Recovery)' : 'zkpay Explorer'}</h1>
-        <p className="zk-field__hint">
-          Paste any v2 payment link, payment id, order link, or address. Everything verifies locally
-          in your browser against public RPCs — works even with zkpay offline.
-        </p>
+      <section className="zk-card zk-card--elevated zk-stack">
+        <div className="zk-stack zk-stack--xs">
+          <h1>{merchantMode ? 'Explorer — Merchant Mode (Offline Recovery)' : 'zkpay Explorer'}</h1>
+          <p className="zk-field__hint">
+            Paste any v2 payment link, payment id, order link, transaction hash, or address.
+            Everything verifies locally in your browser against public RPCs — works even with zkpay
+            offline.
+          </p>
+        </div>
 
-        <div className="zk-row">
+        <div className="zk-inline-form">
           <TextField
             label="Payment id, checkout link, or address"
             kind="id"
@@ -303,7 +306,7 @@ export function ExplorerHomeScreen({
           </Button>
         </div>
 
-        <label className="zk-row">
+        <label className="zk-checkbox">
           <input
             type="checkbox"
             checked={historyOptIn}
@@ -422,28 +425,30 @@ export function ExplorerHomeScreen({
       </section>
 
       <section className="zk-card zk-stack">
-        <div className="zk-row">
+        <div className="zk-page-header">
           <h2>Local Watch List ({String(entries.length)})</h2>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              onNavigate(
-                formatPayHref(
-                  '/x',
-                  merchantMode ? undefined : { mode: 'merchant' },
-                  isMirrorFragment,
-                ),
-              );
-            }}
-          >
-            {merchantMode ? 'Exit Merchant Mode' : 'Open Merchant Mode'}
-          </Button>
-          {entries.length > 0 ? (
-            <>
-              <CopyButton value={exportWatchJson(entries)} label="Copy JSON export" />
-              <CopyButton value={exportWatchCsv(entries)} label="Copy CSV export" />
-            </>
-          ) : null}
+          <div className="zk-row">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                onNavigate(
+                  formatPayHref(
+                    '/x',
+                    merchantMode ? undefined : { mode: 'merchant' },
+                    isMirrorFragment,
+                  ),
+                );
+              }}
+            >
+              {merchantMode ? 'Exit Merchant Mode' : 'Open Merchant Mode'}
+            </Button>
+            {entries.length > 0 ? (
+              <>
+                <CopyButton value={exportWatchJson(entries)} label="Copy JSON export" />
+                <CopyButton value={exportWatchCsv(entries)} label="Copy CSV export" />
+              </>
+            ) : null}
+          </div>
         </div>
 
         {entries.length === 0 ? (
@@ -452,7 +457,8 @@ export function ExplorerHomeScreen({
             Kit (`ids.jsonl`), JSON, or CSV file below.
           </p>
         ) : (
-          <table className="zk-table">
+          <div className="zk-table-wrap">
+            <table className="zk-table">
             <thead>
               <tr>
                 <th>Ref</th>
@@ -515,7 +521,8 @@ export function ExplorerHomeScreen({
                 );
               })}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
 
         <Disclosure label="Import Watch List or Recovery Kit (ids.jsonl / JSON / CSV)">
@@ -1000,12 +1007,20 @@ export function ExplorerRecordScreen({
         );
         const payload = unsigned.payload as { to: Address; data: Hex };
         const chainId = Number.parseInt(result.display.caip2.split(':')[1] ?? '0', 10);
-        const hash = await sendEvmSweepTx(firstWallet.provider, {
-          chainId,
-          from: address,
-          to: payload.to,
-          data: payload.data,
-        });
+        const addChainParams = buildEvmAddChainParams(
+          result.display.caip2,
+          pipelineOptions?.rpcOverrideUrls,
+        );
+        const hash = await sendEvmSweepTx(
+          firstWallet.provider,
+          {
+            chainId,
+            from: address,
+            to: payload.to,
+            data: payload.data,
+          },
+          addChainParams,
+        );
         setForwardTxHash(hash);
       } catch (err: unknown) {
         setForwardErr(err instanceof Error ? err.message : String(err));
@@ -1271,48 +1286,52 @@ export function ExplorerRecordScreen({
 
   return (
     <div className="zk-stack">
-      <section className="zk-card zk-stack" data-testid="explorer-record-summary" data-source="local">
-        <div className="zk-row">
-          <h1>Payment Record</h1>
-          <NetworkBadge networkName={result.display.networkName} testnet={result.display.testnet} />
-          <RouteBadge />
+      <section className="zk-card zk-card--elevated zk-stack" data-testid="explorer-record-summary" data-source="local">
+        <div className="zk-page-header">
+          <div className="zk-row">
+            <h1>Payment Record</h1>
+            <NetworkBadge networkName={result.display.networkName} testnet={result.display.testnet} />
+            <RouteBadge />
+          </div>
+          <div className="zk-row">
+            <CopyButton value={structuredSummary} label="Copy structured summary" />
+            <Button
+              variant="secondary"
+              onClick={() => {
+                onNavigate(formatPayHref(`/x/${result.id}`, { view: 'export' }, isMirrorFragment));
+              }}
+            >
+              Export record
+            </Button>
+          </div>
         </div>
 
-        <div className="zk-row">
-          <PaymentRefText paymentRef={result.paymentRef} />
-          <CopyButton value={structuredSummary} label="Copy structured summary" />
-          <Button
-            variant="quiet"
-            onClick={() => {
-              onNavigate(formatPayHref(`/x/${result.id}`, { view: 'export' }, isMirrorFragment));
-            }}
-          >
-            Export record
-          </Button>
+        <PaymentRefText paymentRef={result.paymentRef} />
+
+        <div className="zk-grid-2">
+          <div data-testid="explorer-record-payment-address" data-source="local">
+            <AddressBlock
+              address={result.deposit.address}
+              networkName={result.display.networkName}
+              caseSensitive={result.decoded.familyName === 'solana'}
+              variant="checked"
+            />
+          </div>
+
+          <div data-testid="explorer-record-bound-destination" data-source="local">
+            <AddressBlock
+              address={result.destinationFormatted}
+              networkName={result.display.networkName}
+              label="Final destination — do not send directly here"
+              caseSensitive={result.destinationCaseSensitive}
+              variant="checked"
+              showCopyButton={false}
+              note={strings.destinationDoNotSendNote}
+            />
+          </div>
         </div>
 
-        <div data-testid="explorer-record-payment-address" data-source="local">
-          <AddressBlock
-            address={result.deposit.address}
-            networkName={result.display.networkName}
-            caseSensitive={result.decoded.familyName === 'solana'}
-            variant="checked"
-          />
-        </div>
-
-        <div data-testid="explorer-record-bound-destination" data-source="local">
-          <AddressBlock
-            address={result.destinationFormatted}
-            networkName={result.display.networkName}
-            label="Final destination — do not send directly here"
-            caseSensitive={result.destinationCaseSensitive}
-            variant="checked"
-            showCopyButton={false}
-            note={strings.destinationDoNotSendNote}
-          />
-        </div>
-
-        <div className="zk-row">
+        <div className="zk-inline-form">
           <TextField
             label="Watch list label (optional)"
             value={watchLabel}
@@ -1337,11 +1356,14 @@ export function ExplorerRecordScreen({
       </section>
 
       <section className="zk-card zk-stack" data-testid="explorer-record-balances" data-source="local">
-        <h2>Balances &amp; Payouts</h2>
-        <span className="zk-field__hint">
-          Source: {result.activeRpcUrl ?? 'Offline (no RPC configured)'}
-        </span>
-        <table className="zk-table">
+        <div className="zk-page-header">
+          <h2>Balances &amp; Payouts</h2>
+          <span className="zk-field__hint">
+            Source: {result.activeRpcUrl ?? 'Offline (no RPC configured)'}
+          </span>
+        </div>
+        <div className="zk-table-wrap">
+          <table className="zk-table">
           <thead>
             <tr>
               <th>Network</th>
@@ -1413,13 +1435,14 @@ export function ExplorerRecordScreen({
               </tr>
             )}
           </tbody>
-        </table>
+          </table>
+        </div>
       </section>
 
       <section className="zk-card zk-stack" data-testid="explorer-record-history" data-source="local">
-        <div className="zk-row">
+        <div className="zk-page-header">
           <h2>History</h2>
-          <label className="zk-row">
+          <label className="zk-checkbox">
             <input
               type="checkbox"
               checked={historyOptIn}

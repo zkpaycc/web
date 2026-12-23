@@ -101,7 +101,7 @@ export function LinksScreen({
   if (!createMode) {
     return (
       <section className="zk-card zk-stack">
-        <div className="zk-row">
+        <div className="zk-page-header">
           <h1>Links &amp; Invoices</h1>
           <Button
             variant="primary"
@@ -115,31 +115,35 @@ export function LinksScreen({
         {orders.length === 0 ? (
           <p className="zk-field__hint">No payment links created yet.</p>
         ) : (
-          <table className="zk-table">
-            <thead>
-              <tr>
-                <th>Handle</th>
-                <th>Label</th>
-                <th>Status</th>
-                <th>Checkout link</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((ord) => (
-                <tr key={ord.handle}>
-                  <td className="zk-mono">{ord.handle}</td>
-                  <td>{ord.label ?? '—'}</td>
-                  <td>{ord.status}</td>
-                  <td>
-                    <CopyButton
-                      value={`https://${payHost}/o/${ord.handle}`}
-                      label="Copy short link"
-                    />
-                  </td>
+          <div className="zk-table-wrap">
+            <table className="zk-table">
+              <thead>
+                <tr>
+                  <th>Handle</th>
+                  <th>Label</th>
+                  <th>Status</th>
+                  <th>Checkout link</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {orders.map((ord) => (
+                  <tr key={ord.handle}>
+                    <td className="zk-mono">{ord.handle}</td>
+                    <td>{ord.label ?? '—'}</td>
+                    <td>
+                      <span className="zk-badge">{ord.status}</span>
+                    </td>
+                    <td>
+                      <CopyButton
+                        value={`https://${payHost}/o/${ord.handle}`}
+                        label="Copy short link"
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     );
@@ -385,45 +389,47 @@ export function LinksScreen({
         ]}
       />
 
-      <div className="zk-field">
-        <label className="zk-field__label" htmlFor="dash-link-net">
-          Network ({testMode ? 'Testnets' : 'Mainnets'})
-        </label>
-        <select
-          id="dash-link-net"
-          className="zk-field__input"
-          value={network}
-          onChange={(e) => {
-            handleNetworkChange(e.target.value);
-          }}
-        >
-          {matchingNetworks.map((n) => (
-            <option key={n.caip2} value={n.caip2}>
-              {n.name} ({n.caip2})
-            </option>
-          ))}
-        </select>
-      </div>
+      <div className="zk-grid-2">
+        <div className="zk-field">
+          <label className="zk-field__label" htmlFor="dash-link-net">
+            Network ({testMode ? 'Testnets' : 'Mainnets'})
+          </label>
+          <select
+            id="dash-link-net"
+            className="zk-field__input"
+            value={network}
+            onChange={(e) => {
+              handleNetworkChange(e.target.value);
+            }}
+          >
+            {matchingNetworks.map((n) => (
+              <option key={n.caip2} value={n.caip2}>
+                {n.name} ({n.caip2})
+              </option>
+            ))}
+          </select>
+        </div>
 
-      <div className="zk-field">
-        <label className="zk-field__label" htmlFor="dash-link-asset">
-          Asset
-        </label>
-        <select
-          id="dash-link-asset"
-          className="zk-field__input"
-          value={asset}
-          onChange={(e) => {
-            setAsset(e.target.value);
-            setCachedMintedForRetry(null);
-          }}
-        >
-          {networkAssets.map((a) => (
-            <option key={a.id} value={a.symbol}>
-              {a.symbol} ({a.standard})
-            </option>
-          ))}
-        </select>
+        <div className="zk-field">
+          <label className="zk-field__label" htmlFor="dash-link-asset">
+            Asset
+          </label>
+          <select
+            id="dash-link-asset"
+            className="zk-field__input"
+            value={asset}
+            onChange={(e) => {
+              setAsset(e.target.value);
+              setCachedMintedForRetry(null);
+            }}
+          >
+            {networkAssets.map((a) => (
+              <option key={a.id} value={a.symbol}>
+                {a.symbol} ({a.standard})
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {kind === 'single' ? (
@@ -438,7 +444,7 @@ export function LinksScreen({
             }}
             hint="zkpay takes 0.5% when funds are forwarded, rounded up to the token's smallest unit. The rest goes straight to your address."
           />
-          <label className="zk-row">
+          <label className="zk-checkbox">
             <input
               type="checkbox"
               checked={fiatMode}

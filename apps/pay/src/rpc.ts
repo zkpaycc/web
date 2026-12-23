@@ -18,6 +18,7 @@ import {
   type RegistryClient,
 } from '@zkpay/registry';
 import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
+import type { EvmAddChainParams } from '@zkpay/wallets';
 
 export const PAY_ADAPTERS: AdapterSet = createAdapterSet([
   eip155Adapter,
@@ -190,5 +191,38 @@ export function resolvePaymentDisplay(decoded: DecodedId): ResolvedPaymentAssetD
       firstExplorer !== undefined ? `${firstExplorer.base}${firstExplorer.address}` : undefined,
     explorerTxBase:
       firstExplorer !== undefined ? `${firstExplorer.base}${firstExplorer.tx}` : undefined,
+  };
+}
+
+export function buildEvmAddChainParams(
+  caip2: string,
+  overrideUrls?: readonly string[],
+): EvmAddChainParams | undefined {
+  const network = PAY_REGISTRY.getNetwork(caip2);
+  if (network === undefined || network.family !== 'eip155') return undefined;
+  const rpcUrls = getRpcUrlsForNetwork(caip2, overrideUrls).filter((u) =>
+    /^https?:\/\//i.test(u),
+  );
+  if (rpcUrls.length === 0) return undefined;
+
+  const snap = PAY_REGISTRY.getSnapshot();
+  const nativeAsset = snap.assets.find(
+    (a) => a.network === caip2 && a.standard === 'native',
+  );
+  const symbol = nativeAsset?.symbol ?? 'ETH';
+  const decimals = nativeAsset?.decimals ?? 18;
+  const explorerUrls = network.explorers
+    .map((e) => e.base)
+    .filter((u) => /^https?:\/\//i.test(u));
+
+  return {
+    chainName: network.name,
+    nativeCurrency: {
+      name: symbol === 'ETH' ? 'Ether' : symbol,
+      symbol,
+      decimals,
+    },
+    rpcUrls,
+    ...(explorerUrls.length > 0 ? { blockExplorerUrls: explorerUrls } : {}),
   };
 }
