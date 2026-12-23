@@ -341,27 +341,11 @@ export function ExplorerHomeScreen({
               <div className="zk-stack">
                 <strong>{txLookupResult.headline}</strong>
                 <span>{txLookupResult.explanation}</span>
-                {txLookupResult.apiEnrichment?.paymentId !== undefined ? (
-                  <Link
-                    href={formatPayHref(
-                      `/x/${txLookupResult.apiEnrichment.paymentId}`,
-                      undefined,
-                      isMirrorFragment,
-                    )}
-                    onClick={() => {
-                      if (txLookupResult.apiEnrichment?.paymentId !== undefined) {
-                        onNavigate(
-                          formatPayHref(
-                            `/x/${txLookupResult.apiEnrichment.paymentId}`,
-                            undefined,
-                            isMirrorFragment,
-                          ),
-                        );
-                      }
-                    }}
-                  >
-                    Open matched payment record (/x)
-                  </Link>
+                {txLookupResult.apiEnrichment !== undefined ? (
+                  <span className="zk-field__hint" data-source="api">
+                    zkpay payment ref {txLookupResult.apiEnrichment.paymentRef}, status{' '}
+                    {txLookupResult.apiEnrichment.status}
+                  </span>
                 ) : null}
                 {txLookupResult.explorerTxUrl !== undefined ? (
                   <Link href={txLookupResult.explorerTxUrl} external>
