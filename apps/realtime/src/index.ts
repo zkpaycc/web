@@ -152,7 +152,14 @@ export const realtimeWorker = {
     const url = new URL(request.url);
 
     if (request.method === 'GET' && url.pathname === '/healthz') {
-      return jsonResponse({ status: 'ok', service: 'realtime' }, 200);
+      return jsonResponse(
+        {
+          status: 'ok',
+          service: 'realtime',
+          version: env.REALTIME_VERSION ?? 'dev-local',
+        },
+        200,
+      );
     }
 
     if (request.method === 'OPTIONS') {

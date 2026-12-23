@@ -215,7 +215,22 @@ describe('@zkpay/realtime Cloudflare Durable Objects WebSocket Hibernation (keyl
 
     const health = await realtimeWorker.fetch(new Request('https://rt.zkpay.cc/healthz'), env);
     expect(health.status).toBe(200);
-    expect(await health.json()).toEqual({ status: 'ok', service: 'realtime' });
+    expect(await health.json()).toEqual({
+      status: 'ok',
+      service: 'realtime',
+      version: 'dev-local',
+    });
+
+    const taggedHealth = await realtimeWorker.fetch(new Request('https://rt.zkpay.cc/healthz'), {
+      ...env,
+      REALTIME_VERSION: 'v2.0.20261222-abcdef123456',
+    });
+    expect(taggedHealth.status).toBe(200);
+    expect(await taggedHealth.json()).toEqual({
+      status: 'ok',
+      service: 'realtime',
+      version: 'v2.0.20261222-abcdef123456',
+    });
 
     const bareDigest = await realtimeWorker.fetch(
       new Request(`https://rt.zkpay.cc/v2/payments/${'a'.repeat(64)}/ws`, {

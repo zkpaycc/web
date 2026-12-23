@@ -5,11 +5,12 @@ TARGET="${1:-all}"
 case "$TARGET" in
   pay|dashboard|realtime|all) ;;
   *)
-    echo "Usage: $0 <pay|dashboard|realtime|all>" >&2
+    echo "Usage: $0 [pay|dashboard|realtime|all]" >&2
     exit 2
     ;;
 esac
 
+REPO="${GITHUB_REPO:-zkpaycc/web}"
 WRANGLER_PROFILE="${WRANGLER_PROFILE:-zkpay}"
 WRANGLER_PKG="${WRANGLER_PKG:-wrangler@4.176.2}"
 API_URL="${VITE_API_URL:-https://api.zkpay.cc}"
@@ -19,39 +20,105 @@ DASHBOARD_URL="${DASHBOARD_URL:-https://app.zkpay.cc}"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 WEB_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd -P)"
-CLOUD_AUTH="${WEB_ROOT}/../.agents/skills/zkpay-cloud-auth/scripts/cloud-auth.sh"
 
-if [ -x "$CLOUD_AUTH" ]; then
-  "$CLOUD_AUTH" wrangler
+cd "$WEB_ROOT"
+
+for cmd in git gh pnpm npx curl node; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "ERROR: Required command '${cmd}' not found in PATH." >&2
+    exit 1
+  fi
+done
+
+BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+if [ "$BRANCH" != "main" ]; then
+  echo "ERROR: Switch to 'main' before deploying (current branch: ${BRANCH})." >&2
+  exit 1
+fi
+if [ -n "$(git status --porcelain)" ]; then
+  echo "ERROR: Working tree is dirty; commit or stash changes before deploying." >&2
+  exit 1
 fi
 
-run_pnpm() {
-  if command -v pnpm >/dev/null 2>&1 && pnpm --version >/dev/null 2>&1; then
-    pnpm "$@"
-  else
-    npx --yes pnpm@12.30.1 "$@"
-  fi
+git fetch --quiet --tags origin main
+COMMIT_SHA="$(git rev-parse HEAD)"
+ORIGIN_SHA="$(git rev-parse origin/main)"
+if [ "$COMMIT_SHA" != "$ORIGIN_SHA" ]; then
+  echo "ERROR: Local main (${COMMIT_SHA:0:12}) does not match origin/main (${ORIGIN_SHA:0:12}). Pull or push first." >&2
+  exit 1
+fi
+
+echo "Verifying passing CI (ci.yml) on ${COMMIT_SHA:0:12}..."
+CI_OK="$(gh api "repos/${REPO}/actions/workflows/ci.yml/runs?head_sha=${COMMIT_SHA}&status=completed" \
+  --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')"
+if [ "${CI_OK:-0}" -lt 1 ]; then
+  echo "ERROR: CI workflow (ci.yml) has no passing run on ${COMMIT_SHA:0:12}." >&2
+  exit 1
+fi
+
+if ! WRANGLER_HIDE_BANNER=true npx --yes "$WRANGLER_PKG" auth token --profile "$WRANGLER_PROFILE" >/dev/null 2>&1; then
+  echo "ERROR: Cloudflare profile '${WRANGLER_PROFILE}' is not authenticated. Run: npx ${WRANGLER_PKG} auth create ${WRANGLER_PROFILE}" >&2
+  exit 1
+fi
+
+DEPLOYED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+DATE_STAMP="$(date -u +%Y%m%d)"
+BASE_VERSION="v2.0.${DATE_STAMP}-${COMMIT_SHA:0:12}"
+VERSION="$BASE_VERSION"
+TAG_PREFIX="deploy"
+if [ "$TARGET" != "all" ]; then
+  TAG_PREFIX="deploy/${TARGET}"
+fi
+SEQ=1
+while git rev-parse -q --verify "refs/tags/${TAG_PREFIX}/${VERSION}" >/dev/null; do
+  SEQ=$((SEQ + 1))
+  VERSION="${BASE_VERSION}-${SEQ}"
+done
+GIT_DEPLOY_TAG="${TAG_PREFIX}/${VERSION}"
+
+verify_live_version() {
+  local url="$1"
+  local expected="$2"
+  local body="" live_ver=""
+  for _ in $(seq 1 15); do
+    body="$(curl --fail --silent --show-error --max-time 15 "$url" || true)"
+    live_ver="$(printf '%s' "$body" | node -e 'try { const d = JSON.parse(require("fs").readFileSync(0, "utf8")); process.stdout.write(String(d.version ?? "")); } catch {}')"
+    if [ "$live_ver" = "$expected" ]; then
+      echo "Verified live ${url} -> ${body}"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "ERROR: Live version mismatch at ${url}: expected '${expected}', got '${live_ver}'" >&2
+  exit 1
 }
 
 deploy_realtime() {
-  echo "=== Verifying & deploying zkpay-realtime (${REALTIME_URL}) ==="
-  (cd "$WEB_ROOT" && run_pnpm --filter @zkpay/realtime typecheck)
-  (cd "$WEB_ROOT" && run_pnpm test -- apps/realtime/src/index.test.ts)
-  (cd "${WEB_ROOT}/apps/realtime" && WRANGLER_HIDE_BANNER=true npx --yes "$WRANGLER_PKG" deploy --profile "$WRANGLER_PROFILE")
-  curl --fail --silent --show-error --max-time 15 "${REALTIME_URL}/healthz"
-  echo ""
+  echo "=== Verifying & deploying zkpay-realtime (${REALTIME_URL}, ${VERSION}) ==="
+  (cd "$WEB_ROOT" && pnpm --filter @zkpay/realtime typecheck)
+  (cd "$WEB_ROOT" && pnpm test -- apps/realtime/src/index.test.ts)
+  (
+    cd "${WEB_ROOT}/apps/realtime"
+    WRANGLER_HIDE_BANNER=true npx --yes "$WRANGLER_PKG" deploy \
+      --profile "$WRANGLER_PROFILE" \
+      --var "REALTIME_VERSION:${VERSION}"
+  )
+  verify_live_version "${REALTIME_URL}/healthz" "$VERSION"
 }
 
 deploy_pages_app() {
   local app_name="$1"
   local project_name="$2"
   local live_url="$3"
-  echo "=== Building & deploying ${app_name} (${live_url}) ==="
+  echo "=== Building & deploying ${app_name} (${live_url}, ${VERSION}) ==="
   (
     cd "$WEB_ROOT"
     VITE_ROUTE_MODE=hosted VITE_API_URL="$API_URL" VITE_REALTIME_URL="$REALTIME_URL" \
-      run_pnpm --filter "@zkpay/${app_name}" build
+      pnpm --filter "@zkpay/${app_name}" build
   )
+  printf '{"app":"%s","version":"%s","commit":"%s","deployedAt":"%s"}\n' \
+    "$app_name" "$VERSION" "${COMMIT_SHA:0:12}" "$DEPLOYED_AT" \
+    > "${WEB_ROOT}/apps/${app_name}/dist/version.json"
   (
     cd "${WEB_ROOT}/apps/${app_name}"
     WRANGLER_HIDE_BANNER=true npx --yes "$WRANGLER_PKG" pages deploy dist \
@@ -60,9 +127,33 @@ deploy_pages_app() {
       --profile "$WRANGLER_PROFILE"
   )
   curl --fail --silent --show-error --max-time 15 -I "$live_url" | grep -iE '^(HTTP/|strict-transport-security:|content-security-policy:)'
+  verify_live_version "${live_url}/version.json" "$VERSION"
 }
 
-(cd "$WEB_ROOT" && run_pnpm check:security)
+record_git_and_github_deploy() {
+  local env_url="$PAY_URL"
+  case "$TARGET" in
+    dashboard) env_url="$DASHBOARD_URL" ;;
+    realtime) env_url="$REALTIME_URL" ;;
+  esac
+
+  git tag -s "$GIT_DEPLOY_TAG" "$COMMIT_SHA" -m "Deploy web (${TARGET}) ${VERSION} to ${env_url}"
+  git push origin "refs/tags/${GIT_DEPLOY_TAG}"
+  echo "Signed and pushed git tag: ${GIT_DEPLOY_TAG}"
+
+  local deploy_id
+  deploy_id="$(
+    printf '{"ref":"%s","environment":"production","auto_merge":false,"required_contexts":[],"description":"Deploy web (%s) %s"}' \
+      "$COMMIT_SHA" "$TARGET" "$VERSION" \
+    | gh api "repos/${REPO}/deployments" --method POST --input - --jq '.id'
+  )"
+  printf '{"state":"success","environment_url":"%s","description":"Live (%s): %s"}' \
+    "$env_url" "$TARGET" "$VERSION" \
+  | gh api "repos/${REPO}/deployments/${deploy_id}/statuses" --method POST --input - >/dev/null
+  echo "Recorded GitHub production deployment #${deploy_id} (${VERSION})"
+}
+
+(cd "$WEB_ROOT" && pnpm check:security)
 
 case "$TARGET" in
   realtime)
@@ -81,4 +172,5 @@ case "$TARGET" in
     ;;
 esac
 
-echo "OK: Cloudflare edge deployment complete (${TARGET})"
+record_git_and_github_deploy
+echo "OK: Deployed and verified web (${TARGET}) ${VERSION}"

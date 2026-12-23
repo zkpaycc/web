@@ -47,6 +47,7 @@ export interface CfDurableObjectState {
 
 export interface RealtimeEnv {
   readonly PAYMENT_CHANNEL: CfDurableObjectNamespace;
+  readonly REALTIME_VERSION?: string;
   readonly REALTIME_OIDC_AUDIENCE?: string;
   readonly REALTIME_OIDC_ALLOWED_EMAIL?: string;
   readonly REALTIME_OIDC_JWKS_URL?: string;
