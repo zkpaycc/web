@@ -196,7 +196,7 @@ const SAMPLE_PAYMENT_ID =
 const OTHER_PAYMENT_ID =
   'zkpay1qgzszpzv0zk6cg9ltfye5mnd5v6x53h56uwf8tlqudd86676z6h4eu9k5v6e0xp08ysg7lzvfnu00myzsjahy2qzcu9dcaxmel57mudalv3vhg8aldnuyen73l82d5sz2lpa9p6g5vdl90lfqgzznwf8qqxfzcc2';
 const AUDIENCE = 'https://rt.zkpay.cc';
-const WORKER_EMAIL = 'zkpay-worker@zkpay-518416.iam.gserviceaccount.com';
+const WORKER_EMAIL = 'zkpay-worker@example-project.iam.gserviceaccount.com';
 
 describe('@zkpay/realtime Cloudflare Durable Objects WebSocket Hibernation (keyless OIDC)', () => {
   beforeEach(() => {

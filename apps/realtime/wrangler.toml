@@ -5,10 +5,6 @@ compatibility_date = "2026-12-01"
 [observability]
 enabled = true
 
-[vars]
-REALTIME_OIDC_AUDIENCE = "https://rt.zkpay.cc"
-REALTIME_OIDC_ALLOWED_EMAIL = "zkpay-worker@zkpay-518416.iam.gserviceaccount.com"
-
 [[durable_objects.bindings]]
 name = "PAYMENT_CHANNEL"
 class_name = "PaymentChannelDO"

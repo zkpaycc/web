@@ -13,10 +13,12 @@ esac
 REPO="${GITHUB_REPO:-zkpaycc/web}"
 WRANGLER_PROFILE="${WRANGLER_PROFILE:-zkpay}"
 WRANGLER_PKG="${WRANGLER_PKG:-wrangler@4.176.2}"
-API_URL="${VITE_API_URL:-https://api.zkpay.cc}"
-REALTIME_URL="${VITE_REALTIME_URL:-https://rt.zkpay.cc}"
-PAY_URL="${PAY_URL:-https://pay.zkpay.cc}"
-DASHBOARD_URL="${DASHBOARD_URL:-https://app.zkpay.cc}"
+ROOT_DOMAIN="${ROOT_DOMAIN:-zkpay.cc}"
+API_URL="${VITE_API_URL:-https://api.${ROOT_DOMAIN}}"
+REALTIME_URL="${VITE_REALTIME_URL:-https://rt.${ROOT_DOMAIN}}"
+PAY_URL="${PAY_URL:-https://pay.${ROOT_DOMAIN}}"
+DASHBOARD_URL="${DASHBOARD_URL:-https://app.${ROOT_DOMAIN}}"
+export CLOUDSDK_CONFIG="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud-zkpay}"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 WEB_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd -P)"
@@ -61,6 +63,21 @@ if ! WRANGLER_HIDE_BANNER=true npx --yes "$WRANGLER_PKG" auth token --profile "$
   exit 1
 fi
 
+push_account_email() {
+  local project
+  project="${GCP_PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}" || return 1
+  gcloud iam service-accounts describe "zkpay-worker@${project}.iam.gserviceaccount.com" --project="$project" --format='value(email)'
+}
+
+if [ "$TARGET" = "realtime" ] || [ "$TARGET" = "all" ]; then
+  PUSH_ACCOUNT_EMAIL="${REALTIME_OIDC_ALLOWED_EMAIL:-$(push_account_email || true)}"
+  if [[ ! "$PUSH_ACCOUNT_EMAIL" =~ ^[a-z0-9-]+@[a-z0-9-]+\.iam\.gserviceaccount\.com$ ]]; then
+    echo "ERROR: Cannot confirm the service account that pushes to the realtime Worker (got '${PUSH_ACCOUNT_EMAIL}'). Check the gcloud login and its project, and that Terraform has created zkpay-worker." >&2
+    exit 1
+  fi
+  echo "The realtime Worker will accept pushes from ${PUSH_ACCOUNT_EMAIL}"
+fi
+
 DEPLOYED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 DATE_STAMP="$(date -u +%Y%m%d)"
 BASE_VERSION="v2.0.${DATE_STAMP}-${COMMIT_SHA:0:12}"
@@ -101,7 +118,9 @@ deploy_realtime() {
     cd "${WEB_ROOT}/apps/realtime"
     WRANGLER_HIDE_BANNER=true npx --yes "$WRANGLER_PKG" deploy \
       --profile "$WRANGLER_PROFILE" \
-      --var "REALTIME_VERSION:${VERSION}"
+      --var "REALTIME_VERSION:${VERSION}" \
+      --var "REALTIME_OIDC_AUDIENCE:${REALTIME_URL}" \
+      --var "REALTIME_OIDC_ALLOWED_EMAIL:${PUSH_ACCOUNT_EMAIL}"
   )
   verify_live_version "${REALTIME_URL}/healthz" "$VERSION"
 }
@@ -113,7 +132,7 @@ deploy_pages_app() {
   echo "=== Building & deploying ${app_name} (${live_url}, ${VERSION}) ==="
   (
     cd "$WEB_ROOT"
-    VITE_ROUTE_MODE=hosted VITE_API_URL="$API_URL" VITE_REALTIME_URL="$REALTIME_URL" \
+    VITE_ROUTE_MODE=hosted VITE_API_URL="$API_URL" VITE_REALTIME_URL="$REALTIME_URL" VITE_PAY_HOST="${PAY_URL#https://}" \
       pnpm --filter "@zkpay/${app_name}" build
   )
   printf '{"app":"%s","version":"%s","commit":"%s","deployedAt":"%s"}\n' \
