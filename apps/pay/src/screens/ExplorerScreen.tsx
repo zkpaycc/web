@@ -10,7 +10,7 @@ import {
   type SolanaReader,
   type SuiReader,
 } from '@zkpay/core';
-import { TOKEN_2022_PROGRAM_ID, computeSolanaFee } from '@zkpay/family-solana';
+import { TOKEN_2022_PROGRAM_ID, computeSolanaFee } from '@zkpay/sdk/solana';
 import { formatExactDecimal, type SupportedLocale } from '@zkpay/i18n';
 import { SPEC_REF } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
@@ -987,7 +987,7 @@ export function ExplorerRecordScreen({
       setForwarding(true);
       setForwardErr(null);
       try {
-        const { buildSweep } = await import('@zkpay/family-evm/sweep');
+        const { buildSweep } = await import('@zkpay/sdk/evm/sweep');
         const { address } = await connectEvmWallet(firstWallet.provider);
         const unsigned = await buildSweep(
           result.decoded,
@@ -1035,7 +1035,7 @@ export function ExplorerRecordScreen({
       setForwarding(true);
       setForwardErr(null);
       try {
-        const { buildSweep } = await import('@zkpay/family-solana/sweep');
+        const { buildSweep } = await import('@zkpay/sdk/solana/sweep');
         const { publicKey } = await firstWallet.connect();
         const sender = publicKey.toBase58();
         const unsigned = buildSweep(result.decoded, result.anchor, [result.display.assetRef], {
@@ -1128,7 +1128,7 @@ export function ExplorerRecordScreen({
       setForwarding(true);
       setForwardErr(null);
       try {
-        const { buildSweep } = await import('@zkpay/family-sui/sweep');
+        const { buildSweep } = await import('@zkpay/sdk/sui/sweep');
         const accounts = await firstWallet.connect();
         const sender = accounts[0]?.address;
         if (sender === undefined) {

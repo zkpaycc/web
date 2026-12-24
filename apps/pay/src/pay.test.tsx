@@ -8,8 +8,8 @@ import {
   type SolanaReader,
   type SuiReader,
 } from '@zkpay/core';
-import { schemeConstants as evmSchemeConstants } from '@zkpay/family-evm';
-import { SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/family-solana';
+import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
+import { SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
 import { createUiStrings } from '@zkpay/i18n';
 import { getSnapshot } from '@zkpay/registry';
 import { mintId } from '@zkpay/sdk';

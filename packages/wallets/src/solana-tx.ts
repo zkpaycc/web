@@ -5,7 +5,7 @@ import {
   TOKEN_PROGRAM_ID,
   deriveSolanaAta,
   parseSolanaAddress,
-} from '@zkpay/family-solana';
+} from '@zkpay/sdk/solana';
 import { decodeBase58, encodeBase58 } from './solana-and-sui.ts';
 import type { SolanaWalletAdapter } from './types.ts';
 

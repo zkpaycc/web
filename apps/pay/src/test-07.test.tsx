@@ -11,9 +11,9 @@ import {
   type SolanaReader,
   type SuiReader,
 } from '@zkpay/core';
-import { eip155Adapter, schemeConstants as evmSchemeConstants } from '@zkpay/family-evm';
-import { SYSTEM_PROGRAM_ID } from '@zkpay/family-solana';
-import { suiAdapter } from '@zkpay/family-sui';
+import { eip155Adapter, schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
+import { SYSTEM_PROGRAM_ID } from '@zkpay/sdk/solana';
+import { suiAdapter } from '@zkpay/sdk/sui';
 import { createUiStrings } from '@zkpay/i18n';
 import { mintId } from '@zkpay/sdk';
 import { PaymentQR, UiProvider } from '@zkpay/ui';
