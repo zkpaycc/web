@@ -12,7 +12,7 @@ import {
   type SuiReader,
 } from '@zkpay/core';
 import { eip155Adapter, schemeConstants as evmSchemeConstants } from '@zkpay/family-evm';
-import { SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/family-solana';
+import { SYSTEM_PROGRAM_ID } from '@zkpay/family-solana';
 import { suiAdapter } from '@zkpay/family-sui';
 import { createUiStrings } from '@zkpay/i18n';
 import { mintId } from '@zkpay/sdk';
@@ -928,32 +928,16 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
     expect(safeHtml).toContain('&lt;script&gt;');
   });
 
-  it('shows hosted Solana Transaction Request QR only when /api/solana/tx/<id> returns 200, and polls ATA pre-funding over RPC', async () => {
+  it('shows hosted Solana Transaction Request QR only when /api/solana/tx/<id> returns 200, and leaves the token account cost to the payer', async () => {
     const mintedSol = await mintId(
       { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
       { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
-    let ataCreated = false;
+    const solReader = createSolanaFixtureReader({ getOtherAccount: () => null });
 
-    const solReader = createSolanaFixtureReader({
-      getOtherAccount: () =>
-        ataCreated
-          ? {
-              lamports: 754_000n,
-              owner: TOKEN_PROGRAM_ID,
-              executable: false,
-              data: new Uint8Array(165),
-            }
-          : null,
-    });
-
-    const hostedFetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+    const hostedFetch = vi.fn().mockImplementation((url: string) => {
       if (url.includes(`/api/solana/tx/${mintedSol.id}`)) {
         return Promise.resolve(new Response(JSON.stringify({ label: 'zkpay' }), { status: 200 }));
-      }
-      if (url.includes('/prefund') && init?.method === 'POST') {
-        ataCreated = true;
-        return Promise.resolve(new Response(JSON.stringify({ status: 'accepted' }), { status: 202 }));
       }
       if (url.includes('/v2/risk/destination')) {
         return Promise.resolve(new Response(JSON.stringify({ flagged: false }), { status: 200 }));
@@ -980,13 +964,8 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
       expect(card?.textContent).toContain('prepare the transaction');
     });
 
-    // Trigger Solana SPL token account pre-funding and verify factual Travel Rule details in Payment details drawer
-    fireEvent.click(
-      screen.getByRole('button', { name: /Paying from an exchange\? Activate USDC account first/ }),
-    );
-    await waitFor(() => {
-      expect(screen.getByText(/Ready for exchange withdrawals/)).toBeDefined();
-    });
+    expect(screen.getByText(/Your wallet also pays about .* SOL to open this address's USDC account/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Activate/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Payment details' }));
     expect(screen.getByText(/immutable smart contract that no person or company controls/)).toBeDefined();
     expect(container.textContent).not.toMatch(/compliant|exempt/i);

@@ -169,7 +169,6 @@ export function CheckoutScreen({
   const [txHash, setTxHash] = useState<string | null>(null);
   const [walletError, setWalletError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [prefundStatus, setPrefundStatus] = useState<'idle' | 'requesting' | 'ready' | 'unavailable'>('idle');
 
   useEffect(() => {
     const unsub = subscribeEip6963Wallets((wallets) => {
@@ -541,57 +540,6 @@ export function CheckoutScreen({
       cancelled = true;
     };
   }, [okRes, apiBaseUrl, pipelineOptions?.fetchFn]);
-
-  const requestSolanaPrefund = async (): Promise<void> => {
-    if (
-      !isHosted() ||
-      okRes === null ||
-      okRes.decoded.familyName !== 'solana' ||
-      okRes.decoded.terms.asset === undefined ||
-      apiBaseUrl === null ||
-      apiBaseUrl.length === 0
-    ) {
-      return;
-    }
-    setPrefundStatus('requesting');
-    const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
-    const reader = pipelineOptions?.readerOverride as SolanaReader | undefined;
-    const depositAta =
-      typeof okRes.deposit.extras['depositAta'] === 'string'
-        ? okRes.deposit.extras['depositAta']
-        : undefined;
-    const rpcUrl = okRes.activeRpcUrl;
-
-    try {
-      const res = await fetchFn(
-        `${apiBaseUrl.replace(/\/$/, '')}/v2/payments/${encodeURIComponent(okRes.id)}/prefund`,
-        { method: 'POST' },
-      );
-      if (!res.ok) {
-        setPrefundStatus('unavailable');
-        return;
-      }
-      for (let attempt = 0; attempt < 10; attempt += 1) {
-        if (depositAta !== undefined) {
-          const exists =
-            reader !== undefined && typeof reader.getAccountInfo === 'function'
-              ? (await reader.getAccountInfo(depositAta)) !== null
-              : rpcUrl !== undefined
-                ? await fetchSolanaAccountExists(rpcUrl, depositAta, fetchFn)
-                : false;
-          if (exists) {
-            setSolanaState((prev) => ({ ...prev, ataExists: true }));
-            setPrefundStatus('ready');
-            return;
-          }
-        }
-        await new Promise((r) => setTimeout(r, 2_000));
-      }
-      setPrefundStatus('unavailable');
-    } catch {
-      setPrefundStatus('unavailable');
-    }
-  };
 
   const formattedAmount = useMemo(() => {
     if (okRes === null || okRes.decoded.terms.amount === undefined) return null;
@@ -1127,46 +1075,16 @@ export function CheckoutScreen({
               </Banner>
             ) : null}
 
-            {solanaTokenNeedsAta || prefundStatus === 'ready' ? (
-              <div className="zk-stack zk-stack--xs">
-                {solanaTokenNeedsAta ? (
-                  <p className="zk-field__hint">
-                    Your wallet also pays about{' '}
-                    {formatSolLamportsCeil(
-                      solanaState.ataRentLamports ?? DEFAULT_SOLANA_CLASSIC_ATA_RENT_LAMPORTS,
-                      5,
-                    )}{' '}
-                    SOL to open this address&apos;s {symbol} account.
-                  </p>
-                ) : null}
-                {solanaTokenNeedsAta && isHosted() && apiBaseUrl !== null && prefundStatus === 'idle' ? (
-                  <div>
-                    <Button
-                      variant="quiet"
-                      className="zk-checkout-footer__btn"
-                      onClick={() => {
-                        void requestSolanaPrefund();
-                      }}
-                    >
-                      Paying from an exchange? Activate {symbol} account first
-                    </Button>
-                  </div>
-                ) : null}
-                {prefundStatus === 'requesting' ? (
-                  <Banner tone="info" icon="info">
-                    Activating {symbol} token account for exchange withdrawals...
-                  </Banner>
-                ) : prefundStatus === 'ready' ? (
-                  <Banner tone="success" icon="check">
-                    Ready for exchange withdrawals — {symbol} account active on chain.
-                  </Banner>
-                ) : prefundStatus === 'unavailable' ? (
-                  <Banner tone="warning" icon="alert">
-                    Pay from a Solana wallet (it creates the token account automatically), or ask
-                    the seller to activate it.
-                  </Banner>
-                ) : null}
-              </div>
+            {solanaTokenNeedsAta ? (
+              <p className="zk-field__hint">
+                Your wallet also pays about{' '}
+                {formatSolLamportsCeil(
+                  solanaState.ataRentLamports ?? DEFAULT_SOLANA_CLASSIC_ATA_RENT_LAMPORTS,
+                  5,
+                )}{' '}
+                SOL to open this address&apos;s {symbol} account. If your exchange can&apos;t send
+                to it, pay from a Solana wallet.
+              </p>
             ) : null}
 
             <div className="zk-safety-note">
