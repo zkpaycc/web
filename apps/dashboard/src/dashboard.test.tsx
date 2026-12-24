@@ -4,7 +4,7 @@ import { decodeId, paymentRef } from '@zkpay/core';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
 import { createUiStrings } from '@zkpay/i18n';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
-import { mintId } from '@zkpay/sdk';
+import { mintId } from '@zkpay/sdk/mint';
 import { UiProvider } from '@zkpay/ui';
 import type { Eip1193Provider } from '@zkpay/wallets';
 import { hexToBytes } from 'viem';
@@ -714,7 +714,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
         ['of another customer', () => customerPayment({}, PAYOUT_DEST, 'customer:cust_2')],
         ['for another asset', () => customerPayment({ asset: 'ETH' })],
         ['to a wallet that is not the active destination', () => customerPayment({}, FOREIGN_DEST)],
-        ['of a fixed amount', () => customerPayment({ amount: '5.00' })],
+        ['of a fixed amount', () => customerPayment({ amount: 5_000_000n })],
         ['with an unreadable id', async () => ({ ...(await customerPayment()), id: 'zkpay1own' })],
       ])('does not open a payment %s', async (_name, buildPayment) => {
         await createForCustomer([await buildPayment()]);

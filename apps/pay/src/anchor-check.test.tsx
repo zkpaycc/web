@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
-import { mintId } from '@zkpay/sdk';
+import { mintId } from '@zkpay/sdk/mint';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dependencies } from '../package.json' with { type: 'json' };
 import {

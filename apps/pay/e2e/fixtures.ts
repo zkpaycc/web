@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
-import { mintId, type MintedId } from '@zkpay/sdk';
+import { mintId, type MintedId } from '@zkpay/sdk/mint';
 import {
   SOL_DEST,
   SOL_MAINNET_GENESIS,

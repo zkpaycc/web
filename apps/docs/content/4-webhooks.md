@@ -15,7 +15,7 @@ interface Orders {
 }
 
 const zkpay = createZkpay({
-  destinations: { eip155: '0x1111111111111111111111111111111111111111' },
+  destinations: { evm: '0x1111111111111111111111111111111111111111' },
 });
 
 export async function handleWebhook(request: Request, orders: Orders): Promise<Response> {

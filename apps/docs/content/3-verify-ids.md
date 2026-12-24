@@ -8,7 +8,7 @@ The SDK creates ids on your own server and checks each answer from the API again
 import { createZkpay } from '@zkpay/sdk';
 
 const zkpay = createZkpay({
-  destinations: { eip155: '0x1111111111111111111111111111111111111111' },
+  destinations: { evm: '0x1111111111111111111111111111111111111111' },
 });
 
 export function isMine(paymentId: string): boolean {
@@ -27,19 +27,28 @@ If you call the HTTP API without the SDK, decode each id yourself and compare it
 
 ## Reading a deposit from the chain
 
-`readDeposit` asks your own RPC, not zkpay. It shows money only until the sweep moves it to your wallet.
+`readDeposit` asks the chain, not zkpay. It shows money only until the sweep moves it to your wallet.
 
 ```ts
 import { createZkpay } from '@zkpay/sdk';
 
 const zkpay = createZkpay({
-  destinations: { eip155: '0x1111111111111111111111111111111111111111' },
+  destinations: { evm: '0x1111111111111111111111111111111111111111' },
 });
 
 export async function printBalances(paymentId: string): Promise<void> {
-  const { deposit, balances } = await zkpay.readDeposit(paymentId, {
-    rpc: 'https://sepolia.base.org',
-  });
+  const { deposit, balances } = await zkpay.readDeposit(paymentId);
   console.log(deposit, balances);
 }
+```
+
+It uses a public RPC. A dishonest one can report money that is not there, so set your own before you ship something valuable on the strength of this read:
+
+```ts
+import { createZkpay } from '@zkpay/sdk';
+
+const zkpay = createZkpay({
+  destinations: { evm: '0x1111111111111111111111111111111111111111' },
+  rpcs: { 'base-sepolia': process.env['BASE_SEPOLIA_RPC_URL'] ?? '' },
+});
 ```

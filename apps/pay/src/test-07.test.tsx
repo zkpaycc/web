@@ -15,7 +15,7 @@ import { eip155Adapter, schemeConstants as evmSchemeConstants } from '@zkpay/sdk
 import { SYSTEM_PROGRAM_ID } from '@zkpay/sdk/solana';
 import { suiAdapter } from '@zkpay/sdk/sui';
 import { createUiStrings } from '@zkpay/i18n';
-import { mintId } from '@zkpay/sdk';
+import { mintId } from '@zkpay/sdk/mint';
 import { PaymentQR, UiProvider } from '@zkpay/ui';
 import jsQR from 'jsqr';
 import { encode as encodeQr } from 'uqr';

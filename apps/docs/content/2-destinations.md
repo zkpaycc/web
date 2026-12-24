@@ -29,15 +29,15 @@ If you still want to use one, try a small payment first and wait until the excha
 `checkDestination` looks for these problems before you go live:
 
 ```ts
-import { NETWORKS, createZkpay } from '@zkpay/sdk';
+import { createZkpay } from '@zkpay/sdk';
 
 const zkpay = createZkpay({
-  destinations: { eip155: '0x1111111111111111111111111111111111111111' },
+  destinations: { evm: '0x1111111111111111111111111111111111111111' },
 });
 
-const check = await zkpay.checkDestination(NETWORKS.BASE_SEPOLIA, {
-  rpc: 'https://sepolia.base.org',
-});
+const check = await zkpay.checkDestination('base-sepolia');
 
-console.log(check);
+console.log(check.status); // 'accepted', 'refused' or 'unchecked'
 ```
+
+zkpay runs the same check when you create a payment and when you set a destination in the dashboard, and refuses one that fails.

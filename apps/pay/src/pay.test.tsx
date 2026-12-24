@@ -13,7 +13,7 @@ import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
 import { SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
 import { createUiStrings } from '@zkpay/i18n';
 import { getSnapshot } from '@zkpay/registry';
-import { mintId } from '@zkpay/sdk';
+import { mintId } from '@zkpay/sdk/mint';
 import { UiProvider } from '@zkpay/ui';
 import { decodeBase58, encodeBase58, type WalletStandardWallet } from '@zkpay/wallets';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -297,7 +297,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
 
   it('D-145: shows the pay controls while the scam list has not answered', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '10.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 10_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const mockFetch = vi.fn<typeof fetch>().mockImplementation((input) =>
