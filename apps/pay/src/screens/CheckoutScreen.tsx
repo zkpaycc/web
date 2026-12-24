@@ -3,8 +3,8 @@ import {
   TOKEN_2022_PROGRAM_ID,
   computeFreshDestinationMinimum,
   formatSolanaAddress,
-} from '@zkpay/family-solana';
-import { SUI_NATIVE_COIN_TYPE } from '@zkpay/family-sui';
+} from '@zkpay/sdk/solana';
+import { SUI_NATIVE_COIN_TYPE } from '@zkpay/sdk/sui';
 import { formatDisplayAmount, formatExactDecimal, validateReturnUrl, type SupportedLocale } from '@zkpay/i18n';
 import type { Payment } from '@zkpay/sdk';
 import {

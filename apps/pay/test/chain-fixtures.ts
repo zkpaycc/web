@@ -1,18 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SolanaAccountInfo, SolanaReader, SuiReader } from '@zkpay/core';
-import { schemeConstants as evmSchemeConstants } from '@zkpay/family-evm';
+import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
 import {
   BPF_LOADER_UPGRADEABLE_ID,
   decodeSolanaPubkeyRaw,
   schemeConstants as solanaSchemeConstants,
-} from '@zkpay/family-solana';
+} from '@zkpay/sdk/solana';
 import {
   parseSuiAddress,
   patchMoveModuleSelfAddress,
   schemeConstants as suiSchemeConstants,
-} from '@zkpay/family-sui';
-import { buildImmutablePublishTx } from '@zkpay/family-sui/sweep';
+} from '@zkpay/sdk/sui';
+import { buildImmutablePublishTx } from '@zkpay/sdk/sui/sweep';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
 
 export const SOL_MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
@@ -116,7 +116,7 @@ export function publishedSuiModule(packageId: string = SUI_PACKAGE_ID): Uint8Arr
     .commands.find((command) => command.$kind === 'Publish');
   const moduleBase64 = publish?.Publish.modules[0];
   if (moduleBase64 === undefined) {
-    throw new Error('@zkpay/family-sui/sweep has no sui/1 module to publish');
+    throw new Error('@zkpay/sdk/sui/sweep has no sui/1 module to publish');
   }
   const module = Uint8Array.from(atob(moduleBase64), (ch) => ch.charCodeAt(0));
   return patchMoveModuleSelfAddress(module, parseSuiAddress(packageId));

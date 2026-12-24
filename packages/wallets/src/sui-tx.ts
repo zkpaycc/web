@@ -1,4 +1,4 @@
-import { SUI_NATIVE_COIN_TYPE } from '@zkpay/family-sui';
+import { SUI_NATIVE_COIN_TYPE } from '@zkpay/sdk/sui';
 import type { SuiWalletAdapter } from './types.ts';
 
 export interface SuiPayerTransferRequest {

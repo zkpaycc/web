@@ -11,11 +11,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@zkpay/core": "2.0.1",
-    "@zkpay/family-evm": "2.0.1",
-    "@zkpay/family-solana": "2.0.1",
-    "@zkpay/family-sui": "2.0.1",
+    "@zkpay/core": "2.0.2",
     "@zkpay/registry": "2.0.1",
+    "@zkpay/sdk": "2.1.1",
     "viem": "2.58.14"
   },
   "scripts": {

@@ -6,9 +6,9 @@ import {
   type AssetRef,
   type DecodedId,
 } from '@zkpay/core';
-import { createEip155Reader, eip155Adapter } from '@zkpay/family-evm';
-import { createSolanaRpcReader, solanaAdapter } from '@zkpay/family-solana';
-import { createSuiGraphqlReader, suiAdapter } from '@zkpay/family-sui';
+import { createEip155Reader, eip155Adapter } from '@zkpay/sdk/evm';
+import { createSolanaRpcReader, solanaAdapter } from '@zkpay/sdk/solana';
+import { createSuiGraphqlReader, suiAdapter } from '@zkpay/sdk/sui';
 import {
   SUI_NETWORK_REF_MAP,
   createRegistryClient,
