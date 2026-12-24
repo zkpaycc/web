@@ -499,7 +499,7 @@ describe('TEST-07: QR version, error-correction bounds, and independent decode p
     expect(evmAddrDecoded.decoded).toBe(evmDep.address);
     expect(evmAddrDecoded.version).toBeLessThanOrEqual(6);
 
-    // Solana bare address (ECC H <= V6) and hosted V6 Transaction Request URL (ECC M <= V6)
+    // Solana bare address (ECC H <= V6)
     const solMinted = await mintId(
       { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
       { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
@@ -507,11 +507,6 @@ describe('TEST-07: QR version, error-correction bounds, and independent decode p
     const solAddrDecoded = decodeQrIndependently(solMinted.deposit.address, 'H');
     expect(solAddrDecoded.decoded).toBe(solMinted.deposit.address);
     expect(solAddrDecoded.version).toBeLessThanOrEqual(6);
-
-    const solTxReqUrl = `solana:https://pay.zkpay.cc/api/solana/tx/${solMinted.id}`;
-    const solTxDecoded = decodeQrIndependently(solTxReqUrl, 'M');
-    expect(solTxDecoded.decoded).toBe(solTxReqUrl);
-    expect(solTxDecoded.version).toBeLessThanOrEqual(14);
 
     // Sui bare address (ECC H <= V8) and sui:pay URI (ECC M <= V14, zero registry=)
     const suiMinted = await mintId(
@@ -535,11 +530,11 @@ describe('TEST-07: QR version, error-correction bounds, and independent decode p
     const { container } = render(
       <UiProvider strings={createUiStrings('en')}>
         <PaymentQR
-          request={solTxReqUrl}
+          request={suiReq.kind === 'uri' ? suiReq.uri : ''}
           kind="uri"
-          fallbackAddress={solMinted.deposit.address}
-          caption="Solana hosted Transaction Request"
-          networkName="Solana"
+          fallbackAddress={suiMinted.deposit.address}
+          caption="Sui payment request"
+          networkName="Sui"
         />
       </UiProvider>,
     );
@@ -928,7 +923,7 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
     expect(safeHtml).toContain('&lt;script&gt;');
   });
 
-  it('shows hosted Solana Transaction Request QR only when /api/solana/tx/<id> returns 200, and leaves the token account cost to the payer', async () => {
+  it('shows the deposit address as the Solana QR, whatever the page host answers, and leaves the token account cost to the payer', async () => {
     const mintedSol = await mintId(
       { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
       { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
@@ -936,8 +931,8 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
     const solReader = createSolanaFixtureReader({ getOtherAccount: () => null });
 
     const hostedFetch = vi.fn().mockImplementation((url: string) => {
-      if (url.includes(`/api/solana/tx/${mintedSol.id}`)) {
-        return Promise.resolve(new Response(JSON.stringify({ label: 'zkpay' }), { status: 200 }));
+      if (url.startsWith(window.location.origin)) {
+        return Promise.resolve(new Response('<!doctype html>', { status: 200 }));
       }
       if (url.includes('/v2/risk/destination')) {
         return Promise.resolve(new Response(JSON.stringify({ flagged: false }), { status: 200 }));
@@ -959,9 +954,8 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
 
     await waitFor(() => {
       const card = container.querySelector('.zk-qr-card');
-      expect(card?.getAttribute('data-qr-ecc')).toBe('M');
-      expect(Number(card?.getAttribute('data-qr-version'))).toBeLessThanOrEqual(14);
-      expect(card?.textContent).toContain('prepare the transaction');
+      expect(card?.getAttribute('data-qr-ecc')).toBe('H');
+      expect(Number(card?.getAttribute('data-qr-version'))).toBeLessThanOrEqual(6);
     });
 
     expect(screen.getByText(/Your wallet also pays about .* SOL to open this address's USDC account/)).toBeDefined();

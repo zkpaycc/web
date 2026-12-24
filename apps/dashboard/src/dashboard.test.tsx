@@ -27,6 +27,7 @@ import {
   type WebhookEndpointRow,
 } from './index.ts';
 import { LinksScreen } from './screens/LinksScreen.tsx';
+import { OnboardingScreen } from './screens/SignInAndOnboarding.tsx';
 
 afterEach(() => {
   cleanup();
@@ -393,6 +394,44 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       await waitFor(() => {
         expect(created).toEqual({ display_name: 'Acme' });
       });
+    });
+
+    it('shows why the API refuses a destination, before the wallet signs anything', async () => {
+      const reason = 'This address refused a 1 wei test payment.';
+      let requested: Record<string, unknown> | undefined;
+      const signAction = vi.fn();
+      const fetchFn = stubApi({
+        'POST /v2/auth/actions': (init) => {
+          requested = parseBody(init);
+          return {
+            status: 422,
+            body: { error: { code: 'destination_rejects_native', message: reason } },
+          };
+        },
+      });
+      render(
+        <UiProvider strings={createUiStrings('en')}>
+          <OnboardingScreen
+            api={new DashboardApiClient({ baseUrl: 'https://api.zkpay.cc', fetchFn })}
+            session={OWNER_SESSION}
+            payHost="https://pay.zkpay.cc"
+            onSignAction={signAction}
+            onNavigate={vi.fn()}
+          />
+        </UiProvider>,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /Confirm destinations/ }));
+
+      await screen.findByText(reason);
+      expect(requested).toEqual({
+        action: 'onboarding.setup',
+        params: {
+          destinations: [{ family: 'eip155', destination: OWNER_CAIP10 }],
+          create_starter_keys: true,
+        },
+      });
+      expect(signAction).not.toHaveBeenCalled();
     });
   });
 

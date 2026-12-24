@@ -344,18 +344,6 @@ export class DashboardApiClient {
   }
 
   // Destinations (`DASH-02`, `DASH-03`)
-  validateDestination(body: {
-    readonly destination: string;
-    readonly assets: readonly string[];
-  }): Promise<{
-    readonly valid: boolean;
-    readonly errors: ReadonlyArray<{ readonly code: string; readonly message: string }>;
-    readonly warnings: ReadonlyArray<{ readonly code: string; readonly message: string }>;
-    readonly payable_assets: readonly string[];
-  }> {
-    return this.request('/v2/destinations/validate', { method: 'POST', body });
-  }
-
   listDestinations(status?: 'active' | 'retired'): Promise<{
     readonly data: readonly DestinationRecord[];
     readonly next_cursor: string | null;

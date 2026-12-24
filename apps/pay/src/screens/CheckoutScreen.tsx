@@ -51,7 +51,6 @@ import {
 } from '@zkpay/wallets';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import type { Address } from 'viem';
-import { isHosted } from '../buildMode.ts';
 import { ProblemSolverDialog } from '../components/ProblemSolverDialog.tsx';
 import {
   runPaymentPipeline,
@@ -153,7 +152,6 @@ export function CheckoutScreen({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [problemOpen, setProblemOpen] = useState(false);
   const [mobileQrOpen, setMobileQrOpen] = useState(false);
-  const [solanaTxReqUri, setSolanaTxReqUri] = useState<string | null>(null);
   const [detectedEvmWallets, setDetectedEvmWallets] = useState<readonly DetectedEvmWallet[]>([]);
   const [detectedSolanaWallets, setDetectedSolanaWallets] = useState<readonly SolanaWalletAdapter[]>([]);
   const [detectedSuiWallets, setDetectedSuiWallets] = useState<readonly SuiWalletAdapter[]>([]);
@@ -506,39 +504,6 @@ export function CheckoutScreen({
       cancelled = true;
     };
   }, [okRes, pipelineOptions?.fetchFn, pipelineOptions?.readerOverride]);
-
-  useEffect(() => {
-    if (
-      !isHosted() ||
-      okRes === null ||
-      okRes.decoded.familyName !== 'solana' ||
-      apiBaseUrl === null ||
-      apiBaseUrl.length === 0 ||
-      typeof window === 'undefined'
-    ) {
-      setSolanaTxReqUri(null);
-      return;
-    }
-    let cancelled = false;
-    const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
-    const origin = window.location.origin;
-    const endpoint = `${origin}/api/solana/tx/${encodeURIComponent(okRes.id)}`;
-    void fetchFn(endpoint, { headers: { accept: 'application/json' } })
-      .then((res) => {
-        if (cancelled) return;
-        if (res.ok) {
-          setSolanaTxReqUri(`solana:${endpoint}`);
-        } else {
-          setSolanaTxReqUri(null);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setSolanaTxReqUri(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [okRes, apiBaseUrl, pipelineOptions?.fetchFn]);
 
   const formattedAmount = useMemo(() => {
     if (okRes === null || okRes.decoded.terms.amount === undefined) return null;
@@ -1321,24 +1286,13 @@ export function CheckoutScreen({
             >
               <PaymentQR
                 request={
-                  result.decoded.familyName === 'solana' && solanaTxReqUri !== null
-                    ? solanaTxReqUri
-                    : result.paymentRequest.kind === 'uri'
-                      ? result.paymentRequest.uri
-                      : result.deposit.address
-                }
-                kind={
-                  (result.decoded.familyName === 'solana' && solanaTxReqUri !== null) ||
                   result.paymentRequest.kind === 'uri'
-                    ? 'uri'
-                    : 'address'
+                    ? result.paymentRequest.uri
+                    : result.deposit.address
                 }
+                kind={result.paymentRequest.kind === 'uri' ? 'uri' : 'address'}
                 fallbackAddress={result.deposit.address}
-                caption={
-                  result.decoded.familyName === 'solana' && solanaTxReqUri !== null
-                    ? `This QR asks ${typeof window !== 'undefined' ? window.location.host : 'pay.zkpay.cc'} to prepare the transaction. Check the address in your wallet against this page.`
-                    : qrCaption
-                }
+                caption={qrCaption}
                 networkName={result.display.networkName}
               />
             </div>

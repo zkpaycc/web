@@ -173,7 +173,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     expect(screen.getByText('Final destination - do not send directly here.')).toBeDefined();
   });
 
-  it('PAY-02 & API-10: stops immediately on API address mismatch and reports incident without leaking id/digest/address', async () => {
+  it('PAY-02: stops immediately on API address mismatch', async () => {
     const minted = await mintId(
       {
         network: 'eip155:8453',
@@ -183,8 +183,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
-    const incidentBodies: unknown[] = [];
-    const mockFetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+    const mockFetch = vi.fn().mockImplementation((url: string) => {
       if (url.includes('/v2/payments/')) {
         return Promise.resolve(
           new Response(
@@ -205,11 +204,6 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
           new Response(JSON.stringify({ flagged: false }), { status: 200 }),
         );
       }
-      if (url.includes('/v2/incidents/address-mismatch')) {
-        const rawBody = typeof init?.body === 'string' ? init.body : '{}';
-        incidentBodies.push(JSON.parse(rawBody));
-        return Promise.resolve(new Response(null, { status: 204 }));
-      }
       return Promise.resolve(new Response(null, { status: 404 }));
     });
 
@@ -228,11 +222,6 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         expect(res.stop.source).toBe('zkpay');
       }
     }
-
-    // Incident payload contains ONLY family, network, source — never id, digest, or address
-    expect(incidentBodies).toEqual([
-      { family: 'eip155', network: 'eip155:8453', source: 'api' },
-    ]);
   });
 
   it('D-160 & D-145: shows flagged destination WarningBanner while leaving payment address & controls working', async () => {

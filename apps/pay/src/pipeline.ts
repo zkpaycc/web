@@ -179,27 +179,6 @@ async function readFactoryDepositAddress(
 }
 
 /**
- * Reports an address mismatch incident with ONLY `{ family, network, source }` — NEVER id,
- * digest, or address (`PAY-02`, `API-10`).
- */
-async function reportAddressMismatch(
-  apiBaseUrl: string | null | undefined,
-  fetchFn: typeof fetch,
-  payload: { readonly family: string; readonly network: string; readonly source: 'factory' | 'api' },
-): Promise<void> {
-  if (apiBaseUrl === undefined || apiBaseUrl === null || apiBaseUrl.length === 0) return;
-  try {
-    await fetchFn(`${apiBaseUrl.replace(/\/$/, '')}/v2/incidents/address-mismatch`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    // Non-fatal incident report
-  }
-}
-
-/**
  * Runs the full local-first decode -> anchor check -> derive -> independent cross-check ->
  * non-blocking destination & risk check pipeline (`PAY-02`, `PAY-03`, `PAY-05`, `PAY-15`).
  *
@@ -477,11 +456,6 @@ export async function runPaymentPipeline(
   ]);
 
   if (factoryRes.mismatch !== undefined) {
-    await reportAddressMismatch(options.apiBaseUrl, fetchFn, {
-      family: familyName,
-      network: display.caip2,
-      source: 'factory',
-    });
     const h1 = hostLabel(primaryRpcUrl);
     const h2 = hostLabel(secondaryRpcUrl);
     const hosts = h1 === h2 ? [h1] : [h1, h2];
@@ -503,11 +477,6 @@ export async function runPaymentPipeline(
   }
 
   if (apiRes.mismatch !== undefined) {
-    await reportAddressMismatch(options.apiBaseUrl, fetchFn, {
-      family: familyName,
-      network: display.caip2,
-      source: 'api',
-    });
     return {
       ok: false,
       stop: {
