@@ -11,7 +11,7 @@
     "@zkpay/core": "2.0.2",
     "@zkpay/i18n": "workspace:*",
     "@zkpay/registry": "2.0.1",
-    "@zkpay/sdk": "2.1.1",
+    "@zkpay/sdk": "2.1.2",
     "@zkpay/ui": "workspace:*",
     "@zkpay/wallets": "workspace:*",
     "react": "19.3.1",
