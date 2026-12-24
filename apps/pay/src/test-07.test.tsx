@@ -958,7 +958,7 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
       expect(Number(card?.getAttribute('data-qr-version'))).toBeLessThanOrEqual(6);
     });
 
-    expect(screen.getByText(/Your wallet also pays about .* SOL to open this address's USDC account/)).toBeDefined();
+    await screen.findByText(/Your wallet also pays about .* SOL to open this address's USDC account/);
     expect(screen.queryByRole('button', { name: /Activate/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Payment details' }));
     expect(screen.getByText(/immutable smart contract that no person or company controls/)).toBeDefined();
