@@ -102,12 +102,12 @@ function deriveStatusSteps(
           status === 'wrong_asset' ||
           status === 'wrong_network'
         ? 1
-        : status === 'confirming' || status === 'held'
+        : status === 'held'
           ? 2
           : isPaidStatus
             ? settled
-              ? 4
-              : 3
+              ? 3
+              : 2
             : 1;
 
   const make = (
@@ -123,9 +123,8 @@ function deriveStatusSteps(
   return [
     make(0, 'waiting', 'Waiting for your payment'),
     make(1, 'seen', 'Payment seen on the network'),
-    make(2, 'confirming', 'Confirming'),
-    make(3, 'received', 'Paid'),
-    make(4, 'sent', 'Sent to the recipient'),
+    make(2, 'received', 'Paid'),
+    make(3, 'sent', 'Sent to the recipient'),
   ];
 }
 
@@ -558,7 +557,7 @@ export function CheckoutScreen({
     const expected = okRes.decoded.terms.amount;
     if (expected === undefined) return 'arrivals';
     const onChain = okRes.balances.reduce((acc, b) => acc + b.amount, 0n);
-    if (onChain >= expected && expected > 0n) return 'confirming';
+    if (onChain >= expected && expected > 0n) return 'seen';
     if (onChain > 0n) return 'partial';
     return 'waiting';
   }, [okRes, livePayment]);
@@ -725,7 +724,7 @@ export function CheckoutScreen({
     (expectedAtomic === undefined
       ? 'arrivals'
       : onChainAtomic >= expectedAtomic && expectedAtomic > 0n
-        ? 'confirming'
+        ? 'seen'
         : onChainAtomic > 0n
           ? 'partial'
           : 'waiting');
@@ -1142,9 +1141,7 @@ export function CheckoutScreen({
             <div className="zk-stack zk-stack--sm">
               <span className="zk-section-label">Payment status</span>
               <StatusTimeline steps={deriveStatusSteps(currentStatus, isSettled)} />
-              {currentStatus !== 'waiting' &&
-              currentStatus !== 'seen' &&
-              currentStatus !== 'confirming' ? (
+              {currentStatus !== 'waiting' && currentStatus !== 'seen' ? (
                 <StateCard status={currentStatus} />
               ) : null}
             </div>

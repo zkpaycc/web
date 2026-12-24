@@ -637,7 +637,7 @@ export function WarningBanner({ kind, destination, body }: WarningBannerProps): 
 }
 
 export interface TimelineStep {
-  readonly id: 'waiting' | 'seen' | 'confirming' | 'received' | 'sent';
+  readonly id: 'waiting' | 'seen' | 'received' | 'sent';
   readonly label: string;
   readonly state: 'done' | 'current' | 'upcoming';
   readonly detail?: string;

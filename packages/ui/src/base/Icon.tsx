@@ -33,7 +33,6 @@ export type BaseIconName =
 
 export type PaymentIconName =
   | 'eye'
-  | 'progress'
   | 'check-clock'
   | 'half-circle'
   | 'swap'
@@ -80,7 +79,6 @@ const PATHS: Readonly<Record<IconName, string>> = {
   logout: 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4m7 14l5-5-5-5m5 5H9',
   help: 'M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3m.08 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zm10 3a3 3 0 100-6 3 3 0 000 6z',
-  progress: 'M12 3a9 9 0 11-6.36 2.64',
   'check-clock': 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z',
   'half-circle': 'M12 3a9 9 0 000 18V3z',
   swap: 'M7 7h11m0 0l-3-3m3 3l-3 3M17 17H6m0 0l3 3m-3-3l3-3',

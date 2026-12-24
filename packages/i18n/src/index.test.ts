@@ -66,11 +66,11 @@ describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
     }
   });
 
-  it('PAY-08: translates all 13 payment statuses in Arabic with zero English fallbacks', () => {
+  it('PAY-08: translates all 12 payment statuses in Arabic with zero English fallbacks', () => {
     const en = createUiStrings('en');
     const ar = createUiStrings('ar');
     const keys = Object.keys(en.statuses);
-    expect(keys).toHaveLength(13);
+    expect(keys).toHaveLength(12);
     expect(Object.keys(ar.statuses).sort()).toEqual([...keys].sort());
 
     for (const key of keys) {
