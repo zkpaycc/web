@@ -9,14 +9,14 @@ So keep the full `zkpay1...` id of every order. It is the one thing you cannot r
 `zkpay-recover` needs Node.js 26. Look before you send:
 
 ```sh
-npx zkpay-recover@2.1.1 show <id>
-npx zkpay-recover@2.1.1 balances <id> --rpc <url>
+npx zkpay-recover@2.1.2 show <id>
+npx zkpay-recover@2.1.2 balances <id> --rpc <url>
 ```
 
 Then sweep. The key only pays for gas and never goes on the command line itself:
 
 ```sh
-npx zkpay-recover@2.1.1 sweep <id> --rpc <url> --key prompt
+npx zkpay-recover@2.1.2 sweep <id> --rpc <url> --key prompt
 ```
 
 With a hardware wallet, use `--print-unsigned` instead of `--key` and sign the transaction yourself.

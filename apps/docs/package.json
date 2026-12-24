@@ -8,7 +8,7 @@
     "node": ">=26"
   },
   "dependencies": {
-    "@zkpay/sdk": "2.1.1",
+    "@zkpay/sdk": "2.1.2",
     "@zkpay/ui": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
