@@ -1,0 +1,236 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { SolanaAccountInfo, SolanaReader, SuiReader } from '@zkpay/core';
+import { schemeConstants as evmSchemeConstants } from '@zkpay/family-evm';
+import {
+  BPF_LOADER_UPGRADEABLE_ID,
+  decodeSolanaPubkeyRaw,
+  schemeConstants as solanaSchemeConstants,
+} from '@zkpay/family-solana';
+import {
+  parseSuiAddress,
+  patchMoveModuleSelfAddress,
+  schemeConstants as suiSchemeConstants,
+} from '@zkpay/family-sui';
+import { buildImmutablePublishTx } from '@zkpay/family-sui/sweep';
+import { getSnapshot, type Snapshot } from '@zkpay/registry';
+
+export const SOL_MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
+export const SOL_PROGRAM_ID = '7zkPay11111111111111111111111111111111111111';
+export const SOL_PROGRAM_DATA_ID = 'BPFLoaderUpgradeab1e11111111111111111111112';
+export const SOL_DEST = 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m';
+export const SUI_MAINNET_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
+export const SUI_PACKAGE_ID = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+export const SUI_REGISTRY_ID = '0x1111111111111111111111111111111111111111111111111111111111111111';
+export const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
+
+const MAINNET_ANCHORS = [
+  { caip2: 'eip155:1', scheme: 'eip155/1', anchor: evmSchemeConstants().factory, treasury: evmSchemeConstants().treasury },
+  { caip2: 'eip155:8453', scheme: 'eip155/1', anchor: evmSchemeConstants().factory, treasury: evmSchemeConstants().treasury },
+  {
+    caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+    scheme: 'solana/1',
+    anchor: SOL_PROGRAM_ID,
+    treasury: solanaSchemeConstants().treasury,
+  },
+  { caip2: 'sui:mainnet', scheme: 'sui/1', anchor: SUI_REGISTRY_ID, treasury: suiSchemeConstants().treasury },
+] as const;
+
+/** The bundled registry snapshot as it will look once the mainnet contracts are live. */
+export function buildActiveSnapshot(): Snapshot {
+  const snapshot = structuredClone(getSnapshot());
+  const isActivated = (caip2: string, scheme: string): boolean =>
+    MAINNET_ANCHORS.some((a) => a.caip2 === caip2 && a.scheme === scheme);
+  snapshot.schemeDeployments = [
+    ...snapshot.schemeDeployments.filter((d) => !isActivated(d.caip2, d.scheme)),
+    ...MAINNET_ANCHORS.map((a) => ({ ...a, status: 'active' as const, deployTx: '0x0', deployBlock: 1 })),
+  ];
+  return snapshot;
+}
+
+export function withLastByteChanged(bytes: Uint8Array): Uint8Array {
+  const changed = bytes.slice();
+  changed[changed.length - 1] = (changed.at(-1) ?? 0) ^ 1;
+  return changed;
+}
+
+export function publishedSolanaElf(): Uint8Array {
+  return Uint8Array.from(fs.readFileSync(path.resolve(import.meta.dirname, 'fixtures/zkpay.so')));
+}
+
+export interface SolanaProgramOptions {
+  readonly programId?: string;
+  readonly elf?: Uint8Array;
+  readonly upgradeable?: boolean;
+}
+
+/** The two accounts of an upgradeable-loader program, keyed by address. */
+export function solanaProgramAccounts({
+  programId = SOL_PROGRAM_ID,
+  elf = publishedSolanaElf(),
+  upgradeable = false,
+}: SolanaProgramOptions = {}): ReadonlyMap<string, SolanaAccountInfo> {
+  const program = new Uint8Array(36);
+  new DataView(program.buffer).setUint32(0, 2, true);
+  program.set(decodeSolanaPubkeyRaw(SOL_PROGRAM_DATA_ID), 4);
+
+  const programData = new Uint8Array(45 + elf.length);
+  const header = new DataView(programData.buffer);
+  header.setUint32(0, 3, true);
+  header.setBigUint64(4, 123_456_789n, true);
+  programData[12] = upgradeable ? 1 : 0;
+  programData.set(elf, 45);
+
+  return new Map([
+    [programId, { lamports: 1_000_000n, owner: BPF_LOADER_UPGRADEABLE_ID, executable: true, data: program }],
+    [
+      SOL_PROGRAM_DATA_ID,
+      { lamports: 10_000_000n, owner: BPF_LOADER_UPGRADEABLE_ID, executable: false, data: programData },
+    ],
+  ]);
+}
+
+export interface SolanaReaderOptions extends SolanaProgramOptions {
+  readonly genesisHash?: string;
+  readonly getOtherAccount?: (address: string) => SolanaAccountInfo | null;
+}
+
+export function createSolanaFixtureReader({
+  genesisHash = SOL_MAINNET_GENESIS,
+  getOtherAccount = () => null,
+  ...program
+}: SolanaReaderOptions = {}): SolanaReader {
+  const accounts = solanaProgramAccounts(program);
+  return {
+    getGenesisHash: () => Promise.resolve(genesisHash),
+    getAccountInfo: (address) => Promise.resolve(accounts.get(address) ?? getOtherAccount(address)),
+    getBalance: () => Promise.resolve(0n),
+    getTokenAccountBalance: () => Promise.resolve(null),
+    getSignaturesForAddress: () => Promise.resolve([]),
+  };
+}
+
+export function publishedSuiModule(packageId: string = SUI_PACKAGE_ID): Uint8Array {
+  const publish = buildImmutablePublishTx(SUI_DEST)
+    .getData()
+    .commands.find((command) => command.$kind === 'Publish');
+  const moduleBase64 = publish?.Publish.modules[0];
+  if (moduleBase64 === undefined) {
+    throw new Error('@zkpay/family-sui/sweep has no sui/1 module to publish');
+  }
+  const module = Uint8Array.from(atob(moduleBase64), (ch) => ch.charCodeAt(0));
+  return patchMoveModuleSelfAddress(module, parseSuiAddress(packageId));
+}
+
+/** BCS bytes of `Registry { id: UID, treasury: address }`. */
+export function suiRegistryContents(registryId: string = SUI_REGISTRY_ID): Uint8Array {
+  return Uint8Array.from([
+    ...parseSuiAddress(registryId),
+    ...parseSuiAddress(suiSchemeConstants().treasury),
+  ]);
+}
+
+export interface SuiReaderOptions {
+  readonly chainIdentifier?: string;
+  readonly registryId?: string;
+  readonly module?: Uint8Array;
+  readonly immutable?: boolean;
+}
+
+export function createSuiFixtureReader({
+  chainIdentifier = SUI_MAINNET_CHAIN_ID,
+  registryId = SUI_REGISTRY_ID,
+  module = publishedSuiModule(),
+  immutable = true,
+}: SuiReaderOptions = {}): SuiReader {
+  return {
+    chainIdentifier: () => Promise.resolve(chainIdentifier),
+    getObject: (id) =>
+      Promise.resolve(
+        id.toLowerCase() === registryId
+          ? {
+              objectId: registryId,
+              type: `${SUI_PACKAGE_ID}::deposit::Registry`,
+              content: { ownerType: 'Shared', contents: suiRegistryContents(registryId) },
+            }
+          : null,
+      ),
+    getPackage: () =>
+      Promise.resolve({ packageId: SUI_PACKAGE_ID, modules: { deposit: module }, immutable }),
+    getBalance: () =>
+      Promise.resolve({ totalBalance: 0n, coinObjectsBalance: 0n, addressBalance: 0n }),
+    listCoins: () => Promise.resolve([]),
+  };
+}
+
+function toBase64(bytes: Uint8Array): string {
+  return btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
+}
+
+const IMMUTABLE_PUBLISH_COMMANDS = {
+  pageInfo: { hasNextPage: false },
+  nodes: [
+    { __typename: 'PublishCommand' },
+    {
+      __typename: 'MoveCallCommand',
+      function: {
+        fullyQualifiedName: `0x${'2'.padStart(64, '0')}::package::make_immutable`,
+      },
+      arguments: [{ cmd: 0 }],
+    },
+  ],
+};
+
+export interface SuiGraphqlOptions {
+  readonly module?: Uint8Array;
+  readonly publishTransactionPruned?: boolean;
+}
+
+/** The `data` that a Sui mainnet GraphQL endpoint answers to a query of the SDK reader. */
+export function suiGraphqlData(
+  requestBody: string,
+  { module = publishedSuiModule(), publishTransactionPruned = false }: SuiGraphqlOptions = {},
+): unknown {
+  if (requestBody.includes('chainIdentifier')) {
+    return { chainIdentifier: SUI_MAINNET_CHAIN_ID };
+  }
+  if (requestBody.includes('asMovePackage')) {
+    return {
+      object: {
+        address: SUI_PACKAGE_ID,
+        previousTransaction: publishTransactionPruned
+          ? null
+          : { kind: { commands: IMMUTABLE_PUBLISH_COMMANDS } },
+        asMovePackage: {
+          address: SUI_PACKAGE_ID,
+          linkage: [],
+          modules: { nodes: [{ name: 'deposit', bytes: toBase64(module) }] },
+        },
+      },
+    };
+  }
+  if (requestBody.includes('asMoveObject')) {
+    return {
+      object: requestBody.toLowerCase().includes(SUI_REGISTRY_ID)
+        ? {
+            address: SUI_REGISTRY_ID,
+            version: 1,
+            digest: '11111111111111111111111111111111',
+            owner: { __typename: 'Shared' },
+            asMoveObject: {
+              contents: {
+                type: { repr: `${SUI_PACKAGE_ID}::deposit::Registry` },
+                bcs: toBase64(suiRegistryContents()),
+              },
+            },
+          }
+        : null,
+    };
+  }
+  return {
+    address: {
+      balance: { totalBalance: '0', coinBalance: '0', addressBalance: '0' },
+      objects: { nodes: [] },
+    },
+  };
+}

@@ -8,32 +8,25 @@ import {
   decodeId,
   encodeId,
   type Eip155Reader,
-  type SolanaAccountInfo,
   type SolanaReader,
   type SuiReader,
 } from '@zkpay/core';
 import { eip155Adapter, schemeConstants as evmSchemeConstants } from '@zkpay/family-evm';
-import {
-  BPF_LOADER_UPGRADEABLE_ID,
-  SYSTEM_PROGRAM_ID,
-  TOKEN_PROGRAM_ID,
-  decodeSolanaPubkeyRaw,
-  schemeConstants as solanaSchemeConstants,
-} from '@zkpay/family-solana';
-import {
-  parseSuiAddress,
-  patchMoveModuleSelfAddress,
-  schemeConstants as suiSchemeConstants,
-  suiAdapter,
-} from '@zkpay/family-sui';
-import { buildImmutablePublishTx } from '@zkpay/family-sui/sweep';
+import { SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/family-solana';
+import { suiAdapter } from '@zkpay/family-sui';
 import { createUiStrings } from '@zkpay/i18n';
-import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { mintId } from '@zkpay/sdk';
 import { PaymentQR, UiProvider } from '@zkpay/ui';
 import jsQR from 'jsqr';
 import { encode as encodeQr } from 'uqr';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  SOL_DEST,
+  SUI_DEST,
+  buildActiveSnapshot,
+  createSolanaFixtureReader,
+  createSuiFixtureReader,
+} from '../test/chain-fixtures.ts';
 import {
   CreateScreen,
   PayApp,
@@ -52,97 +45,7 @@ afterEach(() => {
 
 const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
 const ALT_DEST = '0x90F79bf6EB2c4f870365E785982E1f101E93b906';
-const SOL_MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
-const SOL_PROGRAM_ID = '7zkPay11111111111111111111111111111111111111';
-const SOL_PROGRAM_DATA_ID = 'BPFLoaderUpgradeab1e11111111111111111111112';
-const SOL_DEST = 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m';
-const SUI_MAINNET_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
-const SUI_PACKAGE_ID = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-const SUI_REGISTRY_ID = '0x1111111111111111111111111111111111111111111111111111111111111111';
-const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
-
-function buildActiveLaunchSnapshot(): Snapshot {
-  const snap = structuredClone(getSnapshot());
-  const evmC = evmSchemeConstants();
-  for (const dep of snap.schemeDeployments) {
-    if (dep.caip2 === 'eip155:8453' && dep.scheme === 'eip155/1') {
-      dep.status = 'active';
-      dep.anchor = evmC.factory;
-      dep.treasury = evmC.treasury;
-    }
-    if (dep.caip2 === 'eip155:1' && dep.scheme === 'eip155/1') {
-      dep.status = 'active';
-      dep.anchor = evmC.factory;
-      dep.treasury = evmC.treasury;
-    }
-  }
-  const addOrActivate = (
-    caip2: string,
-    scheme: string,
-    anchor: string,
-    treasury: string,
-  ): void => {
-    const existing = snap.schemeDeployments.find((d) => d.caip2 === caip2 && d.scheme === scheme);
-    if (existing !== undefined) {
-      existing.status = 'active';
-      existing.anchor = anchor;
-      existing.treasury = treasury;
-    } else {
-      snap.schemeDeployments.push({
-        caip2,
-        scheme,
-        status: 'active',
-        anchor,
-        treasury,
-        deployTx: '0x0',
-        deployBlock: 1,
-      });
-    }
-  };
-  addOrActivate(
-    'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-    'solana/1',
-    SOL_PROGRAM_ID,
-    solanaSchemeConstants().treasury,
-  );
-  addOrActivate('sui:mainnet', 'sui/1', SUI_REGISTRY_ID, suiSchemeConstants().treasury);
-  return snap;
-}
-
-const ACTIVE_SNAPSHOT = buildActiveLaunchSnapshot();
-
-function loadSolanaFixtureProgramData(authorityOption: 0 | 1 = 0): {
-  readonly programAccountData: Uint8Array;
-  readonly programDataBytes: Uint8Array;
-} {
-  const elfPath = path.resolve(
-    import.meta.dirname,
-    '../test/fixtures/zkpay.so',
-  );
-  const committedElf = Uint8Array.from(fs.readFileSync(elfPath));
-  const programAccountData = new Uint8Array(36);
-  new DataView(programAccountData.buffer).setUint32(0, 2, true);
-  programAccountData.set(decodeSolanaPubkeyRaw(SOL_PROGRAM_DATA_ID), 4);
-
-  const programDataBytes = new Uint8Array(45 + committedElf.length);
-  new DataView(programDataBytes.buffer).setUint32(0, 3, true);
-  new DataView(programDataBytes.buffer).setBigUint64(4, 123_456_789n, true);
-  programDataBytes[12] = authorityOption;
-  programDataBytes.set(committedElf, 45);
-  return { programAccountData, programDataBytes };
-}
-
-function loadPatchedSuiModule(): Uint8Array {
-  const tx = buildImmutablePublishTx(SUI_DEST);
-  const publishCmd = tx.getData().commands.find((cmd) => cmd.$kind === 'Publish');
-  const modB64 = publishCmd?.$kind === 'Publish' ? publishCmd.Publish.modules[0] : undefined;
-  if (modB64 === undefined) {
-    throw new Error('Failed to load committed sui/1 module bytes from @zkpay/family-sui/sweep');
-  }
-  const rawModBin = atob(modB64);
-  const rawModBytes = Uint8Array.from(rawModBin, (ch) => ch.charCodeAt(0));
-  return patchMoveModuleSelfAddress(rawModBytes, parseSuiAddress(SUI_PACKAGE_ID));
-}
+const ACTIVE_SNAPSHOT = buildActiveSnapshot();
 
 function decodeQrIndependently(payload: string, ecc: 'M' | 'H'): {
   readonly version: number;
@@ -291,40 +194,11 @@ describe('TEST-07: RPC-failure graceful degradation across EVM, Solana, and Sui'
     u1();
 
     // Disagreeing second Solana RPC (primary immutable, secondary reports upgradeable authority)
-    const { programAccountData, programDataBytes: immutableData } = loadSolanaFixtureProgramData(0);
-    const { programDataBytes: mutableData } = loadSolanaFixtureProgramData(1);
-
-    const makeAnchorReader = (progData: Uint8Array): SolanaReader => ({
-      getGenesisHash: vi.fn().mockResolvedValue(SOL_MAINNET_GENESIS),
-      getAccountInfo: vi.fn().mockImplementation((addr: string): Promise<SolanaAccountInfo | null> => {
-        if (addr === SOL_PROGRAM_ID) {
-          return Promise.resolve({
-            lamports: 1_000_000n,
-            owner: BPF_LOADER_UPGRADEABLE_ID,
-            executable: true,
-            data: programAccountData,
-          });
-        }
-        if (addr === SOL_PROGRAM_DATA_ID) {
-          return Promise.resolve({
-            lamports: 10_000_000n,
-            owner: BPF_LOADER_UPGRADEABLE_ID,
-            executable: false,
-            data: progData,
-          });
-        }
-        return Promise.resolve(null);
-      }),
-      getBalance: vi.fn().mockResolvedValue(0n),
-      getTokenAccountBalance: vi.fn().mockResolvedValue(null),
-      getSignaturesForAddress: vi.fn().mockResolvedValue([]),
-    });
-
     const resDisagree = await runPaymentPipeline(minted.id, {
       apiBaseUrl: null,
       rpcOverrideUrls: ['https://sol-a.example.test', 'https://sol-b.example.test'],
-      readerOverride: makeAnchorReader(immutableData),
-      crossCheckReaderOverride: makeAnchorReader(mutableData),
+      readerOverride: createSolanaFixtureReader(),
+      crossCheckReaderOverride: createSolanaFixtureReader({ upgradeable: true }),
     });
     expect(resDisagree.ok).toBe(false);
     if (!resDisagree.ok) {
@@ -337,12 +211,12 @@ describe('TEST-07: RPC-failure graceful degradation across EVM, Solana, and Sui'
     // Mutable anchor on primary RPC -> anchor_failed stop
     const resUpgradeable = await runPaymentPipeline(minted.id, {
       apiBaseUrl: null,
-      readerOverride: makeAnchorReader(mutableData),
+      readerOverride: createSolanaFixtureReader({ upgradeable: true }),
     });
-    expect(resUpgradeable.ok).toBe(false);
-    if (!resUpgradeable.ok) {
-      expect(resUpgradeable.stop.kind).toBe('anchor_failed');
-    }
+    expect(resUpgradeable).toMatchObject({
+      ok: false,
+      stop: { kind: 'anchor_failed', reason: 'upgradeable' },
+    });
   });
 
   it('Sui: all RPCs down keeps decoded terms visible with RpcPicker; mutable package blocks pay controls', async () => {
@@ -374,35 +248,14 @@ describe('TEST-07: RPC-failure graceful degradation across EVM, Solana, and Sui'
     expect(container.querySelectorAll('[data-pay-control]').length).toBe(0);
     unmount();
 
-    const patchedModule = loadPatchedSuiModule();
-    const mutableSuiReader: SuiReader = {
-      chainIdentifier: vi.fn().mockResolvedValue(SUI_MAINNET_CHAIN_ID),
-      getObject: vi.fn().mockResolvedValue({
-        objectId: SUI_REGISTRY_ID,
-        type: `${SUI_PACKAGE_ID}::deposit::Registry`,
-        content: { ownerType: 'Shared' },
-      }),
-      getPackage: vi.fn().mockResolvedValue({
-        packageId: SUI_PACKAGE_ID,
-        modules: { deposit: patchedModule },
-        upgradeCapId: '0x9999999999999999999999999999999999999999999999999999999999999999',
-      }),
-      getBalance: vi.fn().mockResolvedValue({
-        totalBalance: 0n,
-        coinObjectsBalance: 0n,
-        addressBalance: 0n,
-      }),
-      listCoins: vi.fn().mockResolvedValue([]),
-    };
-
     const resMutable = await runPaymentPipeline(minted.id, {
       apiBaseUrl: null,
-      readerOverride: mutableSuiReader,
+      readerOverride: createSuiFixtureReader({ immutable: false }),
     });
-    expect(resMutable.ok).toBe(false);
-    if (!resMutable.ok) {
-      expect(resMutable.stop.kind).toBe('anchor_failed');
-    }
+    expect(resMutable).toMatchObject({
+      ok: false,
+      stop: { kind: 'anchor_failed', reason: 'not-immutable' },
+    });
   });
 });
 
@@ -1080,42 +933,19 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
       { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
       { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
-    const { programAccountData, programDataBytes } = loadSolanaFixtureProgramData(0);
     let ataCreated = false;
 
-    const solReader: SolanaReader = {
-      getGenesisHash: vi.fn().mockResolvedValue(SOL_MAINNET_GENESIS),
-      getAccountInfo: vi.fn().mockImplementation((addr: string): Promise<SolanaAccountInfo | null> => {
-        if (addr === SOL_PROGRAM_ID) {
-          return Promise.resolve({
-            lamports: 1_000_000n,
-            owner: BPF_LOADER_UPGRADEABLE_ID,
-            executable: true,
-            data: programAccountData,
-          });
-        }
-        if (addr === SOL_PROGRAM_DATA_ID) {
-          return Promise.resolve({
-            lamports: 10_000_000n,
-            owner: BPF_LOADER_UPGRADEABLE_ID,
-            executable: false,
-            data: programDataBytes,
-          });
-        }
-        if (ataCreated) {
-          return Promise.resolve({
-            lamports: 754_000n,
-            owner: TOKEN_PROGRAM_ID,
-            executable: false,
-            data: new Uint8Array(165),
-          });
-        }
-        return Promise.resolve(null);
-      }),
-      getBalance: vi.fn().mockResolvedValue(0n),
-      getTokenAccountBalance: vi.fn().mockResolvedValue(null),
-      getSignaturesForAddress: vi.fn().mockResolvedValue([]),
-    };
+    const solReader = createSolanaFixtureReader({
+      getOtherAccount: () =>
+        ataCreated
+          ? {
+              lamports: 754_000n,
+              owner: TOKEN_PROGRAM_ID,
+              executable: false,
+              data: new Uint8Array(165),
+            }
+          : null,
+    });
 
     const hostedFetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
       if (url.includes(`/api/solana/tx/${mintedSol.id}`)) {

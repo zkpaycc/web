@@ -1,36 +1,31 @@
 // @vitest-environment jsdom
-import fs from 'node:fs';
-import path from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   CORE_TERM_TAGS,
   FAMILY_CODES,
   encodeId,
   type Eip155Reader,
-  type SolanaAccountInfo,
   type SolanaReader,
   type SuiReader,
 } from '@zkpay/core';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/family-evm';
-import {
-  BPF_LOADER_UPGRADEABLE_ID,
-  SYSTEM_PROGRAM_ID,
-  TOKEN_PROGRAM_ID,
-  decodeSolanaPubkeyRaw,
-  schemeConstants as solanaSchemeConstants,
-} from '@zkpay/family-solana';
-import {
-  parseSuiAddress,
-  patchMoveModuleSelfAddress,
-  schemeConstants as suiSchemeConstants,
-} from '@zkpay/family-sui';
-import { buildImmutablePublishTx } from '@zkpay/family-sui/sweep';
+import { SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/family-solana';
 import { createUiStrings } from '@zkpay/i18n';
-import { getSnapshot, type Snapshot } from '@zkpay/registry';
+import { getSnapshot } from '@zkpay/registry';
 import { mintId } from '@zkpay/sdk';
 import { UiProvider } from '@zkpay/ui';
 import { decodeBase58, encodeBase58, type WalletStandardWallet } from '@zkpay/wallets';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  SOL_DEST,
+  SOL_PROGRAM_DATA_ID,
+  SOL_PROGRAM_ID,
+  SUI_DEST,
+  SUI_REGISTRY_ID,
+  buildActiveSnapshot,
+  createSolanaFixtureReader,
+  createSuiFixtureReader,
+} from '../test/chain-fixtures.ts';
 import {
   CreateScreen,
   EXPLORER_HISTORY_STORAGE_KEY,
@@ -58,20 +53,7 @@ afterEach(() => {
 const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
 const FAKE_CONFLICT_ADDR = '0x000000000000000000000000000000000000dEaD';
 
-function buildActiveBaseSnapshot(): Snapshot {
-  const base = structuredClone(getSnapshot());
-  const c = evmSchemeConstants();
-  for (const dep of base.schemeDeployments) {
-    if (dep.caip2 === 'eip155:8453' && dep.scheme === 'eip155/1') {
-      dep.status = 'active';
-      dep.anchor = c.factory;
-      dep.treasury = c.treasury;
-    }
-  }
-  return base;
-}
-
-const ACTIVE_BASE_SNAPSHOT = buildActiveBaseSnapshot();
+const ACTIVE_SNAPSHOT = buildActiveSnapshot();
 
 function createStubEip155Reader(balanceHex = '0x0000000000000000000000000000000000000000000000000000000005f5e100'): Eip155Reader {
   const hexBytes = (h: string): Uint8Array => {
@@ -151,7 +133,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         asset: 'USDC',
         amount: '25.00',
       },
-      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
     const blockedFetch = vi.fn().mockRejectedValue(new Error('Blocked by TEST-04 local-first gate'));
@@ -196,7 +178,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         asset: 'USDC',
         amount: '25.00',
       },
-      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
     const incidentBodies: unknown[] = [];
@@ -258,7 +240,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         asset: 'USDC',
         amount: '10.00',
       },
-      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
     const mockFetch = vi.fn().mockImplementation((url: string) => {
@@ -302,7 +284,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         asset: 'USDC',
         amount: '100.00',
       },
-      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
     // 100.00 USDC = 100_000_000 (0x05f5e100)
@@ -349,7 +331,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     });
     expect(screen.getByText('99.50 USDC')).toBeDefined();
     expect(screen.getByText('0.50 USDC')).toBeDefined();
-    expect(screen.getByText(/zkpay-recover sweep/)).toBeDefined();
+    expect(screen.getByText(/^npx zkpay-recover\S* sweep/)).toBeDefined();
   });
 
   it('EXP-03, EXP-06 & D-174: imports Recovery Kit ids.jsonl and exports valid JSON/CSV watch list', async () => {
@@ -359,7 +341,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         asset: { address: '0x1111111111111111111111111111111111111111', decimals: 18 },
         amount: '5.5',
       },
-      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
     const jsonl = `${JSON.stringify({ id: mintedCustom.id, merchant_reference: 'custom-token-order' })}\n`;
@@ -468,7 +450,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     // 3. API returning unparseable deposit_address triggers `mismatch` stop (never silent degrade)
     const minted = await mintId(
       { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
-      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const badAddrFetch = vi.fn().mockImplementation((url: string) => {
       if (url.includes('/v2/payments/')) {
@@ -524,7 +506,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
   it('PAY-05: receives live payment state updates over Cloudflare DO WebSocket and opens ZERO sockets in offline mirror mode', async () => {
     const minted = await mintId(
       { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
-      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
     const createdSockets: Array<{
@@ -646,7 +628,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
   it('PAY-07: renders click-only return link for valid HTTPS and IDN punycode URLs, and hides IP-literal / protocol-relative / javascript URLs', async () => {
     const minted = await mintId(
       { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
-      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const reader = createStubEip155Reader();
 
@@ -737,7 +719,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
   it('EXP-09: gates Explorer zkpay API calls behind opt-in toggle (OFF = zero requests, ON = transfers/settlements/unknown tokens, blocked = local intact)', async () => {
     const minted = await mintId(
       { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
-      { destination: MERCHANT_DEST, snapshot: ACTIVE_BASE_SNAPSHOT },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const reader = createStubEip155Reader();
 
@@ -927,62 +909,13 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
   it('PAY-13 & EXP-07: keeps sui:pay URI hidden while unverified, shows Sui coin-objects & address-balance separately, and runs Sui wallet checkout & forward PTB', async () => {
     expect(SUI_PAY_URI_VERIFIED).toBe(false);
 
-    const SUI_MAINNET_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
-    const SUI_PACKAGE_ID = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-    const SUI_REGISTRY_ID = '0x1111111111111111111111111111111111111111111111111111111111111111';
-    const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
-
-    const publishTx = buildImmutablePublishTx(SUI_DEST);
-    const publishCmd = publishTx.getData().commands.find((cmd) => cmd.$kind === 'Publish');
-    const modB64 = publishCmd?.$kind === 'Publish' ? publishCmd.Publish.modules[0] : undefined;
-    expect(modB64).toBeDefined();
-    const rawModBin = atob(modB64 ?? '');
-    const rawModBytes = Uint8Array.from(rawModBin, (ch) => ch.charCodeAt(0));
-    const patchedModule = patchMoveModuleSelfAddress(rawModBytes, parseSuiAddress(SUI_PACKAGE_ID));
-
-    const snap = structuredClone(getSnapshot());
-    const sc = suiSchemeConstants();
-    const existingSuiDep = snap.schemeDeployments.find(
-      (d) => d.caip2 === 'sui:mainnet' && d.scheme === 'sui/1',
-    );
-    if (existingSuiDep !== undefined) {
-      existingSuiDep.status = 'active';
-      existingSuiDep.anchor = SUI_REGISTRY_ID;
-      existingSuiDep.treasury = sc.treasury;
-    } else {
-      snap.schemeDeployments.push({
-        caip2: 'sui:mainnet',
-        scheme: 'sui/1',
-        status: 'active',
-        anchor: SUI_REGISTRY_ID,
-        treasury: sc.treasury,
-        deployTx: '0x0',
-        deployBlock: 1,
-      });
-    }
-
     const mintedSui = await mintId(
       { network: 'sui:mainnet', asset: 'USDC', amount: '25.00' },
-      { destination: SUI_DEST, snapshot: snap },
+      { destination: SUI_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
     const suiReader: SuiReader = {
-      chainIdentifier: vi.fn().mockResolvedValue(SUI_MAINNET_CHAIN_ID),
-      getObject: vi.fn().mockImplementation((id: string) => {
-        if (id.toLowerCase() === SUI_REGISTRY_ID) {
-          return Promise.resolve({
-            objectId: SUI_REGISTRY_ID,
-            type: `${SUI_PACKAGE_ID}::deposit::Registry`,
-            content: { ownerType: 'Shared' },
-          });
-        }
-        return Promise.resolve(null);
-      }),
-      getPackage: vi.fn().mockResolvedValue({
-        packageId: SUI_PACKAGE_ID,
-        modules: { deposit: patchedModule },
-        upgradeCapId: null,
-      }),
+      ...createSuiFixtureReader(),
       getBalance: vi.fn().mockResolvedValue({
         totalBalance: 25_000_000n,
         coinObjectsBalance: 15_000_000n,
@@ -1129,56 +1062,15 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
   });
 
   it('PAY-11 & EXP-04: renders Solana empty-deposit native rent note, ATA creation rent line, ProgramData anchor details, and executes Solana wallet pay & forward', async () => {
-    const SOL_MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
-    const SOL_PROGRAM_ID = '7zkPay11111111111111111111111111111111111111';
-    const SOL_PROGRAM_DATA_ID = 'BPFLoaderUpgradeab1e11111111111111111111112';
-    const SOL_DEST = 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m';
     const BLOCKHASH = encodeBase58(new Uint8Array(32).fill(0x22));
-
-    const elfPath = path.resolve(
-      import.meta.dirname,
-      '../test/fixtures/zkpay.so',
-    );
-    const committedElf = Uint8Array.from(fs.readFileSync(elfPath));
-
-    const programAccountData = new Uint8Array(36);
-    new DataView(programAccountData.buffer).setUint32(0, 2, true);
-    programAccountData.set(decodeSolanaPubkeyRaw(SOL_PROGRAM_DATA_ID), 4);
-
-    const programDataBytes = new Uint8Array(45 + committedElf.length);
-    new DataView(programDataBytes.buffer).setUint32(0, 3, true);
-    new DataView(programDataBytes.buffer).setBigUint64(4, 123_456_789n, true);
-    programDataBytes[12] = 0; // no upgrade authority (immutable)
-    programDataBytes.set(committedElf, 45);
-
-    const snap = structuredClone(getSnapshot());
-    const solConst = solanaSchemeConstants();
-    const existingSolDep = snap.schemeDeployments.find(
-      (d) => d.caip2 === 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' && d.scheme === 'solana/1',
-    );
-    if (existingSolDep !== undefined) {
-      existingSolDep.status = 'active';
-      existingSolDep.anchor = SOL_PROGRAM_ID;
-      existingSolDep.treasury = solConst.treasury;
-    } else {
-      snap.schemeDeployments.push({
-        caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-        scheme: 'solana/1',
-        status: 'active',
-        anchor: SOL_PROGRAM_ID,
-        treasury: solConst.treasury,
-        deployTx: '0x0',
-        deployBlock: 1,
-      });
-    }
 
     const mintedSolNative = await mintId(
       { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'SOL', amount: '0.01' },
-      { destination: SOL_DEST, snapshot: snap },
+      { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const mintedSolUsdc = await mintId(
       { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
-      { destination: SOL_DEST, snapshot: snap },
+      { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
     const makeSolReader = (opts: {
@@ -1187,47 +1079,30 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       readonly tokenBalance: bigint | null;
       readonly ataExists: boolean;
     }): SolanaReader => ({
-      getGenesisHash: vi.fn().mockResolvedValue(SOL_MAINNET_GENESIS),
-      getAccountInfo: vi.fn().mockImplementation((addr: string): Promise<SolanaAccountInfo | null> => {
-        if (addr === SOL_PROGRAM_ID) {
-          return Promise.resolve({
-            lamports: 1_000_000n,
-            owner: BPF_LOADER_UPGRADEABLE_ID,
-            executable: true,
-            data: programAccountData,
-          });
-        }
-        if (addr === SOL_PROGRAM_DATA_ID) {
-          return Promise.resolve({
-            lamports: 10_000_000n,
-            owner: BPF_LOADER_UPGRADEABLE_ID,
-            executable: false,
-            data: programDataBytes,
-          });
-        }
-        if (addr === SOL_DEST) {
-          return Promise.resolve({
-            lamports: opts.destLamports,
-            owner: SYSTEM_PROGRAM_ID,
-            executable: false,
-            data: new Uint8Array(0),
-          });
-        }
-        if (opts.ataExists) {
-          return Promise.resolve({
-            lamports: 754_000n,
-            owner: TOKEN_PROGRAM_ID,
-            executable: false,
-            data: new Uint8Array(165),
-          });
-        }
-        return Promise.resolve(null);
+      ...createSolanaFixtureReader({
+        getOtherAccount: (addr) => {
+          if (addr === SOL_DEST) {
+            return {
+              lamports: opts.destLamports,
+              owner: SYSTEM_PROGRAM_ID,
+              executable: false,
+              data: new Uint8Array(0),
+            };
+          }
+          return opts.ataExists
+            ? {
+                lamports: 754_000n,
+                owner: TOKEN_PROGRAM_ID,
+                executable: false,
+                data: new Uint8Array(165),
+              }
+            : null;
+        },
       }),
       getBalance: vi.fn().mockImplementation((addr: string) =>
         Promise.resolve(addr === SOL_DEST ? opts.destLamports : opts.depositLamports),
       ),
       getTokenAccountBalance: vi.fn().mockResolvedValue(opts.tokenBalance),
-      getSignaturesForAddress: vi.fn().mockResolvedValue([]),
     });
 
     const mockSolRpcFetch = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
@@ -1408,33 +1283,6 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
   });
 
   it('EXP-03, EXP-04, EXP-07 & D-111: CreateScreen runs RPC destination checks across EVM, Solana, and Sui and refuses bad destinations', async () => {
-    const SOL_PROGRAM_ID = '7zkPay11111111111111111111111111111111111111';
-    const SOL_DEST = 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m';
-    const SUI_REGISTRY_ID = '0x1111111111111111111111111111111111111111111111111111111111111111';
-    const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
-
-    const snap = structuredClone(ACTIVE_BASE_SNAPSHOT);
-    snap.schemeDeployments.push(
-      {
-        caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-        scheme: 'solana/1',
-        status: 'active',
-        anchor: SOL_PROGRAM_ID,
-        treasury: solanaSchemeConstants().treasury,
-        deployTx: '0x0',
-        deployBlock: 1,
-      },
-      {
-        caip2: 'sui:mainnet',
-        scheme: 'sui/1',
-        status: 'active',
-        anchor: SUI_REGISTRY_ID,
-        treasury: suiSchemeConstants().treasury,
-        deployTx: '0x0',
-        deployBlock: 1,
-      },
-    );
-
     // 1. EVM destination rejecting 1-wei native probe is refused (`destination_rejects_native`)
     const rejectingEvmReader: Eip155Reader = {
       getCode: vi.fn().mockResolvedValue(new Uint8Array(0)),
@@ -1459,30 +1307,14 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     unmountEvmBad();
 
     // 2. Solana executable destination is refused (`destination_executable`); valid unfunded destination mints cleanly
-    const solCreateReader: SolanaReader = {
-      getGenesisHash: vi.fn().mockResolvedValue('5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'),
-      getAccountInfo: vi.fn().mockImplementation((addr: string) => {
-        if (addr === SOL_PROGRAM_ID) {
-          return Promise.resolve({
-            lamports: 1_000_000n,
-            owner: BPF_LOADER_UPGRADEABLE_ID,
-            executable: true,
-            data: new Uint8Array(36),
-          });
-        }
-        return Promise.resolve(null);
-      }),
-      getBalance: vi.fn().mockResolvedValue(0n),
-      getTokenAccountBalance: vi.fn().mockResolvedValue(null),
-      getSignaturesForAddress: vi.fn().mockResolvedValue([]),
-    };
+    const solCreateReader = createSolanaFixtureReader();
     const { unmount: unmountSol } = render(
       <UiProvider strings={createUiStrings('en')}>
         <CreateScreen
           isMirrorFragment={false}
           onNavigate={vi.fn()}
           readerOverride={solCreateReader}
-          snapshotOverride={snap}
+          snapshotOverride={ACTIVE_SNAPSHOT}
         />
       </UiProvider>,
     );
@@ -1508,30 +1340,14 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     unmountSol();
 
     // 3. Sui existing object ID is refused (`destination_is_object`); valid Sui address mints cleanly
-    const suiCreateReader: SuiReader = {
-      chainIdentifier: vi.fn().mockResolvedValue('4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S'),
-      getObject: vi.fn().mockImplementation((addr: string) =>
-        Promise.resolve(
-          addr.toLowerCase() === SUI_REGISTRY_ID
-            ? { objectId: SUI_REGISTRY_ID, type: '0x2::object::Object' }
-            : null,
-        ),
-      ),
-      getPackage: vi.fn().mockResolvedValue(null),
-      getBalance: vi.fn().mockResolvedValue({
-        totalBalance: 0n,
-        coinObjectsBalance: 0n,
-        addressBalance: 0n,
-      }),
-      listCoins: vi.fn().mockResolvedValue([]),
-    };
+    const suiCreateReader = createSuiFixtureReader();
     render(
       <UiProvider strings={createUiStrings('en')}>
         <CreateScreen
           isMirrorFragment={false}
           onNavigate={vi.fn()}
           readerOverride={suiCreateReader}
-          snapshotOverride={snap}
+          snapshotOverride={ACTIVE_SNAPSHOT}
         />
       </UiProvider>,
     );

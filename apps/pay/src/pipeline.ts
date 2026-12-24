@@ -282,14 +282,11 @@ export async function runPaymentPipeline(
   const primaryReader =
     options.readerOverride ??
     (rpcUrls.length > 0 ? createReaderForFamily(familyName, rpcUrls) : undefined);
-  const canUseSecondaryUrl =
-    secondaryRpcUrl !== undefined &&
-    (familyName !== 'sui' || secondaryRpcUrl.toLowerCase().includes('graphql'));
   const secondaryReader =
     options.crossCheckReaderOverride ??
     (options.readerOverride !== undefined
       ? options.readerOverride
-      : canUseSecondaryUrl
+      : secondaryRpcUrl !== undefined
         ? createReaderForFamily(familyName, secondaryRpcUrl)
         : primaryReader);
 

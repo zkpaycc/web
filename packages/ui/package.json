@@ -12,7 +12,7 @@
     "./styles.css": "./src/styles/index.css"
   },
   "dependencies": {
-    "@zkpay/core": "2.0.0",
+    "@zkpay/core": "2.0.1",
     "react": "19.3.1",
     "uqr": "0.1.3"
   },

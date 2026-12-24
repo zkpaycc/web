@@ -80,9 +80,11 @@ test.describe('TEST-04 & SEC-06: Local-first gate, security headers, and mirror 
     // Solana and Sui checkout routes render cleanly offline from zkpay
     await page.goto(`/p/${ids.solanaUsdc.id}`);
     await expect(page.getByText('Pay 25.00 USDC on Solana')).toBeVisible();
+    await expect(page.getByText('Contract verified')).toBeVisible();
 
     await page.goto(`/p/${ids.suiUsdc.id}`);
     await expect(page.getByText('Pay 25.00 USDC on Sui')).toBeVisible();
+    await expect(page.getByText('Contract verified')).toBeVisible();
 
     // Create & Order routes
     await page.goto('/create');
@@ -93,6 +95,21 @@ test.describe('TEST-04 & SEC-06: Local-first gate, security headers, and mirror 
     await expect(page.getByText(/This option pays a different recipient/)).toBeVisible();
 
     net.assertZeroZkpayRequests();
+  });
+
+  test('stops the payer when a Solana or Sui ID names a replaced contract', async ({ page }) => {
+    const ids = await getE2eGoldenIds();
+    await installLocalFirstNetwork(page, { mode: 'replaced-contracts' });
+
+    for (const { id, deposit } of [ids.solanaUsdc, ids.suiUsdc]) {
+      await page.goto(`/p/${id}`);
+      await expect(page.getByRole('heading', { name: "Don't pay" })).toBeVisible();
+      await expect(
+        page.getByText("This link doesn't use the zkpay contract. Don't pay."),
+      ).toBeVisible();
+      await expect(page.locator('[data-pay-control], .zk-qr-card')).toHaveCount(0);
+      await expect(page.getByText(deposit.address)).toHaveCount(0);
+    }
   });
 
   test('renders deterministic single-file mirror HTML from file:// with zero unsafe-inline CSP and zero zkpay requests', async ({

@@ -18,6 +18,7 @@ import {
   type RegistryClient,
 } from '@zkpay/registry';
 import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
+import { isRpcUrl } from '@zkpay/ui';
 import type { EvmAddChainParams } from '@zkpay/wallets';
 
 export const PAY_ADAPTERS: AdapterSet = createAdapterSet([
@@ -64,8 +65,20 @@ export function getRpcUrlsForNetwork(caip2: string, overrideUrls?: readonly stri
     return [...new Set(overrideUrls)];
   }
   const custom = readCustomRpcMap()[caip2] ?? [];
-  const pub = getPublicRpcs(caip2);
-  return [...new Set([...custom, ...pub])];
+  const suiFullnodes = getPublicSuiFullnodes(caip2);
+  return [...new Set([...custom, ...getPublicRpcs(caip2)])].filter(
+    (url) => isRpcUrl(url) && !suiFullnodes.includes(url),
+  );
+}
+
+/** The public Sui gRPC URLs: `zkpay-recover sweep` needs one, and this page reads only GraphQL. */
+function getPublicSuiFullnodes(caip2: string): readonly string[] {
+  if (!caip2.startsWith('sui:')) return [];
+  return getPublicRpcs(caip2).filter((url) => !/\/graphql\/?(\?|$)/.test(url));
+}
+
+export function getRecoverRpcUrl(caip2: string, activeRpcUrl: string | undefined): string | undefined {
+  return caip2.startsWith('sui:') ? getPublicSuiFullnodes(caip2)[0] : activeRpcUrl;
 }
 
 export function createReaderForFamily(

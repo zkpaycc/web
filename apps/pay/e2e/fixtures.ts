@@ -1,73 +1,24 @@
 import { Buffer } from 'node:buffer';
-import fs from 'node:fs';
-import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/family-evm';
-import {
-  BPF_LOADER_UPGRADEABLE_ID,
-  decodeSolanaPubkeyRaw,
-  schemeConstants as solanaSchemeConstants,
-} from '@zkpay/family-solana';
-import {
-  parseSuiAddress,
-  patchMoveModuleSelfAddress,
-  schemeConstants as suiSchemeConstants,
-} from '@zkpay/family-sui';
-import { buildImmutablePublishTx } from '@zkpay/family-sui/sweep';
-import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { mintId, type MintedId } from '@zkpay/sdk';
+import {
+  SOL_DEST,
+  SOL_MAINNET_GENESIS,
+  SUI_DEST,
+  buildActiveSnapshot,
+  publishedSolanaElf,
+  publishedSuiModule,
+  solanaProgramAccounts,
+  suiGraphqlData,
+  withLastByteChanged,
+} from '../test/chain-fixtures.ts';
 import { isZkpayHost } from './zkpay-hosts.ts';
 
 export const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
 export const ALT_DEST = '0x90F79bf6EB2c4f870365E785982E1f101E93b906';
-export const SOL_MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
-export const SOL_PROGRAM_ID = '7zkPay11111111111111111111111111111111111111';
-export const SOL_PROGRAM_DATA_ID = 'BPFLoaderUpgradeab1e11111111111111111111112';
-export const SOL_DEST = 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m';
-export const SUI_MAINNET_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
-export const SUI_PACKAGE_ID = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-export const SUI_REGISTRY_ID = '0x1111111111111111111111111111111111111111111111111111111111111111';
-export const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
 export const BASE_USDC_CONTRACT = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
-
-function buildActiveSnapshot(): Snapshot {
-  const snap = structuredClone(getSnapshot());
-  const evmC = evmSchemeConstants();
-  for (const dep of snap.schemeDeployments) {
-    if ((dep.caip2 === 'eip155:8453' || dep.caip2 === 'eip155:1') && dep.scheme === 'eip155/1') {
-      dep.status = 'active';
-      dep.anchor = evmC.factory;
-      dep.treasury = evmC.treasury;
-    }
-  }
-  const upsert = (caip2: string, scheme: string, anchor: string, treasury: string): void => {
-    const existing = snap.schemeDeployments.find((d) => d.caip2 === caip2 && d.scheme === scheme);
-    if (existing !== undefined) {
-      existing.status = 'active';
-      existing.anchor = anchor;
-      existing.treasury = treasury;
-    } else {
-      snap.schemeDeployments.push({
-        caip2,
-        scheme,
-        status: 'active',
-        anchor,
-        treasury,
-        deployTx: '0x0',
-        deployBlock: 1,
-      });
-    }
-  };
-  upsert(
-    'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-    'solana/1',
-    SOL_PROGRAM_ID,
-    solanaSchemeConstants().treasury,
-  );
-  upsert('sui:mainnet', 'sui/1', SUI_REGISTRY_ID, suiSchemeConstants().treasury);
-  return snap;
-}
 
 export interface E2eGoldenIds {
   readonly evmBaseUsdc: MintedId;
@@ -104,47 +55,9 @@ export function getE2eGoldenIds(): Promise<E2eGoldenIds> {
   return cachedIds;
 }
 
-function loadSolanaFixtureBase64(): {
-  readonly programAccountB64: string;
-  readonly programDataB64: string;
-} {
-  const elfPath = path.resolve(
-    import.meta.dirname,
-    '../test/fixtures/zkpay.so',
-  );
-  const committedElf = Uint8Array.from(fs.readFileSync(elfPath));
-
-  const programAccountData = new Uint8Array(36);
-  new DataView(programAccountData.buffer).setUint32(0, 2, true);
-  programAccountData.set(decodeSolanaPubkeyRaw(SOL_PROGRAM_DATA_ID), 4);
-
-  const programDataBytes = new Uint8Array(45 + committedElf.length);
-  new DataView(programDataBytes.buffer).setUint32(0, 3, true);
-  new DataView(programDataBytes.buffer).setBigUint64(4, 123_456_789n, true);
-  programDataBytes[12] = 0;
-  programDataBytes.set(committedElf, 45);
-
-  return {
-    programAccountB64: Buffer.from(programAccountData).toString('base64'),
-    programDataB64: Buffer.from(programDataBytes).toString('base64'),
-  };
-}
-
-function loadPatchedSuiModuleBase64(): string {
-  const tx = buildImmutablePublishTx(SUI_DEST);
-  const publishCmd = tx.getData().commands.find((cmd) => cmd.$kind === 'Publish');
-  const modB64 = publishCmd?.$kind === 'Publish' ? publishCmd.Publish.modules[0] : undefined;
-  if (modB64 === undefined) {
-    throw new Error('Failed to load committed sui/1 module bytes from @zkpay/family-sui/sweep');
-  }
-  const rawModBytes = Buffer.from(modB64, 'base64');
-  const patched = patchMoveModuleSelfAddress(new Uint8Array(rawModBytes), parseSuiAddress(SUI_PACKAGE_ID));
-  return Buffer.from(patched).toString('base64');
-}
-
 export interface RpcMockOptions {
   readonly evmDepositAddress?: string;
-  readonly mode?: 'healthy' | 'all-down' | 'evm-factory-mismatch';
+  readonly mode?: 'healthy' | 'all-down' | 'evm-factory-mismatch' | 'replaced-contracts';
   readonly txMock?: Readonly<Record<string, { readonly networkHostIncludes: string; readonly kind: 'wrong_network' | 'failed' | 'wrong_address' }>>;
 }
 
@@ -153,9 +66,12 @@ export async function installLocalFirstNetwork(
   options: RpcMockOptions = {},
 ): Promise<{ readonly blockedZkpayRequests: string[]; readonly assertZeroZkpayRequests: () => void }> {
   const blockedZkpayRequests: string[] = [];
-  const solB64 = loadSolanaFixtureBase64();
-  const suiModB64 = loadPatchedSuiModuleBase64();
   const mode = options.mode ?? 'healthy';
+  const isReplaced = mode === 'replaced-contracts';
+  const solanaAccounts = solanaProgramAccounts(
+    isReplaced ? { elf: withLastByteChanged(publishedSolanaElf()) } : {},
+  );
+  const suiModule = isReplaced ? withLastByteChanged(publishedSuiModule()) : publishedSuiModule();
   const evmDepositHex32 =
     options.evmDepositAddress !== undefined
       ? `0x${options.evmDepositAddress.replace(/^0x/i, '').toLowerCase().padStart(64, '0')}`
@@ -196,68 +112,7 @@ export async function installLocalFirstNetwork(
 
     // Mock Sui GraphQL RPC
     if (parsed.hostname.includes('sui.io')) {
-      const postBody = req.postData() ?? '';
-      if (postBody.includes('chainIdentifier')) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ data: { chainIdentifier: SUI_MAINNET_CHAIN_ID } }),
-        });
-        return;
-      }
-      if (postBody.includes('asMovePackage')) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            data: {
-              object: {
-                address: SUI_PACKAGE_ID,
-                previousTransaction: { effects: { objectChanges: { nodes: [] } } },
-                asMovePackage: {
-                  address: SUI_PACKAGE_ID,
-                  linkage: [],
-                  modules: { nodes: [{ name: 'deposit', bytes: suiModB64 }] },
-                },
-              },
-            },
-          }),
-        });
-        return;
-      }
-      if (postBody.includes('asMoveObject')) {
-        const isRegistry = postBody.toLowerCase().includes(SUI_REGISTRY_ID.toLowerCase());
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            data: {
-              object: isRegistry
-                ? {
-                    address: SUI_REGISTRY_ID,
-                    version: 1,
-                    digest: '11111111111111111111111111111111',
-                    owner: { __typename: 'Shared' },
-                    asMoveObject: { contents: { type: { repr: `${SUI_PACKAGE_ID}::deposit::Registry` } } },
-                  }
-                : null,
-            },
-          }),
-        });
-        return;
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: {
-            address: {
-              balance: { totalBalance: '0', coinBalance: '0', addressBalance: '0' },
-              objects: { nodes: [] },
-            },
-          },
-        }),
-      });
+      await route.fulfill({ json: { data: suiGraphqlData(req.postData() ?? '', { module: suiModule }) } });
       return;
     }
 
@@ -275,49 +130,17 @@ export async function installLocalFirstNetwork(
       }
       if (body.method === 'getAccountInfo') {
         const addr = typeof body.params?.[0] === 'string' ? body.params[0] : '';
-        if (addr === SOL_PROGRAM_ID) {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-              jsonrpc: '2.0',
-              id,
-              result: {
-                value: {
-                  lamports: 1_000_000,
-                  owner: BPF_LOADER_UPGRADEABLE_ID,
-                  executable: true,
-                  data: [solB64.programAccountB64, 'base64'],
-                },
-              },
-            }),
-          });
-          return;
-        }
-        if (addr === SOL_PROGRAM_DATA_ID) {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-              jsonrpc: '2.0',
-              id,
-              result: {
-                value: {
-                  lamports: 10_000_000,
-                  owner: BPF_LOADER_UPGRADEABLE_ID,
-                  executable: false,
-                  data: [solB64.programDataB64, 'base64'],
-                },
-              },
-            }),
-          });
-          return;
-        }
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ jsonrpc: '2.0', id, result: { value: null } }),
-        });
+        const account = solanaAccounts.get(addr);
+        const value =
+          account === undefined
+            ? null
+            : {
+                lamports: Number(account.lamports),
+                owner: account.owner,
+                executable: account.executable,
+                data: [Buffer.from(account.data).toString('base64'), 'base64'],
+              };
+        await route.fulfill({ json: { jsonrpc: '2.0', id, result: { value } } });
         return;
       }
       if (body.method === 'getMinimumBalanceForRentExemption') {

@@ -14,6 +14,7 @@ import {
   Toggletip,
 } from '../base/primitives.tsx';
 import { useUiStrings } from '../context.tsx';
+import { isRpcUrl } from './rpc-url.ts';
 import { stateTone } from './status.ts';
 
 export type AddressBlockProps = {
@@ -803,18 +804,13 @@ export function RpcPicker({
 
   const handleAdd = (): void => {
     const trimmed = custom.trim();
-    try {
-      const u = new URL(trimmed);
-      if (u.protocol !== 'https:' && u.protocol !== 'http:') {
-        setErr('Enter an http:// or https:// RPC URL');
-        return;
-      }
-      setErr(undefined);
-      onAddCustom(trimmed);
-      setCustom('');
-    } catch {
-      setErr('Enter a valid RPC URL');
+    if (!isRpcUrl(trimmed)) {
+      setErr('Enter an http:// or https:// RPC URL without a username or password');
+      return;
     }
+    setErr(undefined);
+    onAddCustom(trimmed);
+    setCustom('');
   };
 
   return (
