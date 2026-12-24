@@ -4,6 +4,7 @@ import { solanaAdapter } from '@zkpay/family-solana';
 import { suiAdapter } from '@zkpay/family-sui';
 import { SUI_NETWORK_REF_MAP } from '@zkpay/registry';
 import type { MintedId, Payment } from '@zkpay/sdk';
+import { RECOVER_CLI } from '@zkpay/ui';
 import { getAddress, recoverMessageAddress, type Hex } from 'viem';
 import type { DestinationRecord } from './api-client.ts';
 
@@ -259,8 +260,8 @@ export async function buildRecoveryKit(
     '3. Or use the CLI directly from any machine with Node 26+:',
     '',
     '```bash',
-    'npx zkpay-recover balances <id> --rpc <RPC_URL>',
-    'npx zkpay-recover sweep <id> --rpc <RPC_URL> --key env:SWEEPER_KEY',
+    `${RECOVER_CLI} balances <id> --rpc <RPC_URL>`,
+    `${RECOVER_CLI} sweep <id> --rpc <RPC_URL> --key env:SWEEPER_KEY`,
     '```',
     '',
     'Every payment ID binds funds strictly to your destination address in immutable on-chain code.',

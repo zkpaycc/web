@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createUiStrings } from '../../i18n/src/messages.ts';
 import {
   AddressBlock,
@@ -10,6 +10,7 @@ import {
   KNOWN_STATUSES,
   PaymentDetailsDrawer,
   PaymentQR,
+  RpcPicker,
   StateCard,
   StopScreen,
   THEMES,
@@ -256,5 +257,37 @@ describe('@zkpay/ui (DS-01, DS-02, DS-04, D-73, D-172)', () => {
       expect(liveRegion.textContent).toContain('Paid. The full payment amount has confirmed on chain.');
     });
     expect(document.activeElement).toBe(btn);
+  });
+});
+
+describe('RpcPicker', () => {
+  const addCustomSource = (url: string): { readonly onAddCustom: ReturnType<typeof vi.fn> } => {
+    const onAddCustom = vi.fn();
+    render(
+      <RpcPicker networkName="Base" urls={[]} selectedUrl="" onChange={vi.fn()} onAddCustom={onAddCustom} />,
+    );
+    fireEvent.change(screen.getByLabelText('Custom RPC URL'), { target: { value: url } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use custom RPC' }));
+    return { onAddCustom };
+  };
+
+  it('adds a trimmed http or https URL', () => {
+    const { onAddCustom } = addCustomSource(' https://rpc.example.test/key ');
+
+    expect(onAddCustom).toHaveBeenCalledExactlyOnceWith('https://rpc.example.test/key');
+  });
+
+  it.each([
+    'https://user:pass@rpc.example.test',
+    'https://user@rpc.example.test',
+    'wss://rpc.example.test',
+    'not a url',
+  ])('refuses %s with a reason', (url) => {
+    const { onAddCustom } = addCustomSource(url);
+
+    expect(onAddCustom).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('Enter an http:// or https:// RPC URL without a username or password'),
+    ).toBeDefined();
   });
 });

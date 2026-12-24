@@ -28,6 +28,7 @@ import {
   PasteButton,
   PaymentQR,
   PaymentRefText,
+  RECOVER_CLI,
   RouteBadge,
   StopScreen,
   TextField,
@@ -62,7 +63,12 @@ import {
   type PipelineOptions,
 } from '../pipeline.ts';
 import { formatPayHref, type PayStateParams } from '../router.ts';
-import { buildEvmAddChainParams, createReaderForFamily, formatQuoteExpirySafe } from '../rpc.ts';
+import {
+  buildEvmAddChainParams,
+  createReaderForFamily,
+  formatQuoteExpirySafe,
+  getRecoverRpcUrl,
+} from '../rpc.ts';
 import { lookupTransaction, type TxLookupResult } from '../tx-lookup.ts';
 import {
   exportWatchCsv,
@@ -1155,7 +1161,7 @@ export function ExplorerRecordScreen({
       }
     };
 
-    const recoverCmd = `npx zkpay-recover sweep ${result.id} --rpc ${result.activeRpcUrl ?? '<RPC_URL>'} --key env:SWEEPER_KEY`;
+    const recoverCmd = `${RECOVER_CLI} sweep ${result.id} --rpc ${getRecoverRpcUrl(result.display.caip2, result.activeRpcUrl) ?? '<RPC_URL>'} --key env:SWEEPER_KEY`;
 
     return (
       <div className="zk-stack">

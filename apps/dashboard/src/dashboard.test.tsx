@@ -10,6 +10,7 @@ import type { Eip1193Provider } from '@zkpay/wallets';
 import { hexToBytes } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dependencies } from '../package.json' with { type: 'json' };
 import {
   DASHBOARD_APP_NAME,
   DashboardApiClient,
@@ -322,7 +323,8 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       } as unknown as Payment,
     ]);
     expect(kit.idsJsonl).toContain(minted.id);
-    expect(kit.recoverMd).toContain('npx zkpay-recover sweep');
+    expect(kit.recoverMd).toContain(`npx zkpay-recover@${dependencies['@zkpay/sdk']} balances <id>`);
+    expect(kit.recoverMd).toContain(`npx zkpay-recover@${dependencies['@zkpay/sdk']} sweep <id>`);
     const manifest = JSON.parse(kit.manifestJson) as { count: number; files: Record<string, { sha256: string }> };
     expect(manifest.count).toBe(1);
     expect(manifest.files['ids.jsonl']?.sha256).toMatch(/^[0-9a-f]{64}$/);
