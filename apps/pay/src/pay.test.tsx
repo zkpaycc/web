@@ -161,6 +161,8 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
 
     // Payment amount and single-address safety (destination is NOT directly shown as a copyable block on main card)
     expect(screen.getByText(/Send 25.00 USDC/)).toBeDefined();
+    // The balance alone never proves the payment final, so the full amount counts as seen, not paid
+    expect(document.querySelector('[aria-current="step"]')?.textContent).toBe('Payment seen on the network');
     expect(screen.queryByText('Final destination - do not send directly here.')).toBeNull();
 
     // Opening Payment details drawer reveals full destination with explicit do-not-send note
@@ -821,8 +823,6 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
               from: '0x2222222222222222222222222222222222222222',
               block_number: '100',
               block_time: '2026-12-20T00:00:00Z',
-              confirmations: 12,
-              confirmations_required: 12,
               match: 'expected',
               source: 'log:1',
               status: 'confirmed',
@@ -835,8 +835,6 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
               from: '0x2222222222222222222222222222222222222222',
               block_number: '101',
               block_time: '2026-12-20T00:01:00Z',
-              confirmations: 12,
-              confirmations_required: 12,
               match: 'unknown_asset',
               source: 'log:2',
               status: 'confirmed',

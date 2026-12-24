@@ -237,7 +237,6 @@ export function PaymentsListScreen({
             <option value="">All statuses</option>
             <option value="waiting">Waiting</option>
             <option value="seen">Seen</option>
-            <option value="confirming">Confirming</option>
             <option value="paid">Paid</option>
             <option value="partial">Partial</option>
             <option value="overpaid">Overpaid</option>

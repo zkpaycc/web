@@ -65,12 +65,6 @@ const EN_STATUSES: Readonly<Record<string, ThreeAnswers>> = {
     safe: 'Your payment is being confirmed by the network.',
     now: 'Wait a moment while the network finalises the transfer.',
   },
-  confirming: {
-    heading: 'Confirming payment',
-    happened: 'Your transfer is on chain and gathering confirmations.',
-    safe: 'Your payment is bound to the recipient and cannot be redirected.',
-    now: 'You can keep this page open or bookmark the receipt.',
-  },
   paid: {
     heading: 'Paid',
     happened: 'The full payment amount has confirmed on chain.',
@@ -145,12 +139,6 @@ const AR_STATUSES: Readonly<Record<string, ThreeAnswers>> = {
     happened: 'تم اكتشاف تحويلك إلى عنوان الدفع.',
     safe: 'يتم تأكيد دفعتك على الشبكة الآن.',
     now: 'انتظر لحظة حتى يكتمل التأكيد.',
-  },
-  confirming: {
-    heading: 'جار تأكيد الدفعة',
-    happened: 'التحويل على الشبكة ويجمع التأكيدات المطلوبة.',
-    safe: 'أموالك مرتبطة بعنوان المستلم ولا يمكن تحويلها لجهة أخرى.',
-    now: 'يمكنك إبقاء هذه الصفحة مفتوحة أو حفظ الإيصال.',
   },
   paid: {
     heading: 'تم الدفع',

@@ -5,7 +5,6 @@ export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 export const KNOWN_STATUSES = [
   'waiting',
   'seen',
-  'confirming',
   'paid',
   'paid_within_tolerance',
   'paid_late',
@@ -23,7 +22,6 @@ export type KnownPaymentStatus = (typeof KNOWN_STATUSES)[number];
 const STATUS_MAP: Readonly<Record<KnownPaymentStatus, { readonly tone: Tone; readonly icon: IconName }>> = {
   waiting: { tone: 'neutral', icon: 'clock' },
   seen: { tone: 'info', icon: 'eye' },
-  confirming: { tone: 'info', icon: 'progress' },
   paid: { tone: 'success', icon: 'check' },
   paid_within_tolerance: { tone: 'success', icon: 'check' },
   paid_late: { tone: 'success', icon: 'check-clock' },
