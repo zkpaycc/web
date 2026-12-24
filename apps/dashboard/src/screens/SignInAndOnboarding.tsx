@@ -493,7 +493,7 @@ export function OnboardingScreen({
 
       <p className="zk-field__hint">
         Using an exchange deposit address?{' '}
-        <Link href="https://zkpay.cc/docs/destinations" external>
+        <Link href="https://docs.zkpay.cc/destinations" external>
           Read the destination compatibility guide
         </Link>
         .

@@ -1,0 +1,25 @@
+{
+  "name": "@zkpay/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "BUSL-1.1",
+  "engines": {
+    "node": ">=26"
+  },
+  "dependencies": {
+    "@zkpay/sdk": "2.1.1",
+    "@zkpay/ui": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "marked": "18.4.4"
+  },
+  "scripts": {
+    "dev": "vite --port 5175",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}

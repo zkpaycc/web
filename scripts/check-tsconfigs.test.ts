@@ -35,6 +35,7 @@ describe('check-tsconfigs', () => {
     const result = checkTsconfigs(repoRoot, tscBin);
     expect(result.checked).toEqual([
       'apps/dashboard/tsconfig.json',
+      'apps/docs/tsconfig.json',
       'apps/pay/tsconfig.json',
       'apps/pos/tsconfig.json',
       'apps/realtime/tsconfig.json',

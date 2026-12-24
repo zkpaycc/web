@@ -64,6 +64,7 @@ jobs:
           for (const app of [
             { name: 'pay', dir: 'apps/pay/dist' },
             { name: 'dashboard', dir: 'apps/dashboard/dist' },
+            { name: 'docs', dir: 'apps/docs/dist' },
           ]) {
             const headersPath = path.join(app.dir, '_headers');
             const redirectsPath = path.join(app.dir, '_redirects');

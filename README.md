@@ -6,6 +6,7 @@ pnpm monorepo holding the zkpay v2 web applications and shared frontend packages
 
 - `apps/pay` (`@zkpay/pay`) - Local-first payer checkout, receipt, explorer, Forward tool, and create tool (`pay.zkpay.cc` and static mirrors).
 - `apps/dashboard` (`@zkpay/dashboard`) - Merchant dashboard (`app.zkpay.cc`).
+- `apps/docs` (`@zkpay/docs`) - Developer docs (`docs.zkpay.cc`): guides in `content/`, and an API reference that reads `https://api.zkpay.cc/v2/openapi.json` in the browser.
 - `apps/pos` (`@zkpay/pos`) - Merchant point-of-sale PWA.
 - `packages/ui` (`@zkpay/ui`) - Design tokens and accessible base/payment UI components.
 - `packages/i18n` (`@zkpay/i18n`) - ICU message catalogues, locale loading, RTL support, and host normalisation.
