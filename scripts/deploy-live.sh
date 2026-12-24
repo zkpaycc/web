@@ -3,9 +3,9 @@ set -euo pipefail
 
 TARGET="${1:-all}"
 case "$TARGET" in
-  pay|dashboard|realtime|all) ;;
+  pay|dashboard|docs|realtime|all) ;;
   *)
-    echo "Usage: $0 [pay|dashboard|realtime|all]" >&2
+    echo "Usage: $0 [pay|dashboard|docs|realtime|all]" >&2
     exit 2
     ;;
 esac
@@ -18,6 +18,7 @@ API_URL="${VITE_API_URL:-https://api.${ROOT_DOMAIN}}"
 REALTIME_URL="${VITE_REALTIME_URL:-https://rt.${ROOT_DOMAIN}}"
 PAY_URL="${PAY_URL:-https://pay.${ROOT_DOMAIN}}"
 DASHBOARD_URL="${DASHBOARD_URL:-https://app.${ROOT_DOMAIN}}"
+DOCS_URL="${DOCS_URL:-https://docs.${ROOT_DOMAIN}}"
 export CLOUDSDK_CONFIG="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud-zkpay}"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
@@ -153,6 +154,7 @@ record_git_and_github_deploy() {
   local env_url="$PAY_URL"
   case "$TARGET" in
     dashboard) env_url="$DASHBOARD_URL" ;;
+    docs) env_url="$DOCS_URL" ;;
     realtime) env_url="$REALTIME_URL" ;;
   esac
 
@@ -184,10 +186,14 @@ case "$TARGET" in
   dashboard)
     deploy_pages_app dashboard zkpay-dashboard "$DASHBOARD_URL"
     ;;
+  docs)
+    deploy_pages_app docs zkpay-docs "$DOCS_URL"
+    ;;
   all)
     deploy_realtime
     deploy_pages_app pay zkpay-pay "$PAY_URL"
     deploy_pages_app dashboard zkpay-dashboard "$DASHBOARD_URL"
+    deploy_pages_app docs zkpay-docs "$DOCS_URL"
     ;;
 esac
 

@@ -20,6 +20,7 @@
     "build": "pnpm -r --if-present build",
     "deploy:pay": "bash scripts/deploy-live.sh pay",
     "deploy:dashboard": "bash scripts/deploy-live.sh dashboard",
+    "deploy:docs": "bash scripts/deploy-live.sh docs",
     "deploy:realtime": "bash scripts/deploy-live.sh realtime",
     "deploy:all": "bash scripts/deploy-live.sh all"
   },

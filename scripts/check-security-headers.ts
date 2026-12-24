@@ -115,7 +115,7 @@ function validateCsp(
 
 export function auditSecurityConfig(rootDir: string): SecurityViolation[] {
   const violations: SecurityViolation[] = [];
-  const pagesApps = ['apps/pay', 'apps/dashboard'] as const;
+  const pagesApps = ['apps/pay', 'apps/dashboard', 'apps/docs'] as const;
 
   for (const appRel of pagesApps) {
     const headersRel = path.join(appRel, 'public', '_headers');
@@ -200,7 +200,7 @@ export function auditSecurityConfig(rootDir: string): SecurityViolation[] {
       } else {
         violations.push(...validateCsp(htmlRel, metaCspMatch[1], { isMeta: true }));
       }
-      if (/https?:\/\/(?!127\.0\.0\.1|localhost|pay\.zkpay\.cc|app\.zkpay\.cc|zkpay\.cc)/i.test(html)) {
+      if (/https?:\/\/(?!127\.0\.0\.1|localhost|pay\.zkpay\.cc|app\.zkpay\.cc|api\.zkpay\.cc|zkpay\.cc)/i.test(html)) {
         violations.push({ file: htmlRel, message: 'index.html must not reference third-party origins' });
       }
     }
