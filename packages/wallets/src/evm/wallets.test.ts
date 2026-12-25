@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { announceEvmWallet, installEvmWallet } from '../../test/browser.ts';
 import { evmTestWallet } from '../../test/evm-wallet.ts';
 import type { DetectedEvmWallet } from './types.ts';
@@ -24,7 +24,12 @@ afterEach(() => {
 describe('the EVM wallets of a browser', () => {
   it('are the ones that announce themselves', () => {
     const provider = evmTestWallet();
-    installEvmWallet(provider, { uuid: 'rabby-1', name: 'Rabby Wallet', rdns: 'io.rabby', icon: 'data:image/png;base64,AA==' });
+    installEvmWallet(provider, {
+      uuid: 'rabby-1',
+      name: 'Rabby Wallet',
+      rdns: 'io.rabby',
+      icon: 'data:image/png;base64,AA==',
+    });
 
     expect(discoverEip6963Wallets()).toEqual([
       {
@@ -36,6 +41,54 @@ describe('the EVM wallets of a browser', () => {
         provider,
       },
     ]);
+  });
+
+  it('are there at once, all in one list, when they were in the browser before the page', () => {
+    installEvmWallet(evmTestWallet(), { uuid: 'rabby-1', name: 'Rabby Wallet' });
+    installEvmWallet(evmTestWallet(), { uuid: 'metamask-1', name: 'MetaMask' });
+    const onWallets = vi.fn<(wallets: readonly DetectedEvmWallet[]) => void>();
+
+    onTestFinished(subscribeEip6963Wallets(onWallets));
+
+    expect(onWallets.mock.calls.map(([wallets]) => namesOf(wallets))).toEqual([['Rabby Wallet', 'MetaMask']]);
+  });
+
+  it.each([
+    ['no icon', undefined],
+    ['an empty icon', ''],
+    ['an icon that would make the page load it from elsewhere', 'https://wallet.example.test/icon.png'],
+  ])('may announce themselves with %s', (_case, icon) => {
+    installEvmWallet(evmTestWallet(), { name: 'Plain Wallet', icon });
+
+    const wallets = discoverEip6963Wallets();
+
+    expect(namesOf(wallets)).toEqual(['Plain Wallet']);
+    expect(wallets[0]).not.toHaveProperty('icon');
+  });
+
+  it.each([
+    ['nothing', undefined],
+    ['a name without a provider', { info: { uuid: 'broken', name: 'Broken Wallet', rdns: 'test.broken' } }],
+    ['a provider without a name', { provider: evmTestWallet() }],
+  ])('are not harmed by an extension that announces %s', (_case, detail) => {
+    const onWallets = vi.fn();
+    onTestFinished(subscribeEip6963Wallets(onWallets));
+
+    window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail }));
+
+    expect(onWallets).toHaveBeenCalledExactlyOnceWith([]);
+  });
+
+  it('are told once, however often they announce themselves', () => {
+    const provider = evmTestWallet();
+    const onWallets = vi.fn();
+    onTestFinished(subscribeEip6963Wallets(onWallets));
+    announceEvmWallet(provider);
+    onWallets.mockClear();
+
+    announceEvmWallet(provider);
+
+    expect(onWallets).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -91,11 +144,13 @@ describe('connecting an EVM wallet', () => {
       throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
     };
 
-    await expect(connectEvmWallet(evmTestWallet({ answers: { eth_requestAccounts } }))).rejects.toMatchObject({
-      name: 'NotSentError',
-      reason: 'declined',
-      code: 4001,
-    });
+    await expect(connectEvmWallet(evmTestWallet({ answers: { eth_requestAccounts } }))).rejects.toMatchObject(
+      {
+        name: 'NotSentError',
+        reason: 'declined',
+        code: 4001,
+      },
+    );
   });
 });
 

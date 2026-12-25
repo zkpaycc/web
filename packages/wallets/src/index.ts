@@ -1,9 +1,5 @@
 export { NotSentError, type NotSentReason } from './errors.ts';
-export {
-  EvmNetworkMismatchError,
-  switchOrAddEvmChain,
-  type EvmAddChainParams,
-} from './evm/network.ts';
+export { EvmNetworkMismatchError, switchOrAddEvmChain, type EvmAddChainParams } from './evm/network.ts';
 export { buildEvmSiweMessage, signEvmPersonalMessage } from './evm/sign-in.ts';
 export {
   buildEvmPayerTransferTx,
@@ -38,8 +34,8 @@ export { sendSolanaOperatorInstructions, sendSolanaPayerTransfer } from './solan
 export { signSolanaCaip122 } from './solana/sign-in.ts';
 export { decodeSolanaTransaction } from './solana/transaction.ts';
 export type { SolanaWalletAdapter } from './solana/types.ts';
-export { discoverSolanaWallets } from './solana/wallets.ts';
+export { discoverSolanaWallets, subscribeSolanaWallets } from './solana/wallets.ts';
 export type { WalletStandardAccount, WalletStandardWallet } from './standard/types.ts';
 export { sendSuiPayerTransfer, sendSuiSweepTx } from './sui/transfer.ts';
 export type { SuiWalletAdapter } from './sui/types.ts';
-export { discoverSuiWallets } from './sui/wallets.ts';
+export { discoverSuiWallets, subscribeSuiWallets } from './sui/wallets.ts';

@@ -13,10 +13,20 @@ export interface WalletStandardWallet {
   readonly features: Readonly<Record<string, unknown>>;
 }
 
+export type StandardFamily = 'solana' | 'sui';
+
 export interface StandardConnectFeature {
   connect(): Promise<{ readonly accounts: readonly WalletStandardAccount[] }>;
 }
 
 export interface StandardDisconnectFeature {
   disconnect(): Promise<void>;
+}
+
+export interface StandardEventsFeature {
+  /** A change names only what is different, `accounts` among others. */
+  on(
+    event: 'change',
+    listener: (change: { readonly accounts?: readonly WalletStandardAccount[] }) => void,
+  ): () => void;
 }

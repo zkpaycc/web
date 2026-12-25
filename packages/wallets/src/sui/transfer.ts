@@ -1,3 +1,4 @@
+import { NotSentError, beforeSending } from '../errors.ts';
 import type { SuiWalletAdapter } from './types.ts';
 
 /** The type of SUI, with or without the zeros that fill up its address. */
@@ -32,42 +33,32 @@ export async function buildSuiPayerTransferTx({
   return transaction;
 }
 
-export async function sendSuiPayerTransfer(params: {
+export async function sendSuiPayerTransfer({
+  wallet,
+  chain,
+  ...payment
+}: Omit<SuiPayerTransferRequest, 'sender'> & {
   readonly wallet: SuiWalletAdapter;
   readonly chain: string;
-  readonly depositAddress: string;
-  readonly amountAtomic: bigint;
-  readonly coinType?: string;
 }): Promise<string> {
-  const accounts = await params.wallet.connect();
-  const address = accounts[0]?.address;
-  if (address === undefined) {
-    throw new Error(`${params.wallet.name} returned no Sui accounts`);
-  }
-  const transaction = await buildSuiPayerTransferTx({
-    sender: address,
-    depositAddress: params.depositAddress,
-    amountAtomic: params.amountAtomic,
-    ...(params.coinType !== undefined ? { coinType: params.coinType } : {}),
+  const request = await beforeSending(async () => {
+    const [account] = await wallet.connect();
+    if (account === undefined) throw new NotSentError('no-account', `${wallet.name} opened no account.`);
+    const { address } = account;
+    return { address, transaction: await buildSuiPayerTransferTx({ sender: address, ...payment }) };
   });
-  const res = await params.wallet.signAndExecuteTransaction({
-    transaction,
-    chain: params.chain,
-    address,
-  });
-  return res.digest;
+  return sendSuiSweepTx({ wallet, chain, ...request });
 }
 
-export async function sendSuiSweepTx(params: {
+export async function sendSuiSweepTx({
+  wallet,
+  ...request
+}: {
   readonly wallet: SuiWalletAdapter;
   readonly chain: string;
   readonly address: string;
   readonly transaction: unknown;
 }): Promise<string> {
-  const res = await params.wallet.signAndExecuteTransaction({
-    transaction: params.transaction,
-    chain: params.chain,
-    address: params.address,
-  });
-  return res.digest;
+  const { digest } = await wallet.signAndExecuteTransaction(request);
+  return digest;
 }

@@ -1,86 +1,58 @@
 import { getAddress, type Address } from 'viem';
+import { browserWindow, currentWallets, iconOf } from '../discovery.ts';
 import { NotSentError, beforeSending } from '../errors.ts';
 import { parseChainId, readVerifiedEvmChainId } from './network.ts';
 import type { DetectedEvmWallet, Eip1193Provider, Eip6963ProviderDetail } from './types.ts';
 
-function collectInjectedFallback(
-  win: Window,
-  found: Map<string, DetectedEvmWallet>,
-): void {
-  if (found.size > 0) return;
-  const legacy = (win as unknown as { ethereum?: Eip1193Provider & { isMetaMask?: boolean } }).ethereum;
-  if (legacy !== undefined) {
-    found.set('injected-ethereum', {
-      family: 'eip155',
-      id: 'injected-ethereum',
-      name: legacy.isMetaMask === true ? 'MetaMask' : 'Browser Wallet',
-      rdns: legacy.isMetaMask === true ? 'io.metamask' : 'injected.ethereum',
-      provider: legacy,
-    });
-  }
-}
-
-export function discoverEip6963Wallets(
-  win: Window | undefined = typeof window !== 'undefined' ? window : undefined,
-): DetectedEvmWallet[] {
-  if (win === undefined) return [];
-  const found = new Map<string, DetectedEvmWallet>();
-
-  const onAnnounce = (ev: Event): void => {
-    const detail = (ev as CustomEvent<Partial<Eip6963ProviderDetail> | undefined>).detail;
-    if (detail?.info === undefined || detail.provider === undefined) return;
-    found.set(detail.info.uuid, {
-      family: 'eip155',
-      id: detail.info.uuid,
-      name: detail.info.name,
-      rdns: detail.info.rdns,
-      ...(detail.info.icon.length > 0 ? { icon: detail.info.icon } : {}),
-      provider: detail.provider,
-    });
-  };
-
-  win.addEventListener('eip6963:announceProvider', onAnnounce);
-  win.dispatchEvent(new Event('eip6963:requestProvider'));
-  win.removeEventListener('eip6963:announceProvider', onAnnounce);
-
-  collectInjectedFallback(win, found);
-  return [...found.values()];
-}
-
 export function subscribeEip6963Wallets(
   onWallets: (wallets: readonly DetectedEvmWallet[]) => void,
-  win: Window | undefined = typeof window !== 'undefined' ? window : undefined,
+  win = browserWindow(),
 ): () => void {
-  if (win === undefined) return () => {};
-  const found = new Map<string, DetectedEvmWallet>();
+  if (win === undefined) return () => undefined;
+  const announced = new Map<string, DetectedEvmWallet>();
+  let isListening = false;
 
-  const emit = (): void => {
-    const snapshot = new Map(found);
-    collectInjectedFallback(win, snapshot);
-    onWallets([...snapshot.values()]);
+  const tell = (): void => {
+    if (isListening) onWallets(announced.size > 0 ? [...announced.values()] : injectedWallets(win));
   };
-
-  const onAnnounce = (ev: Event): void => {
-    const detail = (ev as CustomEvent<Partial<Eip6963ProviderDetail> | undefined>).detail;
-    if (detail?.info === undefined || detail.provider === undefined) return;
-    found.set(detail.info.uuid, {
-      family: 'eip155',
-      id: detail.info.uuid,
-      name: detail.info.name,
-      rdns: detail.info.rdns,
-      ...(detail.info.icon.length > 0 ? { icon: detail.info.icon } : {}),
-      provider: detail.provider,
-    });
-    emit();
+  const onAnnounce = (event: Event): void => {
+    const wallet = announcedWallet((event as CustomEvent<unknown>).detail);
+    if (wallet === undefined || announced.get(wallet.id)?.provider === wallet.provider) return;
+    announced.set(wallet.id, wallet);
+    tell();
   };
 
   win.addEventListener('eip6963:announceProvider', onAnnounce);
   win.dispatchEvent(new Event('eip6963:requestProvider'));
-  emit();
+  isListening = true;
+  tell();
 
   return () => {
     win.removeEventListener('eip6963:announceProvider', onAnnounce);
   };
+}
+
+export function discoverEip6963Wallets(win?: Window): readonly DetectedEvmWallet[] {
+  return currentWallets(subscribeEip6963Wallets, win);
+}
+
+function announcedWallet(detail: unknown): DetectedEvmWallet | undefined {
+  const { info, provider } = Object(detail) as Partial<Eip6963ProviderDetail>;
+  if (info === undefined || provider === undefined) return undefined;
+  const { uuid, name, rdns, icon } = info;
+  return { family: 'eip155', id: uuid, name, rdns, ...iconOf(icon), provider };
+}
+
+function injectedWallets(win: Window): readonly DetectedEvmWallet[] {
+  const { ethereum: provider } = win as {
+    readonly ethereum?: Eip1193Provider & { readonly isMetaMask?: boolean };
+  };
+  if (provider === undefined) return [];
+  const facts =
+    provider.isMetaMask === true
+      ? { name: 'MetaMask', rdns: 'io.metamask' }
+      : { name: 'Browser Wallet', rdns: 'injected.ethereum' };
+  return [{ family: 'eip155', id: 'injected-ethereum', ...facts, provider }];
 }
 
 export async function readAccounts(
@@ -89,7 +61,9 @@ export async function readAccounts(
 ): Promise<readonly Address[]> {
   const accounts = await provider.request({ method });
   return Array.isArray(accounts)
-    ? accounts.filter((account): account is string => typeof account === 'string').map((account) => getAddress(account))
+    ? accounts
+        .filter((account): account is string => typeof account === 'string')
+        .map((account) => getAddress(account))
     : [];
 }
 

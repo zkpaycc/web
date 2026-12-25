@@ -15,11 +15,13 @@ export interface AnnouncedInfo {
 }
 
 export function announceEvmWallet(provider: Eip1193Provider, info: AnnouncedInfo = {}): void {
-  const detail = { info: { uuid: 'test-wallet', name: 'Test Wallet', rdns: 'test.wallet', icon: '', ...info }, provider };
+  const detail = {
+    info: { uuid: 'test-wallet', name: 'Test Wallet', rdns: 'test.wallet', icon: '', ...info },
+    provider,
+  };
   window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail }));
 }
 
-/** An extension that was there before the page: it answers every page that looks for wallets. */
 export function installEvmWallet(provider: Eip1193Provider, info?: AnnouncedInfo): void {
   answerUntilTheTestEnds('eip6963:requestProvider', () => {
     announceEvmWallet(provider, info);
@@ -32,7 +34,6 @@ export function installStandardWallets(...wallets: readonly WalletStandardWallet
   });
 }
 
-/** An extension that starts after the page. Returns what takes the wallets away again. */
 export function registerStandardWallets(...wallets: readonly unknown[]): () => void {
   const unregister: Registered[] = [];
   const detail = ({ register }: WalletRegistry): void => {

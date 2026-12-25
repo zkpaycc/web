@@ -1,7 +1,6 @@
 export interface SuiWalletAdapter {
   readonly name: string;
   readonly icon?: string;
-  readonly source?: 'wallet-standard' | 'injected';
   readonly accounts: ReadonlyArray<{ readonly address: string }>;
   connect(): Promise<ReadonlyArray<{ readonly address: string }>>;
   disconnect?(): Promise<void>;
@@ -14,4 +13,6 @@ export interface SuiWalletAdapter {
     readonly chain: string;
     readonly address: string;
   }): Promise<{ readonly digest: string }>;
+  /** Tells the open accounts whenever they change. Missing when the wallet has no events. */
+  watchAccounts?(onChange: (addresses: readonly string[]) => void): () => void;
 }

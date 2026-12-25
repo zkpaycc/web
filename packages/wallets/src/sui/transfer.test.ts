@@ -70,10 +70,19 @@ describe('sending from a Sui wallet', () => {
     expect(signAndExecuteTransaction).toHaveBeenCalledExactlyOnceWith(request);
   });
 
-  it('fails when the wallet opens no account', async () => {
-    const locked = { ...wallet, connect: () => Promise.resolve([]) };
+  it.each([
+    ['the wallet opens no account', { connect: () => Promise.resolve([]) }, {}, 'no-account'],
+    ['the wallet fails to open', { connect: () => Promise.reject(new Error('Locked')) }, {}, 'other'],
+    ['the amount is nothing', {}, { amountAtomic: 0n }, 'other'],
+  ])('knows that nothing was sent when %s', async (_case, walletChange, paymentChange, reason) => {
+    const payment = {
+      wallet: { ...wallet, ...walletChange },
+      chain: 'sui:mainnet',
+      ...PAYMENT,
+      ...paymentChange,
+    };
 
-    await expect(sendSuiPayerTransfer({ wallet: locked, chain: 'sui:mainnet', ...PAYMENT })).rejects.toThrow('account');
+    await expect(sendSuiPayerTransfer(payment)).rejects.toMatchObject({ name: 'NotSentError', reason });
     expect(signAndExecuteTransaction).not.toHaveBeenCalled();
   });
 });
