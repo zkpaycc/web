@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import path from 'node:path';
-import { createServer, type Connect, type Plugin, type ResolvedConfig, type ViteDevServer } from 'vite';
-import { renderPage, renderSite, type Site } from './site.ts';
+import { createServer, type Plugin, type ResolvedConfig, type ViteDevServer } from 'vite';
+import { SHARE_PICTURE } from './share-picture.ts';
+import { renderSite, type Site } from './site.ts';
 
 async function loadSite(server: ViteDevServer, entry: string): Promise<Site> {
   const { site } = (await server.ssrLoadModule(entry)) as { site: Site };
@@ -28,14 +29,9 @@ async function loadSiteOnce({ root, mode, define = {} }: ResolvedConfig, entry: 
   }
 }
 
-function pagePath(request: Connect.IncomingMessage): string | null {
-  const { pathname } = new URL(request.url ?? '/', 'http://localhost');
-  return path.extname(pathname) === '' && !/^\/(@|__)/.test(pathname) ? pathname : null;
-}
-
-function sendHtml(response: ServerResponse, status: number, html: string): void {
-  response.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' });
-  response.end(html);
+function send(response: ServerResponse, status: number, type: 'html' | 'plain', body: string): void {
+  response.writeHead(status, { 'Content-Type': `text/${type}; charset=utf-8` });
+  response.end(body);
 }
 
 /** Turns the pages that `entry` exports as `site` into HTML files, with `index.html` as the template. */
@@ -43,29 +39,27 @@ export function staticPages(entry: string): Plugin {
   let config: ResolvedConfig;
   return {
     name: 'zkpay-static-pages',
-    enforce: 'post',
     config: () => ({ appType: 'mpa' }),
     configResolved(resolved) {
       config = resolved;
     },
-    configureServer(server) {
+    /** Vite calls the inner function once its own handlers are in place. They rewrite `/` in `request.url`. */
+    configureServer: (server) => () => {
       server.middlewares.use((request, response, next) => {
-        const pathname = pagePath(request);
-        if (pathname === null) {
-          next();
-          return;
-        }
+        const { pathname } = new URL(request.originalUrl ?? '/', 'http://localhost');
         const respond = async (): Promise<void> => {
           server.environments.ssr.moduleGraph.invalidateAll();
-          const site = await loadSite(server, entry);
-          const page = site.pages.find((candidate) => candidate.path === pathname);
           const template = fs.readFileSync(path.join(config.root, 'index.html'), 'utf8');
-          const html = renderPage(site, page ?? site.notFound, template);
-          sendHtml(
-            response,
-            page === undefined ? 404 : 200,
-            await server.transformIndexHtml(pathname, html),
-          );
+          const files = renderSite(await loadSite(server, entry), template);
+          const name = pathname === '/' ? 'index' : pathname.slice(1);
+          const text = files.get(name);
+          if (text !== undefined) {
+            send(response, 200, 'plain', text);
+            return;
+          }
+          const page = files.get(`${name}.html`);
+          const html = await server.transformIndexHtml(pathname, page ?? files.get('404.html') ?? '');
+          send(response, page === undefined ? 404 : 200, 'html', html);
         };
         respond().catch(next);
       });
@@ -83,6 +77,7 @@ export function staticPages(entry: string): Plugin {
           if (fileName === 'index.html') template.source = source;
           else this.emitFile({ type: 'asset', fileName, source });
         }
+        this.emitFile({ type: 'asset', fileName: 'share.png', source: fs.readFileSync(SHARE_PICTURE) });
       },
     },
   };

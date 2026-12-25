@@ -3,7 +3,7 @@ import json from 'highlight.js/lib/languages/json';
 import plaintext from 'highlight.js/lib/languages/plaintext';
 import shell from 'highlight.js/lib/languages/bash';
 import typescript from 'highlight.js/lib/languages/typescript';
-import { Marked, Parser, Renderer, TextRenderer, type Tokens } from 'marked';
+import { Marked, Parser, Renderer, TextRenderer, type Token } from 'marked';
 import TurndownService from 'turndown';
 
 hljs.registerLanguage('json', json);
@@ -55,24 +55,23 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
     throw new Error(`A page opens with a heading and a paragraph: "${markdown.slice(0, 60)}"`);
   }
   return {
-    title: plainText(heading as Tokens.Heading),
-    description: plainText(paragraph as Tokens.Paragraph),
+    title: plainText(heading.tokens),
+    description: plainText(paragraph.tokens),
     html: marked.parser(tokens),
   };
 }
 
-function plainText({ tokens }: Tokens.Heading | Tokens.Paragraph): string {
+function plainText(tokens: Token[] = []): string {
   return new Parser().parseInline(tokens, new TextRenderer());
 }
 
 const turndown = new TurndownService({
   headingStyle: 'atx',
-  bulletListMarker: '-',
   codeBlockStyle: 'fenced',
   emDelimiter: '*',
 })
   .remove(['button', 'input', 'label', 'script', 'style'])
-  .addRule('drawing', { filter: (node) => node.nodeName.toLowerCase() === 'svg', replacement: () => '' })
+  .remove((node) => node.nodeName === 'svg')
   .addRule('listItem', {
     filter: 'li',
     replacement: (content, node) => {
@@ -96,8 +95,7 @@ const turndown = new TurndownService({
         : row;
     },
   })
-  .addRule('rowGroup', { filter: ['tbody', 'thead'], replacement: (content) => content })
-  .addRule('table', { filter: 'table', replacement: (content) => `\n\n${content.trim()}\n\n` });
+  .addRule('rowGroup', { filter: ['tbody', 'thead'], replacement: (content) => content });
 
 export function toMarkdown(html: string): string {
   return `${turndown.turndown(html).trim()}\n`;

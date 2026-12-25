@@ -1,3 +1,4 @@
+import { SHARE_HEIGHT, SHARE_WIDTH } from '../packages/site/src/share-picture.ts';
 import {
   HALF_PATH,
   HALF_TURN,
@@ -15,8 +16,6 @@ const MARK = `<path d="${HALF_PATH}"/><path d="${HALF_PATH}" transform="${HALF_T
 /** Android may crop the tile to a circle 80% as wide. The largest square inside that circle is 56% as wide as the tile. */
 const MARK_SHARE_OF_TILE = 0.56;
 
-export const SHARE_WIDTH = 1200;
-export const SHARE_HEIGHT = 630;
 /** Chat apps crop the picture to a square, and at this scale the whole logo stays inside it. */
 const SHARE_LOGO_SCALE = 4;
 

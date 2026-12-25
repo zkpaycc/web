@@ -1,7 +1,8 @@
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { DESCRIPTION } from './agents.ts';
+import { AGENT_NOTES, DESCRIPTION } from './agents.ts';
 import { toMarkdown } from './markdown.ts';
+import { SHARE_HEIGHT, SHARE_WIDTH } from './share-picture.ts';
 
 export interface PageText {
   readonly title: string;
@@ -27,7 +28,6 @@ export interface Site {
   readonly name: string;
   readonly pages: readonly Page[];
   readonly notFound: PageText;
-  readonly llmsNotes: readonly string[];
   readonly llmsLinks: readonly SiteLink[];
 }
 
@@ -70,14 +70,14 @@ function headTags(site: Site, page: PageText | Page): ReactElement[] {
     openGraph('description', page.description),
     openGraph('url', url),
     openGraph('image', `${site.url}/share.png`),
-    openGraph('image:width', '1200'),
-    openGraph('image:height', '630'),
+    openGraph('image:width', String(SHARE_WIDTH)),
+    openGraph('image:height', String(SHARE_HEIGHT)),
     openGraph('image:alt', 'zkpay'),
     meta('twitter:card', 'summary_large_image'),
   ];
 }
 
-export function renderPage(site: Site, page: PageText | Page, template: string): string {
+function renderPage(site: Site, page: PageText | Page, template: string): string {
   for (const slot of [HEAD_SLOT, BODY_SLOT]) {
     if (!template.includes(slot)) throw new Error(`The template has no ${slot}`);
   }
@@ -121,7 +121,7 @@ function llmsTxt(site: Site): string {
     '',
     `> ${DESCRIPTION}`,
     '',
-    ...site.llmsNotes.map((note) => `- ${note}`),
+    ...AGENT_NOTES.map((note) => `- ${note}`),
     '',
     '## Pages',
     '',

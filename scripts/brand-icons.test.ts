@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SHARE_HEIGHT, SHARE_PICTURE, SHARE_WIDTH } from '../packages/site/src/share-picture.ts';
 import { ICONS_DIR, brandIcons } from './brand-icons.ts';
 import { faviconSvg, homeScreenSvg, shareSvg } from './icon-drawings.ts';
 
@@ -28,6 +29,10 @@ describe('committed icons', () => {
     ['share.svg', shareSvg()],
   ])('%s is the mark as it is drawn now (if not, run pnpm icons)', (file, drawing) => {
     expect(fs.readFileSync(path.join(ICONS_DIR, file), 'utf8')).toBe(drawing);
+  });
+
+  it('has a share picture of the size that the pages promise', () => {
+    expect(pngSize(fs.readFileSync(SHARE_PICTURE))).toEqual([SHARE_WIDTH, SHARE_HEIGHT]);
   });
 });
 

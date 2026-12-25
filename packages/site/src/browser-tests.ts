@@ -28,7 +28,7 @@ function countCoveredSamples(page: Page): Promise<number> {
 
 export function testPages(paths: readonly string[]): void {
   test('a link to the site has a picture to show in a chat', async ({ page, request }) => {
-    await page.goto(paths[0] ?? '/');
+    await page.goto('/');
     const url = await page.locator('meta[property="og:image"]').getAttribute('content');
     const picture = await request.get(new URL(url ?? '').pathname);
 
@@ -42,7 +42,7 @@ export function testPages(paths: readonly string[]): void {
 
   test('an open menu closes when the screen gets wide enough to show it', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 1100 });
-    await page.goto(paths[0] ?? '/');
+    await page.goto('/');
     await page.getByRole('button', { name: 'Menu' }).click();
     await expect(page.locator('#menu:popover-open')).toHaveCount(1);
 

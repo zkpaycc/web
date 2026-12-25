@@ -1,4 +1,4 @@
-import { AGENT_NOTES, type Page, type Site } from '@zkpay/site';
+import type { Page, Site } from '@zkpay/site';
 import { ApiReferenceIntro } from './ApiReference.tsx';
 import { DocsLayout } from './DocsLayout.tsx';
 import { readGuides } from './guides.ts';
@@ -59,11 +59,10 @@ export const site: Site = {
       </DocsLayout>
     ),
   },
-  llmsNotes: AGENT_NOTES,
   llmsLinks: [
     {
       title: 'OpenAPI document',
-      url: 'https://api.zkpay.cc/v2/openapi.json',
+      url: OPENAPI_URL,
       description: 'Every route and webhook event of the live API, for tools.',
     },
     {

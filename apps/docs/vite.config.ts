@@ -4,7 +4,7 @@ import { defineConfig } from 'vite';
 import { brandIcons } from '../../scripts/brand-icons.ts';
 
 export default defineConfig({
-  plugins: [react(), staticPages('/src/pages.tsx'), brandIcons({ name: 'zkpay docs', shareImage: true })],
+  plugins: [react(), staticPages('/src/pages.tsx'), brandIcons({ name: 'zkpay docs' })],
   build: {
     target: 'es2024',
     sourcemap: false,

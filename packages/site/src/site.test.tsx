@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AGENT_NOTES } from './agents.ts';
 import { brokenLinks, renderSite, type Site } from './site.ts';
 
 const TEMPLATE =
@@ -42,7 +43,6 @@ const SITE: Site = {
     },
   ],
   notFound: { title: 'Page not found', body: <main>Nothing</main> },
-  llmsNotes: ['Amounts are whole numbers.'],
   llmsLinks: [{ title: 'OpenAPI', url: 'https://api.example.test/openapi.json', description: 'Routes' }],
 };
 
@@ -116,7 +116,7 @@ describe('renderSite', () => {
         '',
         '> zkpay is software for taking crypto payments. Your customer pays a contract that can only pay you, and zkpay never holds or controls the money.',
         '',
-        '- Amounts are whole numbers.',
+        ...AGENT_NOTES.map((note) => `- ${note}`),
         '',
         '## Pages',
         '',

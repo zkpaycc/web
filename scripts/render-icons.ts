@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
+import { SHARE_HEIGHT, SHARE_PICTURE, SHARE_WIDTH } from '../packages/site/src/share-picture.ts';
 import { ICONS_DIR } from './brand-icons.ts';
-import { SHARE_HEIGHT, SHARE_WIDTH, faviconSvg, homeScreenSvg, shareSvg } from './icon-drawings.ts';
+import { faviconSvg, homeScreenSvg, shareSvg } from './icon-drawings.ts';
 
 const FAVICON_SIZES = [16, 32, 48];
 const HOME_SCREEN_FILES = { 'apple-touch-icon.png': 180, 'icon-192.png': 192, 'icon-512.png': 512 };
@@ -61,8 +62,7 @@ try {
     fs.writeFileSync(path.join(ICONS_DIR, file), await toPng(homeScreenSvg(), size));
   }
 
-  const share = await toPng(shareSvg(), SHARE_WIDTH, SHARE_HEIGHT);
-  fs.writeFileSync(path.join(ICONS_DIR, 'share.png'), share);
+  fs.writeFileSync(SHARE_PICTURE, await toPng(shareSvg(), SHARE_WIDTH, SHARE_HEIGHT));
 } finally {
   await browser.close();
 }

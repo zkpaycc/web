@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { ZkpayLogo } from '@zkpay/ui';
 
-export interface MenuLink {
+interface MenuLink {
   readonly path: string;
   readonly title: string;
 }

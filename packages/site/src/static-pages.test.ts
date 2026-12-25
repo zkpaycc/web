@@ -17,7 +17,6 @@ export const site = {
     { path: '/built', title: 'Built', description: 'How.', body: <main>{import.meta.env.MODE} {VERSION}</main> },
   ],
   notFound: { title: 'Not found', body: <main><h1>Nothing here</h1></main> },
-  llmsNotes: [],
   llmsLinks: [],
 };
 `;
@@ -57,7 +56,7 @@ describe('staticPages', () => {
     return [response.status, await response.text()];
   }
 
-  it('writes every page with the built script in it', async () => {
+  it('writes every page with the built script in it, and the picture that the pages point to', async () => {
     await build(config);
     const home = fs.readFileSync(path.join(root, 'dist/index.html'), 'utf8');
     const fees = fs.readFileSync(path.join(root, 'dist/fees.html'), 'utf8');
@@ -67,6 +66,7 @@ describe('staticPages', () => {
     for (const html of [home, fees]) {
       expect(html).toMatch(/<script type="module" crossorigin src="\/assets\/index-[\w-]+\.js">/);
     }
+    expect(fs.existsSync(path.join(root, 'dist/share.png'))).toBe(true);
   });
 
   it("builds the pages with the app's own mode and constants", async () => {
@@ -82,12 +82,14 @@ describe('staticPages', () => {
       const { port } = server.httpServer?.address() as AddressInfo;
       const origin = `http://127.0.0.1:${String(port)}`;
 
+      expect(await get(origin, '/')).toEqual([200, expect.stringContaining('<h1>Home</h1>')]);
       expect(await get(origin, '/fees')).toEqual([200, expect.stringContaining('<h1>Fees</h1>')]);
       expect(await get(origin, '/nope')).toEqual([
         404,
         expect.stringContaining('<h1>Nothing here</h1>'),
       ]);
       expect((await get(origin, '/main.ts'))[1]).toContain('document.title');
+      expect(await get(origin, '/fees.md')).toEqual([200, expect.stringContaining('# Fees')]);
 
       fs.writeFileSync(path.join(root, 'costs.md'), 'It is cheap.');
       expect((await get(origin, '/fees'))[1]).toContain('It is cheap.');
