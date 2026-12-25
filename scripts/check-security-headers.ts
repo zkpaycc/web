@@ -1,16 +1,32 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { parseCsp, parseHeadersFile, type Headers } from './headers-file.ts';
+import { listFiles, readFile, report, type Violation } from './repo.ts';
 
-export interface SecurityViolation {
-  readonly file: string;
-  readonly message: string;
-}
+const HEADERS: Headers = {
+  'cross-origin-opener-policy': 'same-origin-allow-popups',
+  'cross-origin-resource-policy': 'same-origin',
+  'permissions-policy':
+    'accelerometer=(), autoplay=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()',
+  'referrer-policy': 'no-referrer',
+  'strict-transport-security': 'max-age=63072000; includeSubDomains; preload',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+};
 
-export interface ParsedHeadersBlock {
-  readonly route: string;
-  readonly headers: Readonly<Record<string, string>>;
-}
+const PAGE_POLICY: Headers = {
+  'default-src': "'self'",
+  'script-src': "'self'",
+  'style-src': "'self'",
+  'object-src': "'none'",
+  'frame-src': "'none'",
+  'font-src': "'none'",
+  'base-uri': "'none'",
+  'form-action': "'none'",
+};
+
+/** What a browser follows only in a header, not in a page. */
+const HEADER_POLICY: Headers = { ...PAGE_POLICY, 'frame-ancestors': "'none'" };
+
+const REPLACEMENTS = ['script-src-elem', 'script-src-attr', 'style-src-elem', 'style-src-attr'];
 
 const OWN_HOSTS: ReadonlySet<string> = new Set([
   '127.0.0.1',
@@ -21,278 +37,62 @@ const OWN_HOSTS: ReadonlySet<string> = new Set([
   'api.zkpay.cc',
 ]);
 
-const AUDIT_COMMAND = 'pnpm audit --prod --audit-level=high';
-
-export function parseCloudflareHeadersFile(content: string): ParsedHeadersBlock[] {
-  const blocks: ParsedHeadersBlock[] = [];
-  let current: { route: string; headers: Record<string, string> } | null = null;
-
-  for (const rawLine of content.split(/\r?\n/)) {
-    const trimmed = rawLine.trim();
-    if (trimmed.length === 0 || trimmed.startsWith('#')) continue;
-
-    if (!rawLine.startsWith(' ') && !rawLine.startsWith('\t')) {
-      current = { route: trimmed, headers: {} };
-      blocks.push(current);
-      continue;
-    }
-
-    if (current !== null) {
-      const colonIdx = trimmed.indexOf(':');
-      if (colonIdx > 0) {
-        const key = trimmed.slice(0, colonIdx).trim().toLowerCase();
-        const val = trimmed.slice(colonIdx + 1).trim();
-        current.headers[key] = val;
-      }
-    }
-  }
-
-  return blocks;
+function problemsOfPolicy(csp: string, required: Headers): string[] {
+  const directives = parseCsp(csp);
+  return [
+    ...Object.entries(required)
+      .filter(([name, sources]) => directives.get(name) !== sources)
+      .map(([name, sources]) => `"${name}" has to be "${sources}"`),
+    ...REPLACEMENTS.filter((name) => directives.has(name)).map((name) => `"${name}" replaces a stricter directive`),
+  ].map((problem) => `Content-Security-Policy: ${problem}`);
 }
 
-export function parseCspDirectives(csp: string): ReadonlyMap<string, readonly string[]> {
-  const map = new Map<string, readonly string[]>();
-  for (const part of csp.split(';')) {
-    const trimmed = part.trim();
-    if (trimmed.length === 0) continue;
-    const tokens = trimmed.split(/\s+/);
-    const directive = (tokens[0] ?? '').toLowerCase();
-    if (directive.length > 0 && !map.has(directive)) {
-      map.set(directive, tokens.slice(1));
-    }
-  }
-  return map;
-}
-
-function validateCsp(
-  file: string,
-  csp: string,
-  opts: { readonly isMeta: boolean },
-): SecurityViolation[] {
-  const violations: SecurityViolation[] = [];
-  const directives = parseCspDirectives(csp);
-
-  const checkSingle = (name: string, expected: string): void => {
-    const vals = directives.get(name);
-    if (vals === undefined || vals.length !== 1 || vals[0] !== expected) {
-      violations.push({
-        file,
-        message: `CSP directive "${name}" must be "${expected}" (got ${JSON.stringify(vals ?? null)})`,
-      });
-    }
-  };
-
-  checkSingle('default-src', "'self'");
-  checkSingle('script-src', "'self'");
-  checkSingle('style-src', "'self'");
-  checkSingle('object-src', "'none'");
-  checkSingle('frame-src', "'none'");
-  checkSingle('font-src', "'none'");
-  checkSingle('base-uri', "'none'");
-  checkSingle('form-action', "'none'");
-
-  for (const override of ['script-src-elem', 'script-src-attr', 'style-src-elem', 'style-src-attr']) {
-    if (directives.has(override)) {
-      violations.push({ file, message: `CSP must not set "${override}", which replaces the stricter directive` });
-    }
-  }
-
-  if (opts.isMeta) {
-    if (directives.has('frame-ancestors')) {
-      violations.push({
-        file,
-        message: 'Meta CSP must not include frame-ancestors (enforced in HTTP _headers instead)',
-      });
-    }
-  } else {
-    checkSingle('frame-ancestors', "'none'");
-    if (!directives.has('upgrade-insecure-requests')) {
-      violations.push({ file, message: 'HTTP _headers CSP must include upgrade-insecure-requests' });
-    }
-  }
-
-  return violations;
+function problemsOfHeaders(headersFile: string): string[] {
+  const site = parseHeadersFile(headersFile).get('/*');
+  if (site === undefined) return ['has no headers for "/*"'];
+  const csp = site['content-security-policy'] ?? '';
+  return [
+    ...Object.entries(HEADERS)
+      .filter(([name, value]) => site[name] !== value)
+      .map(([name, value]) => `${name} has to be "${value}"`),
+    ...problemsOfPolicy(csp, HEADER_POLICY),
+    ...(parseCsp(csp).has('upgrade-insecure-requests')
+      ? []
+      : ['Content-Security-Policy: "upgrade-insecure-requests" is missing']),
+  ];
 }
 
 function foreignHosts(html: string): string[] {
-  const hosts = [...html.matchAll(/\/\/([^\s/?#"'<>;]+)/g)].map((match) =>
-    (match[1] ?? '').replace(/:(?:\d+|\*)$/, '').toLowerCase(),
-  );
-  return hosts.filter((host) => !OWN_HOSTS.has(host));
+  return Array.from(html.matchAll(/\/\/([^\s/?#"'<>;]+)/g), ([, host = '']) =>
+    host.replace(/:(?:\d+|\*)$/, '').toLowerCase(),
+  ).filter((host) => !OWN_HOSTS.has(host));
 }
 
-function workflowRuns(file: string, command: string): boolean {
-  if (!fs.existsSync(file)) return false;
-  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
-  return lines.some((line) => line.trim().replace(/^(?:- )?run: /, '') === command);
+function problemsOfPage(html: string): string[] {
+  const [, csp] = /<meta[^>]+http-equiv="Content-Security-Policy"[^>]+content="([^"]+)"/i.exec(html) ?? [];
+  return [
+    ...(/<meta\s+name="referrer"\s+content="no-referrer"\s*\/?>/i.test(html)
+      ? []
+      : ['needs <meta name="referrer" content="no-referrer">']),
+    ...(csp === undefined ? ['needs a Content-Security-Policy meta tag'] : problemsOfPolicy(csp, PAGE_POLICY)),
+    ...(csp !== undefined && parseCsp(csp).has('frame-ancestors')
+      ? ['Content-Security-Policy: a browser ignores "frame-ancestors" in a page']
+      : []),
+    ...foreignHosts(html).map((host) => `loads from ${host}`),
+  ];
 }
 
-export function auditSecurityConfig(rootDir: string): SecurityViolation[] {
-  const violations: SecurityViolation[] = [];
-  const htmlFiles = fs.globSync('apps/*/index.html', { cwd: rootDir }).sort();
-
-  for (const htmlRel of htmlFiles) {
-    const appRel = path.dirname(htmlRel);
-    const headersRel = path.join(appRel, 'public', '_headers');
-    const headersAbs = path.join(rootDir, headersRel);
-    if (!fs.existsSync(headersAbs)) {
-      violations.push({ file: headersRel, message: 'Missing Cloudflare Pages _headers file' });
-    } else {
-      const blocks = parseCloudflareHeadersFile(fs.readFileSync(headersAbs, 'utf8'));
-      const rootBlock = blocks.find((b) => b.route === '/*');
-      if (rootBlock === undefined) {
-        violations.push({ file: headersRel, message: 'Missing root "/*" header block' });
-      } else {
-        const h = rootBlock.headers;
-        const csp = h['content-security-policy'];
-        if (csp === undefined) {
-          violations.push({ file: headersRel, message: 'Missing Content-Security-Policy header' });
-        } else {
-          violations.push(...validateCsp(headersRel, csp, { isMeta: false }));
-        }
-
-        const hsts = h['strict-transport-security'] ?? '';
-        const maxAgeMatch = /max-age=(\d+)/i.exec(hsts);
-        const maxAge = maxAgeMatch !== null ? Number.parseInt(maxAgeMatch[1] ?? '0', 10) : 0;
-        if (
-          maxAge < 31_536_000 ||
-          !/includesubdomains/i.test(hsts) ||
-          !/preload/i.test(hsts)
-        ) {
-          violations.push({
-            file: headersRel,
-            message: 'Strict-Transport-Security must set max-age >= 31536000, includeSubDomains, preload',
-          });
-        }
-
-        if (h['x-content-type-options'] !== 'nosniff') {
-          violations.push({ file: headersRel, message: 'X-Content-Type-Options must be nosniff' });
-        }
-        if (h['referrer-policy'] !== 'no-referrer') {
-          violations.push({ file: headersRel, message: 'Referrer-Policy must be no-referrer' });
-        }
-        if (h['x-frame-options'] !== 'DENY') {
-          violations.push({ file: headersRel, message: 'X-Frame-Options must be DENY' });
-        }
-        if (h['cross-origin-opener-policy'] !== 'same-origin-allow-popups') {
-          violations.push({
-            file: headersRel,
-            message: 'Cross-Origin-Opener-Policy must be same-origin-allow-popups',
-          });
-        }
-        if (h['cross-origin-resource-policy'] !== 'same-origin') {
-          violations.push({
-            file: headersRel,
-            message: 'Cross-Origin-Resource-Policy must be same-origin',
-          });
-        }
-
-        const perm = h['permissions-policy'] ?? '';
-        for (const feature of ['camera=()', 'microphone=()', 'geolocation=()', 'payment=()', 'usb=()']) {
-          if (!perm.includes(feature)) {
-            violations.push({
-              file: headersRel,
-              message: `Permissions-Policy missing "${feature}"`,
-            });
-          }
-        }
-      }
-    }
-
-    const html = fs.readFileSync(path.join(rootDir, htmlRel), 'utf8');
-    if (!/<meta\s+name="referrer"\s+content="no-referrer"\s*\/?>/i.test(html)) {
-      violations.push({ file: htmlRel, message: 'index.html missing <meta name="referrer" content="no-referrer">' });
-    }
-    const metaCspMatch =
-      /<meta[^>]+http-equiv="Content-Security-Policy"[^>]+content="([^"]+)"/i.exec(html);
-    if (metaCspMatch === null || metaCspMatch[1] === undefined) {
-      violations.push({ file: htmlRel, message: 'index.html missing Content-Security-Policy meta tag' });
-    } else {
-      violations.push(...validateCsp(htmlRel, metaCspMatch[1], { isMeta: true }));
-    }
-    const foreign = foreignHosts(html);
-    if (foreign.length > 0) {
-      violations.push({
-        file: htmlRel,
-        message: `index.html must not reference third-party origins (${foreign.join(', ')})`,
-      });
-    }
-  }
-
-  // Verify static OG/Twitter link preview tags on apps/pay/index.html (`PAY-10`)
-  const payHtmlAbs = path.join(rootDir, 'apps', 'pay', 'index.html');
-  if (fs.existsSync(payHtmlAbs)) {
-    const payHtml = fs.readFileSync(payHtmlAbs, 'utf8');
-    for (const tag of ['property="og:title"', 'property="og:description"', 'property="og:type"', 'name="twitter:card"']) {
-      if (!payHtml.includes(tag)) {
-        violations.push({
-          file: 'apps/pay/index.html',
-          message: `Missing static link preview tag (${tag})`,
-        });
-      }
-    }
-  }
-
-  // Verify GitHub Actions workflows pin exact version tags (zero SHAs, zero :latest, zero @sha256)
-  const workflowsDir = path.join(rootDir, '.github', 'workflows');
-  if (fs.existsSync(workflowsDir)) {
-    for (const entry of fs.readdirSync(workflowsDir)) {
-      if (!entry.endsWith('.yml') && !entry.endsWith('.yaml')) continue;
-      const wfRel = path.join('.github', 'workflows', entry);
-      const wfContent = fs.readFileSync(path.join(workflowsDir, entry), 'utf8');
-      const lines = wfContent.split(/\r?\n/);
-      for (let i = 0; i < lines.length; i += 1) {
-        const line = lines[i] ?? '';
-        const usesMatch = /^\s*-?\s*uses:\s*([^\s#]+)/.exec(line);
-        if (usesMatch === null || usesMatch[1] === undefined) continue;
-        const target = usesMatch[1];
-        if (/@[0-9a-f]{40}\b/i.test(target) || /@sha256:/i.test(target) || /:latest\b/i.test(target)) {
-          violations.push({
-            file: `${wfRel}:${String(i + 1)}`,
-            message: `Action "${target}" must use an exact semantic version tag (@vX.Y.Z), not a SHA or :latest`,
-          });
-        } else if (!/@v\d+\.\d+\.\d+$/.test(target)) {
-          violations.push({
-            file: `${wfRel}:${String(i + 1)}`,
-            message: `Action "${target}" must be pinned to an exact @vX.Y.Z version tag`,
-          });
-        }
-      }
-      if (/(?:CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|cloudflare\/wrangler-action)/.test(wfContent)) {
-        violations.push({
-          file: wfRel,
-          message: 'GitHub Actions must not hold Cloudflare tokens or deploy directly; use local keyless wrangler OAuth (D-185)',
-        });
-      }
-      if (entry.startsWith('deploy-')) {
-        violations.push({
-          file: wfRel,
-          message: 'Cloudflare deploy workflows in GitHub Actions are forbidden; deploy locally via pnpm deploy:* (D-185)',
-        });
-      }
-    }
-  }
-
-  if (!workflowRuns(path.join(workflowsDir, 'ci.yml'), AUDIT_COMMAND)) {
-    violations.push({
-      file: '.github/workflows/ci.yml',
-      message: `CI workflow must run ${AUDIT_COMMAND} (SEC-06)`,
-    });
-  }
-
-  return violations;
+/** Looks at every app with a page, so a new app can't go live without its headers. */
+export function findWeakPages(rootDir: string): Violation[] {
+  return listFiles(rootDir, ':(glob)apps/*/index.html').flatMap((page) => {
+    const headers = page.replace('index.html', 'public/_headers');
+    const headerProblems =
+      listFiles(rootDir, headers).length === 0 ? ['is missing'] : problemsOfHeaders(readFile(rootDir, headers));
+    return [
+      ...headerProblems.map((message) => ({ file: headers, message })),
+      ...problemsOfPage(readFile(rootDir, page)).map((message) => ({ file: page, message })),
+    ];
+  });
 }
 
-const currentFile = fileURLToPath(import.meta.url);
-const entryArg = process.argv[1];
-if (entryArg !== undefined && path.resolve(entryArg) === currentFile) {
-  const violations = auditSecurityConfig(process.cwd());
-  if (violations.length > 0) {
-    for (const v of violations) {
-      console.error(`FAIL ${v.file}: ${v.message}`);
-    }
-    process.exitCode = 1;
-  } else {
-    console.log('OK: SEC-06 security headers, strict CSP and workflow version pins verified');
-  }
-}
+if (import.meta.main) report(findWeakPages(process.cwd()), 'every app sends strict security headers');

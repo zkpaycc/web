@@ -1,17 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-
-const IGNORED_DIRS = new Set([
-  'dist',
-  'dist-ipfs',
-  'dist-mirror',
-  'dist-with-zkpay',
-  'node_modules',
-  'playwright-report',
-  'test-results',
-]);
+import { listFiles, listSources, readFile, report, type Violation } from './repo.ts';
 
 interface Rule {
   readonly hint: string;
@@ -81,18 +69,12 @@ function blankOutCode(markdown: string): string {
   return markdown.replace(/```[\s\S]*?```|`[^`\n]*`/g, (code) => code.replace(/[^\n]/g, ' '));
 }
 
-export interface WordingViolation {
-  readonly file: string;
-  readonly line: number;
-  readonly found: string;
-}
-
-export function checkText(file: string, source: string): WordingViolation[] {
-  const find = ({ hint, pattern }: Rule, { line, text }: Passage): WordingViolation[] =>
+export function checkText(file: string, source: string): Violation[] {
+  const find = ({ hint, pattern }: Rule, { line, text }: Passage): Violation[] =>
     Array.from(text.matchAll(pattern), (match) => ({
       file,
       line: line + text.slice(0, match.index).split('\n').length - 1,
-      found: `"${match[0].replace(/\s+/g, ' ')}": ${hint}`,
+      message: `"${match[0].replace(/\s+/g, ' ')}": ${hint}`,
     }));
 
   const passages = /\.tsx?$/.test(file)
@@ -104,23 +86,12 @@ export function checkText(file: string, source: string): WordingViolation[] {
   ];
 }
 
-export function scanWording(rootDir: string): WordingViolation[] {
-  return fs
-    .globSync(['{apps,packages}/**/*.{css,html,md,ts,tsx}', '*.md'], {
-      cwd: rootDir,
-      exclude: (entry) => IGNORED_DIRS.has(path.basename(entry)),
-    })
-    .filter((file) => !/\.(?:spec|test)\.tsx?$/.test(file))
-    .sort()
-    .flatMap((file) => checkText(file, fs.readFileSync(path.join(rootDir, file), 'utf8')));
+export function scanWording(rootDir: string): Violation[] {
+  return [...listFiles(rootDir, ':(glob)*.md'), ...listSources(rootDir, 'css', 'html', 'md', 'ts', 'tsx')].flatMap(
+    (file) => checkText(file, readFile(rootDir, file)),
+  );
 }
 
-const entryArg = process.argv[1];
-if (entryArg !== undefined && path.resolve(entryArg) === fileURLToPath(import.meta.url)) {
-  const violations = scanWording(process.cwd());
-  for (const { file, line, found } of violations) {
-    console.error(`FAIL ${file}:${String(line)} ${found}`);
-  }
-  if (violations.length > 0) process.exitCode = 1;
-  else console.log('OK: the apps, the packages and the README follow the wording rules (D-200)');
+if (import.meta.main) {
+  report(scanWording(process.cwd()), 'the apps, the packages and the README follow the wording rules');
 }
