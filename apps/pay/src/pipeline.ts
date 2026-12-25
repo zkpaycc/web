@@ -33,6 +33,7 @@ import {
   getRpcUrlsForNetwork,
   resolvePaymentDisplay,
   type ResolvedPaymentAssetDisplay,
+  type RpcOverrides,
 } from './rpc.ts';
 
 export type VerificationStop =
@@ -101,8 +102,8 @@ export interface PipelineOptions {
   readonly mode?: 'checkout' | 'explorer';
   /** Base API URL (omit or pass `null` for offline/mirror mode: ZERO zkpay calls made, `TEST-04`). */
   readonly apiBaseUrl?: string | null;
-  /** Override RPC URLs (used in tests and custom RPC picker). */
-  readonly rpcOverrideUrls?: readonly string[];
+  /** Override RPC URLs by network (used in tests and custom RPC picker). */
+  readonly rpcOverrideUrls?: RpcOverrides;
   /** Custom `fetch` (for testing blocked endpoints, mismatches, and sanctions checks). */
   readonly fetchFn?: typeof fetch;
   /** Optional injected reader override (for unit & local simulation tests). */

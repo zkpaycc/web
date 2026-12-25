@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { mintId } from '@zkpay/sdk/mint';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dependencies } from '../package.json' with { type: 'json' };
@@ -19,9 +19,11 @@ import { getRpcUrlsForNetwork } from './rpc.ts';
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });
 
+const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
 const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 const SUI_TESTNET_CHAIN_ID = '69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD';
 
@@ -151,13 +153,33 @@ describe('Sui anchor check over GraphQL', () => {
 
     const result = await runPaymentPipeline(await mintSuiId(), {
       apiBaseUrl: null,
-      rpcOverrideUrls: [first, second],
+      rpcOverrideUrls: { 'sui:mainnet': [first, second] },
     });
 
     expect(result).toMatchObject({
       ok: false,
       stop: { kind: 'mismatch', hosts: ['sui-a.example.test', 'sui-b.example.test'] },
     });
+  });
+
+  it('still compares two sources after the payer chose one', async () => {
+    const chosen = 'https://sui.example.test/graphql';
+    let isDefaultDown = true;
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+      if (url !== chosen && isDefaultDown) return Promise.reject(new TypeError('Failed to fetch'));
+      const options = url === chosen ? {} : { module: withLastByteChanged(publishedSuiModule()) };
+      return Promise.resolve(Response.json({ data: suiGraphqlData(init.body as string, options) }));
+    });
+    const { container } = render(<PayApp initialPathname={`/p/${await mintSuiId()}`} apiBaseUrl={null} />);
+    const changeSource = await screen.findByRole('button', { name: 'Change network source' });
+    isDefaultDown = false;
+
+    fireEvent.click(changeSource);
+    fireEvent.change(screen.getByLabelText('Custom RPC URL'), { target: { value: chosen } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use custom RPC' }));
+
+    expect(await screen.findByRole('heading', { name: /Don't pay/ })).toBeDefined();
+    expect(container.querySelectorAll('[data-pay-control], .zk-qr-card')).toHaveLength(0);
   });
 
   it('asks for another network source when the endpoint has no publish transaction', async () => {
@@ -175,6 +197,39 @@ describe('Network sources', () => {
   it('offers only GraphQL endpoints as the default Sui sources', () => {
     expect(getRpcUrlsForNetwork('sui:mainnet')).toEqual(['https://graphql.mainnet.sui.io/graphql']);
     expect(getRpcUrlsForNetwork('sui:testnet')).toEqual(['https://graphql.testnet.sui.io/graphql']);
+  });
+
+  it('asks a source that the payer chose only about the network it was chosen for', async () => {
+    const chosen = 'https://base-sepolia.example.test';
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', (url: string) => {
+      asked.push(url);
+      return Promise.reject(new TypeError('Failed to fetch'));
+    });
+    const { id } = await mintId(
+      { network: 'eip155:84532', asset: 'USDC', amount: 25_000_000n },
+      { destination: MERCHANT_DEST },
+    );
+    history.replaceState(null, '', `/p/${id}`);
+    render(<PayApp apiBaseUrl={null} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Change network source' }));
+    fireEvent.change(screen.getByLabelText('Custom RPC URL'), { target: { value: chosen } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use custom RPC' }));
+    await waitFor(() => {
+      expect(asked).toContain(chosen);
+    });
+
+    asked.length = 0;
+    history.replaceState(null, '', '/new');
+    fireEvent.popState(window);
+    fireEvent.change(screen.getByLabelText('Network'), { target: { value: 'eip155:11155111' } });
+    fireEvent.change(screen.getByLabelText('Your address'), { target: { value: MERCHANT_DEST } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
+    await waitFor(() => {
+      expect(asked).not.toEqual([]);
+    });
+
+    expect(asked).not.toContain(chosen);
   });
 
   it('skips a saved public Sui fullnode and keeps the other saved Sui sources', () => {
