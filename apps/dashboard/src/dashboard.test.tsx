@@ -627,9 +627,24 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       expect(screen.queryByText('Share payment link')).toBeNull();
     });
 
+    it('never opens the payment of another customer', async () => {
+      const otherCustomer = { ...ownPayment, owner: { merchant_reference: 'customer:cust_2' } };
+      await renderLinks({
+        'GET /v2/payments': () => ({ body: { data: [otherCustomer], next_cursor: null } }),
+        'POST /v2/payments': registering(),
+      });
+      fireEvent.click(screen.getByRole('radio', { name: /Per-customer/ }));
+      fireEvent.change(screen.getByLabelText(/Customer reference/), { target: { value: 'cust_1' } });
+      create();
+
+      await screen.findByText('Share payment link');
+      expect(sent).toHaveLength(1);
+    });
+
     it('opens the existing payment of a customer instead of creating a second one', async () => {
+      const existing = { ...ownPayment, owner: { merchant_reference: 'customer:cust_1' } };
       const fetchFn = await renderLinks({
-        'GET /v2/payments': () => ({ body: { data: [ownPayment], next_cursor: null } }),
+        'GET /v2/payments': () => ({ body: { data: [existing], next_cursor: null } }),
         'POST /v2/payments': registering(),
       });
       fireEvent.click(screen.getByRole('radio', { name: /Per-customer/ }));

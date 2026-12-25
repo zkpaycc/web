@@ -222,7 +222,7 @@ function CreateLink({
       new URLSearchParams({ merchant_reference: merchantReference, network }),
       !testMode,
     );
-    return page.data[0];
+    return page.data.find((p) => p.owner?.merchant_reference === merchantReference);
   };
 
   const customerReference = (): string => {
