@@ -579,6 +579,59 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       expect(await screen.findByText('Down')).toBeDefined();
     });
 
+    describe('before the main networks are open', () => {
+      const beforeMainnet = (): Snapshot => {
+        const snapshot = structuredClone(getSnapshot());
+        const testnets = new Set(snapshot.networks.filter((n) => n.testnet).map((n) => n.caip2));
+        for (const deployment of snapshot.schemeDeployments) {
+          if (!testnets.has(deployment.caip2)) deployment.status = 'planned';
+        }
+        return snapshot;
+      };
+
+      const renderForm = (testMode: boolean, onNavigate: (path: string) => void = () => {}): void => {
+        render(
+          <UiProvider strings={createUiStrings('en')}>
+            <LinksScreen
+              api={new DashboardApiClient({ baseUrl: 'https://api.zkpay.cc', token: 'owner-jwt', fetchFn: stubApi({}) })}
+              merchant={OWNER_MERCHANT}
+              destinations={[]}
+              testMode={testMode}
+              payHost="pay.zkpay.cc"
+              createMode
+              snapshotOverride={beforeMainnet()}
+              onNavigate={onNavigate}
+            />
+          </UiProvider>,
+        );
+      };
+
+      it('leads from live mode to test mode', () => {
+        const onNavigate = vi.fn();
+        renderForm(false, onNavigate);
+        fireEvent.click(screen.getByRole('button', { name: 'Switch to test mode' }));
+
+        expect(screen.queryByLabelText(/^Network/)).toBeNull();
+        expect(onNavigate).toHaveBeenCalledWith('/test/links/new');
+      });
+
+      it('starts test mode with USDC on Base Sepolia', () => {
+        renderForm(true);
+
+        expect(screen.getByLabelText<HTMLSelectElement>(/^Network/).value).toBe('eip155:84532');
+        expect(screen.getByLabelText<HTMLSelectElement>('Asset').value).toBe('USDC');
+      });
+    });
+
+    it('lists only the networks that are open', async () => {
+      await renderLinks({});
+
+      const open = ACTIVE_SNAPSHOT.schemeDeployments.filter(({ status }) => status === 'active').map(({ caip2 }) => caip2);
+      const listed = [...screen.getByLabelText<HTMLSelectElement>(/^Network/).options].map(({ value }) => value);
+      expect(listed).not.toEqual([]);
+      expect(listed.filter((caip2) => !open.includes(caip2))).toEqual([]);
+    });
+
     it('registers the typed amount in smallest units and calls no other endpoint', async () => {
       const fetchFn = await renderLinks({ 'POST /v2/payments': registering() });
       fireEvent.change(screen.getByLabelText('Amount (USDC)'), { target: { value: '12.5' } });
