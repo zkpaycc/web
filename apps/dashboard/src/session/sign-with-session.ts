@@ -4,7 +4,6 @@ import { isSameAddress } from '../families.ts';
 import { findWallets } from '../wallets.ts';
 import type { Session } from './session.ts';
 
-/** Signs with the wallet and the account that signed in, and with no other. */
 export async function signWithSessionWallet(
   { family, walletKey, address }: Session,
   text: string,

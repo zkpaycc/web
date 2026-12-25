@@ -17,7 +17,7 @@ interface Sender {
   readonly wallet: Wallet;
 }
 
-/** Sends a refund once. From the moment the wallet is asked, only `saveRefund` can finish it. */
+/** From the moment the wallet is asked, nothing is sent again. Only `saveRefund` can finish it. */
 export async function sendRefund(
   { client, registry, wallet }: Sender,
   paymentId: string,
@@ -63,7 +63,6 @@ async function sent(send: () => Promise<string>, paymentId: string): Promise<str
   }
 }
 
-/** Tells zkpay the hash of a refund that is already sent. It can be repeated. */
 export async function saveRefund(
   client: ApiClient,
   paymentId: string,

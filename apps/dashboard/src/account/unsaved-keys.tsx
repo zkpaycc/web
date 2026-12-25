@@ -2,7 +2,6 @@ import { Banner, Button, CopyButton } from '@zkpay/ui';
 import { createContext, useContext, useMemo, useState, type ReactElement } from 'react';
 import type { CreatedApiKey } from '../api/types.ts';
 
-/** Keys that were created together. */
 export type KeyBatch = readonly CreatedApiKey[];
 
 export interface UnsavedKeys {

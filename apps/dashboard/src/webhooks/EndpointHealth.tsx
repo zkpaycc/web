@@ -3,7 +3,6 @@ import type { ReactElement } from 'react';
 import type { WebhookEndpoint } from '../api/types.ts';
 import { Time } from '../components/values.tsx';
 
-/** The only place where an owner learns that an endpoint gets nothing. */
 export function EndpointHealth({
   endpoint: { url, status, failing_since: failingSince, disabled_at: disabledAt },
 }: {

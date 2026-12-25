@@ -19,7 +19,6 @@ export interface RefundPanelProps {
   readonly onSaved: (payment: Payment) => void;
 }
 
-/** Pays a customer back once. What can be done next follows from what was already sent and saved. */
 export function RefundPanel(props: RefundPanelProps): ReactElement | null {
   const { payment } = props;
   const record = useRefundRecord(payment.id);

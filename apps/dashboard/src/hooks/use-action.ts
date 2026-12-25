@@ -13,7 +13,6 @@ interface Progress {
   readonly error?: string;
 }
 
-/** One thing that a person starts with a button. It cannot run twice at the same time. */
 export function useAction<Args extends readonly unknown[]>(
   perform: (...args: Args) => Promise<void>,
 ): Action<Args> {

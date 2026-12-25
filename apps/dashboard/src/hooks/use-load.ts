@@ -14,7 +14,6 @@ export interface Loading<T> {
 
 const LOADING = { status: 'loading' } as const;
 
-/** Loads what `key` names, and again when the key changes. An answer for an older key is dropped. */
 export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T>): Loading<T> {
   const [loaded, setLoaded] = useState<{ readonly key: string; readonly state: Loadable<T> }>({
     key,

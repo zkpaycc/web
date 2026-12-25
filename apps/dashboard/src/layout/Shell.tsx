@@ -64,7 +64,6 @@ export function Shell({ onSignOut, children }: ShellProps): ReactElement {
   );
 }
 
-/** A new page starts at its top for someone who uses a keyboard or a screen reader. */
 function useFocusOnNewPage(): React.RefObject<HTMLElement | null> {
   const { name, id, testMode } = useLocation();
   const page = `${String(testMode)} ${name} ${id}`;

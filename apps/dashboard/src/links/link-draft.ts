@@ -6,12 +6,10 @@ import type { LinkKind, LinkRequest } from './create-link.ts';
 /** `customer:` and the reference together have room for 128 characters. */
 export const MOST_CUSTOMER_LETTERS = 119;
 
-/** What stands in the form, as it was typed. */
 export interface LinkDraft {
   readonly kind: LinkKind;
   readonly network: Network;
   readonly asset: Asset;
-  /** The address that gets the money, as the owner signed it. */
   readonly destination: string;
   /** Missing until someone types into the field, which shows a suggestion before that. */
   readonly amount?: string;
@@ -22,7 +20,6 @@ export function amountIn({ amount, asset }: LinkDraft): string {
   return amount ?? suggestedAmount(asset.symbol);
 }
 
-/** The payment that the form asks for. Throws with words for the person who filled it in. */
 export function readDraft(draft: LinkDraft): LinkRequest {
   const { kind, network, asset, destination } = draft;
   const typed = kind === 'single' ? amountIn(draft).trim() : '';
@@ -45,7 +42,6 @@ function referenceFor(customer: string): string {
   return `customer:${customer}`;
 }
 
-/** Two equal requests are one payment. Any other field makes it a new one. */
 export function keyOf(request: LinkRequest): string {
   return Object.values(request).map(String).join(' ');
 }

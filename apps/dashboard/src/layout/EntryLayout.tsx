@@ -3,7 +3,6 @@ import type { ReactElement, ReactNode } from 'react';
 import { UnsavedKeysPanel } from '../account/unsaved-keys.tsx';
 import { ThemeButton } from './ThemeButton.tsx';
 
-/** The narrow page that is shown until an account is ready. */
 export function EntryLayout({ children }: { readonly children: ReactNode }): ReactElement {
   return (
     <div className="zk-dash-shell">

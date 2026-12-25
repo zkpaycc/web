@@ -20,7 +20,6 @@ export interface World {
   readonly merchant: FakeMerchant;
 }
 
-/** An account with one EVM address that its owner signed for. Nobody is signed in yet. */
 export async function accountWith(merchant: Partial<FakeMerchant> = {}): Promise<World> {
   const api = new FakeApi(window.location.origin);
   const owner = new EvmTestWallet(OWNER_KEY);
@@ -32,14 +31,12 @@ export async function accountWith(merchant: Partial<FakeMerchant> = {}): Promise
   return { api, owner, merchant: added };
 }
 
-/** The same account, with its owner signed in. */
 export async function signedInOwner(merchant: Partial<FakeMerchant> = {}): Promise<World> {
   const world = await accountWith(merchant);
   startSession(world.api, world.owner);
   return world;
 }
 
-/** The same account, with a staff wallet signed in. */
 export async function signedInStaff(): Promise<World & { readonly staff: EvmTestWallet }> {
   const world = await accountWith();
   const staff = new EvmTestWallet(STAFF_KEY);
@@ -57,7 +54,6 @@ export async function signedInStaff(): Promise<World & { readonly staff: EvmTest
   return { ...world, staff };
 }
 
-/** An address with the owner's real signature behind it. */
 export async function signedDestination(
   { id: merchantId, displayName }: FakeMerchant,
   owner: EvmTestWallet,
@@ -98,13 +94,11 @@ function notNeeded(): never {
   throw new Error('Adding an address names nothing that is already there');
 }
 
-/** Offers the wallet to the page and signs it in. */
 export function startSession(api: FakeApi, wallet: EvmTestWallet): void {
   offerWallet(wallet);
   keepSession(api, wallet);
 }
 
-/** What the browser keeps of a sign-in, without the wallet itself. */
 export function keepSession(api: FakeApi, wallet: EvmTestWallet): void {
   storeSession({
     token: api.signIn({ family: 'eip155', address: wallet.address }),
@@ -119,7 +113,6 @@ export function offerWallet(wallet: EvmTestWallet, info = WALLET): void {
   onTestFinished(announceEvmWallet(wallet, info));
 }
 
-/** Opens the whole dashboard at an address, as a browser does when the page is loaded. */
 export function openApp(api: FakeApi, path: string): RenderResult {
   cleanup();
   window.history.replaceState(null, '', path);
@@ -130,7 +123,6 @@ export function openApp(api: FakeApi, path: string): RenderResult {
   );
 }
 
-/** Closes the page and forgets what the browser kept. */
 export function closeBrowser(): void {
   cleanup();
   sessionStorage.clear();

@@ -9,7 +9,6 @@ const FACTS = {
   madeAt: new Date('2026-12-20T10:00:00Z'),
 };
 
-/** What the explorer takes in one file. */
 const MOST_LINES = 5_000;
 const MOST_BYTES = 5 * 1024 * 1024;
 

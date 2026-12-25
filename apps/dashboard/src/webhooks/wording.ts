@@ -11,7 +11,6 @@ export function endpointState({ status }: Pick<WebhookEndpoint, 'status'>): stri
   return ENDPOINT_STATES[status] ?? status;
 }
 
-/** What was reached by adding an endpoint. Without an answer from its server it gets no events yet. */
 export function wordsForNewEndpoint({ url, status }: WebhookEndpoint): string {
   return status === 'active'
     ? `${url} answered the test ping. It gets your events from now on.`

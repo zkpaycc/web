@@ -1,6 +1,5 @@
 import type { Merchant } from '../api/types.ts';
 
-/** What one owner action adds to the text that the owner wallet signs. */
 export interface ActionText {
   readonly title: string;
   readonly lines: readonly string[];
@@ -11,7 +10,6 @@ export interface Signer {
   readonly origin: string;
 }
 
-/** The part of the text that the API chooses. */
 export interface Challenge {
   readonly nonce: string;
   readonly issuedAt: string;

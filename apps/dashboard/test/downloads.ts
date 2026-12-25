@@ -5,7 +5,6 @@ export interface SavedFile {
   readonly content: Blob;
 }
 
-/** Collects what the page saves as files from now on. */
 export function savedFiles(): readonly SavedFile[] {
   const files: SavedFile[] = [];
   let content = new Blob();

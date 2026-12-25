@@ -91,7 +91,6 @@ export function useLocation(): Location {
   return useMemo(() => parseLocation(pathname, search), [pathname, search]);
 }
 
-/** Opens a page of the app in the mode, live or test, that is on. */
 export function useNavigate(): (target: Target, options?: { readonly replace?: boolean }) => void {
   const { testMode } = useLocation();
   return useCallback(

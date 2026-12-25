@@ -2,7 +2,6 @@ import { ApiError, type ApiClient } from '../api/client.ts';
 import type { Destination, DestinationChange, Merchant } from '../api/types.ts';
 
 export type AccountState =
-  /** The wallet has no merchant account, neither its own nor one it works for. */
   | { readonly stage: 'no_account' }
   | {
       readonly stage: 'no_destination' | 'ready';

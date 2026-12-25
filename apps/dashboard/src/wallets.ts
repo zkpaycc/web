@@ -22,7 +22,6 @@ import { assetsOn, findNetwork } from './payments/registry.ts';
 
 export interface WalletAccount {
   readonly address: string;
-  /** The network an EVM wallet is on. */
   readonly chainId?: number;
   /** The signature of the text, as the API takes it for the family. */
   readonly sign: (text: string) => Promise<string>;
@@ -38,17 +37,12 @@ export interface Transfer {
 
 export interface Wallet {
   readonly family: Family;
-  /** Finds the same wallet again after the page was loaded again. */
   readonly key: string;
   readonly name: string;
   /** Opens the wallet. It gives `preferred` if that account is open to the dashboard. */
   readonly connect: (preferred?: string) => Promise<WalletAccount>;
-  /** Only EVM wallets are on one network at a time. */
   readonly switchNetwork?: (network: string, registry: Snapshot) => Promise<void>;
-  /**
-   * Brings the wallet to the network of the transfer. Nothing is sent until the returned function is
-   * called. Only EVM wallets have it.
-   */
+  /** Nothing is sent until the returned function is called. */
   readonly prepareTransfer?: (
     transfer: Transfer,
     registry: Snapshot,
@@ -65,7 +59,7 @@ export function findWallets(family: Family): readonly Wallet[] {
   return FINDERS[family]();
 }
 
-/** Tells when an EVM wallet leaves the account. Solana and Sui wallets are not watched yet. */
+/** Solana and Sui wallets are not watched yet. */
 export function watchWallet(
   { family, key }: Pick<Wallet, 'family' | 'key'>,
   address: string,

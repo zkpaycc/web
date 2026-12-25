@@ -81,7 +81,6 @@ type Route = (call: Call, id: string) => Promise<Answer> | Answer;
 
 type Outcome = Answer | 'lost';
 
-/** Answers a call in place of the API. It can still ask for the API's own answer. */
 type Reply = (call: Call, answer: (call: Call) => Promise<Answer>) => Promise<Outcome> | Outcome;
 
 interface PlannedReply {
@@ -102,7 +101,6 @@ class Refusal extends Error {
 const NOW = '2026-12-20T10:00:00Z';
 const LATER = '2026-12-20T10:05:00Z';
 
-/** zkpay's API in memory, as far as the dashboard uses it. It checks the signatures of EVM wallets. */
 export class FakeApi {
   readonly calls: Call[] = [];
   readonly merchants: FakeMerchant[] = [];
@@ -117,7 +115,6 @@ export class FakeApi {
     this.origin = origin;
   }
 
-  /** The next call of this route gets this answer, or none at all. */
   failNext(method: string, path: string, answer: Outcome = { status: 500 }): void {
     this.replyNext(method, path, () => answer);
   }
@@ -159,7 +156,6 @@ export class FakeApi {
     this.#sessions.clear();
   }
 
-  /** Takes the place of the browser's `fetch`. Only the API answers. */
   readonly fetch = async (input: string, init: RequestInit = {}): Promise<Response> => {
     init.signal?.throwIfAborted();
     if (!input.startsWith(API_URL)) throw new TypeError('Failed to fetch');
@@ -737,7 +733,6 @@ function textIn({ body }: Call, name: string): string {
   return value;
 }
 
-/** The cursor of the fake is the number of rows that came before. */
 function pageOf<T>(
   rows: readonly T[],
   { cursor = '0', limit = '25' }: Readonly<Record<string, string | undefined>>,

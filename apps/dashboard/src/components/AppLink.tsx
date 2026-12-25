@@ -7,7 +7,6 @@ export interface AppLinkProps extends Target {
   readonly current?: boolean;
   readonly buttonVariant?: ButtonVariant;
   readonly className?: string;
-  /** Left out, the link stays in the mode that is on. */
   readonly testMode?: boolean;
 }
 

@@ -7,7 +7,6 @@ interface NavigationItem {
   readonly to: RouteName;
   readonly label: string;
   readonly icon: IconName;
-  /** Pages below this one. They have no item of their own. */
   readonly covers?: readonly RouteName[];
 }
 

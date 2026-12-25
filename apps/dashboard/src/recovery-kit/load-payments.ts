@@ -4,17 +4,15 @@ import { EXPORT_TIMEOUT_MS } from '../payments/export-range.ts';
 
 const SLICE_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** What the kit keeps of one payment. */
 export type KitRow = ReturnType<typeof kitRow>;
 
 export interface KitSource {
   readonly client: ApiClient;
-  /** When the account was created. It has no older payments. */
   readonly since: string;
   readonly livemode: boolean;
 }
 
-/** Every payment of the account, the oldest first. It reads a month at a time, so that none is cut off. */
+/** One export covers at most 366 days, and a month at a time keeps each answer small. */
 export async function loadKitRows(
   { client, since, livemode }: KitSource,
   now: Date = new Date(),

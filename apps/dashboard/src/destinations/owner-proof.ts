@@ -33,7 +33,6 @@ interface SigningWallet extends WalletAddress {
 const ETHEREUM = 1;
 const NODE_TIMEOUT_MS = 5_000;
 
-/** Whether the owner's own signature stands behind an address that new payments will pay. */
 export async function checkOwnerProof(
   destination: Destination,
   { merchant, session }: Reader,
@@ -80,7 +79,6 @@ function walletOnRecord(
   return isFamily(family) ? { family, address: addressOf(owner), chainId } : undefined;
 }
 
-/** Makes the text again for this one address, and compares all of it. */
 function isTextFor(wallet: WalletAddress, text: string, { merchant, origin }: Signer): boolean {
   const lines = text.split('\n');
   const signer = {

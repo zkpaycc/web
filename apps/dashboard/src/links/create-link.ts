@@ -19,7 +19,6 @@ export interface LinkRequest {
   readonly asset: string;
   /** In the smallest unit. Without one the link takes any amount. */
   readonly amount: bigint | undefined;
-  /** An address that the owner signed. */
   readonly destination: string;
   readonly referenceId: string | undefined;
 }
@@ -51,7 +50,6 @@ export async function mintPayment(
   return { terms: await readPaymentId(id, registry), digest };
 }
 
-/** Gives a payment to share: the one this customer already has, or the minted one once it is saved. */
 export async function saveLink(
   reader: PaymentReader,
   request: LinkRequest,

@@ -1,6 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
 
-/** Short facts, each with its name. */
 export function Facts({
   rows,
 }: {

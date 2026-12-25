@@ -7,7 +7,7 @@ import { Loaded } from '../components/Loaded.tsx';
 import { Page } from '../components/Page.tsx';
 import { useAction } from '../hooks/use-action.ts';
 import { useLoad } from '../hooks/use-load.ts';
-import { readTolerance, toleranceToType } from '../payments/tolerance.ts';
+import { basisPointsIn, toleranceToType } from '../payments/tolerance.ts';
 
 export function PaymentSettingsScreen(): ReactElement {
   const { client, isOwner } = useAccount();
@@ -36,7 +36,7 @@ function ToleranceForm({ saved }: { readonly saved: number }): ReactElement {
   const [isSaved, setIsSaved] = useState(false);
   const save = useAction(async () => {
     const { tolerance_bps: now } = await client.patch('/v2/merchant/settings', {
-      body: { tolerance_bps: readTolerance(typed) },
+      body: { tolerance_bps: basisPointsIn(typed) },
     });
     setTyped(toleranceToType(now));
     setIsSaved(true);

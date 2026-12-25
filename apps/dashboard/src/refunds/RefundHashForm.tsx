@@ -8,7 +8,6 @@ export interface RefundHashFormProps {
   readonly onSave: (txHash: string) => void;
 }
 
-/** Takes the hash of a refund that was sent outside this page. */
 export function RefundHashForm({ family, busy, onSave }: RefundHashFormProps): ReactElement {
   const [typed, setTyped] = useState('');
   const [mistake, setMistake] = useState<string>();

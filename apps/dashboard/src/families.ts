@@ -10,7 +10,6 @@ export const ADAPTERS = createAdapterSet([eip155Adapter, solanaAdapter, suiAdapt
 interface FamilyFacts {
   readonly name: string;
   readonly adapter: AnyFamilyAdapter;
-  /** Wallets to name when none is found. */
   readonly wallets: string;
   readonly addressForm: string;
 }
@@ -53,7 +52,6 @@ export function walletExamples(family: Family): string {
 
 const ANY_NETWORK = new Uint8Array();
 
-/** The address as wallets show it. Throws, with words for the person who typed it, when it is not one. */
 export function readAddress(family: Family, typed: string): string {
   const { adapter, name, addressForm } = FAMILIES[family];
   try {

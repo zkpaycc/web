@@ -25,12 +25,10 @@ export interface RefundFormProps {
   readonly paymentRef: string;
   readonly transfers: readonly [RefundableTransfer, ...RefundableTransfer[]];
   readonly busy: boolean;
-  /** Why the last try ended without a refund. */
   readonly error: string | undefined;
   readonly onSend: (wallet: Wallet, refund: Refund) => void;
 }
 
-/** Fills the refund in from the transfer that is paid back, and shows it once more before a wallet opens. */
 export function RefundForm({
   paymentRef,
   transfers,

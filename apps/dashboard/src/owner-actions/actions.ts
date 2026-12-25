@@ -6,7 +6,6 @@ type ActionRequest = NonNullable<
   Parameters<typeof ApiClient.prototype.post<'/v2/auth/actions'>>[1]
 >['body'];
 
-/** One thing that only the owner may do: what the API is asked for, and what the owner signs. */
 export interface OwnerAction extends ActionText, ActionRequest {}
 
 export interface WalletAddress {
@@ -119,7 +118,6 @@ export function removeWallet({ id, family, address, role }: Pinned & { readonly 
   } as const satisfies OwnerAction;
 }
 
-/** An endpoint that gets events of every type. */
 export function addWebhookEndpoint(typed: string) {
   const url = typed.trim();
   if (!URL.canParse(url) || new URL(url).protocol !== 'https:') {

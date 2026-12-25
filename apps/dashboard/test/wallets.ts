@@ -15,12 +15,10 @@ export interface SentTransaction {
   readonly data?: string;
 }
 
-/** An EVM wallet with a real key. It keeps what it was asked to sign and to send. */
 export class EvmTestWallet implements Eip1193Provider {
   readonly address: string;
   readonly signed: string[] = [];
   readonly sent: SentTransaction[] = [];
-  /** The next requests that open the wallet are declined. */
   isDeclining = false;
   /** Transactions are sent, but the page never hears of it. */
   isSilent = false;
@@ -62,7 +60,6 @@ export class EvmTestWallet implements Eip1193Provider {
     }
   }
 
-  /** Signs without the page, before a test begins. */
   signInAdvance(message: string): Promise<Hex> {
     return this.#account.signMessage({ message });
   }
@@ -87,7 +84,6 @@ export class EvmTestWallet implements Eip1193Provider {
   }
 }
 
-/** Offers the wallet to the page as extensions do (EIP-6963), until the returned function is called. */
 export function announceEvmWallet(
   provider: Eip1193Provider,
   { name = 'Test Wallet', rdns = 'cc.zkpay.test' } = {},
@@ -145,7 +141,6 @@ interface AppReady {
   readonly register: (wallet: WalletStandardWallet) => void;
 }
 
-/** Offers the wallet to the page by the Wallet Standard, until the returned function is called. */
 export function registerWallet(wallet: WalletStandardWallet): () => void {
   const onAppReady = (event: Event): void => {
     (event as CustomEvent<AppReady>).detail.register(wallet);

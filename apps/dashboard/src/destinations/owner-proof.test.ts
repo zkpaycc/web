@@ -12,7 +12,6 @@ const ORIGIN = 'https://app.zkpay.cc';
 const FAMILIES = ['eip155', 'solana', 'sui'] as const;
 const CONTRACT_WALLET = `0x${'c0'.repeat(20)}`;
 
-/** What the API gave to an owner who signed for every address with a wallet of this family. */
 function ownerWith(family: (typeof FAMILIES)[number]): Reader & { destinations: Destination[] } {
   const { merchant, session, destinations } = recorded[family];
   return { merchant, session: session as Session, destinations };

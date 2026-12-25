@@ -5,7 +5,6 @@ import { findAsset } from '../payments/registry.ts';
 import type { Refund } from './refund-record.ts';
 import type { RefundableTransfer } from './refundable.ts';
 
-/** What stands in the form, as it was typed. */
 export interface RefundDraft {
   readonly to: string;
   readonly amount: string;
@@ -23,7 +22,6 @@ export function draftFor(
   };
 }
 
-/** The refund that the form asks for. Throws with words for the person who filled it in. */
 export function readDraft(
   { to, amount: typedAmount }: RefundDraft,
   { network, asset, limit }: RefundableTransfer,

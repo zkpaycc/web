@@ -49,7 +49,6 @@ export function DashboardApp({ config }: { readonly config: Config }): ReactElem
 
 interface SessionState {
   readonly session?: Session;
-  /** The last session, when it ended by itself. The same account can go on where it was. */
   readonly ended?: { readonly address: string; readonly reason: SignInReason };
 }
 

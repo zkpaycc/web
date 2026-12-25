@@ -1,14 +1,13 @@
 import { encodeId, parse } from '@zkpay/core';
 import { isKind, isPaymentStatus } from './wording.ts';
 
-/** The filters of the payments list as they stand in the address bar. Days are the merchant's own. */
 export interface PaymentFilters {
   readonly q: string;
   readonly status: string;
   readonly network: string;
   readonly kind: string;
   readonly created_from: string;
-  /** This day is included. */
+  /** The last day that is included, in the merchant's time zone. */
   readonly created_to: string;
 }
 
@@ -24,7 +23,6 @@ export function readFilters(query: URLSearchParams): PaymentFilters {
   };
 }
 
-/** The same filters in the words of the API, which counts moments and leaves out the last one. */
 export function filtersForApi(filters: PaymentFilters) {
   const { q, status, network, kind, created_from: from, created_to: to } = filters;
   return {
@@ -45,11 +43,9 @@ function startOfDay(day: string, daysLater: number): string {
 }
 
 export type Search =
-  /** The whole id was typed, so its page can open at once. */
   | { readonly kind: 'payment'; readonly id: string }
   | { readonly kind: 'text'; readonly q: string };
 
-/** Reads what was typed into the search box. Throws when it is an id with a mistake in it. */
 export function readSearch(typed: string): Search {
   const text = typed.trim();
   if (text === '') return { kind: 'text', q: '' };

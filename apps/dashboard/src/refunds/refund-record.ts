@@ -8,7 +8,6 @@ export interface Refund {
   readonly to: string;
 }
 
-/** What this browser knows about a refund until zkpay has saved it. */
 export interface RefundRecord extends Refund {
   /** Missing from the moment the wallet is asked until it answers. */
   readonly txHash?: string;
@@ -52,7 +51,6 @@ function tellAll(): void {
   for (const changed of listeners) changed();
 }
 
-/** Other tabs tell through the browser's `storage` event. */
 function subscribe(changed: () => void): () => void {
   listeners.add(changed);
   window.addEventListener('storage', changed);

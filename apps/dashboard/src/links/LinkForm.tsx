@@ -46,7 +46,6 @@ const KINDS: readonly { readonly value: LinkKind; readonly label: string; readon
   ];
 
 export interface LinkFormProps {
-  /** Open networks where the owner has an address. */
   readonly networks: readonly [Network, ...Network[]];
   readonly wallets: readonly CheckedDestination[];
   readonly onShared: (payment: SharedPayment) => void;

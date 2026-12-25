@@ -3,7 +3,6 @@ import type { ReactElement } from 'react';
 import { useUnsavedKeys } from '../account/unsaved-keys.tsx';
 import { AskFirst } from '../components/AskFirst.tsx';
 
-/** Asks first when a new API key would be lost. */
 export function SignOutButton({ onSignOut }: { readonly onSignOut: () => void }): ReactElement {
   const { batches } = useUnsavedKeys();
   if (batches.length > 0) {

@@ -4,7 +4,6 @@ const UNKNOWN_FAILURE = 'Something went wrong. Try again.';
 
 const { eip155, solana, sui } = DESTINATION_REFUSAL_CODES;
 
-/** The API names what is wrong with a refused address. These are the words for the merchant. */
 const REFUSED_ADDRESSES: Readonly<Record<string, string>> = {
   [eip155.rejectsNative]:
     "This address can't receive ETH or other native coins. Anything sent to it in a native coin would be stuck, so we can't use it. Paste a wallet address instead.",

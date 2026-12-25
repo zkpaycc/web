@@ -10,7 +10,6 @@ export interface DownloadButtonProps {
   readonly load: () => Promise<Blob>;
 }
 
-/** Saves a file only when all of it has arrived. */
 export function DownloadButton({ label, fileName, load }: DownloadButtonProps): ReactElement {
   const download = useAction(async () => {
     saveFile(fileName, await load());

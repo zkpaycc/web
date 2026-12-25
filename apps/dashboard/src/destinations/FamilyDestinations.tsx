@@ -23,7 +23,6 @@ export interface FamilyDestinationsProps {
   readonly onRetired: (retired: RetiredDestination) => void;
 }
 
-/** The addresses of one family, with what the owner can do to each. */
 export function FamilyDestinations({
   family,
   active,

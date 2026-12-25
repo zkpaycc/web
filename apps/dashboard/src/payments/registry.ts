@@ -10,7 +10,6 @@ import { isFamily } from '../families.ts';
 const SUGGESTED_NETWORKS: readonly string[] = [NETWORKS.BASE, NETWORKS.BASE_SEPOLIA];
 const SUGGESTED_SYMBOL = 'USDC';
 
-/** The networks that take new payments. The suggested one comes first. */
 export function openNetworks(registry: Snapshot, testMode: boolean): readonly Network[] {
   return firstWhere(
     createRegistryClient(registry)
@@ -20,7 +19,6 @@ export function openNetworks(registry: Snapshot, testMode: boolean): readonly Ne
   );
 }
 
-/** The listed assets of a network. The suggested one comes first. */
 export function assetsOn({ assets }: Snapshot, network: string): readonly Asset[] {
   return firstWhere(
     assets.filter((asset) => asset.network === network),

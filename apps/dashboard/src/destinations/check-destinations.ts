@@ -6,7 +6,6 @@ export interface CheckedDestination {
   readonly proof: OwnerProof;
 }
 
-/** The addresses that new payments can pay, each with what stands behind it. */
 export function checkActive(
   destinations: readonly Destination[],
   reader: Reader,

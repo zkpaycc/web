@@ -12,7 +12,6 @@ export interface DestinationAddressProps extends CheckedDestination {
   readonly label: string;
 }
 
-/** Shows an address as the owner's only when the owner's signature was checked. */
 export function DestinationAddress({
   destination,
   proof,

@@ -12,7 +12,6 @@ import { signIn } from '../session/sign-in.ts';
 import { findWallets, type Wallet } from '../wallets.ts';
 import { OperationalWalletNote } from './OperationalWalletNote.tsx';
 
-/** Why somebody who was signed in has to sign in again. */
 export type SignInReason = keyof typeof REASONS;
 
 export interface SignInScreenProps {

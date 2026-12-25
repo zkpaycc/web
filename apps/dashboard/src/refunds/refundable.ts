@@ -5,14 +5,11 @@ export interface RefundableTransfer {
   readonly txHash: string;
   readonly network: string;
   readonly asset: string;
-  /** The sender, when the network tells who it was. */
   readonly from: string | undefined;
-  /** All that arrived with this transfer. A refund never sends more. */
   readonly limit: bigint;
   readonly suggested: bigint;
 }
 
-/** The final transfers of a payment. For an overpaid payment only the excess is suggested. */
 export function refundableTransfers(payment: Payment): readonly RefundableTransfer[] {
   const excess = excessOf(payment);
   return payment.transfers

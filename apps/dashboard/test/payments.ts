@@ -46,7 +46,6 @@ function assetIdOf(network: string, symbol: string): string {
   return asset.id;
 }
 
-/** A payment as the API answers it, with an id that was made by the SDK. */
 export async function paymentWith(
   { family = 'eip155', symbol = 'USDC', amount, destination }: PaymentToMake = {},
   overrides: Partial<Payment> = {},
@@ -61,7 +60,6 @@ export async function paymentWith(
 
 const ADAPTERS = createAdapterSet([eip155Adapter, solanaAdapter, suiAdapter]);
 
-/** What the API reads out of an id. The deposit address is not in it. */
 export function paymentFromId(id: string): Payment {
   const { fields, terms, payload, familyName = '' } = decodeId(id);
   const network = toCaip2(fields.family, fields.networkRef, SUI_NETWORK_REF_MAP) ?? '';

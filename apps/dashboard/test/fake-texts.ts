@@ -5,7 +5,6 @@ interface Fields {
 }
 
 export interface Found {
-  /** The address of a pinned destination, by its id or address. */
   readonly destination: (reference: unknown) => { family: string; address: string };
   readonly teamWallet: (id: unknown) => { family: string; address: string; role: string };
 }

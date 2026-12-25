@@ -3,7 +3,6 @@ import type { ReactElement, ReactNode } from 'react';
 export interface TableProps {
   readonly caption: string;
   readonly columns: readonly string[];
-  /** Shown instead of a table without rows. */
   readonly empty: string;
   readonly children: readonly ReactNode[];
 }

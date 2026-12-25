@@ -1,4 +1,3 @@
-/** What a customer opens to pay. */
 export function checkoutLink(payHost: string, id: string): string {
   return `https://${payHost}/p/${id}`;
 }

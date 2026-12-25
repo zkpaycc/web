@@ -8,7 +8,6 @@ export interface LoadedProps<T> {
   readonly children: (data: T) => ReactNode;
 }
 
-/** The three states of something that is loaded. A failure is never shown as an empty list. */
 export function Loaded<T>({ loading, children }: LoadedProps<T>): ReactElement {
   const { state, reload } = loading;
   if (state.status === 'loading') return <p role="status">Loading...</p>;

@@ -19,7 +19,6 @@ export function StatusBadge({ payment }: { readonly payment: Payment }): ReactEl
   );
 }
 
-/** What was asked for. */
 export function AskedAmount({ payment }: { readonly payment: Payment }): ReactElement {
   const { amount, asset } = payment;
   return amount === null ? <>Any amount</> : <Amount asset={asset} amount={amount} />;

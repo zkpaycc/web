@@ -20,7 +20,6 @@ export interface OwnerSignature {
   readonly dialog: ReactElement;
 }
 
-/** Shows the owner the whole text first, and opens the wallet only after a yes. */
 export function useOwnerSignature(
   client: ApiClient,
   merchant: Merchant,

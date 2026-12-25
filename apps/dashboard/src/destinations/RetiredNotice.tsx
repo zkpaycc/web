@@ -7,7 +7,6 @@ import { Table } from '../components/Table.tsx';
 import { Code, Time } from '../components/values.tsx';
 import { kindLabel } from '../payments/wording.ts';
 
-/** What is still out there and pays an address that was just retired. */
 export function RetiredNotice({
   destination,
   reusable_payments: { total, data },

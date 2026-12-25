@@ -16,10 +16,7 @@ export interface PaymentTerms {
   readonly depositAddress: string;
 }
 
-/**
- * What the id itself says, and the address that follows from it and from zkpay's contract on that
- * network. Nothing here comes from the API. Throws when the id names a contract that isn't zkpay's.
- */
+/** What the id itself says. Nothing here comes from the API. */
 export async function readPaymentId(id: string, registry: Snapshot): Promise<PaymentTerms> {
   const decoded = decodeId(id);
   const { familyName: family, terms, fields } = decoded;
@@ -49,7 +46,6 @@ export async function readPaymentId(id: string, registry: Snapshot): Promise<Pay
   };
 }
 
-/** The network that an id names, if this page knows it. */
 export function networkOf(id: string, registry: Snapshot): Network | undefined {
   const { family, networkRef } = decodeId(id).fields;
   const suiNetworks = createRegistryClient(registry).getSuiNetworkRefMap();
@@ -57,7 +53,6 @@ export function networkOf(id: string, registry: Snapshot): Network | undefined {
   return caip2 === undefined ? undefined : findNetwork(registry, caip2);
 }
 
-/** The first field where a record from the API says something else than its id, with both values. */
 export function differenceIn(record: Payment, terms: PaymentTerms): string | undefined {
   const { family } = terms;
   const checks: readonly (readonly [string, string, string, boolean])[] = [
@@ -102,7 +97,6 @@ export type PaymentCheck =
   | { readonly status: 'mine'; readonly terms: PaymentTerms }
   | { readonly status: 'refused'; readonly reason: string };
 
-/** Whether a record can be shown as a payment to this merchant, judged by its id alone. */
 export async function checkPayment(
   record: Payment,
   destinations: readonly Destination[],
@@ -123,7 +117,6 @@ export async function checkPayment(
   }
 }
 
-/** Whether both ids take any amount of the same asset to the same address. */
 export function isSameOpenPayment(one: PaymentTerms, other: PaymentTerms): boolean {
   return (
     one.network === other.network &&

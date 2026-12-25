@@ -43,7 +43,6 @@ const SCREENS: Readonly<Record<RouteName | 'notFound', () => ReactElement>> = {
   notFound: NotFoundScreen,
 };
 
-/** The page of the address bar. Another payment, endpoint or mode starts it from the beginning. */
 export function Screen(): ReactElement {
   const { name, id, testMode } = useLocation();
   const Found = SCREENS[name];

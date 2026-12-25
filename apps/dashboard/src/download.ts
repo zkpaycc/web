@@ -1,4 +1,3 @@
-/** Saves a file as the browser saves any download. */
 export function saveFile(name: string, content: Blob): void {
   const url = URL.createObjectURL(content);
   const link = document.createElement('a');

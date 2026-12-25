@@ -15,7 +15,6 @@ const VERBS: Readonly<Record<DestinationChange['action'], string>> = {
   retire: 'was retired',
 };
 
-/** Tells everyone in the account about each new address, so that an unwanted one is noticed. */
 export function ChangeNotice(): ReactElement | null {
   const { changes } = useAccount();
   const recent = changes.filter(

@@ -3,7 +3,6 @@ import type { ReactElement, ReactNode } from 'react';
 export interface PageProps {
   readonly title: string;
   readonly intro?: ReactNode;
-  /** The main thing to do here. It stands beside the title. */
   readonly action?: ReactNode;
   readonly children?: ReactNode;
 }

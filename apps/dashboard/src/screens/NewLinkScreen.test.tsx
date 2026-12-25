@@ -39,7 +39,6 @@ describe('NewLinkScreen', () => {
   const sentIds = () => registrations().map(({ body }) => body['id']);
   const isShared = (): Promise<HTMLElement> => screen.findByText('Share your payment link');
 
-  /** The API answers the next new payment with other values than it was sent. */
   function saveAs(changed: Partial<Payment>): void {
     world.api.replyNext('POST', '/v2/payments', ({ body }) => ({
       status: 201,
@@ -51,7 +50,6 @@ describe('NewLinkScreen', () => {
     }));
   }
 
-  /** Answers every RPC call of the page, next to the API. */
   function answerAsNode(results: Readonly<Record<string, string>>): void {
     vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
       if (url.startsWith(API_URL)) return world.api.fetch(url, init);

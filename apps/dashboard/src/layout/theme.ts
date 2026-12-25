@@ -9,7 +9,6 @@ export interface ThemeSwitch {
   readonly toggle: () => void;
 }
 
-/** Follows the system until a person picks a theme. */
 export function useTheme(): ThemeSwitch {
   const [chosen, setChosen] = useState(storedTheme);
   const isDark = (chosen ?? systemTheme()) === 'dark';

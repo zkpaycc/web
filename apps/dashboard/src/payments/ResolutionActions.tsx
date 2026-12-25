@@ -11,7 +11,6 @@ export interface ResolutionActionsProps {
   readonly onSaved: (payment: Payment) => Promise<void> | void;
 }
 
-/** What the merchant decides about a payment that didn't go as asked. A refund has its own panel. */
 export function ResolutionActions({
   payment,
   onSaved,

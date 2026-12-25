@@ -8,11 +8,9 @@ export interface AskFirstProps {
   readonly variant?: ButtonVariant;
   readonly busy?: boolean;
   readonly onConfirm: () => void;
-  /** What the person has to know before saying yes. */
   readonly children: ReactNode;
 }
 
-/** A button for something that can't be taken back. */
 export function AskFirst({
   label,
   question,

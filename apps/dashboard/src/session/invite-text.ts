@@ -3,7 +3,6 @@ import { FAMILY_IDS, readAddress } from '../families.ts';
 import { issuedAtIn, signingText } from '../owner-actions/signing-text.ts';
 import type { Session } from './session.ts';
 
-/** What an invited wallet signs. It is made here, and has to be the same as the one from the API. */
 export function inviteText(
   { merchant, text: offered }: ReceivedInvite,
   { address, family }: Pick<Session, 'address' | 'family'>,

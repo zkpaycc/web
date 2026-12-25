@@ -4,7 +4,6 @@ import { shortAddress } from '../accounts.ts';
 import { Page } from '../components/Page.tsx';
 import { Code } from '../components/values.tsx';
 
-/** Someone opened an invite with a wallet that already has an account. */
 export function AlreadyInTeamScreen(): ReactElement {
   const { merchant, session } = useAccount();
   return (

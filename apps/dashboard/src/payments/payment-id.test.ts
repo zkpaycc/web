@@ -10,7 +10,6 @@ import {
 import type { Payment } from '../api/types.ts';
 import { checkPayment, isSameOpenPayment, readPaymentId } from './payment-id.ts';
 
-/** The same id, but it names another contract. */
 function withOtherContract(id: string): string {
   const { payload, fields }: DecodedId = decodeId(id);
   const at = indexOfBytes(payload, fields.anchor);

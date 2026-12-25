@@ -23,7 +23,6 @@ type Filters = NonNullable<
   NonNullable<Parameters<typeof ApiClient.prototype.get<'/v2/payments'>>[1]>['query']
 >;
 
-/** One page of payments. Each id is read here, and compared with what the API says about it. */
 export async function loadPayments(
   { client, ...known }: PaymentReader,
   query: Filters,

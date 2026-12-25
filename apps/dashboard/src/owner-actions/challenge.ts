@@ -7,7 +7,6 @@ export interface TextToSign {
   readonly nonce: string;
 }
 
-/** The text of an owner action. It is made here, and has to be the same as the one from the API. */
 export async function requestText(
   client: ApiClient,
   owner: Signer,

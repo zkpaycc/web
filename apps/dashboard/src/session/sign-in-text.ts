@@ -8,7 +8,7 @@ const CHAIN_NAME = /^[a-z]+$/;
 const NONCE = /^[0-9a-zA-Z]{8,128}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
-/** What a Solana or Sui wallet signs to sign in. Only the last three values come from the API. */
+/** Only the last three values come from the API. */
 export function signInText(
   familyName: 'Solana' | 'Sui',
   address: string,

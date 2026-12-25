@@ -21,7 +21,6 @@ export function Time({ at }: { readonly at: string }): ReactElement {
   return <time dateTime={at}>{formatLocalTime(new Date(at), 'en')}</time>;
 }
 
-/** An address, a hash or a key that has to be read letter by letter. */
 export function Code({ children }: { readonly children: string }): ReactElement {
   return (
     <bdi dir="ltr" translate="no" className="zk-mono">
