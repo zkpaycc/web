@@ -13,6 +13,12 @@ import { Icon, type IconName } from './Icon.tsx';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
 
+function buttonClass(variant: ButtonVariant, ...more: readonly (string | undefined)[]): string {
+  return ['zk-btn', variant === 'secondary' ? undefined : `zk-btn--${variant}`, ...more]
+    .filter(Boolean)
+    .join(' ');
+}
+
 export interface ButtonProps {
   readonly children: ReactNode;
   readonly variant?: ButtonVariant;
@@ -40,19 +46,10 @@ export function Button({
   ariaControls,
   ariaExpanded,
 }: ButtonProps): ReactElement {
-  const variantClass = variant === 'secondary' ? '' : `zk-btn--${variant}`;
-  const cls = [
-    'zk-btn',
-    variantClass,
-    fullWidth ? 'zk-btn--block' : '',
-    className ?? '',
-  ]
-    .filter(Boolean)
-    .join(' ');
   return (
     <button
       type={type}
-      className={cls}
+      className={buttonClass(variant, fullWidth ? 'zk-btn--block' : undefined, className)}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       aria-controls={ariaControls}
@@ -82,11 +79,10 @@ export function IconButton({
   disabled = false,
   className,
 }: IconButtonProps): ReactElement {
-  const variantClass = variant === 'secondary' ? '' : `zk-btn--${variant}`;
   return (
     <button
       type="button"
-      className={['zk-btn', 'zk-btn--icon', variantClass, className ?? ''].filter(Boolean).join(' ')}
+      className={buttonClass(variant, 'zk-btn--icon', className)}
       aria-label={label}
       title={label}
       disabled={disabled}
@@ -101,25 +97,44 @@ export interface LinkProps {
   readonly href: string;
   readonly children: ReactNode;
   readonly external?: boolean;
+  /** The link leads to the page that is open. */
+  readonly current?: boolean;
+  readonly buttonVariant?: ButtonVariant;
   readonly className?: string;
   readonly onClick?: () => void;
+  /** Opens the link inside the app. A click that asks for a new tab or window stays with the browser. */
+  readonly onNavigate?: (href: string) => void;
+}
+
+function isPlainClick({ button, metaKey, ctrlKey, shiftKey, altKey }: MouseEvent): boolean {
+  return button === 0 && !(metaKey || ctrlKey || shiftKey || altKey);
 }
 
 export function Link({
   href,
   children,
   external = false,
+  current = false,
+  buttonVariant,
   className,
   onClick,
+  onNavigate,
 }: LinkProps): ReactElement {
   const strings = useUiStrings();
+  const look = buttonVariant === undefined ? 'zk-link' : buttonClass(buttonVariant);
   return (
     <a
       href={href}
-      className={['zk-link', className ?? ''].filter(Boolean).join(' ')}
+      className={[look, className].filter(Boolean).join(' ')}
       target={external ? '_blank' : undefined}
       rel={external ? 'noopener noreferrer' : undefined}
-      onClick={onClick}
+      aria-current={current ? 'page' : undefined}
+      onClick={(event) => {
+        onClick?.();
+        if (onNavigate === undefined || !isPlainClick(event)) return;
+        event.preventDefault();
+        onNavigate(href);
+      }}
     >
       {children}
       {external ? (
