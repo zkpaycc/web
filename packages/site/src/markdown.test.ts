@@ -69,6 +69,12 @@ describe('toMarkdown', () => {
     );
   });
 
+  it('numbers the steps of a list and keeps what belongs to a step under it', () => {
+    const html = '<ol><li><h3>Pay</h3><p>Send it.</p></li><li>Wait.</li></ol>';
+
+    expect(toMarkdown(html)).toBe('1. ### Pay\n\n   Send it.\n2. Wait.\n');
+  });
+
   it('writes tables as tables', () => {
     const html =
       '<table><thead><tr><th>Network</th><th>Coins</th></tr></thead>' +

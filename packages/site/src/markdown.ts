@@ -77,8 +77,8 @@ const turndown = new TurndownService({
     replacement: (content, node) => {
       const parent = node.parentElement;
       const marker =
-        parent?.nodeName === 'OL' ? `${String([...parent.children].indexOf(node) + 1)}.` : '-';
-      const text = content.trim().replaceAll('\n', `\n${' '.repeat(marker.length + 1)}`);
+        parent?.nodeName === 'OL' ? `${String(Array.from(parent.children).indexOf(node) + 1)}.` : '-';
+      const text = content.trim().replace(/\n(?!\n)/g, `\n${' '.repeat(marker.length + 1)}`);
       return `${marker} ${text}\n`;
     },
   })
