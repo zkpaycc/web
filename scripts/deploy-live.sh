@@ -19,7 +19,7 @@ REALTIME_URL="${VITE_REALTIME_URL:-https://rt.${ROOT_DOMAIN}}"
 PAY_URL="${PAY_URL:-https://pay.${ROOT_DOMAIN}}"
 DASHBOARD_URL="${DASHBOARD_URL:-https://app.${ROOT_DOMAIN}}"
 DOCS_URL="${DOCS_URL:-https://docs.${ROOT_DOMAIN}}"
-HOMEPAGE_URL="${HOMEPAGE_URL:-https://zkpay-homepage.pages.dev}"
+HOMEPAGE_URL="${HOMEPAGE_URL:-https://${ROOT_DOMAIN}}"
 export CLOUDSDK_CONFIG="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud-zkpay}"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
