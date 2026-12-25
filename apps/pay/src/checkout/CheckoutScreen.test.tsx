@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { CORE_TERM_TAGS, FAMILY_CODES, decodeId, encodeId, type Eip155Reader } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
+import { encodeSolanaAssetTerm } from '@zkpay/sdk/solana';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
@@ -451,6 +452,16 @@ describe('the checkout of a payment on a network that tells whether an address c
       openCheckout(await mint({ network: SOLANA }), createSolanaFixtureReader(), { options: { fetchFn } });
 
       expect(await screen.findByText(/^Your wallet also pays about 0\.00204 SOL to open this address's USDC account/)).toBeDefined();
+    });
+
+    it('knows that the account of a Token-2022 token costs more', async () => {
+      const { fields } = decodeId((await mint({ network: SOLANA })).id);
+      const asset = encodeSolanaAssetTerm('token-2022', '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo');
+      openPage(`/p/${encodeId({ ...fields, terms: [{ tag: CORE_TERM_TAGS.asset, value: asset }] })}`, {
+        options: { openReader: () => createSolanaFixtureReader() },
+      });
+
+      expect(await screen.findByText(/^Your wallet also pays about 0\.00077 SOL to open this address's/)).toBeDefined();
     });
 
     it('says what the first payer of a token pays on top', async () => {
