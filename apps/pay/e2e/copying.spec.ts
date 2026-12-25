@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { assertAccessible, getE2eGoldenIds, installLocalFirstNetwork } from './fixtures.ts';
+import { assertAccessible, getE2eGoldenIds, installLocalFirstNetwork, pixelsCutOff } from './fixtures.ts';
 
 function readClipboard(page: Page): Promise<string> {
   return page.evaluate(() => navigator.clipboard.readText());
@@ -56,9 +56,7 @@ test.describe('copying', () => {
       await page.getByRole('button', { name: 'Copy structured summary' }).click();
       await expect(page.getByRole('textbox', { name: 'Copy structured summary' })).toBeFocused();
 
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-      ).toBe(0);
+      expect(await pixelsCutOff(page)).toBe(0);
     });
   });
 });

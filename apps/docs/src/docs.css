@@ -26,9 +26,9 @@
 }
 
 .docs-menu {
-  inset: 72px var(--zk-space-4) auto;
+  inset: 4.5rem var(--zk-space-4) auto;
   width: auto;
-  max-height: calc(100dvh - 88px);
+  max-height: calc(100dvh - 4.5rem - var(--zk-space-4));
   padding: var(--zk-space-2);
   overflow-y: auto;
   border: 1px solid var(--zk-border);
