@@ -1635,55 +1635,6 @@ pre {
   }
 }
 
-/* Order Option Cards */
-.zk-option-card {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--zk-space-4);
-  padding: var(--zk-space-4) var(--zk-space-5);
-  border: 1px solid var(--zk-border);
-  border-radius: var(--zk-radius-lg);
-  background: var(--zk-surface);
-  color: var(--zk-text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  box-shadow: var(--zk-shadow-xs);
-  transition:
-    border-color var(--zk-duration-fast) ease,
-    box-shadow var(--zk-duration-fast) ease,
-    transform var(--zk-duration-fast) ease;
-}
-
-.zk-option-card:hover:not(:disabled) {
-  border-color: var(--zk-accent);
-  box-shadow: var(--zk-shadow-sm);
-}
-
-.zk-option-card:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.zk-option-card__lead {
-  display: flex;
-  align-items: center;
-  gap: var(--zk-space-3);
-  min-width: 0;
-}
-
-.zk-option-card__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--zk-text-xs);
-  font-weight: 650;
-  color: var(--zk-accent);
-  flex-shrink: 0;
-}
-
 /* Problem Solver interactive cards */
 .zk-action-card {
   width: 100%;

@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
-const ALT_DEST = '0x90F79bf6EB2c4f870365E785982E1f101E93b906';
+const SCAM_LIST_API = 'https://api.gopluslabs.io/';
 const ACTIVE_SNAPSHOT = buildActiveSnapshot();
 
 function decodeQrIndependently(payload: string, ecc: 'M' | 'H'): {
@@ -340,7 +340,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     expect(screen.getByText('Destination not checked (RPC unavailable).')).toBeDefined();
   });
 
-  it('fails open silently when GET /v2/risk/destination returns 500 or times out, and skips it offline', async () => {
+  it('never shows a scam warning when the scam list is down, and never asks it offline', async () => {
     const minted = await mintId(
       { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
@@ -352,7 +352,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     };
 
     const failingRiskFetch = vi.fn().mockImplementation((url: string) => {
-      if (url.includes('/v2/risk/destination')) {
+      if (url.startsWith(SCAM_LIST_API)) {
         return Promise.resolve(new Response('Internal Error', { status: 500 }));
       }
       return Promise.resolve(new Response(null, { status: 404 }));
@@ -377,14 +377,19 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     expect(screen.queryByText(/Warning: recipient address flagged/)).toBeNull();
     unmount();
 
-    const timeoutRiskFetch = vi.fn().mockRejectedValue(new Error('Timeout'));
+    expect(failingRiskFetch).toHaveBeenCalledWith(
+      expect.stringContaining(SCAM_LIST_API),
+      expect.anything(),
+    );
+
+    const offlineFetch = vi.fn();
     render(
       <PayApp
         initialPathname={`/p/${minted.id}`}
-        apiBaseUrl="https://api.zkpay.cc"
+        apiBaseUrl={null}
         pipelineOptions={{
-          apiBaseUrl: 'https://api.zkpay.cc',
-          fetchFn: timeoutRiskFetch,
+          apiBaseUrl: null,
+          fetchFn: offlineFetch,
           readerOverride: reader,
           crossCheckReaderOverride: reader,
         }}
@@ -393,17 +398,17 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     await waitFor(() => {
       expect(screen.getByText(/Send 25\.00 USDC/)).toBeDefined();
     });
-    expect(screen.queryByText(/Warning: recipient address flagged/)).toBeNull();
+    expect(offlineFetch).not.toHaveBeenCalled();
   });
 
-  it('refuses zero-address destinations across EVM, Solana, and Sui on CreateScreen and flags differing same-family destinations in OrderScreen', async () => {
+  it('refuses zero-address destinations across EVM, Solana, and Sui on CreateScreen', async () => {
     const reader: Eip155Reader = {
       getCode: vi.fn().mockResolvedValue(new Uint8Array(0)),
       getBalance: vi.fn().mockResolvedValue(0n),
       call: vi.fn().mockResolvedValue(Uint8Array.from([0x01])),
     };
 
-    const { unmount } = render(
+    render(
       <UiProvider strings={createUiStrings('en')}>
         <CreateScreen
           isMirrorFragment={false}
@@ -449,23 +454,6 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
       expect(screen.getByText(/zero|destination_zero_address/i)).toBeDefined();
     });
     expect(screen.queryByText('Payment link ready')).toBeNull();
-    unmount();
-
-    // 4. OrderScreen flags same-family option paying a different destination
-    const id1 = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
-      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
-    );
-    const id2 = await mintId(
-      { network: 'eip155:1', asset: 'USDC', amount: '25.00' },
-      { destination: ALT_DEST, snapshot: ACTIVE_SNAPSHOT },
-    );
-
-    render(<PayApp initialPathname="/o" initialHash={`#${id1.id},${id2.id}`} apiBaseUrl={null} />);
-    expect(screen.getByText(/This option pays a different recipient/)).toBeDefined();
-    const radios = screen.getAllByRole('radio');
-    expect(radios).toHaveLength(2);
-    expect(radios[1]?.getAttribute('aria-checked')).toBe('false');
   });
 });
 
@@ -933,9 +921,6 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
     const hostedFetch = vi.fn().mockImplementation((url: string) => {
       if (url.startsWith(window.location.origin)) {
         return Promise.resolve(new Response('<!doctype html>', { status: 200 }));
-      }
-      if (url.includes('/v2/risk/destination')) {
-        return Promise.resolve(new Response(JSON.stringify({ flagged: false }), { status: 200 }));
       }
       return Promise.resolve(new Response(null, { status: 404 }));
     });

@@ -1,12 +1,10 @@
 import {
-  IdError,
   decodeId,
   digest,
   digestHex,
   encodeId,
   parse,
   paymentRef,
-  type Candidate,
   type SolanaReader,
   type SuiReader,
 } from '@zkpay/core';
@@ -51,7 +49,7 @@ import {
   sendSuiSweepTx,
   type KitLikeInstruction,
 } from '@zkpay/wallets';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import type { Address, Hex } from 'viem';
 import {
   isExplorerHistoryEnabled,
@@ -80,6 +78,9 @@ import {
   type WatchEntry,
 } from '../watch-store.ts';
 
+const ORDER_LINKS_MSG =
+  'Order links are no longer supported. Paste one zkpay1... payment id at a time.';
+
 function bytesToHex(bytes: Uint8Array): string {
   let out = '0x';
   for (const b of bytes) {
@@ -107,9 +108,7 @@ export function ExplorerHomeScreen({
   const [lookupMsg, setLookupMsg] = useState<string | null>(null);
   const [txLookupResult, setTxLookupResult] = useState<TxLookupResult | null>(null);
   const [txLookingUp, setTxLookingUp] = useState(false);
-  const [needsZkpayInput, setNeedsZkpayInput] = useState<string | null>(null);
   const [historyOptIn, setHistoryOptIn] = useState<boolean>(() => isExplorerHistoryEnabled());
-  const [orderIds, setOrderIds] = useState<readonly string[]>([]);
   const [entries, setEntries] = useState<readonly WatchEntry[]>([]);
   const [importText, setImportText] = useState('');
   const [importReport, setImportReport] = useState<string | null>(null);
@@ -122,58 +121,11 @@ export function ExplorerHomeScreen({
     reloadWatch();
   }, []);
 
-  const lookupViaZkpayApi = useCallback(
-    async (
-      cand: Extract<Candidate, { readonly kind: 'paymentRef' | 'digest' | 'shortLink' }>,
-    ): Promise<void> => {
-      if (apiBaseUrl === null || apiBaseUrl.length === 0) {
-        setLookupMsg('zkpay API is unavailable in this build. Paste a full zkpay1... payment id instead.');
-        return;
-      }
-      const base = apiBaseUrl.replace(/\/+$/, '');
-      try {
-        if (cand.kind === 'shortLink') {
-          let pathname = '';
-          try {
-            pathname = new URL(cand.url).pathname;
-          } catch {
-            pathname = cand.url;
-          }
-          if (pathname.startsWith('/o/')) {
-            const handle = pathname.slice(3).replace(/\/+$/, '');
-            const res = await fetchFn(`${base}/v2/orders/${encodeURIComponent(handle)}`, {
-              headers: { accept: 'application/json' },
-            });
-            if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
-            const body = (await res.json()) as { payments?: Array<{ id?: string }> };
-            const ids = (body.payments ?? [])
-              .map((p) => p.id)
-              .filter((x): x is string => typeof x === 'string');
-            if (ids.length === 0) {
-              setLookupMsg('No payments found for that order handle.');
-              return;
-            }
-            setOrderIds(ids);
-            return;
-          }
-          setLookupMsg('Paste the full zkpay1... payment id to inspect offline.');
-          return;
-        }
-        setLookupMsg('Paste the full zkpay1... payment id to inspect offline.');
-      } catch {
-        setLookupMsg("Couldn't reach zkpay to look that up. Paste the full zkpay1... payment id to inspect offline.");
-      }
-    },
-    [apiBaseUrl, fetchFn, isMirrorFragment, onNavigate],
-  );
-
-  const handleLookup = (rawInput: string, overrideOptIn?: boolean): void => {
+  const handleLookup = (rawInput: string): void => {
     const trimmed = rawInput.trim();
     if (trimmed.length === 0) return;
     setLookupMsg(null);
     setTxLookupResult(null);
-    setNeedsZkpayInput(null);
-    setOrderIds([]);
 
     const parsed = parse(trimmed);
     if (parsed.kind === 'id') {
@@ -182,16 +134,7 @@ export function ExplorerHomeScreen({
       return;
     }
     if (parsed.kind === 'order') {
-      const validIds = parsed.ids
-        .filter((item): item is Exclude<typeof item, IdError> => !(item instanceof IdError))
-        .map((item) => encodeId(item.fields));
-      const damagedCount = parsed.ids.length - validIds.length;
-      setOrderIds(validIds);
-      if (damagedCount > 0) {
-        setLookupMsg(
-          `${String(damagedCount)} payment option(s) in this order link are damaged and could not be decoded.`,
-        );
-      }
+      setLookupMsg(ORDER_LINKS_MSG);
       return;
     }
     if (parsed.kind === 'candidates') {
@@ -213,28 +156,21 @@ export function ExplorerHomeScreen({
         );
         return;
       }
-      const serverCand = parsed.items.find(
-        (c): c is Extract<typeof c, { kind: 'paymentRef' | 'digest' | 'shortLink' }> =>
-          c.kind === 'paymentRef' || c.kind === 'digest' || c.kind === 'shortLink',
-      );
-      if (serverCand !== undefined) {
-        const enabled = overrideOptIn ?? historyOptIn;
-        if (!enabled) {
-          setNeedsZkpayInput(trimmed);
-          setLookupMsg(
-            'Needs zkpay to look up. This page works without zkpay, so it does not ask.',
-          );
-          return;
-        }
-        void lookupViaZkpayApi(serverCand);
+      if (parsed.items.some((c) => c.kind === 'shortLink')) {
+        setLookupMsg(ORDER_LINKS_MSG);
+        return;
+      }
+      if (parsed.items.some((c) => c.kind === 'paymentRef' || c.kind === 'digest')) {
+        setLookupMsg(
+          'A payment ref cannot be turned back into a payment. Paste the full zkpay1... payment id instead.',
+        );
         return;
       }
       const txCand = parsed.items.find((c) => c.kind === 'txHash');
       if (txCand !== undefined) {
-        const enabled = overrideOptIn ?? historyOptIn;
         setTxLookingUp(true);
         void lookupTransaction(txCand.hash, {
-          apiBaseUrl: enabled ? apiBaseUrl : null,
+          apiBaseUrl: historyOptIn ? apiBaseUrl : null,
           fetchFn,
         })
           .then((res) => {
@@ -254,7 +190,7 @@ export function ExplorerHomeScreen({
         return;
       }
       if (parsed.error.code === 'PARSE_INPUT_TOO_LONG') {
-        setLookupMsg('Input is too long to inspect. Paste a single payment id, order link, or address.');
+        setLookupMsg('Input is too long to inspect. Paste a single payment id, checkout link, or address.');
         return;
       }
     }
@@ -282,7 +218,7 @@ export function ExplorerHomeScreen({
         <div className="zk-stack zk-stack--xs">
           <h1>{merchantMode ? 'Explorer — Merchant Mode (Offline Recovery)' : 'zkpay Explorer'}</h1>
           <p className="zk-field__hint">
-            Paste any v2 payment link, payment id, order link, transaction hash, or address.
+            Paste any v2 payment link, payment id, transaction hash, or address.
             Everything verifies locally in your browser against public RPCs — works even with zkpay
             offline.
           </p>
@@ -365,53 +301,10 @@ export function ExplorerHomeScreen({
 
         {lookupMsg !== null ? (
           <Banner tone="warning" icon="alert">
-            <div className="zk-row">
-              <span>{lookupMsg}</span>
-              {needsZkpayInput !== null ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    toggleHistoryOptIn(true);
-                    handleLookup(needsZkpayInput, true);
-                  }}
-                >
-                  Enable zkpay lookup
-                </Button>
-              ) : null}
-            </div>
+            {lookupMsg}
           </Banner>
         ) : null}
 
-        {orderIds.length > 0 ? (
-          <div className="zk-stack">
-            <div className="zk-row">
-              <strong>Order options ({String(orderIds.length)})</strong>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  void Promise.all(
-                    orderIds.map((id) => upsertWatchEntry({ id, source: 'order' })),
-                  ).then(reloadWatch);
-                }}
-              >
-                Watch all
-              </Button>
-            </div>
-            {orderIds.map((oid) => (
-              <div key={oid} className="zk-row">
-                <bdi dir="ltr" className="zk-mono">{oid.slice(0, 24)}...</bdi>
-                <Button
-                  variant="quiet"
-                  onClick={() => {
-                    onNavigate(formatPayHref(`/x/${oid}`, undefined, isMirrorFragment));
-                  }}
-                >
-                  Open record
-                </Button>
-              </div>
-            ))}
-          </div>
-        ) : null}
       </section>
 
       <section className="zk-card zk-stack">
@@ -521,7 +414,7 @@ export function ExplorerHomeScreen({
               label="Paste JSON, CSV, or Recovery Kit ids.jsonl contents"
               value={importText}
               onChange={setImportText}
-              placeholder='{"id":"zkpay1...","label":"Order 1042"}'
+              placeholder='{"id":"zkpay1...","label":"ORD-1042"}'
             />
             <div className="zk-row">
               <Button
@@ -1326,7 +1219,7 @@ export function ExplorerRecordScreen({
             label="Watch list label (optional)"
             value={watchLabel}
             onChange={setWatchLabel}
-            placeholder="Order 1042"
+            placeholder="ORD-1042"
           />
           <Button
             variant="secondary"

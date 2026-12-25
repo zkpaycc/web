@@ -11,7 +11,7 @@ export interface WatchEntry {
   readonly id: string;
   readonly label?: string;
   readonly addedAt: number;
-  readonly source: 'record' | 'order' | 'import' | 'kit';
+  readonly source: 'record' | 'import' | 'kit';
   readonly lastRead?: {
     readonly at: number;
     readonly address: string;

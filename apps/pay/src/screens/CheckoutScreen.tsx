@@ -60,6 +60,7 @@ import {
 } from '../pipeline.ts';
 import { formatPayHref } from '../router.ts';
 import { buildEvmAddChainParams, formatQuoteExpirySafe } from '../rpc.ts';
+import { SCAM_LIST_SOURCE, findScamReports, isScamCheckAvailable } from '../scam-check.ts';
 
 const DEFAULT_SOLANA_EMPTY_RENT_LAMPORTS = 329_600n;
 const DEFAULT_SOLANA_CLASSIC_ATA_RENT_LAMPORTS = 754_000n;
@@ -149,6 +150,9 @@ export function CheckoutScreen({
   const prevStatusRef = useRef<string | null>(null);
   const [result, setResult] = useState<PaymentPipelineResult | null>(null);
   const [livePayment, setLivePayment] = useState<Payment | null>(null);
+  const [scamReports, setScamReports] = useState<readonly string[]>([]);
+  const pipelineApiBaseUrl =
+    pipelineOptions?.apiBaseUrl !== undefined ? pipelineOptions.apiBaseUrl : apiBaseUrl;
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [problemOpen, setProblemOpen] = useState(false);
   const [mobileQrOpen, setMobileQrOpen] = useState(false);
@@ -235,7 +239,7 @@ export function CheckoutScreen({
     setWalletNotice(null);
     void runPaymentPipeline(idText, {
       ...pipelineOptions,
-      apiBaseUrl: pipelineOptions?.apiBaseUrl !== undefined ? pipelineOptions.apiBaseUrl : apiBaseUrl,
+      apiBaseUrl: pipelineApiBaseUrl,
     }).then((res) => {
       if (cancelled) return;
       setResult(res);
@@ -246,7 +250,26 @@ export function CheckoutScreen({
     return () => {
       cancelled = true;
     };
-  }, [idText, apiBaseUrl, pipelineOptions]);
+  }, [idText, pipelineApiBaseUrl, pipelineOptions]);
+
+  const verified = result?.ok === true ? result : null;
+  const caip2 = verified?.display.caip2 ?? '';
+  const destination = verified?.destinationFormatted ?? '';
+  const scamCheckEnabled =
+    pipelineApiBaseUrl !== null && pipelineApiBaseUrl.length > 0 && isScamCheckAvailable(caip2);
+  const scamCheckFetch = pipelineOptions?.fetchFn ?? globalThis.fetch;
+
+  useEffect(() => {
+    setScamReports([]);
+    if (!scamCheckEnabled) return;
+    let cancelled = false;
+    void findScamReports(caip2, destination, scamCheckFetch).then((reports) => {
+      if (!cancelled) setScamReports(reports);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [scamCheckEnabled, caip2, destination, scamCheckFetch]);
 
   const liveId = result?.ok === true ? result.id : null;
   const terminalReached =
@@ -732,6 +755,9 @@ export function CheckoutScreen({
     result.decoded.terms.asset !== undefined &&
     solanaState.ataExists === false;
 
+  const evmNativeReusable =
+    result.decoded.familyName === 'eip155' && result.decoded.terms.asset === undefined && isReusable;
+
   const handleEvmWalletAction = async (wallet: DetectedEvmWallet): Promise<void> => {
     if (expectedAtomic === undefined || expectedAtomic <= 0n || evmChainId <= 0) return;
     setSending(true);
@@ -927,14 +953,12 @@ export function CheckoutScreen({
         </Button>
       </div>
 
-      {result.risk.flagged ? (
+      {scamReports.length > 0 ? (
         <WarningBanner
           kind="flagged_destination"
           destination={result.destinationFormatted}
-          body={
-            result.risk.reason ??
-            'This recipient address has been flagged by public threat intelligence. Check with the recipient before sending.'
-          }
+          body={`Public scam lists name this address for: ${scamReports.join(', ')}. Check with the recipient before you send.`}
+          source={SCAM_LIST_SOURCE}
         />
       ) : null}
 
@@ -1048,6 +1072,13 @@ export function CheckoutScreen({
                 )}{' '}
                 SOL to open this address&apos;s {symbol} account. If your exchange can&apos;t send
                 to it, pay from a Solana wallet.
+              </p>
+            ) : null}
+
+            {evmNativeReusable ? (
+              <p className="zk-field__hint">
+                After its first payout this address is a contract, so a wallet or exchange that sends
+                with exactly 21,000 gas will fail. The {symbol} then stays with you.
               </p>
             ) : null}
 
@@ -1398,6 +1429,7 @@ export function CheckoutScreen({
               ? 'Destination not checked (RPC unavailable).'
               : `Destination check flagged: ${result.destinationCheck.code}`
         }
+        {...(scamCheckEnabled ? { scamListSource: SCAM_LIST_SOURCE } : {})}
         routeVerified={true}
         explorerHref={explorerRecordHref}
       />

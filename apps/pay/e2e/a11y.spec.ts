@@ -3,7 +3,7 @@ import { assertAccessible, getE2eGoldenIds, installLocalFirstNetwork } from './f
 
 test.describe('TEST-07 & PAY-08: WCAG 2.2 AA axe-core accessibility across primary routes in light and dark themes', () => {
   for (const theme of ['light', 'dark'] as const) {
-    test(`has zero axe violations in ${theme} theme across /p/<id>, /x/<id>, /create, and /o/<ids>`, async ({
+    test(`has zero axe violations in ${theme} theme across /p/<id>, /x/<id>, /create, and an old order link`, async ({
       page,
     }) => {
       const ids = await getE2eGoldenIds();
@@ -52,11 +52,13 @@ test.describe('TEST-07 & PAY-08: WCAG 2.2 AA axe-core accessibility across prima
       await applyTheme();
       await assertAccessible(page, `/create (${theme})`);
 
-      // 4. /o/<id1>,<id2> (Order view)
-      await page.goto(`/o/${ids.evmBaseUsdc.id},${ids.evmEthUsdcAltDest.id}`);
-      await expect(page.getByRole('heading', { name: 'Choose how to pay' })).toBeVisible();
+      // 4. /o/<handle> (order links are no longer supported)
+      await page.goto('/o/01H9X3Y5Z7K2');
+      await expect(
+        page.getByRole('heading', { name: 'Order links are no longer supported' }),
+      ).toBeVisible();
       await applyTheme();
-      await assertAccessible(page, `/o/<ids> (${theme})`);
+      await assertAccessible(page, `/o/<handle> (${theme})`);
     });
   }
 });

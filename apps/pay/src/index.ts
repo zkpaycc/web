@@ -13,6 +13,6 @@ export * from './rpc.ts';
 export * from './screens/CheckoutScreen.tsx';
 export * from './screens/CreateScreen.tsx';
 export * from './screens/ExplorerScreen.tsx';
-export * from './screens/OrderScreen.tsx';
+export * from './screens/UnsupportedOrderScreen.tsx';
 export * from './tx-lookup.ts';
 export * from './watch-store.ts';

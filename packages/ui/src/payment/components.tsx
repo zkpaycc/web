@@ -509,6 +509,11 @@ export function RouteBadge(): ReactElement {
   );
 }
 
+export interface SourceCredit {
+  readonly label: string;
+  readonly href: string;
+}
+
 export interface PaymentDetailsDrawerProps {
   readonly open: boolean;
   readonly onClose: () => void;
@@ -519,6 +524,7 @@ export interface PaymentDetailsDrawerProps {
   readonly paymentRef: string;
   readonly contractAddress?: string;
   readonly destinationCheckNote?: string;
+  readonly scamListSource?: SourceCredit;
   readonly routeVerified: boolean;
   readonly explorerHref?: string;
 }
@@ -533,6 +539,7 @@ export function PaymentDetailsDrawer({
   paymentRef,
   contractAddress,
   destinationCheckNote,
+  scamListSource,
   routeVerified,
   explorerHref,
 }: PaymentDetailsDrawerProps): ReactElement {
@@ -560,6 +567,17 @@ export function PaymentDetailsDrawer({
             <div className="zk-kv-row">
               <span className="zk-kv-row__key">Destination check</span>
               <span className="zk-kv-row__val">{destinationCheckNote}</span>
+            </div>
+          ) : null}
+
+          {scamListSource !== undefined ? (
+            <div className="zk-kv-row">
+              <span className="zk-kv-row__key">Scam lists</span>
+              <span className="zk-kv-row__val">
+                <Link href={scamListSource.href} external>
+                  {scamListSource.label}
+                </Link>
+              </span>
             </div>
           ) : null}
 
@@ -612,9 +630,15 @@ export interface WarningBannerProps {
   readonly kind: 'flagged_destination' | 'address_retired' | 'destination_refused';
   readonly destination?: string;
   readonly body: string;
+  readonly source?: SourceCredit;
 }
 
-export function WarningBanner({ kind, destination, body }: WarningBannerProps): ReactElement {
+export function WarningBanner({
+  kind,
+  destination,
+  body,
+  source,
+}: WarningBannerProps): ReactElement {
   const title =
     kind === 'flagged_destination'
       ? 'Warning: recipient address flagged'
@@ -630,6 +654,11 @@ export function WarningBanner({ kind, destination, body }: WarningBannerProps): 
           <bdi dir="ltr" translate="no" className="zk-mono">
             {destination}
           </bdi>
+        ) : null}
+        {source !== undefined ? (
+          <Link href={source.href} external>
+            {source.label}
+          </Link>
         ) : null}
       </div>
     </Banner>

@@ -1,4 +1,5 @@
 import { DESTINATION_REFUSAL_CODES } from '@zkpay/core';
+import { parseExactDecimal } from '@zkpay/i18n';
 import type { Snapshot } from '@zkpay/registry';
 import { mintId, type AssetInput, type MintedId } from '@zkpay/sdk';
 import {
@@ -89,6 +90,23 @@ export function CreateScreen({
     return snap.assets.filter((a) => a.network === network);
   }, [network, snapshotOverride]);
 
+  const chooseAsset = (): { readonly asset: AssetInput; readonly decimals: number } => {
+    if (assetChoice === 'custom') {
+      const decimals = Number.parseInt(customTokenDecimals, 10);
+      if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
+        throw new Error('Enter valid token decimals (0–18)');
+      }
+      return { asset: { address: customTokenAddress.trim(), decimals }, decimals };
+    }
+    const official = officialAssets.find((a) =>
+      assetChoice === 'native' ? a.standard === 'native' : a.symbol === assetChoice || a.id === assetChoice,
+    );
+    if (official === undefined) {
+      throw new Error(`Unknown asset "${assetChoice}" on ${network}.`);
+    }
+    return { asset: official.id, decimals: official.decimals };
+  };
+
   const handleMint = async (): Promise<void> => {
     setError(null);
     setDestWarning(null);
@@ -164,29 +182,13 @@ export function CreateScreen({
         }
       }
 
-      let assetInput: AssetInput;
-      if (assetChoice === 'custom') {
-        const decimals = Number.parseInt(customTokenDecimals, 10);
-        if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
-          throw new Error('Enter valid token decimals (0–18)');
-        }
-        assetInput = {
-          address: customTokenAddress.trim(),
-          decimals,
-        };
-      } else if (assetChoice === 'native') {
-        const native = officialAssets.find((a) => a.standard === 'native');
-        assetInput = native?.id ?? 'native';
-      } else {
-        assetInput = assetChoice;
-      }
-
+      const { asset, decimals } = chooseAsset();
       const trimmedAmount = amount.trim();
       const result = await mintId(
         {
           network,
-          asset: assetInput,
-          ...(trimmedAmount.length > 0 ? { amount: trimmedAmount } : {}),
+          asset,
+          ...(trimmedAmount.length > 0 ? { amount: parseExactDecimal(trimmedAmount, decimals) } : {}),
         },
         {
           destination: trimmedDest,
