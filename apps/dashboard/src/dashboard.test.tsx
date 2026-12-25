@@ -874,7 +874,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     const row = async (amount: string): Promise<string | null | undefined> =>
       (await screen.findByText(amount)).closest('tr')?.textContent;
     expect(await row('24875000')).toMatch(/^Forward0x/);
-    expect(await row('5000000')).toMatch(/^Could not be forwarded, still at the payment address0x/);
+    expect(await row('5000000')).toMatch(/^Could not be forwarded0x/);
   });
 
   it.each([
