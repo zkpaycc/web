@@ -3,10 +3,10 @@ import { eip155Adapter } from '@zkpay/sdk/evm';
 import { solanaAdapter } from '@zkpay/sdk/solana';
 import { suiAdapter } from '@zkpay/sdk/sui';
 import { SUI_NETWORK_REF_MAP } from '@zkpay/registry';
-import type { MintedId } from '@zkpay/sdk';
+import type { MintedId, Payment } from '@zkpay/sdk';
 import { RECOVER_CLI } from '@zkpay/ui';
 import { getAddress, recoverMessageAddress, type Hex } from 'viem';
-import type { DestinationRecord, Payment } from './api-client.ts';
+import type { DestinationRecord } from './api-client.ts';
 
 export const DASH_ADAPTERS = createAdapterSet([eip155Adapter, solanaAdapter, suiAdapter]);
 

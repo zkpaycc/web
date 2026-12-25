@@ -4,7 +4,8 @@ import { decodeId, paymentRef } from '@zkpay/core';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
 import { createUiStrings } from '@zkpay/i18n';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
-import { mintId } from '@zkpay/sdk';
+import type { Payment } from '@zkpay/sdk';
+import { mintId } from '@zkpay/sdk/mint';
 import { UiProvider } from '@zkpay/ui';
 import type { Eip1193Provider } from '@zkpay/wallets';
 import { hexToBytes } from 'viem';
@@ -24,10 +25,10 @@ import {
   type DashboardSession,
   type DestinationRecord,
   type MerchantProfile,
-  type Payment,
   type WebhookEndpointRow,
 } from './index.ts';
 import { LinksScreen } from './screens/LinksScreen.tsx';
+import { WebhooksScreen } from './screens/OperationsScreens.tsx';
 import { OnboardingScreen } from './screens/SignInAndOnboarding.tsx';
 
 afterEach(() => {
@@ -132,7 +133,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
 
     // Byte-for-byte assertRegistered passes on case variation, throws on 1-byte mismatch
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: PAYOUT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
@@ -307,7 +308,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
 
   it('DASH-08: builds offline Recovery Kit with ids.jsonl, recover.md, and SHA-256 MANIFEST.json', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '50.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 50_000_000n },
       { destination: PAYOUT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const kit = await buildRecoveryKit('Acme Store', [
@@ -439,6 +440,25 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
         },
       });
       expect(signAction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('webhooks', () => {
+    it('shows the account id that the receiver needs, and puts it in the sample', () => {
+      render(
+        <UiProvider strings={createUiStrings('en')}>
+          <WebhooksScreen
+            api={new DashboardApiClient({ baseUrl: 'https://api.zkpay.cc', token: 't', fetchFn: stubApi({}) })}
+            merchantId="m-1"
+            isOwner
+            onSignAction={() => Promise.resolve('0x')}
+          />
+        </UiProvider>,
+      );
+      expect(screen.getByText('m-1')).toBeDefined();
+      const sample = screen.getByText(/verifyWebhook\(/).textContent;
+      expect(sample).toContain('expectedMerchantId: "m-1"');
+      expect(sample).toContain("event.type === 'payment.confirmed' && payment !== undefined && isPaid(payment)");
     });
   });
 
@@ -714,7 +734,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
         ['of another customer', () => customerPayment({}, PAYOUT_DEST, 'customer:cust_2')],
         ['for another asset', () => customerPayment({ asset: 'ETH' })],
         ['to a wallet that is not the active destination', () => customerPayment({}, FOREIGN_DEST)],
-        ['of a fixed amount', () => customerPayment({ amount: '5.00' })],
+        ['of a fixed amount', () => customerPayment({ amount: 5_000_000n })],
         ['with an unreadable id', async () => ({ ...(await customerPayment()), id: 'zkpay1own' })],
       ])('does not open a payment %s', async (_name, buildPayment) => {
         await createForCustomer([await buildPayment()]);

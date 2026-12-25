@@ -13,7 +13,7 @@ import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
 import { SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
 import { createUiStrings } from '@zkpay/i18n';
 import { getSnapshot } from '@zkpay/registry';
-import { mintId } from '@zkpay/sdk';
+import { mintId } from '@zkpay/sdk/mint';
 import { UiProvider } from '@zkpay/ui';
 import { decodeBase58, encodeBase58, type WalletStandardWallet } from '@zkpay/wallets';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -121,7 +121,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       {
         network: 'eip155:8453',
         asset: 'USDC',
-        amount: '25.00',
+        amount: 25_000_000n,
       },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
@@ -168,7 +168,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       {
         network: 'eip155:8453',
         asset: 'USDC',
-        amount: '25.00',
+        amount: 25_000_000n,
       },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
@@ -258,7 +258,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       {
         network: 'eip155:8453',
         asset: 'USDC',
-        amount: '10.00',
+        amount: 10_000_000n,
       },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
@@ -295,7 +295,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
 
   it('D-145: shows the pay controls while the sanctions list has not answered', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '10.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 10_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const mockFetch = vi.fn<typeof fetch>().mockImplementation((_input, init) =>
@@ -329,7 +329,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       {
         network: 'eip155:8453',
         asset: 'USDC',
-        amount: '100.00',
+        amount: 100_000_000n,
       },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
@@ -386,7 +386,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       {
         network: 'eip155:8453',
         asset: { address: '0x1111111111111111111111111111111111111111', decimals: 18 },
-        amount: '5.5',
+        amount: 5_500_000_000_000_000_000n,
       },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
@@ -496,7 +496,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
 
     // 3. API returning unparseable deposit_address triggers `mismatch` stop (never silent degrade)
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const badAddrFetch = vi.fn().mockImplementation((url: string) => {
@@ -552,7 +552,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
 
   it('PAY-05: receives live payment state updates over Cloudflare DO WebSocket and opens ZERO sockets in offline mirror mode', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
@@ -674,7 +674,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
 
   it('PAY-07: renders click-only return link for valid HTTPS and IDN punycode URLs, and hides IP-literal / protocol-relative / javascript URLs', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const reader = createStubEip155Reader();
@@ -765,7 +765,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
 
   it('EXP-09: gates Explorer zkpay API calls behind opt-in toggle (OFF = zero requests, ON = transfers/settlements/unknown tokens, blocked = local intact)', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const reader = createStubEip155Reader();
@@ -952,7 +952,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     expect(SUI_PAY_URI_VERIFIED).toBe(false);
 
     const mintedSui = await mintId(
-      { network: 'sui:mainnet', asset: 'USDC', amount: '25.00' },
+      { network: 'sui:mainnet', asset: 'USDC', amount: 25_000_000n },
       { destination: SUI_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
@@ -1107,11 +1107,11 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     const BLOCKHASH = encodeBase58(new Uint8Array(32).fill(0x22));
 
     const mintedSolNative = await mintId(
-      { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'SOL', amount: '0.01' },
+      { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'SOL', amount: 10_000_000n },
       { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const mintedSolUsdc = await mintId(
-      { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
+      { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: 25_000_000n },
       { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
@@ -1325,7 +1325,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
   });
 
   describe('the note about 21,000 gas', () => {
-    const openCheckout = async (asset: string, amount?: string): Promise<void> => {
+    const openCheckout = async (asset: string, amount?: bigint): Promise<void> => {
       const minted = await mintId(
         { network: 'eip155:8453', asset, ...(amount !== undefined ? { amount } : {}) },
         { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
@@ -1348,7 +1348,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
 
     it.each([
       ['a token', 'USDC', undefined],
-      ['a fixed native amount', 'ETH', '0.01'],
+      ['a fixed native amount', 'ETH', 10_000_000_000_000_000n],
     ])('stays away for %s', async (_name, asset, amount) => {
       await openCheckout(asset, amount);
       expect(screen.queryByText(/21,000 gas/)).toBeNull();
@@ -1473,7 +1473,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
 
   it('keeps checkout header distraction-free, removes Exchange tab, and switches EVM wallets off Mainnet before sending on Sepolia', async () => {
     const mintedSepolia = await mintId(
-      { network: 'eip155:11155111', asset: 'ETH', amount: '0.01' },
+      { network: 'eip155:11155111', asset: 'ETH', amount: 10_000_000_000_000_000n },
       { destination: MERCHANT_DEST, snapshot: getSnapshot() },
     );
 

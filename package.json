@@ -27,9 +27,9 @@
   "dependencies": {
     "@mysten/sui": "3.2.0",
     "@solana/kit": "8.6.0",
-    "@zkpay/core": "2.0.2",
+    "@zkpay/core": "2.1.0",
     "@zkpay/registry": "2.0.1",
-    "@zkpay/sdk": "2.1.2",
+    "@zkpay/sdk": "2.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "uqr": "0.1.3",

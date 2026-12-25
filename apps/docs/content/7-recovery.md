@@ -2,21 +2,21 @@
 
 If every zkpay server went away, you could still collect your money. All it takes is the payment id, any public RPC for the network and a wallet with a little gas. Anyone can start the sweep, because the contract only pays the destination in the id and the 0.5% fee.
 
-So keep the full `zkpay1...` id of every order. It is the one thing you cannot rebuild from the chain.
+So keep the full `zkpay1...` id of every payment. It is the one thing you cannot rebuild from the chain.
 
 ## With the command line
 
 `zkpay-recover` needs Node.js 26. Look before you send:
 
 ```sh
-npx zkpay-recover@2.1.2 show <id>
-npx zkpay-recover@2.1.2 balances <id> --rpc <url>
+npx zkpay-recover@2.2.0 show <id>
+npx zkpay-recover@2.2.0 balances <id> --rpc <url>
 ```
 
 Then sweep. The key only pays for gas and never goes on the command line itself:
 
 ```sh
-npx zkpay-recover@2.1.2 sweep <id> --rpc <url> --key prompt
+npx zkpay-recover@2.2.0 sweep <id> --rpc <url> --key prompt
 ```
 
 With a hardware wallet, use `--print-unsigned` instead of `--key` and sign the transaction yourself.

@@ -488,7 +488,12 @@ export function DashboardApp({
                 onNavigate={navigate}
               />
             ) : screen.kind === 'webhooks' ? (
-              <WebhooksScreen api={api} isOwner={isOwner} onSignAction={signAction} />
+              <WebhooksScreen
+                api={api}
+                merchantId={merchant.id}
+                isOwner={isOwner}
+                onSignAction={signAction}
+              />
             ) : screen.kind === 'api_keys' ? (
               <ApiKeysScreen
                 api={api}

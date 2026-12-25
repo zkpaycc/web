@@ -1,7 +1,7 @@
 import { DESTINATION_REFUSAL_CODES } from '@zkpay/core';
 import { parseExactDecimal } from '@zkpay/i18n';
 import type { Snapshot } from '@zkpay/registry';
-import { mintId, type AssetInput, type MintedId } from '@zkpay/sdk';
+import { mintId, type AssetInput, type MintedId } from '@zkpay/sdk/mint';
 import {
   AddressBlock,
   Banner,
