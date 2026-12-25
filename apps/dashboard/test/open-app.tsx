@@ -118,6 +118,7 @@ export function openApp(api: FakeApi, path: string): RenderResult {
   window.history.replaceState(null, '', path);
   vi.stubGlobal('fetch', api.fetch);
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  Element.prototype.scrollIntoView = () => undefined;
   return render(
     <DashboardApp config={{ apiUrl: API_URL, payHost: PAY_HOST, registry: REGISTRY }} />,
   );

@@ -72,7 +72,9 @@ function useFocusOnNewPage(): React.RefObject<HTMLElement | null> {
   useEffect(() => {
     if (shown.current === page) return;
     shown.current = page;
-    main.current?.focus();
+    // Focus alone centres a page that is taller than the window, with its top out of sight.
+    main.current?.focus({ preventScroll: true });
+    main.current?.scrollIntoView();
   }, [page]);
   return main;
 }
