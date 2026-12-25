@@ -51,7 +51,7 @@ Redirect to `checkoutUrl` (`checkout_url` in the API). The page shows the addres
 
 ## 4. Ship when it is paid
 
-Ship when a signed [webhook](/webhooks) says the payment is paid, never when the browser comes back from checkout. You can also ask at any time:
+Ship when a signed [webhook](/webhooks) says the payment is paid, never when the browser comes back from checkout. You can also ask at any time, with the payment id you saved:
 
 ```sh
 curl https://api.zkpay.cc/v2/payments/zkpay1...
@@ -64,10 +64,12 @@ const zkpay = createZkpay({
   destinations: { evm: '0x1111111111111111111111111111111111111111' },
 });
 
-export async function canShip(paymentId: string): Promise<boolean> {
-  return isPaid(await zkpay.getPayment(paymentId));
+export async function isOrderPaid(order: { paymentId: string }): Promise<boolean> {
+  return isPaid(await zkpay.getPayment(order.paymentId));
 }
 ```
+
+Take the payment id from the order in your database, never from the browser or a link. Anyone can create a tiny payment to your wallet and pay it, and `isPaid` is true for that one too.
 
 `isPaid` is true once the payment is confirmed on the network, also when it came late, was more than you asked, or was short by no more than the tolerance in your settings. It is always false for a payment that can be paid many times. Without the SDK, check that `amount_status` is `paid`, `paid_within_tolerance`, `paid_late` or `overpaid`.
 
@@ -80,7 +82,7 @@ Both create the same payment. The difference is who makes the payment id, which 
 
 ## Making retries safe
 
-Every call makes a new payment with a new address. The SDK already retries a failed request with the same payment, so a network error never leaves you with two.
+Every call makes a new payment with a new address. The SDK tries a request up to three times, always with the same payment. If `createPayment` still throws, the payment may exist already, and calling it again makes another one. That is harmless as long as you only show the customer a payment that you saved.
 
 With curl, send an `Idempotency-Key`. The same key and body give back the same payment for 24 hours:
 

@@ -11,7 +11,7 @@ curl https://api.zkpay.cc/v2/payments \
   -H "Authorization: Bearer $ZKPAY_API_KEY"
 ```
 
-Create keys in the [dashboard](https://app.zkpay.cc). A `zk_test_` key only sees testnets and a `zk_live_` key only sees mainnets. Using the wrong one gives `403` with `key_mode_mismatch`. A key can read and create payments. It cannot change where your money goes.
+Create keys in the [dashboard](https://app.zkpay.cc). A `zk_test_` key only sees testnets and a `zk_live_` key only sees mainnets. Creating a payment with the wrong one gives `403` with the code `forbidden` and `details.reason` `key_mode_mismatch`. A key can read and create payments. It cannot change where your money goes.
 
 ## Errors
 

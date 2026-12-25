@@ -11,7 +11,7 @@ const zkpay = createZkpay({
   destinations: { evm: '0x1111111111111111111111111111111111111111' },
 });
 
-export function isMine(paymentId: string): boolean {
+export function paysMyWallet(paymentId: string): boolean {
   try {
     zkpay.assertOwnId(paymentId);
     return true;
@@ -21,7 +21,7 @@ export function isMine(paymentId: string): boolean {
 }
 ```
 
-`assertOwnId` throws when the id is damaged or pays someone else.
+`assertOwnId` throws when the id is damaged or pays someone else. It does not tell you who created the payment. Anyone can create one to your wallet, so never use this check to decide what to ship, or as `isMyPayment` in a [webhook](/webhooks).
 
 If you call the HTTP API without the SDK, decode each id yourself and compare its destination with yours. The format and its test vectors are in the [spec repo](https://github.com/zkpaycc/spec).
 

@@ -73,9 +73,11 @@ app.post('/webhooks/zkpay', express.raw({ type: 'application/json' }), async (re
 
 The `Map` stands in for your database. Setting `paid` twice changes nothing, and shipping must work the same way: once for each payment id.
 
+- Both samples answer 400 to a payment you did not save, so zkpay sends the event again later. That helps when it arrives before your own database write.
+- Payments you create in the dashboard reach the same endpoint, so save their ids too. An endpoint that answers nothing but errors for 7 days is turned off, and the Webhooks page in the dashboard shows it.
 - Pass the raw body. Parsing it and turning it back into text changes the bytes and breaks the signature.
 - `webhookId` stays the same when an event is sent again. Store it and skip the ones you have seen.
-- Events can arrive out of order. `payment.sequence` goes up with each change, so ignore one that is lower than the last you applied.
+- Events can arrive out of order, so a `payment.confirmed` that is sent again can come after `payment.forwarded`. Always handle `payment.confirmed`, however late it is. Use `payment.sequence`, which goes up with each change, only to keep a status you display from going backwards.
 - Answer 2xx only after your database has committed.
 - Check the event type as well as `isPaid`. `payment.seen` and `payment.partial` are signed too, and other events about a paid payment, such as `payment.forwarded`, come later.
 - For a payment that can be paid many times (no amount, or kind `reusable` or `per_customer`), `isPaid` is always false. Add up `event.data.transfer` on each `payment.confirmed` instead, once for each `webhookId`.
