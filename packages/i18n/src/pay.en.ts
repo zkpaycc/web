@@ -81,6 +81,7 @@ export const payEn = {
   wallet: {
     heading: 'Pay with your wallet',
     others: 'Or with another wallet',
+    connectFirst: 'Your wallet asks you to connect first.',
     payingFrom: 'Paying from',
     pay: (amount: string, wallet: string) => `Pay ${amount} with ${wallet}`,
     switchTo: (wallet: string, network: string) => `Switch ${wallet} to ${network}`,
@@ -142,7 +143,7 @@ export const payEn = {
   qr: {
     exactly: (amount: string, network: string) => `Scan with your wallet. Send exactly ${amount} on ${network}.`,
     any: (coin: string, network: string) => `Scan with your wallet. Send only ${coin} on ${network}.`,
-    showOnPhone: 'Show QR for another device',
+    otherDevice: 'QR code for another device',
   },
 
   status: {
@@ -246,7 +247,7 @@ export const payEn = {
     zkpayDown: 'Live status from zkpay is unavailable.',
     balanceOnly:
       "This page only sees money that is still at the payment address. If you've paid before, it may already be with the recipient.",
-    payAgain: 'Show how to pay again',
+    payAgain: 'How to pay again',
   },
 
   steps: {
@@ -325,6 +326,7 @@ export const payEn = {
 
   details: {
     title: 'Payment details',
+    contractChecking: 'Checking the zkpay contract',
     contractVerified: 'zkpay contract verified',
     contractNote:
       "zkpay checks that this link uses the real zkpay contract. It doesn't check who the recipient is.",

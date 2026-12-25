@@ -9,13 +9,13 @@ import { LoadBoundary } from './LoadBoundary.tsx';
 const Settings = lazy(() => import('./Settings.tsx'));
 
 const TAB_CLASSES =
-  'inline-flex min-h-11 items-center rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground sm:px-3 sm:aria-[current=page]:bg-secondary';
+  'inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground sm:px-3 sm:aria-[current=page]:bg-secondary';
 
 function Navigation({ route }: { readonly route: PayRoute['kind'] }) {
   const { pages: text } = useText();
   const { href } = usePayEnvironment();
   return (
-    <nav aria-label={text.navigation} className="flex flex-wrap items-center">
+    <nav aria-label={text.navigation} className="ms-2 flex flex-wrap items-center sm:ms-6">
       <Link href={href('/x')} aria-current={route === 'create' ? undefined : 'page'} className={TAB_CLASSES}>
         {text.explorer}
       </Link>
@@ -32,7 +32,7 @@ export function Header({ route }: { readonly route: PayRoute['kind'] }) {
   const isCheckout = route === 'pay' || route === 'unsupported_order';
   return (
     <header className="border-b bg-card">
-      <div className="mx-auto flex min-h-16 w-full max-w-4xl flex-wrap items-center gap-x-2 px-4 sm:gap-x-6 sm:px-6">
+      <div className="mx-auto flex min-h-16 w-full max-w-4xl flex-wrap items-center px-4 sm:px-6">
         {isCheckout ? (
           <ZkpayLogo />
         ) : (

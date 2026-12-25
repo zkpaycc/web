@@ -3,6 +3,7 @@ import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
 import { useUiStrings } from '@zkpay/ui/components/ui-provider';
 import { drawQr, type QrDrawing } from '@zkpay/ui/lib/draw-qr';
 import { QrImage } from '@zkpay/ui/payment/qr-image';
+import { WholeAmounts } from '@zkpay/ui/payment/whole-amounts';
 
 function tryDrawQr(payload: string, ecc: 'M' | 'H'): QrDrawing | null {
   try {
@@ -39,7 +40,9 @@ function QrCode({ payload, ecc, caption }: QrCodeProps) {
           <AlertDescription>{strings.qrTooLarge}</AlertDescription>
         </Alert>
       )}
-      <p className="max-w-xs text-center text-sm text-pretty text-muted-foreground">{caption}</p>
+      <p className="max-w-xs text-center text-sm text-balance text-muted-foreground">
+        <WholeAmounts>{caption}</WholeAmounts>
+      </p>
     </>
   );
 }

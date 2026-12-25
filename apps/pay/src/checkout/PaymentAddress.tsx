@@ -2,9 +2,10 @@ import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { AddressBlock, AddressPlaceholder } from '@zkpay/ui/payment/address-block';
 import type { Ref } from 'react';
 import { AddressNotes, Note, addressLength } from '../components/AddressNotes.tsx';
+import { usePayEnvironment } from '../environment.ts';
 import { useLanguage } from '../language.tsx';
 import { formatMoney } from '../money.ts';
-import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
+import { isComputedHere, type PaymentTerms, type VerifiedPayment } from '../pipeline.ts';
 import type { SolanaCosts } from '../solana-costs.ts';
 
 interface PaymentAddressProps {
@@ -20,23 +21,25 @@ interface PaymentAddressProps {
 export function PaymentAddress({ ref, terms, payment, due, isReusable, isMainWay, costs }: PaymentAddressProps) {
   const language = useLanguage();
   const { address: text } = language.text;
+  const { apiBaseUrl } = usePayEnvironment();
   const { coin, decoded, display, caseSensitive } = terms;
   const { networkName } = display;
 
-  if (payment === undefined) {
-    return <AddressPlaceholder network={networkName} characters={addressLength(decoded)} />;
-  }
-
   return (
-    <AddressBlock
-      ref={ref}
-      data-pay-control="true"
-      address={payment.deposit.address}
-      network={networkName}
-      caseSensitive={caseSensitive}
-      copyVariant={isMainWay ? 'default' : 'outline'}
-    >
-      {payment.crossCheck.kind === 'computed_here' ? <Note>{text.computedHere}</Note> : null}
+    <div className="flex flex-col gap-2">
+      {payment === undefined ? (
+        <AddressPlaceholder network={networkName} characters={addressLength(decoded)} />
+      ) : (
+        <AddressBlock
+          ref={ref}
+          data-pay-control="true"
+          address={payment.deposit.address}
+          network={networkName}
+          caseSensitive={caseSensitive}
+          copyVariant={isMainWay ? 'default' : 'outline'}
+        />
+      )}
+      {isComputedHere(terms, payment, apiBaseUrl) ? <Note>{text.computedHere}</Note> : null}
       {isReusable ? <Note>{text.reusable}</Note> : null}
       <AddressNotes terms={terms} costs={costs} />
       <div className="mt-1 divide-y border-t">
@@ -53,6 +56,6 @@ export function PaymentAddress({ ref, terms, payment, due, isReusable, isMainWay
           </ul>
         </Disclosure>
       </div>
-    </AddressBlock>
+    </div>
   );
 }

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { usePayEnvironment } from './environment.ts';
 import type { Language } from './language.tsx';
 import { formatMoney, type Coin } from './money.ts';
-import { sumOf, type VerifiedPayment } from './pipeline.ts';
+import { sumOf, type PaymentTerms, type VerifiedPayment } from './pipeline.ts';
 
 const SOL: Coin = { symbol: 'SOL', decimals: 9, isNative: true };
 
@@ -64,9 +64,15 @@ async function readTokenCosts(payment: VerifiedPayment, fetchFn: typeof fetch): 
   };
 }
 
-export function useSolanaCosts(payment: VerifiedPayment | undefined): SolanaCosts {
+/** What a first payment to an address usually costs, to show until the network has said it. */
+export function usualSolanaCosts({ coin, decoded }: PaymentTerms): SolanaCosts {
+  if (decoded.familyName !== 'solana') return {};
+  return coin.isNative ? { minimum: EMPTY_ACCOUNT_LAMPORTS } : { tokenAccountRent: TOKEN_ACCOUNT_LAMPORTS };
+}
+
+export function useSolanaCosts(payment: VerifiedPayment | undefined): SolanaCosts | undefined {
   const { fetchFn } = usePayEnvironment();
-  const [costs, setCosts] = useState<SolanaCosts>({});
+  const [costs, setCosts] = useState<SolanaCosts>();
 
   useEffect(() => {
     if (payment?.decoded.familyName !== 'solana') return undefined;

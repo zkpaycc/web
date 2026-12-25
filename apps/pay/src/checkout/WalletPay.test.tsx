@@ -18,6 +18,7 @@ import {
   installStandardWallet,
   solanaWallet,
   suiWallet,
+  type EvmWalletStub,
 } from '../../test/wallets.ts';
 
 const BASE_CHAIN = 8453;
@@ -25,6 +26,11 @@ const ANOTHER_CHAIN = 1;
 const HASH = `0x${'ab'.repeat(32)}`;
 
 const payButton = () => screen.findByRole<HTMLButtonElement>('button', { name: 'Pay 25.00 USDC with MetaMask' });
+
+/** The visitor has never connected this wallet to the page. */
+const strangerTo = (wallet: EvmWalletStub): Pick<EvmWalletStub, 'request'> => ({
+  request: (asked) => (asked.method === 'eth_accounts' ? Promise.resolve([]) : wallet.request(asked)),
+});
 
 async function pressPay(name: string): Promise<void> {
   const button = await screen.findByRole<HTMLButtonElement>('button', { name });
@@ -90,9 +96,9 @@ describe('paying from an EVM wallet', () => {
     await pressPay('Pay 25.00 USDC with MetaMask');
 
     await focusMovesTo(() => screen.getByRole('heading', { name: 'Sent from MetaMask' }));
-    expect(screen.getByRole('link', { name: /0xabab\.\.\.abab/ }).getAttribute('href')).toBe(
-      `https://basescan.org/tx/${HASH}`,
-    );
+    const link = screen.getByRole('link', { name: /0xabab\.\.\.abab/ });
+    expect(link.getAttribute('href')).toBe(`https://basescan.org/tx/${HASH}`);
+    expect(link.closest('dd')?.previousElementSibling?.textContent).toBe('Your transaction');
     expect(screen.queryByRole('region', { name: 'Pay with your wallet' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Pay again' }));
@@ -144,11 +150,16 @@ describe('paying from an EVM wallet', () => {
     expect((await payButton()).disabled).toBe(false);
   });
 
+  it('says beforehand that a wallet asks to connect first', async () => {
+    installEvmWallet('MetaMask', strangerTo(evmWallet(BASE_CHAIN, () => HASH)));
+    open();
+    await payButton();
+
+    expect(screen.getByText('Your wallet asks you to connect first.')).toBeDefined();
+  });
+
   it('puts the connected wallet first and shows the account it pays from', async () => {
-    const stranger = evmWallet(BASE_CHAIN, () => HASH);
-    installEvmWallet('Rabby', {
-      request: (request) => (request.method === 'eth_accounts' ? Promise.resolve([]) : stranger.request(request)),
-    });
+    installEvmWallet('Rabby', strangerTo(evmWallet(BASE_CHAIN, () => HASH)));
     installEvmWallet('MetaMask', evmWallet(ANOTHER_CHAIN, () => HASH));
     open();
 
@@ -159,6 +170,7 @@ describe('paying from an EVM wallet', () => {
       'Rabby',
     ]);
     expect(region.getByText('0x7099...79C8')).toBeDefined();
+    expect(region.queryByText('Your wallet asks you to connect first.')).toBeNull();
     expect(region.getByText(/On another network/)).toBeDefined();
   });
 

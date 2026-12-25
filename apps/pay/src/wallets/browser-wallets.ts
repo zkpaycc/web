@@ -9,7 +9,7 @@ import {
   type SolanaWalletAdapter,
   type SuiWalletAdapter,
 } from '@zkpay/wallets';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { PaymentTerms } from '../pipeline.ts';
 
 interface WalletBasics {
@@ -49,7 +49,8 @@ function useEvmWallets(chainId: number | undefined): readonly EvmWallet[] {
   const [connections, setConnections] = useState<Readonly<Record<string, EvmConnection>>>({});
   const isWanted = chainId !== undefined;
 
-  useEffect(() => (isWanted ? subscribeEip6963Wallets(setWallets) : undefined), [isWanted]);
+  // Wallets answer at once, so the page can be painted with their buttons in place.
+  useLayoutEffect(() => (isWanted ? subscribeEip6963Wallets(setWallets) : undefined), [isWanted]);
 
   const readConnection = useCallback(async ({ id, provider }: DetectedEvmWallet): Promise<void> => {
     const connection = await getConnectedEvmWallet(provider);
@@ -120,7 +121,7 @@ export function useBrowserWallets({ decoded, display }: PaymentTerms): readonly 
   const [standardWallets, setStandardWallets] = useState<readonly BrowserWallet[]>([]);
   const evmWallets = useEvmWallets(family === 'eip155' ? evmChainId(display.caip2) : undefined);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setStandardWallets(findStandardWallets(family));
   }, [family]);
 

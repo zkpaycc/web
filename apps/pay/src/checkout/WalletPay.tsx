@@ -102,13 +102,17 @@ export function WalletPay({ terms, wallets, payment, amount, obstacle, onSent }:
       />
       {hint === undefined ? null : <p className="text-sm text-pretty text-muted-foreground">{hint}</p>}
       {notice === undefined || payment === undefined ? null : <WalletNotice notice={notice} payment={payment} />}
-      {main.connection === undefined ? null : (
-        <p className="text-sm text-muted-foreground">
-          {text.payingFrom} <CopyValue className="text-foreground">{shorten(main.connection.address)}</CopyValue>
-          {main.connection.isOnNetwork ? null : ` (${text.onAnotherNetwork})`}
-        </p>
-      )}
-      <p className="text-sm text-pretty text-muted-foreground">{text.plainTransfer}</p>
+      <div className="flex flex-col gap-1 text-sm text-pretty text-muted-foreground">
+        {main.connection === undefined ? (
+          <p>{text.connectFirst}</p>
+        ) : (
+          <p>
+            {text.payingFrom} <CopyValue className="text-foreground">{shorten(main.connection.address)}</CopyValue>
+            {main.connection.isOnNetwork ? null : ` (${text.onAnotherNetwork})`}
+          </p>
+        )}
+        <p>{text.plainTransfer}</p>
+      </div>
     </section>
   );
 }

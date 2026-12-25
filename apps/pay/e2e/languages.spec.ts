@@ -1,9 +1,10 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { SUPPORTED_LOCALES, loadMessages } from '@zkpay/i18n';
 import { getSnapshot } from '@zkpay/registry';
-import { doubleLetters, findCutOff, test } from '@zkpay/ui/browser-checks';
-import { PAYMENTS, SCREENS } from './screens.ts';
+import { doubleLetters, findMisfits, test } from '@zkpay/ui/browser-checks';
+import { paymentAnswer } from '../test/payment-answer.ts';
 import { mockNetworks } from './network.ts';
+import { PAYMENTS, SCREENS, WITH_ZKPAY } from './screens.ts';
 
 const NARROW_PHONE = { width: 320, height: 740 };
 
@@ -16,7 +17,7 @@ for (const locale of SUPPORTED_LOCALES) {
         await show(page, await loadMessages(locale));
         await doubleLetters(page);
 
-        expect(await findCutOff(page)).toEqual([]);
+        expect(await findMisfits(page)).toEqual([]);
       });
     }
   });
@@ -41,6 +42,21 @@ async function findEnglish(page: Page): Promise<readonly string[]> {
   const names = getSnapshot().networks.map(({ name }) => name);
   const withoutNames = (text: string): string => names.reduce((rest, name) => rest.replaceAll(name, '#'), text);
   return texts.filter((text) => /[A-Za-z]{2,}\s+[A-Za-z]{2,}/.test(withoutNames(text)));
+}
+
+function isReadFromTheLeft(amount: Locator): Promise<boolean> {
+  return amount.evaluate(({ firstChild: letters }) => {
+    const text = letters?.textContent ?? '';
+    const range = document.createRange();
+    const leftOf = (letter: RegExp): number => {
+      if (letters === null) return Number.NaN;
+      const index = text.search(letter);
+      range.setStart(letters, index);
+      range.setEnd(letters, index + 1);
+      return range.getBoundingClientRect().left;
+    };
+    return leftOf(/\d/) < leftOf(/[A-Z]/);
+  });
 }
 
 test.describe('in Arabic', () => {
@@ -71,16 +87,18 @@ test.describe('in Arabic', () => {
 
       const amount = page.locator('h1 bdi');
       await expect(amount).toHaveText('25.00 USDC');
-      const [digits = 0, coin = 0] = await amount.evaluate(({ firstChild }) =>
-        [0, 6].map((start) => {
-          const range = document.createRange();
-          if (firstChild === null) return 0;
-          range.setStart(firstChild, start);
-          range.setEnd(firstChild, start + 4);
-          return range.getBoundingClientRect().left;
-        }),
-      );
-      expect(digits).toBeLessThan(coin);
+      expect(await isReadFromTheLeft(amount)).toBe(true);
     });
   }
+
+  test('the amounts inside of a sentence still read from the left', async ({ page }) => {
+    const { usdc } = PAYMENTS;
+    const received = { confirmed: '20000000', pending: '0' };
+    await mockNetworks(page, { registered: paymentAnswer(usdc, { status: 'partial', received }) });
+    await page.goto(`${WITH_ZKPAY}/p/${usdc.id}`);
+    const amounts = page.locator('h1 bdi');
+    await expect(amounts).toContainText(['20.00 USDC', '25.00 USDC']);
+
+    for (const amount of await amounts.all()) expect(await isReadFromTheLeft(amount)).toBe(true);
+  });
 });

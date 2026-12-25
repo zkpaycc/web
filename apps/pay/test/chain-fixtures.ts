@@ -87,6 +87,23 @@ export const SILENT_READER: Eip155Reader & SolanaReader & SuiReader = {
   listCoins: noAnswer,
 };
 
+/** Holds every answer back until the test calls `answer`. */
+export function slowNetwork(prepared: object): { readonly reader: object; readonly answer: () => void } {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  return {
+    reader: new Proxy(prepared, {
+      get: (target, name) => {
+        const method = Reflect.get(target, name) as unknown;
+        if (typeof method !== 'function') return method;
+        return (...args: unknown[]) => promise.then(() => Reflect.apply(method, target, args) as unknown);
+      },
+    }),
+    answer: () => {
+      resolve(undefined);
+    },
+  };
+}
+
 export function brokenNetwork(repaired: object): { readonly reader: object; readonly repair: () => void } {
   let current: object = SILENT_READER;
   return {

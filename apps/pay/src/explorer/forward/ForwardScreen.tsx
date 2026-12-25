@@ -10,14 +10,16 @@ import { focusTarget } from '@zkpay/ui/lib/focus-target';
 import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
 import { AddressBlock } from '@zkpay/ui/payment/address-block';
 import { NetworkBadge } from '@zkpay/ui/payment/network-badge';
-import { CircleCheckIcon, SendIcon, ShieldAlertIcon } from 'lucide-react';
+import { cn } from 'cn';
+import { CircleCheckIcon, ShieldAlertIcon } from 'lucide-react';
 import { useRef, useState, type Ref } from 'react';
 import { Note } from '../../components/AddressNotes.tsx';
 import { BackLink } from '../../components/BackLink.tsx';
 import { Bill } from '../../components/Bill.tsx';
+import { Command } from '../../components/Command.tsx';
 import { DisclosureCard } from '../../components/DisclosureCard.tsx';
 import { NetworkDown } from '../../components/NetworkDown.tsx';
-import { StatusCard } from '../../components/StatusCard.tsx';
+import { SentCard } from '../../components/SentCard.tsx';
 import { TransactionLink } from '../../components/TransactionLink.tsx';
 import { usePayEnvironment } from '../../environment.ts';
 import { useLanguage, usePageTitle, useText } from '../../language.tsx';
@@ -107,7 +109,7 @@ function ForwardCard({ payment, wallets, recipientRef, onSent }: ForwardCardProp
 function TokenAccount({ payment, wallets }: ToolProps) {
   const language = useLanguage();
   const { forward: text } = language.text;
-  const { tokenAccountRent } = useSolanaCosts(payment);
+  const { tokenAccountRent } = useSolanaCosts(payment) ?? {};
   const panel = useRef<HTMLDivElement>(null);
   const [createdIn, setCreatedIn] = useState<string>();
   if (createdIn === undefined && (tokenAccountRent === undefined || wallets.length === 0)) return null;
@@ -154,7 +156,7 @@ function RecoverCommand({ payment: { activeRpcUrl, display, id } }: Pick<ToolPro
         <CardDescription>{text.cliHint}</CardDescription>
       </CardHeader>
       <CardContent className="items-start">
-        <CopyValue className="w-full rounded-xl border bg-muted p-4 text-sm wrap-anywhere">{command}</CopyValue>
+        <Command className="w-full rounded-xl border bg-muted p-4 text-sm">{command}</Command>
         <CopyButton value={command} label={text.copyCommand} />
       </CardContent>
     </Card>
@@ -201,14 +203,11 @@ export function ForwardScreen({ terms, payment, recipientRef, retry }: ForwardSc
 
   if (sentAs !== undefined) {
     return (
-      <StatusCard takesFocus look={{ variant: 'info', Icon: SendIcon }} heading={text.sent} lines={[text.sentNext]}>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-          <Link href={recordHref} className={buttonVariants({ variant: 'outline' })}>
-            {text.back}
-          </Link>
-          <TransactionLink caip2={terms.display.caip2} hash={sentAs} />
-        </div>
-      </StatusCard>
+      <SentCard heading={text.sent} next={text.sentNext} caip2={terms.display.caip2} hash={sentAs}>
+        <Link href={recordHref} className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}>
+          {text.back}
+        </Link>
+      </SentCard>
     );
   }
   return (

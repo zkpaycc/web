@@ -11,6 +11,7 @@ import {
   createEip155FixtureReader,
   createSolanaFixtureReader,
   createSuiFixtureReader,
+  slowNetwork,
 } from '../../test/chain-fixtures.ts';
 import {
   addressesInView,
@@ -32,6 +33,8 @@ const SOMEBODY_ELSE = '0x000000000000000000000000000000000000dEaD';
 
 const onBase = ({ deposit }: MintedId, balance = 0n): Eip155Reader =>
   createEip155FixtureReader({ deposit: deposit.address, balance });
+
+const ACCOUNT_COST = /^Your wallet also pays about 0\.00076 SOL to open this address's USDC account/;
 
 const qrCode = () => document.querySelector<HTMLElement>('[data-qr-ecc]');
 const addressGroup = () => screen.getByRole('group', { name: /payment address$/ });
@@ -68,6 +71,18 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeDefined();
     expect(screen.getByText('Your browser compares it with the network before it shows it here.')).toBeDefined();
     expect(pageText()).not.toContain(payment.deposit.address);
+  });
+
+  it('keeps open what the payer opened while it still checked the address', async () => {
+    const { reader, answer } = slowNetwork(onBase(payment));
+    openCheckout(payment, reader);
+    const help = () => screen.getByText('Paying from an exchange?').closest('details');
+    help()?.setAttribute('open', '');
+
+    answer();
+
+    expect(await screen.findByText('Waiting for your payment')).toBeDefined();
+    expect(help()?.open).toBe(true);
   });
 
   it("keeps the recipient's address in the details, as one that nobody should send to", async () => {
@@ -115,7 +130,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
 
     it('shows the way to pay again only to somebody who asks for it', async () => {
       openCheckout(payment, onBase(payment, 25_000_000n));
-      const again = await screen.findByRole('button', { name: 'Show how to pay again' });
+      const again = await screen.findByRole('button', { name: 'How to pay again' });
       expect(addressesInView()).toEqual([]);
 
       fireEvent.click(again);
@@ -375,7 +390,8 @@ describe('the checkout of a payment on a network that tells whether an address c
     const payment = await mint({ network });
     openCheckout(payment, reader);
 
-    expect(await screen.findByText(/^Computed on this device from the payment link/)).toBeDefined();
+    expect(await screen.findByText('Waiting for your payment')).toBeDefined();
+    expect(screen.getByText(/^Computed on this device from the payment link/)).toBeDefined();
     expect(qrCode()?.dataset['qrEcc']).toBe('H');
     expect(screen.getByText(payment.deposit.address, { selector: '[data-slot="payment-qr"] *' })).toBeDefined();
     expect(pageText()).not.toContain('sui:pay');
@@ -412,9 +428,27 @@ describe('the checkout of a payment on a network that tells whether an address c
     it('says what the first payer of a token pays on top', async () => {
       openCheckout(await mint({ network: SOLANA }), createSolanaFixtureReader());
 
-      expect(
-        await screen.findByText(/^Your wallet also pays about 0\.00076 SOL to open this address's USDC account/),
-      ).toBeDefined();
+      expect(await screen.findByText('Waiting for your payment')).toBeDefined();
+      expect(screen.getByText(ACCOUNT_COST)).toBeDefined();
+    });
+
+    it('has these notes in place before the network answers, and drops the one that turns out wrong', async () => {
+      const payment = await mint({ network: SOLANA });
+      const tokenAccount = { lamports: 754_000n, owner: SOL_DEST, executable: false, data: new Uint8Array(165) };
+      const hasTokenAccount = createSolanaFixtureReader({
+        getOtherAccount: (address) => (address === payment.deposit.extras['depositAta'] ? tokenAccount : null),
+      });
+      const { reader, answer } = slowNetwork(hasTokenAccount);
+      openCheckout(payment, reader);
+
+      expect(screen.getByText(/^Computed on this device from the payment link/)).toBeDefined();
+      expect(screen.getByText(ACCOUNT_COST)).toBeDefined();
+
+      answer();
+
+      await waitFor(() => {
+        expect(screen.queryByText(ACCOUNT_COST)).toBeNull();
+      });
     });
   });
 });
@@ -422,17 +456,13 @@ describe('the checkout of a payment on a network that tells whether an address c
 describe('the checkout of a payment that takes any amount', () => {
   it('lets the payer type while it still checks the address', async () => {
     const payment = await mint({ amount: null });
-    let finishCheck: () => void = () => undefined;
-    const isChecked = new Promise<void>((resolve) => {
-      finishCheck = resolve;
-    });
-    const reader = onBase(payment);
-    openCheckout(payment, { ...reader, getCode: (address: string) => isChecked.then(() => reader.getCode(address)) });
+    const { reader, answer } = slowNetwork(onBase(payment));
+    openCheckout(payment, reader);
     const field = screen.getByLabelText<HTMLInputElement>('How much are you paying?');
     field.focus();
     fireEvent.change(field, { target: { value: '12.5' } });
 
-    finishCheck();
+    answer();
 
     expect(await screen.findByText('Waiting for your payment')).toBeDefined();
     expect(document.activeElement).toBe(field);

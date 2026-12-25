@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { WholeAmounts } from '@zkpay/ui/payment/whole-amounts';
+import { useEffect, useRef } from 'react';
 
 interface PageHeadingProps {
   readonly takesFocus?: boolean;
-  readonly children: ReactNode;
+  readonly children: string;
 }
 
 export function PageHeading({ takesFocus = false, children }: PageHeadingProps) {
@@ -19,7 +20,7 @@ export function PageHeading({ takesFocus = false, children }: PageHeadingProps) 
       tabIndex={takesFocus ? -1 : undefined}
       className="text-2xl font-semibold text-balance wrap-anywhere outline-none"
     >
-      {children}
+      <WholeAmounts>{children}</WholeAmounts>
     </h1>
   );
 }

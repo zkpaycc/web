@@ -6,7 +6,7 @@ import { UncheckedAddress } from '../components/UncheckedAddress.tsx';
 import { useLanguage } from '../language.tsx';
 import { coinName, isUnlisted } from '../money.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
-import { useSolanaCosts } from '../solana-costs.ts';
+import { useSolanaCosts, usualSolanaCosts } from '../solana-costs.ts';
 import { readTypedAmount } from '../typed-amount.ts';
 import type { BrowserWallet } from '../wallets/browser-wallets.ts';
 import { PaymentAddress } from './PaymentAddress.tsx';
@@ -43,7 +43,7 @@ export function PayCard({
   const language = useLanguage();
   const { text } = language;
   const { coin } = terms;
-  const costs = useSolanaCosts(payment);
+  const costs = useSolanaCosts(payment) ?? usualSolanaCosts(terms);
   const [typed, setTyped] = useState('');
   const isAmountUnknowable = due === undefined && isUnlisted(coin);
   const typedAmount = readTypedAmount(typed, coin, costs, language);

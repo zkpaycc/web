@@ -50,7 +50,7 @@ export function AmountToPay({ terms, due, isRemainder, isPageHeading }: AmountTo
   const leadWithAmount = isRemainder ? text.leftToPay : text.send;
 
   return (
-    <div className="@container flex flex-col gap-4">
+    <div className="@container flex w-full flex-col gap-4">
       <NetworkPill display={display} coin={coin} />
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <Heading className="min-w-0">

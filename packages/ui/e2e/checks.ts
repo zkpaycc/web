@@ -43,7 +43,51 @@ export async function expectAccessible(page: Page): Promise<void> {
   expect(found).toEqual([]);
 }
 
-export function findCutOff(page: Page): Promise<readonly string[]> {
+interface LayoutShift extends PerformanceEntry {
+  readonly value: number;
+  readonly hadRecentInput: boolean;
+  readonly sources: readonly { readonly node: Node | null }[];
+}
+
+export interface MeasuredShift {
+  /** The sum of all shifts nobody caused by a click or a key. Browsers call a page good up to 0.1. */
+  readonly score: number;
+  readonly moved: readonly string[];
+}
+
+/** Call it before the page opens. Every answer comes late, so that the page is seen without them first. */
+export async function measureLayoutShift(page: Page, answersAfterMs = 300): Promise<() => Promise<MeasuredShift>> {
+  await page.addInitScript((delay) => {
+    const { fetch: ask } = globalThis;
+    globalThis.fetch = async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return ask(...args);
+    };
+
+    const shifts: LayoutShift[] = [];
+    Object.assign(globalThis, { shifts });
+    new PerformanceObserver((list) => {
+      shifts.push(...(list.getEntries() as LayoutShift[]));
+    }).observe({ type: 'layout-shift', buffered: true });
+  }, answersAfterMs);
+
+  return async () => {
+    await page.waitForLoadState('networkidle');
+    return page.evaluate(() => {
+      const { shifts } = globalThis as unknown as { readonly shifts: readonly LayoutShift[] };
+      const unprompted = shifts.filter(({ hadRecentInput }) => !hadRecentInput);
+      return {
+        score: unprompted.reduce((sum, { value }) => sum + value, 0),
+        moved: unprompted.flatMap(({ sources, startTime }) =>
+          sources.map(({ node }) => `after ${startTime.toFixed()} ms: "${(node?.textContent ?? '').trim().slice(0, 60)}"`),
+        ),
+      };
+    });
+  };
+}
+
+/** Names what passes the edge of the page, what is cut off, and short words that are broken in two. */
+export function findMisfits(page: Page): Promise<readonly string[]> {
   return page.evaluate(() => {
     const root = document.documentElement;
     const elements = [...document.querySelectorAll('body *')];
@@ -62,9 +106,28 @@ export function findCutOff(page: Page): Promise<readonly string[]> {
       !element.matches('input, textarea') &&
       ['hidden', 'clip'].includes(getComputedStyle(element).overflowX);
 
+    const SHORT_WORD = /(?<!\S)-{0,2}[^\s/-]{2,12}(?!\S)/g;
+    const range = document.createRange();
+    const isBroken = (text: Node, start: number, end: number): boolean => {
+      range.setStart(text, start);
+      range.setEnd(text, end);
+      return new Set(Array.from(range.getClientRects(), ({ top }) => Math.round(top))).size > 1;
+    };
+    const brokenWordsIn = (element: Element): readonly string[] =>
+      [...element.childNodes]
+        .filter(({ nodeType }) => nodeType === Node.TEXT_NODE)
+        .flatMap((text) =>
+          Array.from((text.textContent ?? '').matchAll(SHORT_WORD))
+            .filter(({ 0: word, index }) => isBroken(text, index, index + word.length))
+            .map(({ 0: word }) => word),
+        );
+
     return [
       ...(root.scrollWidth > root.clientWidth ? outside.map((element) => `past the edge: ${nameOf(element)}`) : []),
       ...elements.filter(hidesTheRest).map((element) => `cut off in ${nameOf(element)}`),
+      ...elements.flatMap((element) =>
+        brokenWordsIn(element).map((word) => `"${word}" is broken in two in ${nameOf(element)}`),
+      ),
     ];
   });
 }

@@ -58,13 +58,13 @@ function SegmentedField<Value extends string | number>({
         aria-labelledby={id}
         value={value}
         onValueChange={onValueChange}
-        className="auto-cols-fr grid-flow-col gap-1 rounded-xl border bg-muted p-1"
+        className="auto-cols-fr grid-flow-col gap-1 rounded-xl border bg-muted p-1 dark:bg-background"
       >
         {choices.map((choice) => (
           <RadioPrimitive.Root
             key={choice.value}
             value={choice.value}
-            className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-transparent px-2 text-center text-sm font-medium text-muted-foreground transition-colors select-none hover:text-foreground data-checked:border-border data-checked:bg-card data-checked:text-foreground data-checked:shadow-xs contrast-more:data-checked:border-foreground"
+            className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-transparent px-2 text-center text-sm font-medium text-muted-foreground transition-colors select-none hover:text-foreground data-checked:border-border data-checked:bg-card data-checked:text-foreground data-checked:shadow-xs contrast-more:data-checked:border-foreground dark:data-checked:bg-accent"
           >
             {choice.label}
           </RadioPrimitive.Root>

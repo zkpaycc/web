@@ -21,7 +21,7 @@ export default function CheckoutFooter({ payment, hasRef }: CheckoutFooterProps)
   return (
     <div className="flex flex-col gap-4 text-sm text-muted-foreground">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <div className="-mx-3 flex flex-wrap">
+        <div className="-mx-4 flex flex-wrap">
           <ProblemSolver payment={payment} />
           <Link href={href(`/x/${payment.id}`)} className={buttonVariants({ variant: 'ghost' })}>
             <FileTextIcon aria-hidden="true" />

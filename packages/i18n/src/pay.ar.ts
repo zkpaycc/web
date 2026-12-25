@@ -62,6 +62,7 @@ export const payAr: PayMessages = {
   wallet: {
     heading: 'ادفع بمحفظتك',
     others: 'أو بمحفظة أخرى',
+    connectFirst: 'ستطلب منك محفظتك الاتصال أولا.',
     payingFrom: 'الدفع من',
     pay: (amount, wallet) => `ادفع ${isolate(amount)} عبر ${isolate(wallet)}`,
     switchTo: (wallet, network) => `تبديل ${isolate(wallet)} إلى ${network}`,
@@ -119,7 +120,7 @@ export const payAr: PayMessages = {
   qr: {
     exactly: (amount, network) => `امسح الرمز بمحفظتك. أرسل ${isolate(amount)} بالضبط على ${network}.`,
     any: (coin, network) => `امسح الرمز بمحفظتك. أرسل ${coin} فقط على ${network}.`,
-    showOnPhone: 'إظهار رمز QR لجهاز آخر',
+    otherDevice: 'رمز QR لجهاز آخر',
   },
 
   status: {
@@ -223,7 +224,7 @@ export const payAr: PayMessages = {
     zkpayDown: 'الحالة المباشرة من zkpay غير متاحة.',
     balanceOnly:
       'لا ترى هذه الصفحة إلا الأموال التي ما زالت في عنوان الدفع. إذا دفعت من قبل، فقد تكون أموالك قد وصلت إلى المستلم.',
-    payAgain: 'إظهار طريقة الدفع مرة أخرى',
+    payAgain: 'طريقة الدفع مرة أخرى',
   },
 
   steps: {
@@ -301,6 +302,7 @@ export const payAr: PayMessages = {
 
   details: {
     title: 'تفاصيل الدفع',
+    contractChecking: 'جار التحقق من عقد zkpay',
     contractVerified: 'تم التحقق من عقد zkpay',
     contractNote: 'تتحقق zkpay من أن هذا الرابط يستخدم عقد zkpay الحقيقي. لا تتحقق من هوية المستلم.',
     recipient: 'عنوان المستلم',

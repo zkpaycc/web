@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@zkpay/ui/components/empty';
 import { Link } from '@zkpay/ui/components/link';
+import { Skeleton } from '@zkpay/ui/components/skeleton';
 import { useAnnounce } from '@zkpay/ui/components/ui-provider';
 import { focusTarget } from '@zkpay/ui/lib/focus-target';
 import { BookmarkIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
@@ -49,7 +50,7 @@ function WatchedPayment({ entry: { id, label }, canForward, onRemove }: WatchedP
   const ref = useMemo(() => paymentRef(digest(decodeId(id).payload)), [id]);
 
   return (
-    <li ref={row} className="flex items-start gap-1 py-3">
+    <li ref={row} className="flex items-start gap-1 py-3 sm:items-center">
       <div className="flex min-w-0 grow flex-col gap-x-4 gap-y-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex min-h-11 items-center gap-3 rounded-lg hover:bg-accent">
           <ChainMark network={terms?.display.networkName ?? ''} className="size-8 text-muted-foreground" />
@@ -138,6 +139,7 @@ export function WatchList({ canForward }: { readonly canForward: boolean }) {
         <CardDescription>{text.hint}</CardDescription>
       </CardHeader>
       <CardContent>
+        {entries === undefined ? <Skeleton className="h-52 rounded-2xl" /> : null}
         {entries?.length === 0 ? <NothingWatched /> : null}
         {entries === undefined || entries.length === 0 ? null : (
           <>

@@ -11,13 +11,13 @@ import { isPaymentStatus, statusLook } from '@zkpay/ui/lib/payment-status';
 import { AddressBlock, AddressPlaceholder } from '@zkpay/ui/payment/address-block';
 import type { Ref } from 'react';
 import { Note, addressLength } from '../../components/AddressNotes.tsx';
-import { ContractVerified } from '../../components/ContractVerified.tsx';
+import { ContractStatus } from '../../components/ContractStatus.tsx';
 import { Money } from '../../components/Money.tsx';
 import { UncheckedAddress, type AddressGate } from '../../components/UncheckedAddress.tsx';
 import { usePayEnvironment } from '../../environment.ts';
 import { useLanguage, useText } from '../../language.tsx';
 import type { PaymentProgress } from '../../payment-progress.ts';
-import { sumOf, type PaymentTerms, type VerifiedPayment } from '../../pipeline.ts';
+import { isComputedHere, sumOf, type PaymentTerms, type VerifiedPayment } from '../../pipeline.ts';
 import { readPriceHold } from '../../price-hold.ts';
 import { addressUrl } from '../../registry.ts';
 import { RecordHeading } from './RecordHeading.tsx';
@@ -50,35 +50,49 @@ function BalanceForms({ payment: { balances, coin } }: { readonly payment: Verif
   );
 }
 
-function BalanceNow({ payment }: { readonly payment: VerifiedPayment }) {
+function BalanceNow({ payment }: { readonly payment: VerifiedPayment | undefined }) {
   const { record: text } = useText();
-  const { balances, coin, display, rpcDegraded } = payment;
-  if (rpcDegraded && balances.length === 0) return text.noAnswer(display.networkName);
+  if (payment?.rpcDegraded === true && payment.balances.length === 0) {
+    return text.noAnswer(payment.display.networkName);
+  }
   return (
     <>
-      <Money amount={sumOf(balances)} coin={coin} className="font-medium" />
-      <BalanceForms payment={payment} />
+      {payment === undefined ? (
+        <Skeleton className="h-lh w-32" />
+      ) : (
+        <>
+          <Money amount={sumOf(payment.balances)} coin={payment.coin} className="font-medium" />
+          <BalanceForms payment={payment} />
+        </>
+      )}
       <span className="block text-muted-foreground">{text.balanceHint}</span>
     </>
   );
 }
 
-function Source({ payment: { activeRpcUrl, display }, retry }: Pick<CheckedRecord, 'payment' | 'retry'>) {
-  const { record: text, warnings } = useText();
+function SourceHost({ payment }: { readonly payment: VerifiedPayment | undefined }) {
+  const { record: text } = useText();
+  if (payment === undefined) return <Skeleton className="h-lh w-36" />;
+  const { activeRpcUrl } = payment;
+  return activeRpcUrl === undefined ? text.noSource : <CopyValue>{new URL(activeRpcUrl).host}</CopyValue>;
+}
+
+function Source({ terms: { display }, checked }: Pick<RecordSummaryProps, 'terms' | 'checked'>) {
+  const { warnings: text } = useText();
   const { changeSource } = usePayEnvironment();
   return (
     <span className="flex flex-wrap items-center gap-x-3">
-      {activeRpcUrl === undefined ? text.noSource : <CopyValue>{new URL(activeRpcUrl).host}</CopyValue>}
+      <SourceHost payment={checked?.payment} />
       <Button
         variant="link"
         size="sm"
         className="-my-2 px-0"
-        busy={retry.isRunning}
+        busy={checked?.retry.isRunning === true}
         onClick={() => {
           changeSource(display.caip2);
         }}
       >
-        {warnings.changeSource}
+        {text.changeSource}
       </Button>
     </span>
   );
@@ -91,44 +105,59 @@ function PriceHold({ terms: { decoded } }: { readonly terms: PaymentTerms }) {
   return until === undefined ? null : <Fact name={text.record.priceHold}>{formatLocalTime(until, locale)}</Fact>;
 }
 
-function Addresses({ terms, checked, addressRef }: RecordSummaryProps) {
-  const { address: text, details, lookup } = useText();
-  const { caseSensitive, decoded, destination, display } = terms;
-  const { networkName } = display;
-  const payment = checked?.payment;
-  const url = payment && addressUrl(display.caip2, payment.deposit.address);
+function BlockExplorerLink({ payment }: { readonly payment: VerifiedPayment | undefined }) {
+  const { lookup: text } = useText();
+  if (payment === undefined) return <Skeleton className="h-lh w-48 text-sm" />;
+  const url = addressUrl(payment.display.caip2, payment.deposit.address);
+  if (url === undefined) return null;
   return (
-    <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
-      <div data-testid="explorer-record-payment-address" data-source="local" className="flex flex-col gap-3">
-        {payment === undefined ? (
-          <AddressPlaceholder network={networkName} characters={addressLength(decoded)} />
-        ) : (
-          <UncheckedAddress payment={payment} gate={checked?.isAddressHidden === true ? checked : undefined} />
-        )}
-        {payment === undefined || checked?.isAddressHidden === true ? null : (
+    <p className="text-sm">
+      <ExternalLink standalone href={url}>
+        {text.openExplorer}
+      </ExternalLink>
+    </p>
+  );
+}
+
+function PaymentAddress({ terms, checked, addressRef }: RecordSummaryProps) {
+  const { address: text } = useText();
+  const { caseSensitive, decoded, display } = terms;
+  if (checked?.isAddressHidden === true) return <UncheckedAddress payment={checked.payment} gate={checked} />;
+  return (
+    <div className="flex flex-col gap-2">
+      {checked === undefined ? (
+        <AddressPlaceholder network={display.networkName} characters={addressLength(decoded)} />
+      ) : (
+        <>
+          <UncheckedAddress payment={checked.payment} />
           <AddressBlock
             ref={addressRef}
-            address={payment.deposit.address}
-            network={networkName}
+            address={checked.payment.deposit.address}
+            network={display.networkName}
             caseSensitive={caseSensitive}
-            copyable={checked?.progress.controls !== 'none'}
-          >
-            {payment.crossCheck.kind === 'computed_here' ? <Note>{text.computedHere}</Note> : null}
-            {url === undefined ? null : (
-              <p className="text-sm">
-                <ExternalLink standalone href={url}>
-                  {lookup.openExplorer}
-                </ExternalLink>
-              </p>
-            )}
-          </AddressBlock>
-        )}
+            copyable={checked.progress.controls !== 'none'}
+          />
+        </>
+      )}
+      {isComputedHere(terms, checked?.payment, null) ? <Note>{text.computedHere}</Note> : null}
+      <BlockExplorerLink payment={checked?.payment} />
+    </div>
+  );
+}
+
+function Addresses(props: RecordSummaryProps) {
+  const { details } = useText();
+  const { caseSensitive, destination, display } = props.terms;
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+      <div data-testid="explorer-record-payment-address" data-source="local">
+        <PaymentAddress {...props} />
       </div>
       <div data-testid="explorer-record-bound-destination" data-source="local">
         <AddressBlock
           label={details.recipient}
           address={destination}
-          network={networkName}
+          network={display.networkName}
           caseSensitive={caseSensitive}
           copyable={false}
         >
@@ -153,7 +182,6 @@ function StatusBadge({ status }: { readonly status: string }) {
 export function RecordSummary({ terms, checked, addressRef }: RecordSummaryProps) {
   const { record: text } = useText();
   const { href } = usePayEnvironment();
-  const payment = checked?.payment;
   const isFromZkpay = checked?.progress.source === 'zkpay';
   return (
     <Card data-testid="explorer-record-summary" data-source="local">
@@ -163,7 +191,11 @@ export function RecordSummary({ terms, checked, addressRef }: RecordSummaryProps
             {isFromZkpay ? <StatusBadge status={checked.progress.status} /> : null}
           </RecordHeading>
           <div className="flex shrink-0 flex-wrap gap-2">
-            {checked === undefined ? null : <CopyButton value={checked.summary} label={text.copySummary} />}
+            {checked === undefined ? (
+              <Skeleton className="h-11 w-36 rounded-lg" />
+            ) : (
+              <CopyButton value={checked.summary} label={text.copySummary} />
+            )}
             <Link href={href(`/x/${terms.id}`, { view: 'export' })} className={buttonVariants({ variant: 'outline' })}>
               {text.export}
             </Link>
@@ -181,17 +213,15 @@ export function RecordSummary({ terms, checked, addressRef }: RecordSummaryProps
             </Fact>
           ) : null}
           <Fact name={text.atAddress}>
-            {payment === undefined ? <Skeleton className="h-5 w-32" /> : <BalanceNow payment={payment} />}
+            <BalanceNow payment={checked?.payment} />
           </Fact>
-          {checked === undefined ? null : (
-            <Fact name={text.readFrom}>
-              <Source payment={checked.payment} retry={checked.retry} />
-            </Fact>
-          )}
+          <Fact name={text.readFrom}>
+            <Source terms={terms} checked={checked} />
+          </Fact>
           <PriceHold terms={terms} />
         </FactList>
         <Addresses terms={terms} checked={checked} addressRef={addressRef} />
-        {payment === undefined ? null : <ContractVerified />}
+        <ContractStatus isVerified={checked !== undefined} />
       </CardContent>
     </Card>
   );

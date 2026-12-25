@@ -104,9 +104,11 @@ function AddressPlaceholder({ network, characters, className }: AddressPlacehold
         <span className="sr-only">{strings.checkingAddress}</span>
         <Skeleton className="h-11 rounded-lg bg-border" />
       </div>
-      <p aria-hidden="true" className="invisible text-sm text-pretty">
-        {strings.checkMarkedGroup(groups[0] ?? '')}
-      </p>
+      <div aria-hidden="true" className="text-sm text-pretty">
+        <Skeleton className="inline rounded-sm box-decoration-clone">
+          <span className="invisible">{strings.checkMarkedGroup(groups[0] ?? '')}</span>
+        </Skeleton>
+      </div>
     </div>
   );
 }

@@ -34,7 +34,7 @@ const LOCAL_PARTS = ['header', 'summary-sheet', 'asset-actions', 'recovery-panel
 const holding = ({ deposit }: MintedId, balance: bigint) =>
   createEip155FixtureReader({ deposit: deposit.address, balance });
 const bill = () => screen.getByTestId('explorer-forward-summary-sheet').textContent;
-const command = async () => (await screen.findByText(/^npx zkpay-recover/)).textContent;
+const command = async () => (await screen.findByRole('code')).textContent;
 
 function openForward(id: string, reader: unknown, fetchFn?: typeof fetch): void {
   openPage(`/x/${id}#area=forward`, { options: { openReader: () => reader, ...(fetchFn === undefined ? {} : { fetchFn }) } });
@@ -80,9 +80,9 @@ describe('forwarding a payment on Base', () => {
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ from: EVM_ACCOUNT, to: schemeConstants().factory, value: '0x0' }),
     );
-    expect(screen.getByRole('link', { name: /0xabab\.\.\.abab/ }).getAttribute('href')).toBe(
-      `https://basescan.org/tx/${HASH}`,
-    );
+    const link = screen.getByRole('link', { name: /0xabab\.\.\.abab/ });
+    expect(link.getAttribute('href')).toBe(`https://basescan.org/tx/${HASH}`);
+    expect(link.closest('dd')?.previousElementSibling?.textContent).toBe('Your transaction');
     expect(screen.getByRole('link', { name: 'Back to the record' }).getAttribute('href')).toBe(`/x/${payment.id}`);
   });
 
@@ -221,6 +221,6 @@ describe('forwarding a payment on Sui', () => {
     openForward(payment.id, SILENT_READER);
 
     expect(await screen.findByText("Can't reach the Sui network right now.")).toBeDefined();
-    expect(screen.queryByText(/^npx zkpay-recover/)).toBeNull();
+    expect(screen.queryByRole('code')).toBeNull();
   });
 });

@@ -51,9 +51,7 @@ function Record({ terms, payment, isAddressHidden, addressRef, isTechnical, onRe
     <div className="flex flex-col gap-6">
       <RecordSummary terms={terms} checked={checked} addressRef={addressRef} />
       <History choice={choice} history={history} />
-      {checked === undefined || isAddressHidden ? null : (
-        <ReceiveCard payment={checked.payment} progress={checked.progress} />
-      )}
+      {isAddressHidden ? null : <ReceiveCard terms={terms} payment={payment} progress={checked?.progress} />}
       <WatchPayment terms={terms} />
       <TechnicalDetails decoded={terms.decoded} anchor={payment?.anchor} isOpen={isTechnical} />
     </div>

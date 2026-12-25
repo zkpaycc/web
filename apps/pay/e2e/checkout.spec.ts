@@ -68,7 +68,7 @@ test.describe('the camera of a phone reads from the QR code', () => {
     await page.setViewportSize({ width: 360, height: 740 });
     await openCheckout(page, usdc);
 
-    await button(page, 'Show QR for another device').click();
+    await button(page, 'QR code for another device').click();
 
     expect(await scanQrCode(qrCode(page))).toBe(REQUEST);
   });

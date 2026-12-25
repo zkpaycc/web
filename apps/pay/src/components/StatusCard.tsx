@@ -1,5 +1,6 @@
 import { Card, CardContent } from '@zkpay/ui/components/card';
 import type { StatusLook } from '@zkpay/ui/lib/payment-status';
+import { WholeAmounts } from '@zkpay/ui/payment/whole-amounts';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import { PageHeading } from './PageHeading.tsx';
@@ -30,7 +31,9 @@ export function StatusCard({ look: { variant, Icon }, heading, lines, takesFocus
           <div className="flex min-w-0 flex-col gap-2 text-pretty">
             <PageHeading takesFocus={takesFocus}>{heading}</PageHeading>
             {lines.map((line) => (
-              <p key={line}>{line}</p>
+              <p key={line}>
+                <WholeAmounts>{line}</WholeAmounts>
+              </p>
             ))}
           </div>
         </div>

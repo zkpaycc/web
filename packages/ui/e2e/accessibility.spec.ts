@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { expectAccessible, findCutOff, findSmallTargets, test } from './checks.ts';
+import { expectAccessible, findMisfits, findSmallTargets, test } from './checks.ts';
 
 const THEMES = [
   { name: 'light', colorScheme: 'light', contrast: 'no-preference' },
@@ -57,7 +57,7 @@ for (const language of ['English', 'Arabic']) {
       html.style.fontSize = '200%';
     });
 
-    expect(await findCutOff(page)).toEqual([]);
+    expect(await findMisfits(page)).toEqual([]);
   });
 }
 

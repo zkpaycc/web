@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { findCutOff, test } from '@zkpay/ui/browser-checks';
+import { findMisfits, test } from '@zkpay/ui/browser-checks';
 import { mockNetworks } from './network.ts';
 import { PAYMENTS } from './screens.ts';
 
@@ -40,6 +40,18 @@ test('one click on the payment address selects all of it, and it is copied in on
   expect(await readClipboard(page)).toBe(address);
 });
 
+test('one click on a command selects all of it, and it is copied on one line', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`/x/${usdc.id}#area=forward`);
+  const command = page.getByRole('code');
+  await expect(command).toContainText('--key');
+
+  await command.click();
+  await page.keyboard.press('ControlOrMeta+C');
+
+  expect(await readClipboard(page)).toBe(await command.textContent());
+});
+
 test('the button copies the payment address', async ({ page }) => {
   await page.goto(`/p/${usdc.id}`);
 
@@ -78,6 +90,6 @@ test.describe('when the browser refuses to copy', () => {
     await page.getByRole('button', { name: 'Copy summary' }).click();
     await expect(page.getByRole('textbox', { name: 'Copy summary' })).toBeFocused();
 
-    expect(await findCutOff(page)).toEqual([]);
+    expect(await findMisfits(page)).toEqual([]);
   });
 });

@@ -5,6 +5,7 @@ import { Fact, FactList } from '@zkpay/ui/components/fact-list';
 import { ExternalLink } from '@zkpay/ui/components/link';
 import { IdText } from '@zkpay/ui/payment/id-text';
 import { bytesToHex } from 'viem';
+import { Command } from '../../components/Command.tsx';
 import { DisclosureCard } from '../../components/DisclosureCard.tsx';
 import { useText } from '../../language.tsx';
 import { readPriceHold } from '../../price-hold.ts';
@@ -88,9 +89,9 @@ function ContractCheck({ decoded, anchor }: { readonly decoded: DecodedId; reado
             <Fact name={text.changes}>{contract.immutable}</Fact>
             <Fact name={text.repeat}>
               {contract.commands.map((command) => (
-                <CopyValue key={command} className="block break-all not-last:mb-1">
+                <Command key={command} className="not-last:mb-1">
                   {command}
-                </CopyValue>
+                </Command>
               ))}
             </Fact>
           </>

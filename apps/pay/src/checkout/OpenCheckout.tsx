@@ -1,11 +1,10 @@
 import type { StatusText } from '@zkpay/i18n';
 import { Button } from '@zkpay/ui/components/button';
 import { useAnnounce } from '@zkpay/ui/components/ui-provider';
-import { ChevronDownIcon, SendIcon } from 'lucide-react';
+import { ChevronDownIcon } from 'lucide-react';
 import { lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NetworkDown } from '../components/NetworkDown.tsx';
-import { StatusCard } from '../components/StatusCard.tsx';
-import { TransactionLink } from '../components/TransactionLink.tsx';
+import { SentCard } from '../components/SentCard.tsx';
 import { UncheckedAddress } from '../components/UncheckedAddress.tsx';
 import { useFocusAfterAlert } from '../components/use-focus-after-alert.ts';
 import { usePageTitle, useLanguage } from '../language.tsx';
@@ -145,16 +144,12 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
         <Warnings payment={payment} isRetired={live !== null && live.destination_retired_at !== null} retry={retry} />
       )}
       {isOnItsWay ? (
-        <StatusCard
-          takesFocus
-          look={{ variant: 'info', Icon: SendIcon }}
+        <SentCard
           heading={walletText.sent(sent.wallet)}
-          lines={[walletText.sentNext]}
-        >
-          <p>
-            <TransactionLink caip2={display.caip2} hash={sent.hash} />
-          </p>
-        </StatusCard>
+          next={walletText.sentNext}
+          caip2={display.caip2}
+          hash={sent.hash}
+        />
       ) : null}
       {payment === undefined || isOnItsWay || isWaiting ? null : (
         <PaymentStatus payment={payment} live={live} progress={progress} answers={answers} />

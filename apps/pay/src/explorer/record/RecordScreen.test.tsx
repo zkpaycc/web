@@ -14,6 +14,7 @@ import {
   createEip155FixtureReader,
   createSolanaFixtureReader,
   createSuiFixtureReader,
+  slowNetwork,
 } from '../../../test/chain-fixtures.ts';
 import { addressesInView, focusMovesTo, hears, pageText, payControls, press } from '../../../test/page.ts';
 import { paymentAnswer, settlementAnswer, transferAnswer, zkpayKnowing } from '../../../test/payment-answer.ts';
@@ -70,6 +71,24 @@ describe('the record of a payment', () => {
     expect(within(part('bound-destination')).getByText('Final destination - do not send directly here.')).toBeDefined();
     expect(fact('At the payment address now')).toMatch(/^10\.00 USDC/);
     expect(document.title).toBe('Payment record - zkpay');
+  });
+
+  it('has everything that the link itself tells in place before the network answers', async () => {
+    const { reader, answer } = slowNetwork(onBase(payment));
+    openRecord(payment.id, reader);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Payment record 25.00 USDC' })).toBeDefined();
+    expect(screen.getByText('Checking the zkpay contract')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Change network source' })).toBeDefined();
+    expect(part('receive-card').textContent).toContain('Send 25.00 USDC');
+    expect(within(part('receive-card')).getByRole('link', { name: 'Open the checkout' })).toBeDefined();
+    expect(addressesInView()).toEqual([MERCHANT]);
+
+    answer();
+
+    expect(await screen.findByText('zkpay contract verified')).toBeDefined();
+    expect(screen.queryByText('Checking the zkpay contract')).toBeNull();
+    expect(addressesInView()).toContain(payment.deposit.address);
   });
 
   it('never asks for a wallet', async () => {
@@ -286,7 +305,7 @@ describe('the technical details', () => {
 
     await screen.findByTestId('explorer-record-anchor-details');
     for (const [name, value] of Object.entries(facts)) expect(fact(name)).toBe(value);
-    expect(screen.getByText(command)).toBeDefined();
+    expect(screen.getAllByRole('code').map(({ textContent }) => textContent)).toContain(command);
   });
 
   it('are open for a link that points at them', async () => {

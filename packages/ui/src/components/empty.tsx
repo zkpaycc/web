@@ -46,7 +46,7 @@ function EmptyDescription({ className, ...props }: ComponentProps<'p'>) {
   return (
     <p
       data-slot="empty-description"
-      className={cn('text-sm text-pretty text-muted-foreground', className)}
+      className={cn('text-sm text-balance text-muted-foreground', className)}
       {...props}
     />
   );

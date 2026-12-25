@@ -241,13 +241,15 @@ interface NetworkOpinion {
   readonly hosts: readonly string[];
 }
 
+const canLookUpAddress = ({ decoded }: PaymentTerms): boolean => decoded.familyName === 'eip155';
+
 async function askNetwork(
   terms: PaymentTerms,
   factory: string,
   deposit: Deposit,
   witnesses: readonly Witness[],
 ): Promise<NetworkOpinion> {
-  if (terms.decoded.familyName !== 'eip155') return { opinion: 'none', hosts: [] };
+  if (!canLookUpAddress(terms)) return { opinion: 'none', hosts: [] };
   for (const { host, reader } of witnesses) {
     const opinion = await askFactory(terms, factory, deposit, reader as Eip155Reader);
     if (opinion !== 'unreachable') return { opinion, hosts: [host] };
@@ -299,6 +301,16 @@ async function checkDestination(terms: PaymentTerms, reader: unknown): Promise<D
   return adapterOf(terms)
     .checkDestination(destination, networkRef, reader)
     .catch((): DestinationCheck => ({ status: 'unchecked', reason: 'reader-failed' }));
+}
+
+/** Known before the check ends, because on some networks nobody but zkpay could confirm the address. */
+export function isComputedHere(
+  terms: PaymentTerms,
+  payment: VerifiedPayment | undefined,
+  apiBaseUrl: string | null,
+): boolean {
+  if (payment !== undefined) return payment.crossCheck.kind === 'computed_here';
+  return !canLookUpAddress(terms) && !apiBaseUrl;
 }
 
 function crossCheckFrom(network: SecondOpinion, zkpay: SecondOpinion): CrossCheckState {

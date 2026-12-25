@@ -13,7 +13,7 @@ import { Fact, FactList } from '@zkpay/ui/components/fact-list';
 import { Link } from '@zkpay/ui/components/link';
 import { AddressBlock } from '@zkpay/ui/payment/address-block';
 import { IdText } from '@zkpay/ui/payment/id-text';
-import { ContractVerified } from '../components/ContractVerified.tsx';
+import { ContractStatus } from '../components/ContractStatus.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useText } from '../language.tsx';
 import type { VerifiedPayment } from '../pipeline.ts';
@@ -42,7 +42,7 @@ export function PaymentDetails({ payment }: { readonly payment: VerifiedPayment 
           <DialogTitle>{text.title}</DialogTitle>
         </DialogHeader>
         <DialogBody className="gap-6">
-          <ContractVerified />
+          <ContractStatus isVerified />
           <AddressBlock
             label={text.recipient}
             address={destination}

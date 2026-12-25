@@ -1,6 +1,7 @@
 import { AppFooter } from '@zkpay/ui/components/app-footer';
 import { SkipLink } from '@zkpay/ui/components/skip-link';
 import { focusTarget } from '@zkpay/ui/lib/focus-target';
+import { cn } from 'cn';
 import { lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { isHosted } from './buildMode.ts';
 import { CheckoutScreen } from './checkout/CheckoutScreen.tsx';
@@ -44,6 +45,9 @@ function hostedUrl(name: 'VITE_API_URL' | 'VITE_REALTIME_URL'): string | null {
 const API_URL = hostedUrl('VITE_API_URL');
 const REALTIME_URL = hostedUrl('VITE_REALTIME_URL');
 const NO_OPTIONS: PipelineOptions = {};
+
+/** While something loads, the footer waits below the window, where nobody sees it move. */
+const LOADING_CLASSES = 'has-data-[slot=skeleton]:min-h-dvh';
 
 export interface PayAppProps {
   readonly language?: LoadedLanguage;
@@ -98,7 +102,7 @@ export function PayApp({
           <main
             ref={main}
             id="main-content"
-            className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 outline-none sm:px-6 sm:py-10"
+            className={cn('mx-auto w-full max-w-4xl flex-1 px-4 py-6 outline-none sm:px-6 sm:py-10', LOADING_CLASSES)}
           >
             <LoadBoundary loading={null} failed={sourceOf === undefined ? null : undefined}>
               <SourcePicker

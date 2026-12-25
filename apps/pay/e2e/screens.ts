@@ -24,6 +24,8 @@ type Step = (page: Page, messages: Messages) => Promise<void>;
 
 export interface Screen {
   readonly name: string;
+  /** What a link opens, with nothing pressed yet. */
+  readonly isFirstView: boolean;
   readonly show: Step;
 }
 
@@ -49,6 +51,7 @@ function screen(name: string, setup: ScreenSetup): Screen {
   const { path, hasWallet = false, hasProblemSolver = false, ready = heading, then, ...network } = setup;
   return {
     name,
+    isFirstView: then === undefined,
     show: async (page, messages) => {
       const { pay, ui } = messages;
       if (hasWallet) await installWallet(page, 'TestMask');
