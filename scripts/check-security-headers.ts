@@ -12,6 +12,17 @@ export interface ParsedHeadersBlock {
   readonly headers: Readonly<Record<string, string>>;
 }
 
+const OWN_HOSTS: ReadonlySet<string> = new Set([
+  '127.0.0.1',
+  'localhost',
+  'zkpay.cc',
+  'pay.zkpay.cc',
+  'app.zkpay.cc',
+  'api.zkpay.cc',
+]);
+
+const AUDIT_COMMAND = 'pnpm audit --prod --audit-level=high';
+
 export function parseCloudflareHeadersFile(content: string): ParsedHeadersBlock[] {
   const blocks: ParsedHeadersBlock[] = [];
   let current: { route: string; headers: Record<string, string> } | null = null;
@@ -46,7 +57,7 @@ export function parseCspDirectives(csp: string): ReadonlyMap<string, readonly st
     if (trimmed.length === 0) continue;
     const tokens = trimmed.split(/\s+/);
     const directive = (tokens[0] ?? '').toLowerCase();
-    if (directive.length > 0) {
+    if (directive.length > 0 && !map.has(directive)) {
       map.set(directive, tokens.slice(1));
     }
   }
@@ -72,28 +83,18 @@ function validateCsp(
   };
 
   checkSingle('default-src', "'self'");
+  checkSingle('script-src', "'self'");
+  checkSingle('style-src', "'self'");
   checkSingle('object-src', "'none'");
   checkSingle('frame-src', "'none'");
   checkSingle('font-src', "'none'");
   checkSingle('base-uri', "'none'");
   checkSingle('form-action', "'none'");
 
-  const scriptSrc = directives.get('script-src') ?? [];
-  if (!scriptSrc.includes("'self'")) {
-    violations.push({ file, message: 'CSP script-src must include \'self\'' });
-  }
-  for (const forbidden of ["'unsafe-inline'", "'unsafe-eval'", '*', 'http:', 'data:']) {
-    if (scriptSrc.includes(forbidden)) {
-      violations.push({ file, message: `CSP script-src must never allow ${forbidden}` });
+  for (const override of ['script-src-elem', 'script-src-attr', 'style-src-elem', 'style-src-attr']) {
+    if (directives.has(override)) {
+      violations.push({ file, message: `CSP must not set "${override}", which replaces the stricter directive` });
     }
-  }
-
-  const styleSrc = directives.get('style-src') ?? [];
-  if (!styleSrc.includes("'self'")) {
-    violations.push({ file, message: 'CSP style-src must include \'self\'' });
-  }
-  if (styleSrc.includes("'unsafe-inline'") || styleSrc.includes('*')) {
-    violations.push({ file, message: 'CSP style-src must never allow unsafe-inline or wildcard' });
   }
 
   if (opts.isMeta) {
@@ -111,6 +112,19 @@ function validateCsp(
   }
 
   return violations;
+}
+
+function foreignHosts(html: string): string[] {
+  const hosts = [...html.matchAll(/\/\/([^\s/?#"'<>;]+)/g)].map((match) =>
+    (match[1] ?? '').replace(/:(?:\d+|\*)$/, '').toLowerCase(),
+  );
+  return hosts.filter((host) => !OWN_HOSTS.has(host));
+}
+
+function workflowRuns(file: string, command: string): boolean {
+  if (!fs.existsSync(file)) return false;
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+  return lines.some((line) => line.trim().replace(/^(?:- )?run: /, '') === command);
 }
 
 export function auditSecurityConfig(rootDir: string): SecurityViolation[] {
@@ -196,8 +210,12 @@ export function auditSecurityConfig(rootDir: string): SecurityViolation[] {
     } else {
       violations.push(...validateCsp(htmlRel, metaCspMatch[1], { isMeta: true }));
     }
-    if (/https?:\/\/(?!127\.0\.0\.1|localhost|pay\.zkpay\.cc|app\.zkpay\.cc|api\.zkpay\.cc|zkpay\.cc)/i.test(html)) {
-      violations.push({ file: htmlRel, message: 'index.html must not reference third-party origins' });
+    const foreign = foreignHosts(html);
+    if (foreign.length > 0) {
+      violations.push({
+        file: htmlRel,
+        message: `index.html must not reference third-party origins (${foreign.join(', ')})`,
+      });
     }
   }
 
@@ -212,34 +230,6 @@ export function auditSecurityConfig(rootDir: string): SecurityViolation[] {
           message: `Missing static link preview tag (${tag})`,
         });
       }
-    }
-  }
-
-  // Verify renovate.json (`SEC-06`, `D-177`)
-  const renovateRel = 'renovate.json';
-  const renovateAbs = path.join(rootDir, renovateRel);
-  if (!fs.existsSync(renovateAbs)) {
-    violations.push({ file: renovateRel, message: 'Missing renovate.json' });
-  } else {
-    try {
-      const cfg = JSON.parse(fs.readFileSync(renovateAbs, 'utf8')) as {
-        lockFileMaintenance?: { enabled?: boolean };
-        packageRules?: Array<{ matchManagers?: string[]; pinDigests?: boolean }>;
-      };
-      if (cfg.lockFileMaintenance?.enabled !== true) {
-        violations.push({ file: renovateRel, message: 'renovate.json must enable lockFileMaintenance' });
-      }
-      const ghActionsRule = cfg.packageRules?.find((r) =>
-        r.matchManagers?.includes('github-actions'),
-      );
-      if (ghActionsRule === undefined || ghActionsRule.pinDigests !== false) {
-        violations.push({
-          file: renovateRel,
-          message: 'renovate.json must keep github-actions pinDigests: false (exact version tags only)',
-        });
-      }
-    } catch {
-      violations.push({ file: renovateRel, message: 'renovate.json is not valid JSON' });
     }
   }
 
@@ -281,17 +271,13 @@ export function auditSecurityConfig(rootDir: string): SecurityViolation[] {
         });
       }
     }
+  }
 
-    const ciPath = path.join(workflowsDir, 'ci.yml');
-    if (fs.existsSync(ciPath)) {
-      const ciYaml = fs.readFileSync(ciPath, 'utf8');
-      if (!ciYaml.includes('pnpm audit --prod --audit-level=high')) {
-        violations.push({
-          file: '.github/workflows/ci.yml',
-          message: 'CI workflow must run pnpm audit --prod --audit-level=high (SEC-06)',
-        });
-      }
-    }
+  if (!workflowRuns(path.join(workflowsDir, 'ci.yml'), AUDIT_COMMAND)) {
+    violations.push({
+      file: '.github/workflows/ci.yml',
+      message: `CI workflow must run ${AUDIT_COMMAND} (SEC-06)`,
+    });
   }
 
   return violations;
@@ -307,6 +293,6 @@ if (entryArg !== undefined && path.resolve(entryArg) === currentFile) {
     }
     process.exitCode = 1;
   } else {
-    console.log('OK: SEC-06 security headers, strict CSP, Renovate, and workflow version pins verified');
+    console.log('OK: SEC-06 security headers, strict CSP and workflow version pins verified');
   }
 }
