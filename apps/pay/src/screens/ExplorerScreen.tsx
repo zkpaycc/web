@@ -60,7 +60,7 @@ import {
   type PaymentPipelineResult,
   type PipelineOptions,
 } from '../pipeline.ts';
-import { formatPayHref, type PayStateParams } from '../router.ts';
+import { formatPayHref, parsePayLocation, type PayStateParams } from '../router.ts';
 import {
   buildEvmAddChainParams,
   createReaderForFamily,
@@ -78,8 +78,10 @@ import {
   type WatchEntry,
 } from '../watch-store.ts';
 
-const ORDER_LINKS_MSG =
-  'Order links are no longer supported. Paste one zkpay1... payment id at a time.';
+function isOrderLink(input: string): boolean {
+  const url = URL.parse(input);
+  return url !== null && parsePayLocation(url.pathname, url.hash).route.kind === 'unsupported_order';
+}
 
 function bytesToHex(bytes: Uint8Array): string {
   let out = '0x';
@@ -127,14 +129,16 @@ export function ExplorerHomeScreen({
     setLookupMsg(null);
     setTxLookupResult(null);
 
+    if (isOrderLink(trimmed)) {
+      setLookupMsg(
+        'Order links are no longer supported. Paste one zkpay1... payment id at a time.',
+      );
+      return;
+    }
     const parsed = parse(trimmed);
     if (parsed.kind === 'id') {
       const canonical = encodeId(parsed.id.fields);
       onNavigate(formatPayHref(`/x/${canonical}`, undefined, isMirrorFragment));
-      return;
-    }
-    if (parsed.kind === 'order') {
-      setLookupMsg(ORDER_LINKS_MSG);
       return;
     }
     if (parsed.kind === 'candidates') {
@@ -154,10 +158,6 @@ export function ExplorerHomeScreen({
         setLookupMsg(
           `This is a chain-native payment request for ${reqCand.address}, not a zkpay payment id.`,
         );
-        return;
-      }
-      if (parsed.items.some((c) => c.kind === 'shortLink')) {
-        setLookupMsg(ORDER_LINKS_MSG);
         return;
       }
       if (parsed.items.some((c) => c.kind === 'paymentRef' || c.kind === 'digest')) {

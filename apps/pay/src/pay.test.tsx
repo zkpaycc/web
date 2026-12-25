@@ -788,6 +788,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     for (const orderLink of [
       'https://pay.zkpay.cc/o/01H9X3Y5Z7K2',
       `https://pay.zkpay.cc/o#${minted.id},${minted.id}`,
+      `https://pay.zkpay.cc/#/o/${minted.id}`,
     ]) {
       inspect(orderLink);
       expect(screen.getByText(/Order links are no longer supported/)).toBeDefined();
