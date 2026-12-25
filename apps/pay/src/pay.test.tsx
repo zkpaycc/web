@@ -944,7 +944,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     expect(screen.getByText('Forwards, as recorded by zkpay')).toBeDefined();
     expect(screen.getByText('24875000').closest('tr')?.textContent).toContain('Sent to the recipient');
     expect(screen.getByText('5000000').closest('tr')?.textContent).toContain(
-      'Refused by the recipient, still at the payment address',
+      'Could not be forwarded, still at the payment address',
     );
     const unknownTokens = screen.getByTestId('explorer-record-unknown-tokens');
     expect(unknownTokens.getAttribute('data-source')).toBe('api');

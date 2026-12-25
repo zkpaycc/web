@@ -86,14 +86,14 @@ The `Map` stands in for your database. Setting `paid` twice changes nothing, and
 
 | Type | When |
 | --- | --- |
-| `payment.seen` | A transfer was detected but is not final. Good for a status message, never for shipping |
-| `payment.confirmed` | The payment is paid and final. If it can be paid many times, every final transfer |
+| `payment.seen` | The first transfer was detected but is not final. Good for a status message, never for shipping |
+| `payment.confirmed` | The payment is paid and final. A payment that can be paid many times sends one for each final transfer |
 | `payment.partial` | A final transfer left the payment short |
 | `payment.overpaid` | More than the asked amount arrived |
 | `payment.forwarded` | The money reached your destination |
-| `payment.deferred` | Your destination refused the money. It is still safe in the deposit |
+| `payment.deferred` | The money could not be forwarded. It is still at the payment address |
 | `payment.wrong_network` | The money arrived on another network |
-| `payment.wrong_asset` | Another token arrived |
+| `payment.wrong_asset` | Another coin from [the list](/amounts) arrived. A token that is not on it sends no event |
 | `destination.changed` | The owner wallet added, changed or retired a destination |
 | `webhook.ping` | An endpoint test |
 

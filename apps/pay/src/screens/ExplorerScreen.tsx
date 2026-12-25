@@ -1413,7 +1413,7 @@ export function ExplorerRecordScreen({
                           <tr key={`${s.tx_hash}-${String(idx)}`} data-source="api">
                             <td>
                               {s.kind === 'deferred'
-                                ? 'Refused by the recipient, still at the payment address'
+                                ? 'Could not be forwarded, still at the payment address'
                                 : 'Sent to the recipient'}
                             </td>
                             <td className="zk-mono">{s.merchant_amount}</td>
