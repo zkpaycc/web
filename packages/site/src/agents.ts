@@ -17,7 +17,7 @@ function openNetworkNames(): string {
 
 export const AGENT_NOTES = [
   `The networks open today are ${openNetworkNames()}. The API refuses the others.`,
-  'Amounts are strings of digits in the smallest unit of the coin: 25 USDC on Base is "25000000". Never send a decimal point or a JavaScript number.',
+  'Amounts are strings of digits in the smallest unit of the coin: 10 USDC on Base is "10000000". Never send a decimal point or a JavaScript number.',
   'There are no orders, invoices or customers in the API. Create a payment for each order.',
   'With the SDK, your server makes the payment id and checks every answer against it. With plain HTTP, check that `destination` in the answer ends with the wallet address you sent before you show the payment to anyone. Ignore upper and lower case in an address that starts with `0x`, and in no other.',
   'Save the payment id with the order before you show the payment. Ship when `isPaid` is true for the payment in a verified `payment.confirmed` webhook, or for the one you asked the API for by that id. Never ship because the browser came back from checkout.',

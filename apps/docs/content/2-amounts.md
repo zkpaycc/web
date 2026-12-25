@@ -2,11 +2,11 @@
 
 Every amount is a string of digits in the coin's smallest unit, going in and coming out. zkpay never converts it, so what you send is what the customer is asked for. The SDK also takes a `bigint`. It refuses a decimal point and a JavaScript number.
 
-To get the smallest unit, move the decimal point to the right by the number of decimals. USDC on Base has 6, so 25 USDC is `25000000`.
+To get the smallest unit, move the decimal point to the right by the number of decimals. USDC on Base has 6, so 10 USDC is `10000000`.
 
 ## Decimals
 
-The same coin can have different decimals on another network. USDC has 18 on BNB Smart Chain, so 25 USDC there is `25000000000000000000`.
+The same coin can have different decimals on another network. USDC has 18 on BNB Smart Chain, so 10 USDC there is `10000000000000000000`.
 
 | Network | Name to send | Decimals |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ On Ethereum, Base and BNB Smart Chain, the address becomes a contract the first 
 
 ## Small amounts
 
-Our bot calls the contract for you and pays the network fee, so it only forwards a payment above a minimum for each coin. It can't change where the money goes, and anyone else can make the same call. If your payment is below the minimum, the answer has a warning with the code `below_sweep_threshold`. The payment still works. The money waits at its address until more arrives or you [forward it yourself](/recovery).
+Our bot calls the contract for you and pays the network fee, so it waits until a minimum has arrived, which depends on the coin. It can't change where the money goes, and anyone else can make the same call. If your payment is below the minimum, the answer has a warning with the code `below_sweep_threshold`. The payment still works. The money waits at its address until more arrives or you [forward it yourself](/recovery).
 
 ## Prices that expire
 

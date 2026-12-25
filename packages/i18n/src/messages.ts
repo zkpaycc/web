@@ -64,7 +64,7 @@ const EN_STATUSES: Readonly<Record<string, ThreeAnswers>> = {
     heading: 'Payment seen on the network',
     happened: 'Your transfer was spotted at this payment address.',
     safe: 'Your payment is being confirmed by the network.',
-    now: 'Wait a moment while the network finalises the transfer.',
+    now: 'Wait a moment while the network confirms the transfer.',
   },
   paid: {
     heading: 'Paid',

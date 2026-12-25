@@ -39,7 +39,7 @@ const zkpay = createZkpay({
 const { id, deposit } = await zkpay.createPaymentId({
   network: 'base-sepolia',
   asset: 'USDC',
-  amount: '25000000',
+  amount: '10000000',
 });
 
 console.log(id, deposit.address);

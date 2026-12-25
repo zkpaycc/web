@@ -86,9 +86,9 @@ The `Map` stands in for your database. Setting `paid` twice changes nothing, and
 
 | Type | When |
 | --- | --- |
-| `payment.seen` | The first transfer was detected but is not final. Good for a status message, never for shipping |
-| `payment.confirmed` | The payment is paid and final. A payment that can be paid many times sends one for each final transfer |
-| `payment.partial` | A final transfer left the payment short |
+| `payment.seen` | The first transfer was detected but is not [confirmed](/glossary). Good for a status message, never for shipping |
+| `payment.confirmed` | The payment is paid and confirmed. A payment that can be paid many times sends one for each confirmed transfer |
+| `payment.partial` | A confirmed transfer left the payment short. Below the [minimum](/amounts) for the coin, no event is sent |
 | `payment.overpaid` | More than the asked amount arrived |
 | `payment.forwarded` | The money reached your destination |
 | `payment.deferred` | The money could not be forwarded. It is still at the payment address |

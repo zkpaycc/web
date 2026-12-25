@@ -8,5 +8,6 @@ export * from './payment/components.tsx';
 export * from './payment/recover-cli.ts';
 export * from './payment/rpc-url.ts';
 export * from './payment/status.ts';
+export * from './payment/suggested-amount.ts';
 export * from './tokens/contrast.ts';
 export * from './tokens/tokens.ts';

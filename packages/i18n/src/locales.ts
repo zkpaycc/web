@@ -65,7 +65,7 @@ const PLAIN_DECIMAL_RE = /^\d+(?:\.\d+)?$/;
 /** The inverse of `formatExactDecimal`: typed text such as `25.00` to the asset's smallest unit. */
 export function parseExactDecimal(text: string, decimals: number): bigint {
   if (!PLAIN_DECIMAL_RE.test(text)) {
-    throw new Error('Enter the amount as plain digits, for example 25.00.');
+    throw new Error('Enter the amount as plain digits, for example 10.00.');
   }
   const [whole = '', fraction = ''] = text.split('.');
   if (fraction.length > decimals) {
