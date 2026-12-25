@@ -534,7 +534,7 @@ export function PaymentDetailScreen({
             ))}
             {payment.settlements.map((s, i) => (
               <tr key={`s-${String(i)}`}>
-                <td>{s.kind === 'deferred' ? 'Refused by your address, still at the payment address' : 'Forward'}</td>
+                <td>{s.kind === 'deferred' ? 'Could not be forwarded' : 'Forward'}</td>
                 <td className="zk-mono">{s.tx_hash}</td>
                 <td className="zk-mono">{s.merchant_amount}</td>
                 <td className="zk-mono">{s.fee_amount}</td>

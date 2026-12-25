@@ -1411,11 +1411,7 @@ export function ExplorerRecordScreen({
                       <tbody>
                         {apiSettlements.map((s, idx) => (
                           <tr key={`${s.tx_hash}-${String(idx)}`} data-source="api">
-                            <td>
-                              {s.kind === 'deferred'
-                                ? 'Refused by the recipient, still at the payment address'
-                                : 'Sent to the recipient'}
-                            </td>
+                            <td>{s.kind === 'deferred' ? 'Could not be forwarded' : 'Sent to the recipient'}</td>
                             <td className="zk-mono">{s.merchant_amount}</td>
                             <td className="zk-mono">{s.fee_amount}</td>
                             <td className="zk-mono">{s.tx_hash.slice(0, 12)}...</td>
