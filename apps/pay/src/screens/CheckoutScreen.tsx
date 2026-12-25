@@ -51,7 +51,6 @@ import {
 } from '@zkpay/wallets';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import type { Address } from 'viem';
-import { isHosted } from '../buildMode.ts';
 import { ProblemSolverDialog } from '../components/ProblemSolverDialog.tsx';
 import {
   runPaymentPipeline,
@@ -61,6 +60,7 @@ import {
 } from '../pipeline.ts';
 import { formatPayHref } from '../router.ts';
 import { buildEvmAddChainParams, formatQuoteExpirySafe } from '../rpc.ts';
+import { hasSanctionsList, isSanctioned } from '../sanctions-check.ts';
 
 const DEFAULT_SOLANA_EMPTY_RENT_LAMPORTS = 329_600n;
 const DEFAULT_SOLANA_CLASSIC_ATA_RENT_LAMPORTS = 754_000n;
@@ -150,10 +150,12 @@ export function CheckoutScreen({
   const prevStatusRef = useRef<string | null>(null);
   const [result, setResult] = useState<PaymentPipelineResult | null>(null);
   const [livePayment, setLivePayment] = useState<Payment | null>(null);
+  const [destinationSanctioned, setDestinationSanctioned] = useState(false);
+  const pipelineApiBaseUrl =
+    pipelineOptions?.apiBaseUrl !== undefined ? pipelineOptions.apiBaseUrl : apiBaseUrl;
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [problemOpen, setProblemOpen] = useState(false);
   const [mobileQrOpen, setMobileQrOpen] = useState(false);
-  const [solanaTxReqUri, setSolanaTxReqUri] = useState<string | null>(null);
   const [detectedEvmWallets, setDetectedEvmWallets] = useState<readonly DetectedEvmWallet[]>([]);
   const [detectedSolanaWallets, setDetectedSolanaWallets] = useState<readonly SolanaWalletAdapter[]>([]);
   const [detectedSuiWallets, setDetectedSuiWallets] = useState<readonly SuiWalletAdapter[]>([]);
@@ -237,7 +239,7 @@ export function CheckoutScreen({
     setWalletNotice(null);
     void runPaymentPipeline(idText, {
       ...pipelineOptions,
-      apiBaseUrl: pipelineOptions?.apiBaseUrl !== undefined ? pipelineOptions.apiBaseUrl : apiBaseUrl,
+      apiBaseUrl: pipelineApiBaseUrl,
     }).then((res) => {
       if (cancelled) return;
       setResult(res);
@@ -248,7 +250,26 @@ export function CheckoutScreen({
     return () => {
       cancelled = true;
     };
-  }, [idText, apiBaseUrl, pipelineOptions]);
+  }, [idText, pipelineApiBaseUrl, pipelineOptions]);
+
+  const verified = result?.ok === true ? result : null;
+  const caip2 = verified?.display.caip2 ?? '';
+  const destination = verified?.destinationFormatted ?? '';
+  const sanctionsCheckEnabled =
+    pipelineApiBaseUrl !== null && pipelineApiBaseUrl.length > 0 && hasSanctionsList(caip2);
+  const sanctionsFetch = pipelineOptions?.fetchFn ?? globalThis.fetch;
+
+  useEffect(() => {
+    setDestinationSanctioned(false);
+    if (!sanctionsCheckEnabled) return;
+    let cancelled = false;
+    void isSanctioned(destination, sanctionsFetch).then((sanctioned) => {
+      if (!cancelled) setDestinationSanctioned(sanctioned);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sanctionsCheckEnabled, destination, sanctionsFetch]);
 
   const liveId = result?.ok === true ? result.id : null;
   const terminalReached =
@@ -507,39 +528,6 @@ export function CheckoutScreen({
     };
   }, [okRes, pipelineOptions?.fetchFn, pipelineOptions?.readerOverride]);
 
-  useEffect(() => {
-    if (
-      !isHosted() ||
-      okRes === null ||
-      okRes.decoded.familyName !== 'solana' ||
-      apiBaseUrl === null ||
-      apiBaseUrl.length === 0 ||
-      typeof window === 'undefined'
-    ) {
-      setSolanaTxReqUri(null);
-      return;
-    }
-    let cancelled = false;
-    const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
-    const origin = window.location.origin;
-    const endpoint = `${origin}/api/solana/tx/${encodeURIComponent(okRes.id)}`;
-    void fetchFn(endpoint, { headers: { accept: 'application/json' } })
-      .then((res) => {
-        if (cancelled) return;
-        if (res.ok) {
-          setSolanaTxReqUri(`solana:${endpoint}`);
-        } else {
-          setSolanaTxReqUri(null);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setSolanaTxReqUri(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [okRes, apiBaseUrl, pipelineOptions?.fetchFn]);
-
   const formattedAmount = useMemo(() => {
     if (okRes === null || okRes.decoded.terms.amount === undefined) return null;
     return formatDisplayAmount(
@@ -767,6 +755,9 @@ export function CheckoutScreen({
     result.decoded.terms.asset !== undefined &&
     solanaState.ataExists === false;
 
+  const evmNativeReusable =
+    result.decoded.familyName === 'eip155' && result.decoded.terms.asset === undefined && isReusable;
+
   const handleEvmWalletAction = async (wallet: DetectedEvmWallet): Promise<void> => {
     if (expectedAtomic === undefined || expectedAtomic <= 0n || evmChainId <= 0) return;
     setSending(true);
@@ -962,14 +953,11 @@ export function CheckoutScreen({
         </Button>
       </div>
 
-      {result.risk.flagged ? (
+      {destinationSanctioned ? (
         <WarningBanner
           kind="flagged_destination"
           destination={result.destinationFormatted}
-          body={
-            result.risk.reason ??
-            'This recipient address has been flagged by public threat intelligence. Check with the recipient before sending.'
-          }
+          body="This address is on a sanctions list (source: RedStone). Paying it may be against the law. Check with the recipient before you send."
         />
       ) : null}
 
@@ -1083,6 +1071,13 @@ export function CheckoutScreen({
                 )}{' '}
                 SOL to open this address&apos;s {symbol} account. If your exchange can&apos;t send
                 to it, pay from a Solana wallet.
+              </p>
+            ) : null}
+
+            {evmNativeReusable ? (
+              <p className="zk-field__hint">
+                After its first payout this address is a contract, so a wallet or exchange that sends
+                with exactly 21,000 gas will fail. The {symbol} then stays with you.
               </p>
             ) : null}
 
@@ -1321,24 +1316,13 @@ export function CheckoutScreen({
             >
               <PaymentQR
                 request={
-                  result.decoded.familyName === 'solana' && solanaTxReqUri !== null
-                    ? solanaTxReqUri
-                    : result.paymentRequest.kind === 'uri'
-                      ? result.paymentRequest.uri
-                      : result.deposit.address
-                }
-                kind={
-                  (result.decoded.familyName === 'solana' && solanaTxReqUri !== null) ||
                   result.paymentRequest.kind === 'uri'
-                    ? 'uri'
-                    : 'address'
+                    ? result.paymentRequest.uri
+                    : result.deposit.address
                 }
+                kind={result.paymentRequest.kind === 'uri' ? 'uri' : 'address'}
                 fallbackAddress={result.deposit.address}
-                caption={
-                  result.decoded.familyName === 'solana' && solanaTxReqUri !== null
-                    ? `This QR asks ${typeof window !== 'undefined' ? window.location.host : 'pay.zkpay.cc'} to prepare the transaction. Check the address in your wallet against this page.`
-                    : qrCaption
-                }
+                caption={qrCaption}
                 networkName={result.display.networkName}
               />
             </div>

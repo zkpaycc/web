@@ -41,7 +41,7 @@ test.describe('TEST-04 & SEC-06: Local-first gate, security headers, and mirror 
     net.assertZeroZkpayRequests();
   });
 
-  test('canonicalizes uppercase /P/<ID> route and renders /#/p/<id>, /x/<id>, /x/<id>#area=forward, /create, /o# offline', async ({
+  test('canonicalizes uppercase /P/<ID> route and renders /#/p/<id>, /x/<id>, /x/<id>#area=forward, /create, and an old /o# link offline', async ({
     page,
   }) => {
     const ids = await getE2eGoldenIds();
@@ -86,13 +86,14 @@ test.describe('TEST-04 & SEC-06: Local-first gate, security headers, and mirror 
     await expect(page.getByText('Pay 25.00 USDC on Sui')).toBeVisible();
     await expect(page.getByText('Contract verified')).toBeVisible();
 
-    // Create & Order routes
+    // Create route and the old order link
     await page.goto('/create');
     await expect(page.getByRole('heading', { name: /Create a payment link/ })).toBeVisible();
 
-    await page.goto(`/o#${ids.evmBaseUsdc.id},${ids.evmEthUsdcAltDest.id}`);
-    await expect(page.getByRole('heading', { name: 'Choose how to pay' })).toBeVisible();
-    await expect(page.getByText(/This option pays a different recipient/)).toBeVisible();
+    await page.goto(`/o#${ids.evmBaseUsdc.id}`);
+    await expect(
+      page.getByRole('heading', { name: 'Order links are no longer supported' }),
+    ).toBeVisible();
 
     net.assertZeroZkpayRequests();
   });

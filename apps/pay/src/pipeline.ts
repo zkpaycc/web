@@ -61,11 +61,6 @@ export type CrossCheckState =
   | { readonly kind: 'unchecked'; readonly reason: string }
   | { readonly kind: 'computed_here' };
 
-export interface RiskWarning {
-  readonly flagged: boolean;
-  readonly reason?: string;
-}
-
 export interface VerifiedPaymentPipelineResult {
   readonly ok: true;
   readonly id: string;
@@ -80,7 +75,6 @@ export interface VerifiedPaymentPipelineResult {
   readonly paymentRequest: PaymentRequest;
   readonly crossCheck: CrossCheckState;
   readonly destinationCheck: DestinationCheck;
-  readonly risk: RiskWarning;
   readonly apiPayment: Payment | null;
   readonly apiDegraded: boolean;
   readonly rpcDegraded: boolean;
@@ -109,7 +103,7 @@ export interface PipelineOptions {
   readonly apiBaseUrl?: string | null;
   /** Override RPC URLs (used in tests and custom RPC picker). */
   readonly rpcOverrideUrls?: readonly string[];
-  /** Custom `fetch` (for testing blocked endpoints, mismatches, and fail-open risk warnings). */
+  /** Custom `fetch` (for testing blocked endpoints, mismatches, and sanctions checks). */
   readonly fetchFn?: typeof fetch;
   /** Optional injected reader override (for unit & local simulation tests). */
   readonly readerOverride?: unknown;
@@ -179,29 +173,8 @@ async function readFactoryDepositAddress(
 }
 
 /**
- * Reports an address mismatch incident with ONLY `{ family, network, source }` — NEVER id,
- * digest, or address (`PAY-02`, `API-10`).
- */
-async function reportAddressMismatch(
-  apiBaseUrl: string | null | undefined,
-  fetchFn: typeof fetch,
-  payload: { readonly family: string; readonly network: string; readonly source: 'factory' | 'api' },
-): Promise<void> {
-  if (apiBaseUrl === undefined || apiBaseUrl === null || apiBaseUrl.length === 0) return;
-  try {
-    await fetchFn(`${apiBaseUrl.replace(/\/$/, '')}/v2/incidents/address-mismatch`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    // Non-fatal incident report
-  }
-}
-
-/**
  * Runs the full local-first decode -> anchor check -> derive -> independent cross-check ->
- * non-blocking destination & risk check pipeline (`PAY-02`, `PAY-03`, `PAY-05`, `PAY-15`).
+ * non-blocking destination check pipeline (`PAY-02`, `PAY-03`, `PAY-05`, `PAY-15`).
  *
  * Works 100% offline from zkpay when `apiBaseUrl` is omitted or unreachable (`D-01`, `D-72`).
  */
@@ -353,7 +326,7 @@ export async function runPaymentPipeline(
   const idDigestHex = digestHex(decoded.payload);
   const ref = paymentRef(idDigestBytes);
 
-  // 4. Independent cross-check + optional API payment fetch + non-blocking risk & destination checks
+  // 4. Independent cross-check + optional API payment fetch + non-blocking destination check
   const agreeingSources: string[] = [];
 
   const factoryCrossCheckPromise: Promise<{
@@ -433,26 +406,6 @@ export async function runPaymentPipeline(
     }
   })();
 
-  const riskPromise: Promise<RiskWarning> = (async () => {
-    const base = options.apiBaseUrl;
-    if (base === undefined || base === null || base.length === 0) {
-      return { flagged: false };
-    }
-    try {
-      const url = `${base.replace(/\/$/, '')}/v2/risk/destination?family=${encodeURIComponent(familyName)}&address=${encodeURIComponent(destinationFormatted)}`;
-      const res = await fetchFn(url, { headers: { accept: 'application/json' } });
-      if (!res.ok) return { flagged: false };
-      const body = (await res.json()) as { flagged?: boolean; reason?: string };
-      return {
-        flagged: body.flagged === true,
-        ...(body.reason !== undefined ? { reason: body.reason } : {}),
-      };
-    } catch {
-      // Fail-open per D-160
-      return { flagged: false };
-    }
-  })();
-
   const destCheckPromise: Promise<DestinationCheck> =
     primaryReader !== undefined
       ? adapter
@@ -468,20 +421,14 @@ export async function runPaymentPipeline(
           .catch(() => ({ balances: [], failed: true }))
       : Promise.resolve({ balances: [], failed: true });
 
-  const [factoryRes, apiRes, risk, destinationCheck, balRes] = await Promise.all([
+  const [factoryRes, apiRes, destinationCheck, balRes] = await Promise.all([
     factoryCrossCheckPromise,
     apiReadPromise,
-    riskPromise,
     destCheckPromise,
     balancesPromise,
   ]);
 
   if (factoryRes.mismatch !== undefined) {
-    await reportAddressMismatch(options.apiBaseUrl, fetchFn, {
-      family: familyName,
-      network: display.caip2,
-      source: 'factory',
-    });
     const h1 = hostLabel(primaryRpcUrl);
     const h2 = hostLabel(secondaryRpcUrl);
     const hosts = h1 === h2 ? [h1] : [h1, h2];
@@ -503,11 +450,6 @@ export async function runPaymentPipeline(
   }
 
   if (apiRes.mismatch !== undefined) {
-    await reportAddressMismatch(options.apiBaseUrl, fetchFn, {
-      family: familyName,
-      network: display.caip2,
-      source: 'api',
-    });
     return {
       ok: false,
       stop: {
@@ -574,7 +516,6 @@ export async function runPaymentPipeline(
     paymentRequest,
     crossCheck,
     destinationCheck,
-    risk,
     apiPayment,
     apiDegraded,
     rpcDegraded,

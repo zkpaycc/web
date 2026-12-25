@@ -10,6 +10,8 @@ import type { DestinationRecord } from './api-client.ts';
 
 export const DASH_ADAPTERS = createAdapterSet([eip155Adapter, solanaAdapter, suiAdapter]);
 
+const NATIVE_COIN = new Uint8Array();
+
 function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i += 1) {
@@ -205,6 +207,23 @@ export function isPaymentDestinationPinned(
       }
     }
     return false;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether both ids take any amount of the same asset to the same wallet. */
+export function isSameOpenPayment(idText: string, otherIdText: string): boolean {
+  try {
+    const [a, b] = [decodeId(idText), decodeId(otherIdText)];
+    return (
+      a.fields.family === b.fields.family &&
+      bytesEqual(a.fields.networkRef, b.fields.networkRef) &&
+      bytesEqual(a.fields.destination, b.fields.destination) &&
+      bytesEqual(a.terms.asset ?? NATIVE_COIN, b.terms.asset ?? NATIVE_COIN) &&
+      a.terms.amount === undefined &&
+      b.terms.amount === undefined
+    );
   } catch {
     return false;
   }

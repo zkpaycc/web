@@ -17,12 +17,10 @@ import {
 import { isZkpayHost } from './zkpay-hosts.ts';
 
 export const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
-export const ALT_DEST = '0x90F79bf6EB2c4f870365E785982E1f101E93b906';
 export const BASE_USDC_CONTRACT = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 
 export interface E2eGoldenIds {
   readonly evmBaseUsdc: MintedId;
-  readonly evmEthUsdcAltDest: MintedId;
   readonly solanaUsdc: MintedId;
   readonly suiUsdc: MintedId;
 }
@@ -37,10 +35,6 @@ export function getE2eGoldenIds(): Promise<E2eGoldenIds> {
         { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
         { destination: MERCHANT_DEST, snapshot: snap },
       );
-      const evmEthUsdcAltDest = await mintId(
-        { network: 'eip155:1', asset: 'USDC', amount: '25.00' },
-        { destination: ALT_DEST, snapshot: snap },
-      );
       const solanaUsdc = await mintId(
         { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
         { destination: SOL_DEST, snapshot: snap },
@@ -49,7 +43,7 @@ export function getE2eGoldenIds(): Promise<E2eGoldenIds> {
         { network: 'sui:mainnet', asset: 'USDC', amount: '25.00' },
         { destination: SUI_DEST, snapshot: snap },
       );
-      return { evmBaseUsdc, evmEthUsdcAltDest, solanaUsdc, suiUsdc };
+      return { evmBaseUsdc, solanaUsdc, suiUsdc };
     })();
   }
   return cachedIds;

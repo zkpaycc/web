@@ -325,70 +325,33 @@ export function OnboardingScreen({
     setBusy(true);
     setError(null);
     try {
-      const destinations: Array<{ readonly family: string; readonly caip10: string; readonly network: string; readonly rawAddr: string }> = [];
-      if (evmDest.trim().length > 0) {
-        DASH_ADAPTERS.getByFamily('eip155')?.parseAddress(evmDest.trim());
-        destinations.push({
-          family: 'eip155',
-          network: 'eip155:8453',
-          rawAddr: evmDest.trim(),
-          caip10: `eip155:8453:${evmDest.trim()}`,
-        });
-      }
-      if (solDest.trim().length > 0) {
-        DASH_ADAPTERS.getByFamily('solana')?.parseAddress(solDest.trim());
-        destinations.push({
+      const destinations = [
+        { family: 'eip155', network: 'eip155:8453', address: evmDest.trim() },
+        {
           family: 'solana',
           network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-          rawAddr: solDest.trim(),
-          caip10: `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:${solDest.trim()}`,
+          address: solDest.trim(),
+        },
+        { family: 'sui', network: 'sui:mainnet', address: suiDest.trim() },
+      ]
+        .filter(({ address }) => address.length > 0)
+        .map(({ family, network, address }) => {
+          DASH_ADAPTERS.getByFamily(family)?.parseAddress(address);
+          return { family, destination: `${network}:${address}` };
         });
-      }
-      if (suiDest.trim().length > 0) {
-        DASH_ADAPTERS.getByFamily('sui')?.parseAddress(suiDest.trim());
-        destinations.push({
-          family: 'sui',
-          network: 'sui:mainnet',
-          rawAddr: suiDest.trim(),
-          caip10: `sui:mainnet:${suiDest.trim()}`,
-        });
-      }
       if (destinations.length === 0) {
         throw new Error('Enter at least one payout destination address (EVM, Solana, or Sui).');
       }
 
-      // Server destination validation (`D-111`: refuses contracts/PDAs/objects that reject native coin)
-      for (const d of destinations) {
-        const nativeAsset =
-          d.family === 'eip155'
-            ? `${d.network}/slip44:60`
-            : d.family === 'solana'
-              ? `${d.network}/slip44:501`
-              : `${d.network}/slip44:784`;
-        const val = await api.validateDestination({
-          destination: d.caip10,
-          assets: [nativeAsset],
-        });
-        if (!val.valid) {
-          const firstCode = val.errors[0]?.code;
-          throw new Error(
-            firstCode === 'destination_rejects_native'
-              ? `Address on ${d.family} cannot receive native coins (${firstCode}). Paste a wallet address instead.`
-              : `Destination refused on ${d.family}: ${firstCode ?? 'invalid'}`,
-          );
-        }
-      }
-
-      const payloadDests = destinations.map((d) => ({ family: d.family, destination: d.caip10 }));
       const challenge = await api.issueActionChallenge('onboarding.setup', {
-        destinations: payloadDests,
+        destinations,
         create_starter_keys: generateStarterKeys,
       });
       setActionPreview(challenge.text);
       const signature = await onSignAction(challenge.text);
 
       const res = await api.completeOnboarding({
-        destinations: payloadDests,
+        destinations,
         create_starter_keys: generateStarterKeys,
         action_nonce: challenge.nonce,
         action_signature: signature,

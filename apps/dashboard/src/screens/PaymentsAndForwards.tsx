@@ -216,7 +216,7 @@ export function PaymentsListScreen({
 
       <div className="zk-inline-form">
         <TextField
-          label="Search (ref, order ref, id, digest, address, tx hash)"
+          label="Search (ref, your reference, id, digest, address, tx hash)"
           value={query}
           onChange={setQuery}
           hint="A payment ref finds a payment in zkpay. To recover funds you need the full payment record."
@@ -705,7 +705,7 @@ export function ForwardsLedgerScreen({
                           }}
                         >
                           {cp.ref}
-                          {cp.merchant_reference !== null ? ` (${cp.merchant_reference})` : ''}
+                          {cp.merchant_reference ? ` (${cp.merchant_reference})` : ''}
                         </Link>
                       </li>
                     ))}

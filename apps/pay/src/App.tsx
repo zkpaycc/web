@@ -5,7 +5,6 @@ import {
   type SupportedLocale,
 } from '@zkpay/i18n';
 import {
-  Banner,
   Button,
   Dialog,
   Icon,
@@ -23,7 +22,7 @@ import { getRpcUrlsForNetwork, saveCustomRpcUrl } from './rpc.ts';
 import { CheckoutScreen } from './screens/CheckoutScreen.tsx';
 import { CreateScreen } from './screens/CreateScreen.tsx';
 import { ExplorerHomeScreen, ExplorerRecordScreen } from './screens/ExplorerScreen.tsx';
-import { OrderScreen } from './screens/OrderScreen.tsx';
+import { UnsupportedOrderScreen } from './screens/UnsupportedOrderScreen.tsx';
 
 const LOCALE_STORAGE_KEY = 'zkpay.locale';
 const THEME_STORAGE_KEY = 'zkpay.theme';
@@ -107,7 +106,6 @@ export function PayApp({
     null,
   );
   const [rpcOverrideMap, setRpcOverrideMap] = useState<Readonly<Record<string, string>>>({});
-  const [shortLinkError, setShortLinkError] = useState<string | null>(null);
 
   const parsed = useMemo(() => parsePayLocation(loc.pathname, loc.hash), [loc.pathname, loc.hash]);
   const isMirrorRouting = !isHosted() || parsed.isMirrorFragment;
@@ -132,7 +130,6 @@ export function PayApp({
   }, [parsed.canonicalHref]);
 
   const navigate = useCallback((href: string) => {
-    setShortLinkError(null);
     if (typeof window !== 'undefined' && initialPathname === undefined) {
       window.history.pushState(null, '', href);
       setLoc({ pathname: window.location.pathname, hash: window.location.hash });
@@ -159,43 +156,6 @@ export function PayApp({
     };
   }, [initialPathname]);
 
-  const routeKind = parsed.route.kind;
-  const routeKey = parsed.route.kind === 'short_order' ? parsed.route.handle : '';
-
-  useEffect(() => {
-    if (routeKind !== 'short_order') return;
-    if (apiBaseUrl === null || apiBaseUrl.length === 0) {
-      setShortLinkError('Order short links require zkpay API. Use the full /o#<ids> link offline.');
-      return;
-    }
-    const fetchFn = pipelineOptions?.fetchFn ?? globalThis.fetch;
-    const base = apiBaseUrl.replace(/\/$/, '');
-    let cancelled = false;
-
-    void fetchFn(`${base}/v2/orders/${encodeURIComponent(routeKey)}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
-        const body = (await res.json()) as { payments?: Array<{ id?: string }> };
-        const ids = (body.payments ?? [])
-          .map((p) => p.id)
-          .filter((x): x is string => typeof x === 'string');
-        if (!cancelled && ids.length > 0) {
-          navigate(
-            parsed.isMirrorFragment
-              ? `/#/o/${ids.join(',')}`
-              : `/o#${ids.join(',')}`,
-          );
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setShortLinkError('Unable to resolve short order link.');
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [routeKind, routeKey, apiBaseUrl, navigate, parsed.isMirrorFragment, pipelineOptions?.fetchFn]);
-
   const mergedPipelineOptions = useMemo((): PipelineOptions => {
     const selectedCustom = Object.values(rpcOverrideMap);
     return {
@@ -207,8 +167,7 @@ export function PayApp({
   }, [pipelineOptions, rpcOverrideMap]);
 
   const { route } = parsed;
-  const isCheckoutRoute =
-    route.kind === 'pay' || route.kind === 'order' || route.kind === 'short_order';
+  const isCheckoutRoute = route.kind === 'pay' || route.kind === 'unsupported_order';
 
   const isDarkActive =
     theme === 'dark' ||
@@ -325,29 +284,9 @@ export function PayApp({
             .filter(Boolean)
             .join(' ')}
         >
-          {shortLinkError !== null ? (
-            <Banner tone="warning" icon="alert">
-              {shortLinkError}
-            </Banner>
-          ) : null}
-
           {route.kind === 'pay' ? (
             <CheckoutScreen
               idText={route.id}
-              locale={locale}
-              isMirrorFragment={isMirrorRouting}
-              apiBaseUrl={apiBaseUrl}
-              realtimeBaseUrl={realtimeBaseUrl}
-              pipelineOptions={mergedPipelineOptions}
-              onOpenRpcPicker={(caip2, name) => {
-                setRpcModal({ caip2, name });
-              }}
-              onNavigate={navigate}
-            />
-          ) : route.kind === 'order' ? (
-            <OrderScreen
-              ids={route.ids}
-              {...(route.state.opt !== undefined ? { initialOpt: route.state.opt } : {})}
               locale={locale}
               isMirrorFragment={isMirrorRouting}
               apiBaseUrl={apiBaseUrl}
@@ -398,13 +337,12 @@ export function PayApp({
                 : {})}
               onNavigate={navigate}
             />
-          ) : route.kind === 'short_order' ? (
-            <section className="zk-skeleton-card zk-stack">
-              <h1>Resolving short link...</h1>
-              <p className="zk-field__hint">
-                Short links redirect once to the full local-first payment URL.
-              </p>
-            </section>
+          ) : route.kind === 'unsupported_order' ? (
+            <UnsupportedOrderScreen
+              onOpenExplorer={() => {
+                navigate(formatPayHref('/x', undefined, isMirrorRouting));
+              }}
+            />
           ) : (
             <ExplorerHomeScreen
               isMirrorFragment={isMirrorRouting}

@@ -27,6 +27,7 @@ import {
   createSolanaFixtureReader,
   createSuiFixtureReader,
 } from '../test/chain-fixtures.ts';
+import { asksSanctionsList } from '../test/sanctions-list.ts';
 import {
   CreateScreen,
   PayApp,
@@ -44,7 +45,6 @@ afterEach(() => {
 });
 
 const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
-const ALT_DEST = '0x90F79bf6EB2c4f870365E785982E1f101E93b906';
 const ACTIVE_SNAPSHOT = buildActiveSnapshot();
 
 function decodeQrIndependently(payload: string, ecc: 'M' | 'H'): {
@@ -259,7 +259,7 @@ describe('TEST-07: RPC-failure graceful degradation across EVM, Solana, and Sui'
   });
 });
 
-describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-address, lookalike & scam-check banner', () => {
+describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-address, lookalike & sanctions banner', () => {
   it('renders unlisted custom ERC-20 token as Unknown token with atomic units and inline contract address', async () => {
     const customToken = '0x1111111111111111111111111111111111111111';
     const minted = await mintId(
@@ -340,7 +340,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     expect(screen.getByText('Destination not checked (RPC unavailable).')).toBeDefined();
   });
 
-  it('fails open silently when GET /v2/risk/destination returns 500 or times out, and skips it offline', async () => {
+  it('never shows a warning when the sanctions list is down, and never asks it offline', async () => {
     const minted = await mintId(
       { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
@@ -351,12 +351,9 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
       call: vi.fn().mockResolvedValue(Uint8Array.from([0x01])),
     };
 
-    const failingRiskFetch = vi.fn().mockImplementation((url: string) => {
-      if (url.includes('/v2/risk/destination')) {
-        return Promise.resolve(new Response('Internal Error', { status: 500 }));
-      }
-      return Promise.resolve(new Response(null, { status: 404 }));
-    });
+    const failingFetch = vi.fn<typeof fetch>().mockImplementation((_input, init) =>
+      Promise.resolve(new Response(null, { status: asksSanctionsList(init) ? 500 : 404 })),
+    );
 
     const { unmount } = render(
       <PayApp
@@ -364,7 +361,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
         apiBaseUrl="https://api.zkpay.cc"
         pipelineOptions={{
           apiBaseUrl: 'https://api.zkpay.cc',
-          fetchFn: failingRiskFetch,
+          fetchFn: failingFetch,
           readerOverride: reader,
           crossCheckReaderOverride: reader,
         }}
@@ -377,14 +374,16 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     expect(screen.queryByText(/Warning: recipient address flagged/)).toBeNull();
     unmount();
 
-    const timeoutRiskFetch = vi.fn().mockRejectedValue(new Error('Timeout'));
+    expect(failingFetch.mock.calls.some(([, init]) => asksSanctionsList(init))).toBe(true);
+
+    const offlineFetch = vi.fn();
     render(
       <PayApp
         initialPathname={`/p/${minted.id}`}
-        apiBaseUrl="https://api.zkpay.cc"
+        apiBaseUrl={null}
         pipelineOptions={{
-          apiBaseUrl: 'https://api.zkpay.cc',
-          fetchFn: timeoutRiskFetch,
+          apiBaseUrl: null,
+          fetchFn: offlineFetch,
           readerOverride: reader,
           crossCheckReaderOverride: reader,
         }}
@@ -393,17 +392,17 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     await waitFor(() => {
       expect(screen.getByText(/Send 25\.00 USDC/)).toBeDefined();
     });
-    expect(screen.queryByText(/Warning: recipient address flagged/)).toBeNull();
+    expect(offlineFetch).not.toHaveBeenCalled();
   });
 
-  it('refuses zero-address destinations across EVM, Solana, and Sui on CreateScreen and flags differing same-family destinations in OrderScreen', async () => {
+  it('refuses zero-address destinations across EVM, Solana, and Sui on CreateScreen', async () => {
     const reader: Eip155Reader = {
       getCode: vi.fn().mockResolvedValue(new Uint8Array(0)),
       getBalance: vi.fn().mockResolvedValue(0n),
       call: vi.fn().mockResolvedValue(Uint8Array.from([0x01])),
     };
 
-    const { unmount } = render(
+    render(
       <UiProvider strings={createUiStrings('en')}>
         <CreateScreen
           isMirrorFragment={false}
@@ -449,23 +448,6 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
       expect(screen.getByText(/zero|destination_zero_address/i)).toBeDefined();
     });
     expect(screen.queryByText('Payment link ready')).toBeNull();
-    unmount();
-
-    // 4. OrderScreen flags same-family option paying a different destination
-    const id1 = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
-      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
-    );
-    const id2 = await mintId(
-      { network: 'eip155:1', asset: 'USDC', amount: '25.00' },
-      { destination: ALT_DEST, snapshot: ACTIVE_SNAPSHOT },
-    );
-
-    render(<PayApp initialPathname="/o" initialHash={`#${id1.id},${id2.id}`} apiBaseUrl={null} />);
-    expect(screen.getByText(/This option pays a different recipient/)).toBeDefined();
-    const radios = screen.getAllByRole('radio');
-    expect(radios).toHaveLength(2);
-    expect(radios[1]?.getAttribute('aria-checked')).toBe('false');
   });
 });
 
@@ -499,7 +481,7 @@ describe('TEST-07: QR version, error-correction bounds, and independent decode p
     expect(evmAddrDecoded.decoded).toBe(evmDep.address);
     expect(evmAddrDecoded.version).toBeLessThanOrEqual(6);
 
-    // Solana bare address (ECC H <= V6) and hosted V6 Transaction Request URL (ECC M <= V6)
+    // Solana bare address (ECC H <= V6)
     const solMinted = await mintId(
       { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
       { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
@@ -507,11 +489,6 @@ describe('TEST-07: QR version, error-correction bounds, and independent decode p
     const solAddrDecoded = decodeQrIndependently(solMinted.deposit.address, 'H');
     expect(solAddrDecoded.decoded).toBe(solMinted.deposit.address);
     expect(solAddrDecoded.version).toBeLessThanOrEqual(6);
-
-    const solTxReqUrl = `solana:https://pay.zkpay.cc/api/solana/tx/${solMinted.id}`;
-    const solTxDecoded = decodeQrIndependently(solTxReqUrl, 'M');
-    expect(solTxDecoded.decoded).toBe(solTxReqUrl);
-    expect(solTxDecoded.version).toBeLessThanOrEqual(14);
 
     // Sui bare address (ECC H <= V8) and sui:pay URI (ECC M <= V14, zero registry=)
     const suiMinted = await mintId(
@@ -535,11 +512,11 @@ describe('TEST-07: QR version, error-correction bounds, and independent decode p
     const { container } = render(
       <UiProvider strings={createUiStrings('en')}>
         <PaymentQR
-          request={solTxReqUrl}
+          request={suiReq.kind === 'uri' ? suiReq.uri : ''}
           kind="uri"
-          fallbackAddress={solMinted.deposit.address}
-          caption="Solana hosted Transaction Request"
-          networkName="Solana"
+          fallbackAddress={suiMinted.deposit.address}
+          caption="Sui payment request"
+          networkName="Sui"
         />
       </UiProvider>,
     );
@@ -928,7 +905,7 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
     expect(safeHtml).toContain('&lt;script&gt;');
   });
 
-  it('shows hosted Solana Transaction Request QR only when /api/solana/tx/<id> returns 200, and leaves the token account cost to the payer', async () => {
+  it('shows the deposit address as the Solana QR, whatever the page host answers, and leaves the token account cost to the payer', async () => {
     const mintedSol = await mintId(
       { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
       { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
@@ -936,11 +913,8 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
     const solReader = createSolanaFixtureReader({ getOtherAccount: () => null });
 
     const hostedFetch = vi.fn().mockImplementation((url: string) => {
-      if (url.includes(`/api/solana/tx/${mintedSol.id}`)) {
-        return Promise.resolve(new Response(JSON.stringify({ label: 'zkpay' }), { status: 200 }));
-      }
-      if (url.includes('/v2/risk/destination')) {
-        return Promise.resolve(new Response(JSON.stringify({ flagged: false }), { status: 200 }));
+      if (url.startsWith(window.location.origin)) {
+        return Promise.resolve(new Response('<!doctype html>', { status: 200 }));
       }
       return Promise.resolve(new Response(null, { status: 404 }));
     });
@@ -959,12 +933,11 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
 
     await waitFor(() => {
       const card = container.querySelector('.zk-qr-card');
-      expect(card?.getAttribute('data-qr-ecc')).toBe('M');
-      expect(Number(card?.getAttribute('data-qr-version'))).toBeLessThanOrEqual(14);
-      expect(card?.textContent).toContain('prepare the transaction');
+      expect(card?.getAttribute('data-qr-ecc')).toBe('H');
+      expect(Number(card?.getAttribute('data-qr-version'))).toBeLessThanOrEqual(6);
     });
 
-    expect(screen.getByText(/Your wallet also pays about .* SOL to open this address's USDC account/)).toBeDefined();
+    await screen.findByText(/Your wallet also pays about .* SOL to open this address's USDC account/);
     expect(screen.queryByRole('button', { name: /Activate/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Payment details' }));
     expect(screen.getByText(/immutable smart contract that no person or company controls/)).toBeDefined();

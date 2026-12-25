@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { paymentRef } from '@zkpay/core';
+import { decodeId, paymentRef } from '@zkpay/core';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
 import { createUiStrings } from '@zkpay/i18n';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
@@ -27,6 +27,7 @@ import {
   type WebhookEndpointRow,
 } from './index.ts';
 import { LinksScreen } from './screens/LinksScreen.tsx';
+import { OnboardingScreen } from './screens/SignInAndOnboarding.tsx';
 
 afterEach(() => {
   cleanup();
@@ -242,6 +243,8 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
                       ref: '7W301-Z651K',
                       merchant_reference: 'inv-1',
                     },
+                    { id: 'zkpay1null', digest: 'bb'.repeat(32), ref: 'AB12C-DE34F', merchant_reference: null },
+                    { id: 'zkpay1absent', digest: 'cc'.repeat(32), ref: 'GH56J-KM78N' },
                   ],
                 },
               ],
@@ -284,6 +287,10 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     });
     expect(screen.getByText('99500000')).toBeDefined();
     expect(screen.getByText('500000')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '3 payment(s)' }));
+    for (const name of ['7W301-Z651K (inv-1)', 'AB12C-DE34F', 'GH56J-KM78N']) {
+      expect(screen.getByRole('link', { name })).toBeDefined();
+    }
 
     // Navigate to Destinations as staff -> edit button MUST be hidden
     fireEvent.click(screen.getByRole('button', { name: 'Destinations' }));
@@ -394,57 +401,370 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
         expect(created).toEqual({ display_name: 'Acme' });
       });
     });
+
+    it('shows why the API refuses a destination, before the wallet signs anything', async () => {
+      const reason = 'This address refused a 1 wei test payment.';
+      let requested: Record<string, unknown> | undefined;
+      const signAction = vi.fn();
+      const fetchFn = stubApi({
+        'POST /v2/auth/actions': (init) => {
+          requested = parseBody(init);
+          return {
+            status: 422,
+            body: { error: { code: 'destination_rejects_native', message: reason } },
+          };
+        },
+      });
+      render(
+        <UiProvider strings={createUiStrings('en')}>
+          <OnboardingScreen
+            api={new DashboardApiClient({ baseUrl: 'https://api.zkpay.cc', fetchFn })}
+            session={OWNER_SESSION}
+            payHost="https://pay.zkpay.cc"
+            onSignAction={signAction}
+            onNavigate={vi.fn()}
+          />
+        </UiProvider>,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /Confirm destinations/ }));
+
+      await screen.findByText(reason);
+      expect(requested).toEqual({
+        action: 'onboarding.setup',
+        params: {
+          destinations: [{ family: 'eip155', destination: OWNER_CAIP10 }],
+          create_starter_keys: true,
+        },
+      });
+      expect(signAction).not.toHaveBeenCalled();
+    });
   });
 
-  it('invoice form has no email field and sends only the customer name', async () => {
+  describe('payment links', () => {
     const destination = `eip155:8453:${PAYOUT_DEST}`;
-    const signedText = `zkpay owner action: set destination ${destination}`;
-    const activeDestination: DestinationRecord = {
-      id: 'dest-1',
-      family: 'eip155',
-      destination,
-      status: 'active',
-      signed_text: signedText,
-      owner_signature: await OWNER_ACCOUNT.signMessage({ message: signedText }),
-      created_at: '2026-12-20T00:00:00Z',
-      updated_at: '2026-12-20T00:00:00Z',
+    const ownPayment = {
+      id: 'zkpay1own',
+      ref: 'AB12C-DE34F',
+      kind: 'single',
+      status: 'waiting',
+      deposit_address: PAYOUT_DEST,
+      transfers: [],
     };
-    let order: Record<string, unknown> | undefined;
-    const fetchFn = stubApi({
-      'POST /v2/payments': (init) => {
+    let sent: Record<string, unknown>[];
+
+    beforeEach(() => {
+      sent = [];
+    });
+
+    /** Answers as the API does: it refuses a one-time payment that has no amount. */
+    const registering =
+      (extra: Record<string, unknown> = {}): StubRoute =>
+      (init) => {
+        const body = parseBody(init);
+        sent.push(body);
+        const hasAmount = decodeId(body['id'] as string).terms.amount !== undefined;
+        if (body['kind'] === 'single' && !hasAmount) {
+          const message = 'Kind "single" requires an amount term in the payment ID.';
+          return { status: 422, body: { error: { code: 'kind_not_supported', message } } };
+        }
         const digest = new Headers(init?.headers).get('idempotency-key') ?? '';
         return {
-          body: { ...parseBody(init), digest, ref: paymentRef(hexToBytes(`0x${digest}`)), destination },
+          body: {
+            ...body,
+            digest,
+            ref: paymentRef(hexToBytes(`0x${digest}`)),
+            destination,
+            owner: { merchant_reference: body['merchant_reference'] ?? null },
+            ...extra,
+          },
         };
-      },
-      'POST /v2/orders': (init) => {
-        order = parseBody(init);
-        return { body: { handle: 'h-1', payments: [] } };
-      },
+      };
+
+    const renderLinks = async (
+      routes: Readonly<Record<string, StubRoute>>,
+      createMode = true,
+      signedDestination = destination,
+    ): Promise<ReturnType<typeof stubApi>> => {
+      const signedText = `zkpay owner action: set destination ${signedDestination}`;
+      const fetchFn = stubApi(routes);
+      const activeDestination: DestinationRecord = {
+        id: 'dest-1',
+        family: 'eip155',
+        destination,
+        status: 'active',
+        signed_text: signedText,
+        owner_signature: await OWNER_ACCOUNT.signMessage({ message: signedText }),
+        created_at: '2026-12-20T00:00:00Z',
+        updated_at: '2026-12-20T00:00:00Z',
+      };
+      render(
+        <UiProvider strings={createUiStrings('en')}>
+          <LinksScreen
+            api={new DashboardApiClient({ baseUrl: 'https://api.zkpay.cc', token: 'owner-jwt', fetchFn })}
+            merchant={OWNER_MERCHANT}
+            destinations={[activeDestination]}
+            testMode={false}
+            payHost="pay.zkpay.cc"
+            createMode={createMode}
+            snapshotOverride={ACTIVE_SNAPSHOT}
+            onNavigate={() => {}}
+          />
+        </UiProvider>,
+      );
+      return fetchFn;
+    };
+
+    const create = (): void => {
+      fireEvent.click(screen.getByRole('button', { name: /Mint & register link|Try again/ }));
+    };
+
+    const mintedTerms = (index = 0) => decodeId(sent[index]?.['id'] as string).terms;
+
+    it('lists payments with the full checkout link of each', async () => {
+      const fetchFn = await renderLinks(
+        { 'GET /v2/payments': () => ({ body: { data: [ownPayment], next_cursor: null } }) },
+        false,
+      );
+      await screen.findByText('Copy checkout link');
+      expect(screen.getByText('waiting')).toBeDefined();
+      expect(fetchFn).toHaveBeenCalledOnce();
+      expect(fetchFn.mock.calls[0]?.[0]).toBe('https://api.zkpay.cc/v2/payments?livemode=true');
     });
+
+    it('says so when the list cannot be loaded', async () => {
+      await renderLinks(
+        { 'GET /v2/payments': () => ({ status: 500, body: { error: { code: 'x', message: 'Down' } } }) },
+        false,
+      );
+      expect(await screen.findByText('Down')).toBeDefined();
+    });
+
+    it('registers the typed amount in smallest units and calls no other endpoint', async () => {
+      const fetchFn = await renderLinks({ 'POST /v2/payments': registering() });
+      fireEvent.change(screen.getByLabelText('Amount (USDC)'), { target: { value: '12.5' } });
+      create();
+
+      await screen.findByText('Share payment link');
+      expect(screen.getByText('Takes 12.5 USDC on Base')).toBeDefined();
+      expect(mintedTerms().amount).toBe(12_500_000n);
+      expect(sent[0]).not.toHaveProperty('kind');
+      expect(fetchFn).toHaveBeenCalledOnce();
+    });
+
+    it('creates a link for any amount when the amount is empty', async () => {
+      await renderLinks({ 'POST /v2/payments': registering() });
+      fireEvent.change(screen.getByLabelText('Amount (USDC)'), { target: { value: ' ' } });
+      create();
+
+      expect(await screen.findByText('Takes any amount of USDC on Base')).toBeDefined();
+      expect(mintedTerms().amount).toBeUndefined();
+      expect(sent[0]).not.toHaveProperty('kind');
+    });
+
+    it.each([
+      ['1,000', /plain digits/],
+      ['0', /greater than zero/],
+      ['1.0000001', /at most 6 decimals/],
+    ])('registers nothing for the amount "%s"', async (typed, reason) => {
+      const fetchFn = await renderLinks({ 'POST /v2/payments': registering() });
+      fireEvent.change(screen.getByLabelText('Amount (USDC)'), { target: { value: typed } });
+      create();
+
+      expect(await screen.findByText(reason)).toBeDefined();
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
+
+    it('creates a reusable link for a native coin, without an amount', async () => {
+      await renderLinks({ 'POST /v2/payments': registering() });
+      fireEvent.click(screen.getByRole('radio', { name: /Reusable/ }));
+      fireEvent.change(screen.getByLabelText('Asset'), { target: { value: 'ETH' } });
+      create();
+
+      await screen.findByText('Share payment link');
+      expect(mintedTerms().amount).toBeUndefined();
+      expect(sent[0]).toMatchObject({ kind: 'reusable' });
+    });
+
+    it('shows the warnings that the API returns for the new payment', async () => {
+      const message = 'A payment this small waits at its address until more arrives.';
+      await renderLinks({
+        'POST /v2/payments': registering({ warnings: [{ code: 'below_sweep_threshold', message }] }),
+      });
+      create();
+      expect(await screen.findByText(message)).toBeDefined();
+    });
+
+    it('shows no warning when the API returns none', async () => {
+      await renderLinks({ 'POST /v2/payments': registering() });
+      create();
+      await screen.findByText('Share payment link');
+      expect(screen.queryByText(/waits at its address/)).toBeNull();
+    });
+
+    it('sends the same payment again after a failed attempt', async () => {
+      let attempts = 0;
+      await renderLinks({
+        'POST /v2/payments': (init) => {
+          attempts += 1;
+          if (attempts > 1) return registering()(init);
+          sent.push(parseBody(init));
+          return { status: 503, body: { error: { code: 'unavailable', message: 'Busy' } } };
+        },
+      });
+      create();
+      await screen.findByText('Busy');
+      create();
+      await screen.findByText('Share payment link');
+      expect(sent).toHaveLength(2);
+      expect(sent[1]).toEqual(sent[0]);
+    });
+
+    it('sends a new payment when the amount changes after a failed attempt', async () => {
+      await renderLinks({
+        'POST /v2/payments': (init) => {
+          sent.push(parseBody(init));
+          return { status: 503, body: { error: { code: 'unavailable', message: 'Busy' } } };
+        },
+      });
+      create();
+      await screen.findByText('Busy');
+      fireEvent.change(screen.getByLabelText('Amount (USDC)'), { target: { value: '30' } });
+      create();
+      await waitFor(() => {
+        expect(sent).toHaveLength(2);
+      });
+      expect(mintedTerms(1).amount).toBe(30_000_000n);
+    });
+
+    it('creates nothing for a destination that the owner wallet did not sign', async () => {
+      const fetchFn = await renderLinks(
+        { 'POST /v2/payments': registering() },
+        true,
+        `eip155:8453:${FOREIGN_DEST}`,
+      );
+      create();
+      expect(await screen.findByText(/owner-signature check failed/)).toBeDefined();
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
+
+    it('shares no link when the API answers with another destination', async () => {
+      await renderLinks({
+        'POST /v2/payments': registering({ destination: `eip155:8453:${FOREIGN_DEST}` }),
+      });
+      create();
+      expect(await screen.findByText(/API response mismatch on destination/)).toBeDefined();
+      expect(screen.queryByText('Share payment link')).toBeNull();
+    });
+
+    describe('per customer', () => {
+      const customerPayment = async (
+        params: Partial<Parameters<typeof mintId>[0]> = {},
+        payTo = PAYOUT_DEST,
+        reference = 'customer:cust_1',
+      ) => {
+        const minted = await mintId(
+          { network: 'eip155:8453', asset: 'USDC', ...params },
+          { destination: payTo, snapshot: ACTIVE_SNAPSHOT },
+        );
+        return {
+          ...ownPayment,
+          id: minted.id,
+          deposit_address: minted.deposit.address,
+          owner: { merchant_reference: reference },
+        };
+      };
+
+      const createForCustomer = async (
+        existing: readonly unknown[],
+        register: StubRoute = registering(),
+        assetSymbol = 'USDC',
+      ): Promise<ReturnType<typeof stubApi>> => {
+        const fetchFn = await renderLinks({
+          'GET /v2/payments': () => ({ body: { data: existing, next_cursor: null } }),
+          'POST /v2/payments': register,
+        });
+        fireEvent.click(screen.getByRole('radio', { name: /Per-customer/ }));
+        fireEvent.change(screen.getByLabelText('Asset'), { target: { value: assetSymbol } });
+        fireEvent.change(screen.getByLabelText(/Customer reference/), { target: { value: 'cust_1' } });
+        create();
+        return fetchFn;
+      };
+
+      it('registers a new customer under customer:<ref>', async () => {
+        await createForCustomer([]);
+        expect(await screen.findByText('Takes any amount of USDC on Base')).toBeDefined();
+        expect(sent[0]).toMatchObject({ kind: 'per_customer', merchant_reference: 'customer:cust_1' });
+      });
+
+      it('opens the existing payment of a customer instead of creating a second one', async () => {
+        const existing = await customerPayment();
+        const fetchFn = await createForCustomer([await customerPayment({ asset: 'ETH' }), existing]);
+
+        expect(await screen.findByText('Takes any amount of USDC on Base')).toBeDefined();
+        expect(sent).toEqual([]);
+        fireEvent.click(screen.getByRole('button', { name: createUiStrings('en').showAll }));
+        expect(screen.getByText(existing.id)).toBeDefined();
+        const listUrl = new URL(fetchFn.mock.calls[0]?.[0] as string);
+        expect(listUrl.searchParams.get('merchant_reference')).toBe('customer:cust_1');
+      });
+
+      it.each([
+        ['of another customer', () => customerPayment({}, PAYOUT_DEST, 'customer:cust_2')],
+        ['for another asset', () => customerPayment({ asset: 'ETH' })],
+        ['to a wallet that is not the active destination', () => customerPayment({}, FOREIGN_DEST)],
+        ['of a fixed amount', () => customerPayment({ amount: '5.00' })],
+        ['with an unreadable id', async () => ({ ...(await customerPayment()), id: 'zkpay1own' })],
+      ])('does not open a payment %s', async (_name, buildPayment) => {
+        await createForCustomer([await buildPayment()]);
+        await screen.findByText('Share payment link');
+        expect(sent).toHaveLength(1);
+      });
+
+      it('does not open a payment of the same coin on another network', async () => {
+        const onTestnet = await customerPayment({ network: 'eip155:84532', asset: 'ETH' });
+        await createForCustomer([onTestnet], registering(), 'ETH');
+        expect(await screen.findByText('Takes any amount of ETH on Base')).toBeDefined();
+        expect(sent).toHaveLength(1);
+      });
+
+      it.each([
+        ['no owner fields', {}],
+        ['an owner without the reference', { owner: {} }],
+        ['another reference', { owner: { merchant_reference: 'customer:cust_2' } }],
+      ])('shares no link when the API answers with %s', async (_name, answer) => {
+        await createForCustomer([], registering({ owner: undefined, ...answer }));
+        expect(await screen.findByText(/did not save the customer reference. Reload the page/)).toBeDefined();
+        expect(screen.queryByText('Share payment link')).toBeNull();
+        expect(screen.queryByText('Copy checkout link')).toBeNull();
+      });
+    });
+  });
+
+  it('payment settings show and save only the tolerance', async () => {
+    let saved: Record<string, unknown> | undefined;
     render(
-      <UiProvider strings={createUiStrings('en')}>
-        <LinksScreen
-          api={new DashboardApiClient({ baseUrl: 'https://api.zkpay.cc', token: 'owner-jwt', fetchFn })}
-          merchant={OWNER_MERCHANT}
-          destinations={[activeDestination]}
-          testMode={false}
-          payHost="pay.zkpay.cc"
-          createMode
-          snapshotOverride={ACTIVE_SNAPSHOT}
-          onNavigate={() => {}}
-        />
-      </UiProvider>,
+      <DashboardApp
+        initialPath="/settings/payments"
+        initialSession={OWNER_SESSION}
+        initialMerchant={OWNER_MERCHANT}
+        fetchFn={stubApi({
+          'GET /v2/merchant/settings': () => ({
+            body: { tolerance_bps: 50, fiat_currency: 'USD', price_hold_seconds: 900 },
+          }),
+          'PATCH /v2/merchant/settings': (init) => {
+            saved = parseBody(init);
+            return { body: saved };
+          },
+        })}
+      />,
     );
+    const field = await screen.findByLabelText(/Underpayment tolerance/);
+    expect(screen.getAllByRole('textbox')).toEqual([field]);
 
-    fireEvent.click(screen.getByRole('button', { name: /Invoice details/ }));
-    fireEvent.change(screen.getByLabelText('Customer name'), { target: { value: ' Ada ' } });
-    expect(screen.queryByLabelText(/email/i)).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Mint & register link' }));
-    await waitFor(() => {
-      expect(order?.['customer']).toEqual({ name: 'Ada' });
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    await screen.findByText('Payment settings saved.');
+    expect(saved).toEqual({ tolerance_bps: 50 });
   });
 
   it('team screen keeps the no-recovery notice and shows no alert email', () => {
