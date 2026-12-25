@@ -1,8 +1,24 @@
 import type {
-  ForwardListResponse,
-  ListPaymentsResponse,
-  Payment,
+  ForwardLedgerItem as SdkForwardLedgerItem,
+  Payment as SdkPayment,
+  PaymentOwner,
 } from '@zkpay/sdk';
+
+/** The installed `@zkpay/sdk` types still have the field's old name, `merchant_reference`. */
+type WithReferenceId<T> = Omit<T, 'merchant_reference'> & { readonly reference_id: string | null };
+
+export type Payment = Omit<SdkPayment, 'owner'> & {
+  readonly owner?: WithReferenceId<PaymentOwner> | null;
+};
+
+export type ForwardLedgerItem = Omit<SdkForwardLedgerItem, 'payments'> & {
+  readonly payments: readonly WithReferenceId<SdkForwardLedgerItem['payments'][number]>[];
+};
+
+export interface Page<T> {
+  readonly data: readonly T[];
+  readonly next_cursor: string | null;
+}
 
 export interface DashboardSession {
   readonly token: string;
@@ -383,7 +399,7 @@ export class DashboardApiClient {
   }
 
   // Payments, Forwards, Exports (`DASH-04`, `DASH-05`, `DASH-06`, `DASH-09`)
-  listPayments(params: URLSearchParams, livemode: boolean): Promise<ListPaymentsResponse> {
+  listPayments(params: URLSearchParams, livemode: boolean): Promise<Page<Payment>> {
     const qs = new URLSearchParams(params);
     qs.set('livemode', livemode ? 'true' : 'false');
     return this.request(`/v2/payments?${qs.toString()}`, { slot: 'payments-list' });
@@ -398,7 +414,7 @@ export class DashboardApiClient {
       readonly id: string;
       readonly deposit_address: string;
       readonly kind?: 'single' | 'reusable' | 'per_customer';
-      readonly merchant_reference?: string;
+      readonly reference_id?: string;
       readonly metadata?: Record<string, unknown>;
     },
     idempotencyKey: string,
@@ -423,7 +439,7 @@ export class DashboardApiClient {
     });
   }
 
-  listForwards(params: URLSearchParams, livemode: boolean): Promise<ForwardListResponse> {
+  listForwards(params: URLSearchParams, livemode: boolean): Promise<Page<ForwardLedgerItem>> {
     const qs = new URLSearchParams(params);
     qs.set('livemode', livemode ? 'true' : 'false');
     return this.request(`/v2/forwards?${qs.toString()}`, { slot: 'forwards-list' });

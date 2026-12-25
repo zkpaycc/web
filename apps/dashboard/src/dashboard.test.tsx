@@ -4,7 +4,7 @@ import { decodeId, paymentRef } from '@zkpay/core';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
 import { createUiStrings } from '@zkpay/i18n';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
-import { mintId, type Payment } from '@zkpay/sdk';
+import { mintId } from '@zkpay/sdk';
 import { UiProvider } from '@zkpay/ui';
 import type { Eip1193Provider } from '@zkpay/wallets';
 import { hexToBytes } from 'viem';
@@ -24,6 +24,7 @@ import {
   type DashboardSession,
   type DestinationRecord,
   type MerchantProfile,
+  type Payment,
   type WebhookEndpointRow,
 } from './index.ts';
 import { LinksScreen } from './screens/LinksScreen.tsx';
@@ -241,9 +242,9 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
                       id: 'zkpay1qtestpaymentid0000000000000000000000000000000000000000000000',
                       digest: 'aa'.repeat(32),
                       ref: '7W301-Z651K',
-                      merchant_reference: 'inv-1',
+                      reference_id: 'inv-1',
                     },
-                    { id: 'zkpay1null', digest: 'bb'.repeat(32), ref: 'AB12C-DE34F', merchant_reference: null },
+                    { id: 'zkpay1null', digest: 'bb'.repeat(32), ref: 'AB12C-DE34F', reference_id: null },
                     { id: 'zkpay1absent', digest: 'cc'.repeat(32), ref: 'GH56J-KM78N' },
                   ],
                 },
@@ -319,7 +320,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
         deposit_address: minted.deposit.address,
         destination: `eip155:8453:${PAYOUT_DEST}`,
         owner: {
-          merchant_reference: 'inv-42',
+          reference_id: 'inv-42',
           deliveries_url: '/v2/events',
           order_customer: null,
           refund_tx_hash: null,
@@ -329,7 +330,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
         created_at: '2026-12-20T00:00:00Z',
       } as unknown as Payment,
     ]);
-    expect(kit.idsJsonl).toContain(minted.id);
+    expect(JSON.parse(kit.idsJsonl)).toMatchObject({ id: minted.id, reference_id: 'inv-42' });
     expect(kit.recoverMd).toContain(`npx zkpay-recover@${dependencies['@zkpay/sdk']} balances <id>`);
     expect(kit.recoverMd).toContain(`npx zkpay-recover@${dependencies['@zkpay/sdk']} sweep <id>`);
     const manifest = JSON.parse(kit.manifestJson) as { count: number; files: Record<string, { sha256: string }> };
@@ -475,7 +476,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
             digest,
             ref: paymentRef(hexToBytes(`0x${digest}`)),
             destination,
-            owner: { merchant_reference: body['merchant_reference'] ?? null },
+            owner: { reference_id: body['reference_id'] ?? null },
             ...extra,
           },
         };
@@ -671,7 +672,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
           ...ownPayment,
           id: minted.id,
           deposit_address: minted.deposit.address,
-          owner: { merchant_reference: reference },
+          owner: { reference_id: reference },
         };
       };
 
@@ -694,7 +695,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       it('registers a new customer under customer:<ref>', async () => {
         await createForCustomer([]);
         expect(await screen.findByText('Takes any amount of USDC on Base')).toBeDefined();
-        expect(sent[0]).toMatchObject({ kind: 'per_customer', merchant_reference: 'customer:cust_1' });
+        expect(sent[0]).toMatchObject({ kind: 'per_customer', reference_id: 'customer:cust_1' });
       });
 
       it('opens the existing payment of a customer instead of creating a second one', async () => {
@@ -706,7 +707,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
         fireEvent.click(screen.getByRole('button', { name: createUiStrings('en').showAll }));
         expect(screen.getByText(existing.id)).toBeDefined();
         const listUrl = new URL(fetchFn.mock.calls[0]?.[0] as string);
-        expect(listUrl.searchParams.get('merchant_reference')).toBe('customer:cust_1');
+        expect(listUrl.searchParams.get('reference_id')).toBe('customer:cust_1');
       });
 
       it.each([
@@ -731,7 +732,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       it.each([
         ['no owner fields', {}],
         ['an owner without the reference', { owner: {} }],
-        ['another reference', { owner: { merchant_reference: 'customer:cust_2' } }],
+        ['another reference', { owner: { reference_id: 'customer:cust_2' } }],
       ])('shares no link when the API answers with %s', async (_name, answer) => {
         await createForCustomer([], registering({ owner: undefined, ...answer }));
         expect(await screen.findByText(/did not save the customer reference. Reload the page/)).toBeDefined();

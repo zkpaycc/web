@@ -1,12 +1,13 @@
 import { parseExactDecimal } from '@zkpay/i18n';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
-import { mintId, type MintedId, type Payment } from '@zkpay/sdk';
+import { mintId, type MintedId } from '@zkpay/sdk';
 import { Banner, Button, CopyButton, IdText, PaymentQR, RadioGroup, TextField } from '@zkpay/ui';
 import { useEffect, useState, type ReactElement } from 'react';
 import {
   DashboardApiClient,
   type DestinationRecord,
   type MerchantProfile,
+  type Payment,
   type PaymentWarning,
 } from '../api-client.ts';
 import { dashboardHref } from '../router.ts';
@@ -220,15 +221,15 @@ function CreateLink({
   };
 
   const findCustomerPayment = async (
-    merchantReference: string,
+    referenceId: string,
     minted: MintedId,
   ): Promise<Payment | undefined> => {
     const page = await api.listPayments(
-      new URLSearchParams({ merchant_reference: merchantReference, network }),
+      new URLSearchParams({ reference_id: referenceId, network }),
       !testMode,
     );
     return page.data.find(
-      (p) => p.owner?.merchant_reference === merchantReference && isSameOpenPayment(p.id, minted.id),
+      (p) => p.owner?.reference_id === referenceId && isSameOpenPayment(p.id, minted.id),
     );
   };
 
@@ -243,11 +244,11 @@ function CreateLink({
   };
 
   const createOrFindPayment = async (): Promise<SharedPayment> => {
-    const merchantReference = kind === 'per_customer' ? customerReference() : undefined;
+    const referenceId = kind === 'per_customer' ? customerReference() : undefined;
     const minted = mintedForRetry ?? (await mintPayment());
     const link = { networkName, assetSymbol, amount: typedAmount };
-    if (merchantReference !== undefined) {
-      const existing = await findCustomerPayment(merchantReference, minted);
+    if (referenceId !== undefined) {
+      const existing = await findCustomerPayment(referenceId, minted);
       if (existing !== undefined) {
         return { ...link, id: existing.id, depositAddress: existing.deposit_address, warnings: [] };
       }
@@ -259,12 +260,12 @@ function CreateLink({
         id: minted.id,
         deposit_address: minted.deposit.address,
         ...(kind !== 'payment' ? { kind } : {}),
-        ...(merchantReference !== undefined ? { merchant_reference: merchantReference } : {}),
+        ...(referenceId !== undefined ? { reference_id: referenceId } : {}),
       },
       minted.digest,
     );
     assertRegistered(minted, registered);
-    if (merchantReference !== undefined && registered.owner?.merchant_reference !== merchantReference) {
+    if (referenceId !== undefined && registered.owner?.reference_id !== referenceId) {
       throw new Error('zkpay did not save the customer reference. Reload the page and try again.');
     }
     return {
