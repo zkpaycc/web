@@ -7,10 +7,34 @@ import {
   formatExactDecimal,
   isRtlLocale,
   localeDirection,
+  parseExactDecimal,
   resolveLocale,
   spellAddress,
   validateReturnUrl,
 } from './index.ts';
+
+describe('parseExactDecimal', () => {
+  it.each([
+    ['25.00', 6, 25_000_000n],
+    ['25', 18, 25_000_000_000_000_000_000n],
+    ['0.000001', 6, 1n],
+    ['9007199254740993', 0, 9_007_199_254_740_993n],
+  ])('turns %s with %i decimals into the exact smallest units', (text, decimals, units) => {
+    expect(parseExactDecimal(text, decimals)).toBe(units);
+  });
+
+  it.each(['', '-1', '+1', '1,000', '1e3', '.5', '5.', '1.2.3', ' 1', '0x10', 'abc'])(
+    'refuses "%s"',
+    (text) => {
+      expect(() => parseExactDecimal(text, 6)).toThrow('Enter the amount as plain digits');
+    },
+  );
+
+  it('refuses more decimals than the coin has, and zero', () => {
+    expect(() => parseExactDecimal('1.0000001', 6)).toThrow('at most 6 decimals');
+    expect(() => parseExactDecimal('0.00', 6)).toThrow('greater than zero');
+  });
+});
 
 describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
   it('normalizes domains and flags punycode without a PSL bundle', () => {

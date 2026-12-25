@@ -652,28 +652,13 @@ export function TeamAndSettingsScreen({
               kind="amount"
               value={String(settings.tolerance_bps)}
               onChange={(v) => {
-                setSettings({ ...settings, tolerance_bps: Number.parseInt(v, 10) || 0 });
-              }}
-            />
-            <TextField
-              label="Display fiat currency"
-              value={settings.fiat_currency}
-              onChange={(v) => {
-                setSettings({ ...settings, fiat_currency: v.toUpperCase() });
-              }}
-            />
-            <TextField
-              label="Fiat price hold (seconds, 60–86400)"
-              kind="amount"
-              value={String(settings.price_hold_seconds)}
-              onChange={(v) => {
-                setSettings({ ...settings, price_hold_seconds: Number.parseInt(v, 10) || 900 });
+                setSettings({ tolerance_bps: Number.parseInt(v, 10) || 0 });
               }}
             />
             <Button
               variant="primary"
               onClick={() => {
-                void api.patchSettings(settings).then((saved) => {
+                void api.patchSettings({ tolerance_bps: settings.tolerance_bps }).then((saved) => {
                   setSettings(saved);
                   setMsg('Payment settings saved.');
                 });

@@ -60,6 +60,24 @@ export function formatExactDecimal(atomic: bigint, decimals: number, minFraction
   return frac.length > 0 ? `${sign}${whole.toString(10)}.${frac}` : `${sign}${whole.toString(10)}`;
 }
 
+const PLAIN_DECIMAL_RE = /^\d+(?:\.\d+)?$/;
+
+/** The inverse of `formatExactDecimal`: typed text such as `25.00` to the asset's smallest unit. */
+export function parseExactDecimal(text: string, decimals: number): bigint {
+  if (!PLAIN_DECIMAL_RE.test(text)) {
+    throw new Error('Enter the amount as plain digits, for example 25.00.');
+  }
+  const [whole = '', fraction = ''] = text.split('.');
+  if (fraction.length > decimals) {
+    throw new Error(`This asset has at most ${String(decimals)} decimals.`);
+  }
+  const units = BigInt(whole + fraction.padEnd(decimals, '0'));
+  if (units === 0n) {
+    throw new Error('Enter an amount greater than zero.');
+  }
+  return units;
+}
+
 /**
  * Formats an atomic amount for locale display using `Intl.NumberFormat` without floating-point precision loss.
  * Also returns whether the localised representation differs from the plain ASCII copy string (`D-172`:

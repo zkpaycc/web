@@ -1,8 +1,6 @@
 import type {
   ForwardListResponse,
   ListPaymentsResponse,
-  Order,
-  OrderListResponse,
   Payment,
 } from '@zkpay/sdk';
 
@@ -89,10 +87,15 @@ export interface StaffWalletRow {
   readonly added_at: string;
 }
 
+export interface PaymentWarning {
+  readonly code: string;
+  readonly message: string;
+}
+
+export type RegisteredPayment = Payment & { readonly warnings?: readonly PaymentWarning[] };
+
 export interface MerchantSettingsRecord {
   readonly tolerance_bps: number;
-  readonly fiat_currency: string;
-  readonly price_hold_seconds: number;
 }
 
 export interface ActionChallengeResponse {
@@ -379,7 +382,7 @@ export class DashboardApiClient {
     return this.request('/v2/destinations/changes', { slot: 'dest-changes' });
   }
 
-  // Payments, Orders, Forwards, Exports (`DASH-04`, `DASH-05`, `DASH-06`, `DASH-09`)
+  // Payments, Forwards, Exports (`DASH-04`, `DASH-05`, `DASH-06`, `DASH-09`)
   listPayments(params: URLSearchParams, livemode: boolean): Promise<ListPaymentsResponse> {
     const qs = new URLSearchParams(params);
     qs.set('livemode', livemode ? 'true' : 'false');
@@ -399,7 +402,7 @@ export class DashboardApiClient {
       readonly metadata?: Record<string, unknown>;
     },
     idempotencyKey: string,
-  ): Promise<Payment> {
+  ): Promise<RegisteredPayment> {
     return this.request('/v2/payments', {
       method: 'POST',
       body,
@@ -420,20 +423,6 @@ export class DashboardApiClient {
     });
   }
 
-  createOrder(body: {
-    readonly payments: readonly string[];
-    readonly label?: string;
-    readonly merchant_reference?: string;
-    readonly customer?: { readonly name: string };
-    readonly due_date?: string;
-  }): Promise<Order> {
-    return this.request('/v2/orders', { method: 'POST', body });
-  }
-
-  listOrders(): Promise<OrderListResponse> {
-    return this.request('/v2/orders', { slot: 'orders-list' });
-  }
-
   listForwards(params: URLSearchParams, livemode: boolean): Promise<ForwardListResponse> {
     const qs = new URLSearchParams(params);
     qs.set('livemode', livemode ? 'true' : 'false');
@@ -450,43 +439,6 @@ export class DashboardApiClient {
     return this.request(`/v2/exports?format=${format}&livemode=${livemode ? 'true' : 'false'}`, {
       rawText: true,
     });
-  }
-
-  getMinimums(network?: string): Promise<{
-    readonly data: ReadonlyArray<{
-      readonly network: string;
-      readonly asset: string;
-      readonly sweep_threshold: string;
-      readonly registry_threshold: string;
-      readonly min_amount: string | null;
-      readonly computed_at: string | null;
-    }>;
-  }> {
-    const qs = network !== undefined ? `?network=${encodeURIComponent(network)}` : '';
-    return this.request(`/v2/minimums${qs}`);
-  }
-
-  getQuotes(params: {
-    readonly fiat: string;
-    readonly amount: string;
-    readonly assets: readonly string[];
-  }): Promise<{
-    readonly fiat: string;
-    readonly amount: string;
-    readonly quotes: ReadonlyArray<{
-      readonly asset: string;
-      readonly amount: string;
-      readonly rate: string;
-      readonly source: string;
-      readonly expires_at: string;
-    }>;
-  }> {
-    const qs = new URLSearchParams({
-      fiat: params.fiat,
-      amount: params.amount,
-      assets: params.assets.join(','),
-    });
-    return this.request(`/v2/quotes?${qs.toString()}`);
   }
 
   // Webhooks, API Keys, Team, Settings (`DASH-07`, `DASH-08`, `DASH-13`)
@@ -591,7 +543,7 @@ export class DashboardApiClient {
     return this.request('/v2/merchant/settings');
   }
 
-  patchSettings(body: Partial<MerchantSettingsRecord>): Promise<MerchantSettingsRecord> {
+  patchSettings(body: MerchantSettingsRecord): Promise<MerchantSettingsRecord> {
     return this.request('/v2/merchant/settings', { method: 'PATCH', body });
   }
 }
