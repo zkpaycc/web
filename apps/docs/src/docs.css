@@ -91,6 +91,16 @@
   font-size: var(--zk-text-sm);
 }
 
+.docs-operation td:first-child code {
+  overflow-wrap: normal;
+}
+
+.docs-field-type {
+  display: block;
+  color: var(--zk-text-muted);
+  font-size: var(--zk-text-xs);
+}
+
 .docs-operation__body {
   padding: 0 var(--zk-space-4) var(--zk-space-4);
 }

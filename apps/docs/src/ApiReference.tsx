@@ -5,7 +5,8 @@ import {
   fetchOpenApiDocument,
   groupOperations,
   resolveSchema,
-  sampleOf,
+  sampleBody,
+  type JsonBody,
   type OpenApiDocument,
   type Operation,
   type Parameter,
@@ -43,6 +44,20 @@ function useOpenApiDocument(url: string): { readonly state: LoadState; readonly 
   return { state, retry };
 }
 
+const CODE_OR_LINK = /(`[^`]+`|https:\/\/\S*[^\s.,)])/;
+
+function Prose({ text }: { readonly text: string }): ReactElement {
+  return (
+    <>
+      {text.split(CODE_OR_LINK).map((part, index) => {
+        if (part.startsWith('`')) return <code key={index}>{part.slice(1, -1)}</code>;
+        if (part.startsWith('https://')) return <a key={index} href={part}>{part}</a>;
+        return part;
+      })}
+    </>
+  );
+}
+
 interface FieldRow {
   readonly name: string;
   readonly type: string;
@@ -57,7 +72,6 @@ function FieldTable({ rows }: { readonly rows: readonly FieldRow[] }): ReactElem
         <thead>
           <tr>
             <th scope="col">Name</th>
-            <th scope="col">Type</th>
             <th scope="col">Notes</th>
           </tr>
         </thead>
@@ -65,10 +79,11 @@ function FieldTable({ rows }: { readonly rows: readonly FieldRow[] }): ReactElem
           {rows.map((row) => (
             <tr key={row.name}>
               <td>
-                <code>{row.name}</code>
+                <code>{row.name}</code> <span className="docs-field-type">{row.type}</span>
               </td>
-              <td>{row.type}</td>
-              <td>{[row.required ? 'Required.' : 'Optional.', row.note].join(' ').trim()}</td>
+              <td>
+                <Prose text={[row.required ? 'Required.' : 'Optional.', row.note].join(' ').trim()} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -106,18 +121,18 @@ function bodyRows(document: OpenApiDocument, schema: Schema): FieldRow[] {
 function BodySection({
   document,
   title,
-  schema,
+  body,
 }: {
   readonly document: OpenApiDocument;
   readonly title: string;
-  readonly schema: Schema;
+  readonly body: JsonBody;
 }): ReactElement {
-  const rows = bodyRows(document, schema);
+  const rows = bodyRows(document, body.schema);
   return (
     <>
       <h3>{title}</h3>
       {rows.length > 0 ? <FieldTable rows={rows} /> : null}
-      <pre tabIndex={0}>{JSON.stringify(sampleOf(document, schema), null, 2)}</pre>
+      <pre tabIndex={0}>{JSON.stringify(sampleBody(document, body), null, 2)}</pre>
     </>
   );
 }
@@ -136,22 +151,29 @@ function OperationDetails({
         <span className="docs-operation__summary">{operation.summary}</span>
       </summary>
       <div className="docs-operation__body">
+        {[operation.description, operation.access ?? '']
+          .filter((text) => text !== '')
+          .map((text) => (
+            <p key={text}>
+              <Prose text={text} />
+            </p>
+          ))}
         {operation.parameters.length > 0 ? (
           <>
             <h3>Parameters</h3>
             <FieldTable rows={operation.parameters.map((parameter) => parameterRow(document, parameter))} />
           </>
         ) : null}
-        {operation.requestSchema !== undefined ? (
-          <BodySection document={document} title="Body" schema={operation.requestSchema} />
+        {operation.requestBody !== undefined ? (
+          <BodySection document={document} title="Body" body={operation.requestBody} />
         ) : null}
         {operation.responses.map((response) =>
-          response.schema !== undefined ? (
+          response.body !== undefined ? (
             <BodySection
               key={response.status}
               document={document}
               title={`Response ${response.status}`}
-              schema={response.schema}
+              body={response.body}
             />
           ) : (
             <p key={response.status}>
@@ -173,7 +195,11 @@ function Reference({ document }: { readonly document: OpenApiDocument }): ReactE
 
   return (
     <>
-      {document.info.description !== undefined ? <p>{document.info.description}</p> : null}
+      {document.info.description !== undefined ? (
+        <p>
+          <Prose text={document.info.description} />
+        </p>
+      ) : null}
       {groupOperations(document).map((group) => (
         <section key={group.title}>
           <h2>{group.title}</h2>

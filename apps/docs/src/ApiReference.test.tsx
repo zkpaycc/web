@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiReference } from './ApiReference.tsx';
-import { groupOperations, sampleOf, type OpenApiDocument } from './openapi.ts';
+import { describeAccess, groupOperations, sampleBody, sampleOf, type OpenApiDocument } from './openapi.ts';
 
 const OPENAPI_URL = 'https://api.example.test/v2/openapi.json';
 
@@ -49,6 +49,27 @@ describe('groupOperations', () => {
   });
 });
 
+describe('describeAccess', () => {
+  it.each([
+    ['nothing', undefined, 'Works without a token.'],
+    ['a sign-in', [{ session: [] }], 'Needs a wallet sign-in.'],
+    ['a sign-in of the owner', [{ session: ['owner'] }], 'Needs a wallet sign-in as the owner.'],
+    [
+      'a key or a sign-in',
+      [{ apiKey: ['payments:read'] }, { session: [] }],
+      'Needs an API key with `payments:read` or a wallet sign-in.',
+    ],
+    [
+      'a token if the caller has one',
+      [{ session: [] }, {}, { apiKey: ['payments:write'] }],
+      'Works without a token. Also takes a wallet sign-in or an API key with `payments:write`.',
+    ],
+    ['a kind of token that this page does not know', [{ mtls: [] }], 'Needs mtls.'],
+  ])('says it for a route that needs %s', (_case, security, sentence) => {
+    expect(describeAccess(security)).toBe(sentence);
+  });
+});
+
 describe('sampleOf', () => {
   it('builds a sample from examples and enums, and stops at a schema that contains itself', () => {
     expect(sampleOf(DOCUMENT, { $ref: '#/components/schemas/Register' })).toEqual({
@@ -56,6 +77,18 @@ describe('sampleOf', () => {
       kind: 'single',
       parent: null,
     });
+  });
+});
+
+describe('sampleBody', () => {
+  const schema = { $ref: '#/components/schemas/Register' };
+
+  it('shows the body that the document gives as an example', () => {
+    expect(sampleBody(DOCUMENT, { schema, examples: { short: { value: { kind: 'reusable' } } } })).toEqual({ kind: 'reusable' });
+  });
+
+  it('builds one when the document gives none', () => {
+    expect(sampleBody(DOCUMENT, { schema })).toEqual({ id: 'zkpay1abc', kind: 'single', parent: null });
   });
 });
 
@@ -93,5 +126,41 @@ describe('ApiReference', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Register a payment')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says what each route needs, and nothing of the kind about an event', async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({
+        ...DOCUMENT,
+        paths: {
+          '/v2/payments': { get: { summary: 'List payments', security: [{ apiKey: ['payments:read'] }, { session: [] }] } },
+          '/livez': { get: { summary: 'Liveness probe' } },
+        },
+      }),
+    );
+    render(<ApiReference url={OPENAPI_URL} />);
+    await screen.findByText('List payments');
+
+    const textOf = (id: string): string | null | undefined => document.getElementById(id)?.textContent;
+    expect(textOf('get-v2-payments')).toContain('Needs an API key with payments:read or a wallet sign-in.');
+    expect(textOf('get-livez')).toContain('Works without a token.');
+    expect(textOf('event-payment-seen')).not.toMatch(/token|key|sign-in/);
+  });
+
+  it('shows the longer description of an event, with its code and its link', async () => {
+    const description = 'Not sent while `amount_status` is `below_minimum`: https://docs.example.test/amounts.';
+    fetchMock.mockResolvedValue(
+      Response.json({
+        ...DOCUMENT,
+        webhooks: { 'payment.partial': { post: { summary: 'The payment is short', description } } },
+      }),
+    );
+    render(<ApiReference url={OPENAPI_URL} />);
+
+    expect((await screen.findByText('amount_status')).tagName).toBe('CODE');
+    expect(screen.getByRole('link', { name: 'https://docs.example.test/amounts', hidden: true })).toHaveProperty(
+      'href',
+      'https://docs.example.test/amounts',
+    );
   });
 });

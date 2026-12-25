@@ -11,7 +11,9 @@ curl https://api.zkpay.cc/v2/payments \
   -H "Authorization: Bearer $ZKPAY_API_KEY"
 ```
 
-Create keys in the [dashboard](https://app.zkpay.cc). A `zk_test_` key only sees testnets and a `zk_live_` key only sees mainnets. Creating a payment with the wrong one gives `403` with the code `forbidden` and `details.reason` `key_mode_mismatch`. A key can read and create payments. It cannot change where your money goes.
+Create keys in the [dashboard](https://app.zkpay.cc). A `zk_test_` key only sees testnets and a `zk_live_` key only sees mainnets. Creating a payment with the wrong one gives `403` with the code `forbidden` and `details.reason` `key_mode_mismatch`.
+
+A key can create payments and read your payments, events and forwards. It cannot change your account. To add a webhook endpoint or a destination, sign in to the dashboard with your wallet. The [API reference](/api) says for each route whether it takes a key, a sign-in or nothing.
 
 ## Errors
 
@@ -55,7 +57,7 @@ The first limit answers `429` with an HTML page instead of the error above, so d
 
 ## Lists
 
-A list answers `{ "data": [...], "next_cursor": "..." }`. Pass `next_cursor` back as `cursor` for the next page, until it is `null`. `limit` is 25 unless you set it, and 100 at most.
+A list answers `{ "data": [...], "next_cursor": "..." }`. Pass `next_cursor` back as `cursor` for the next page, until it is `null`. `limit` is 25 unless you set it, or 50 for events, and 100 at most.
 
 ## New values
 

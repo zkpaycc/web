@@ -77,6 +77,10 @@ test('the API reference on a phone is drawn from the document that the API serve
 
   await page.getByText('List payments').click();
   await expect(page.getByRole('cell', { name: 'limit' })).toBeVisible();
+  const brokenNames = await page
+    .locator('.docs-operation[open] td:first-child code')
+    .evaluateAll((names) => names.filter((name) => name.getClientRects().length > 1).map((name) => name.textContent));
+  expect(brokenNames).toEqual([]);
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expectAccessible(page);
 });
