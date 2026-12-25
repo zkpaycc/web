@@ -24,9 +24,9 @@ export function Shell({ onSignOut, children }: ShellProps): ReactElement {
     <div className="zk-dash-shell">
       <SkipLink />
       {testMode ? (
-        <div className="zk-dash-test-ribbon">
+        <header className="zk-dash-test-ribbon">
           Test mode: testnet data only. Switch to live when you accept real payments.
-        </div>
+        </header>
       ) : null}
       <div className="zk-dash-body">
         <aside className="zk-dash-sidebar">

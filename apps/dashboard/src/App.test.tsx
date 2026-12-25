@@ -385,11 +385,12 @@ describe('pages', () => {
 
   it('switch between test and live mode', async () => {
     await openAt('/test/payments');
+    expect(screen.getByRole('banner').textContent).toMatch(/^Test mode: testnet data only/);
 
     follow('Switch to live');
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeDefined();
-    expect(screen.queryByText(/^Test mode: testnet data only/)).toBeNull();
+    expect(screen.queryByRole('banner')).toBeNull();
   });
 });
 
