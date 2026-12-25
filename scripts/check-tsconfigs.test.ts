@@ -39,6 +39,7 @@ describe('check-tsconfigs', () => {
       'apps/homepage/tsconfig.json',
       'apps/pay/tsconfig.json',
       'apps/pos/tsconfig.json',
+      'apps/realtime/test/tsconfig.json',
       'apps/realtime/tsconfig.json',
       'packages/i18n/tsconfig.json',
       'packages/site/tsconfig.json',
