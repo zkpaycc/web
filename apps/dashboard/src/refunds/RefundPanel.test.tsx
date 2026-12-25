@@ -4,6 +4,7 @@ import { decodeFunctionData, erc20Abi, type Hex } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeBrowser, openApp, signedInOwner, type World } from '../../test/open-app.tsx';
 import { CUSTOMER, ownerBlock, paymentWith, transferOf } from '../../test/payments.ts';
+import { button, click, fill } from '../../test/page.ts';
 import type { Payment } from '../api/types.ts';
 
 const ASKED = '25000000';
@@ -37,13 +38,9 @@ describe('RefundPanel', () => {
     return screen.findByRole('region', { name: 'Refund' });
   }
 
-  function button(name: string | RegExp): HTMLButtonElement {
-    return screen.getByRole('button', { name });
-  }
-
   function review(): void {
     fireEvent.click(screen.getByLabelText('I checked this address with the customer'));
-    fireEvent.click(button('Review the refund'));
+    click('Review the refund');
   }
 
   async function openReview(): Promise<HTMLElement> {
@@ -67,7 +64,7 @@ describe('RefundPanel', () => {
   async function sendWithFailedSave(): Promise<void> {
     await openReview();
     failNextResolution();
-    fireEvent.click(button('Send with Test Wallet'));
+    click('Send with Test Wallet');
     await screen.findByText(/The refund is sent, but zkpay has not saved it yet. Nothing/);
   }
 
@@ -83,7 +80,7 @@ describe('RefundPanel', () => {
   it('sends what was shown, and saves the hash with the payment', async () => {
     await openReview();
 
-    fireEvent.click(button('Send with Test Wallet'));
+    click('Send with Test Wallet');
 
     await screen.findByText('You paid this customer back.');
     const [sent] = world.owner.sent;
@@ -122,7 +119,7 @@ describe('RefundPanel', () => {
     const panel = await openPayment();
     expect(panel.textContent).toContain(FIRST_HASH);
     expect(screen.queryByRole('button', { name: 'Review the refund' })).toBeNull();
-    fireEvent.click(button('Save it again'));
+    click('Save it again');
 
     await screen.findByText('You paid this customer back.');
     expect(world.owner.sent).toHaveLength(1);
@@ -132,13 +129,13 @@ describe('RefundPanel', () => {
   it('can send again after the wallet declined, and says that nothing was sent', async () => {
     const panel = await openReview();
     world.owner.isDeclining = true;
-    fireEvent.click(button('Send with Test Wallet'));
+    click('Send with Test Wallet');
 
     await within(panel).findByText('You declined it in your wallet. Nothing was sent.');
     expect(resolutions()).toHaveLength(0);
 
     world.owner.isDeclining = false;
-    fireEvent.click(button('Send with Test Wallet'));
+    click('Send with Test Wallet');
     await screen.findByText('You paid this customer back.');
     expect(world.owner.sent).toHaveLength(1);
   });
@@ -146,7 +143,7 @@ describe('RefundPanel', () => {
   it('asks to look into the wallet when the page was closed before the wallet answered', async () => {
     await openReview();
     world.owner.isSilent = true;
-    fireEvent.click(button('Send with Test Wallet'));
+    click('Send with Test Wallet');
     await waitFor(() => {
       expect(world.owner.sent).toHaveLength(1);
     });
@@ -157,7 +154,7 @@ describe('RefundPanel', () => {
     expect(screen.queryByRole('button', { name: /Review|Send with/ })).toBeNull();
     expect(button('Start again').disabled).toBe(true);
     fireEvent.click(screen.getByLabelText('I looked in my wallet, and nothing was sent'));
-    fireEvent.click(button('Start again'));
+    click('Start again');
     expect(button('Review the refund')).toBeDefined();
   });
 
@@ -167,7 +164,7 @@ describe('RefundPanel', () => {
       throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
     });
 
-    fireEvent.click(button('Send with Test Wallet'));
+    click('Send with Test Wallet');
 
     await within(panel).findByText(/can't keep a note of the refund, so nothing was sent/);
     expect(world.owner.sent).toEqual([]);
@@ -196,7 +193,7 @@ describe('RefundPanel', () => {
     const panel = await openReview();
     world.merchant.payments = [{ ...payment, owner: ownerBlock({ resolution: 'refunded' }) }];
 
-    fireEvent.click(button('Send with Test Wallet'));
+    click('Send with Test Wallet');
 
     await within(panel).findByText('This payment is already refunded. Reload the page.');
     expect(world.owner.sent).toEqual([]);
@@ -204,7 +201,7 @@ describe('RefundPanel', () => {
 
   it('refuses an amount above what the transfer brought', async () => {
     const panel = await openPayment();
-    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '10.01' } });
+    fill('Amount', '10.01');
 
     review();
 
@@ -231,32 +228,63 @@ describe('RefundPanel', () => {
     world.merchant.payments = [payment];
     await openReview();
 
-    fireEvent.click(button('Send with Test Wallet'));
+    click('Send with Test Wallet');
 
     await screen.findByText('You paid this customer back.');
     expect(world.owner.chainId).toBe(97);
     expect(world.owner.sent).toMatchObject([{ to: CUSTOMER, value: '0x18de76816d8000' }]);
   });
 
+  it('starts again from the transfer that the merchant picks', async () => {
+    const second = transferOf(payment, '3000000', { from: OTHER_ADDRESS });
+    payment = { ...payment, transfers: [...payment.transfers, second] };
+    world.merchant.payments = [payment];
+    const panel = await openPayment();
+    fill('Amount', '1');
+
+    fill('Transfer to pay back', '1');
+    review();
+
+    expect(panel.textContent).toContain('Your wallet will send3.00 USDC on Base Sepolia');
+    expect(panel.textContent.replaceAll(/\s/g, '')).toContain(OTHER_ADDRESS);
+  });
+
+  it('can be changed after the review', async () => {
+    await openReview();
+
+    click('Change it');
+    fill('Amount', '4');
+
+    expect(button('Review the refund')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /^Send with/ })).toBeNull();
+  });
+
   it('needs a new tick after the recipient changes', async () => {
     await openPayment();
     fireEvent.click(screen.getByLabelText('I checked this address with the customer'));
 
-    fireEvent.change(screen.getByLabelText('Send the refund to'), {
-      target: { value: OTHER_ADDRESS },
-    });
+    fill('Send the refund to', OTHER_ADDRESS);
 
     expect(button('Review the refund').disabled).toBe(true);
   });
 
+  it('takes only a transaction hash of the network', async () => {
+    await openPayment();
+    click('I sent the refund another way');
+    fill('Transaction hash of the refund', OTHER_ADDRESS);
+
+    click('Save the refund');
+
+    expect(screen.getByText(/^This is not a transaction hash of this network/)).toBeDefined();
+    expect(resolutions()).toEqual([]);
+  });
+
   it('saves the hash of a refund that was sent from another wallet', async () => {
     await openPayment();
-    fireEvent.click(button('I sent the refund another way'));
-    fireEvent.change(screen.getByLabelText('Transaction hash of the refund'), {
-      target: { value: FIRST_HASH },
-    });
+    click('I sent the refund another way');
+    fill('Transaction hash of the refund', FIRST_HASH);
 
-    fireEvent.click(button('Save the refund'));
+    click('Save the refund');
 
     await screen.findByText('You paid this customer back.');
     expect(world.owner.sent).toEqual([]);

@@ -81,6 +81,23 @@ describe('useLoad', () => {
     expect(result.current.state).toEqual({ status: 'ready', data: 'data of b' });
   });
 
+  it('drops an answer that comes after the one to a later request', async () => {
+    const answers: ((data: string) => void)[] = [];
+    const { result } = renderLoad({ key: 'a', load: () => new Promise((resolve) => answers.push(resolve)) });
+    act(() => {
+      void result.current.reload();
+    });
+
+    await act(async () => {
+      answers[1]?.('new');
+      await Promise.resolve();
+      answers[0]?.('old');
+      await Promise.resolve();
+    });
+
+    expect(result.current.state).toEqual({ status: 'ready', data: 'new' });
+  });
+
   it('is loading in the very first render of a new key', async () => {
     const seen: string[] = [];
     const { result, rerender } = renderHook(
