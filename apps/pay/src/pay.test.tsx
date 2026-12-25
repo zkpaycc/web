@@ -391,7 +391,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
-    const jsonl = `${JSON.stringify({ id: mintedCustom.id, merchant_reference: 'custom-token-order' })}\n`;
+    const jsonl = `${JSON.stringify({ id: mintedCustom.id, reference_id: 'custom-token-order' })}\n`;
     const report = await importWatchFile(jsonl, 'jsonl', 'kit');
     expect(report.added).toBe(1);
     expect(report.errors).toEqual([]);

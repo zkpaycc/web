@@ -213,7 +213,7 @@ export async function importWatchFile(
       const line = (lines[i] ?? '').trim();
       if (line.length === 0) continue;
       try {
-        const rec = JSON.parse(line) as { id?: unknown; label?: unknown; merchant_reference?: unknown };
+        const rec = JSON.parse(line) as { id?: unknown; label?: unknown; reference_id?: unknown };
         if (typeof rec.id !== 'string') {
           errors.push({ line: i + 1, message: 'Missing id in JSONL record' });
           continue;
@@ -221,8 +221,8 @@ export async function importWatchFile(
         const lbl =
           typeof rec.label === 'string'
             ? rec.label
-            : typeof rec.merchant_reference === 'string'
-              ? rec.merchant_reference
+            : typeof rec.reference_id === 'string'
+              ? rec.reference_id
               : undefined;
         items.push({ line: i + 1, id: rec.id, ...(lbl !== undefined ? { label: lbl } : {}) });
       } catch {
