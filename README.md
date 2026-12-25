@@ -24,6 +24,8 @@ pnpm typecheck
 pnpm test
 ```
 
+The logo is drawn in `packages/ui/src/brand/mark.ts`. Run `pnpm icons` after you change it, to redraw the committed icons.
+
 ## License
 
 Business Source License 1.1 with Additional Use Grant. See [LICENSE](LICENSE).

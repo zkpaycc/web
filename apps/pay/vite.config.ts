@@ -4,6 +4,7 @@ import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { brandIcons } from '../../scripts/brand-icons.ts';
 
 const isSingleFileMirror = process.env['VITE_MIRROR_SINGLEFILE'] === '1';
 const isMirrorBuild = process.env['VITE_ROUTE_MODE'] === 'mirror' || isSingleFileMirror;
@@ -82,6 +83,7 @@ export default defineConfig({
   base: isMirrorBuild ? './' : '/',
   plugins: [
     react(),
+    ...(isMirrorBuild ? [] : [brandIcons({ name: 'zkpay' })]),
     ...(isSingleFileMirror ? [viteSingleFile(), singleFileMirrorCspPlugin()] : []),
   ],
   server: {

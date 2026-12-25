@@ -11,15 +11,6 @@
   border-block-end: 1px solid var(--zk-border);
 }
 
-.docs-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--zk-space-2);
-  color: var(--zk-text);
-  font-weight: 650;
-  text-decoration: none;
-}
-
 .docs-sidebar nav {
   display: flex;
   flex-wrap: wrap;

@@ -335,9 +335,8 @@ pre {
   transform: scaleX(-1);
 }
 
-.zk-brand-svg {
-  width: 26px;
-  height: 26px;
+.zk-logo {
+  block-size: 24px;
   flex-shrink: 0;
   display: block;
 }
@@ -1355,13 +1354,24 @@ pre {
   gap: 10px;
   text-decoration: none;
   color: var(--zk-text);
-  font-weight: 750;
-  font-size: var(--zk-text-base);
-  letter-spacing: -0.025em;
   background: transparent;
   border: 0;
   padding: 0;
+}
+
+button.zk-brand,
+a.zk-brand {
+  position: relative;
   cursor: pointer;
+}
+
+/* A target of 44px around a logo of 24px, without a taller header. */
+button.zk-brand::after,
+a.zk-brand::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block: calc((100% - var(--zk-target)) / 2);
 }
 
 .zk-brand__tag {
@@ -1416,7 +1426,7 @@ pre {
 .zk-utility-btn {
   min-height: 38px;
   min-width: 38px;
-  padding-inline: 10px;
+  padding-inline: 8px;
   border-radius: var(--zk-radius-sm);
   font-size: var(--zk-text-xs);
   font-weight: 600;

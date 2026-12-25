@@ -88,6 +88,12 @@ describe('DocsApp', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('links the logo to the front page', () => {
+    renderAt('/webhooks');
+
+    expect(screen.getByRole('link', { name: /^zkpay ?Docs$/ }).getAttribute('href')).toBe('/');
+  });
+
   it('says so when a page does not exist', () => {
     renderAt('/nope');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Page not found');

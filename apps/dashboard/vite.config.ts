@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { brandIcons } from '../../scripts/brand-icons.ts';
 
 const DEV_SECURITY_HEADERS = {
   'Content-Security-Policy':
@@ -14,7 +15,7 @@ const DEV_SECURITY_HEADERS = {
 } as const;
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), brandIcons({ name: 'zkpay dashboard' })],
   server: {
     port: 5174,
     headers: DEV_SECURITY_HEADERS,

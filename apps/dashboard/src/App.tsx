@@ -288,7 +288,6 @@ export function DashboardApp({
             <div className="zk-row zk-row--between">
               <span className="zk-brand">
                 <ZkpayLogo />
-                <span>zkpay</span>
                 <span className="zk-brand__tag">Dashboard</span>
               </span>
               <IconButton
@@ -338,10 +337,7 @@ export function DashboardApp({
         <div className="zk-dash-body">
           <aside className="zk-dash-sidebar">
             <div className="zk-row zk-row--between">
-              <span className="zk-brand">
-                <ZkpayLogo />
-                <span>zkpay</span>
-              </span>
+              <ZkpayLogo />
               {testMode ? (
                 <span className="zk-badge zk-badge--testnet">TEST</span>
               ) : (

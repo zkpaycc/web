@@ -41,8 +41,9 @@ export function DocsApp(props: DocsAppProps): ReactElement {
         Skip to content
       </a>
       <header className="docs-sidebar">
-        <a className="docs-brand" href="/">
-          <ZkpayLogo /> zkpay docs
+        <a className="zk-brand" href="/">
+          <ZkpayLogo />
+          <span className="zk-brand__tag">Docs</span>
         </a>
         <nav aria-label="Docs">
           {links.map((link) => (

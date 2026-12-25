@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:e2e": "pnpm --filter @zkpay/pay test:e2e",
     "build": "pnpm -r --if-present build",
+    "icons": "node scripts/render-icons.ts",
     "deploy:pay": "bash scripts/deploy-live.sh pay",
     "deploy:dashboard": "bash scripts/deploy-live.sh dashboard",
     "deploy:docs": "bash scripts/deploy-live.sh docs",

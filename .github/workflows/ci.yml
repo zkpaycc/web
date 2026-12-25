@@ -66,12 +66,11 @@ jobs:
             { name: 'dashboard', dir: 'apps/dashboard/dist' },
             { name: 'docs', dir: 'apps/docs/dist' },
           ]) {
-            const headersPath = path.join(app.dir, '_headers');
-            const redirectsPath = path.join(app.dir, '_redirects');
-            if (!fs.existsSync(headersPath)) throw new Error(`${app.name}: missing _headers in dist`);
-            if (!fs.existsSync(redirectsPath)) throw new Error(`${app.name}: missing _redirects in dist`);
+            for (const file of ['_headers', '_redirects', 'favicon.svg']) {
+              if (!fs.existsSync(path.join(app.dir, file))) throw new Error(`${app.name}: missing ${file} in dist`);
+            }
 
-            const headers = fs.readFileSync(headersPath, 'utf8');
+            const headers = fs.readFileSync(path.join(app.dir, '_headers'), 'utf8');
             for (const required of [
               "frame-ancestors 'none'",
               'Strict-Transport-Security:',
@@ -85,7 +84,7 @@ jobs:
               }
             }
 
-            const redirects = fs.readFileSync(redirectsPath, 'utf8');
+            const redirects = fs.readFileSync(path.join(app.dir, '_redirects'), 'utf8');
             if (!redirects.includes('/* /index.html 200')) {
               throw new Error(`${app.name}: _redirects missing SPA fallback`);
             }

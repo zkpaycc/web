@@ -12,7 +12,7 @@ export interface PaymentOgMetadata {
 }
 
 export const DEFAULT_PAY_OG_METADATA: PaymentOgMetadata = {
-  title: 'zkpay — Payment Checkout & Explorer',
+  title: 'zkpay - Payment Checkout & Explorer',
   description:
     'Self-verifying non-custodial crypto payment checkout and read-only explorer. Verify the payment address locally in your browser.',
   siteName: 'zkpay',
@@ -82,7 +82,7 @@ export function buildPaymentOgMetadata(rawId: string): PaymentOgMetadata {
       : assetLabel;
 
   const testnetTag = network?.testnet === true ? ' (Testnet)' : '';
-  const title = `Pay ${amountPart} on ${networkName}${testnetTag} — zkpay`;
+  const title = `Pay ${amountPart} on ${networkName}${testnetTag} - zkpay`;
   const description = `Send ${amountPart} on ${networkName}${testnetTag} via an immutable zkpay payment contract. Verify the payment address locally in your browser.`;
 
   return {
