@@ -19,7 +19,7 @@ Then sweep. The key only pays for gas and never goes on the command line itself:
 npx zkpay-recover@2.2.0 sweep <id> --rpc <url> --key prompt
 ```
 
-With a hardware wallet, use `--print-unsigned` instead of `--key` and sign the transaction yourself.
+With a hardware wallet, use `--print-unsigned --sender <address>` instead of `--key`, where the address is the wallet that signs, and sign the transaction yourself.
 
 ## By hand
 

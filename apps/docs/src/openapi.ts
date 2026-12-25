@@ -21,14 +21,22 @@ export interface Parameter {
   readonly schema?: Schema;
 }
 
+export interface JsonBody {
+  readonly schema: Schema;
+  readonly examples?: Readonly<Record<string, { readonly value: unknown }>>;
+}
+
 interface Body {
   readonly description?: string;
-  readonly content?: Readonly<Record<string, { readonly schema?: Schema }>>;
+  readonly content?: { readonly 'application/json'?: Partial<JsonBody> };
 }
+
+type SecurityRequirement = Readonly<Record<string, readonly string[]>>;
 
 interface OperationObject {
   readonly summary?: string;
   readonly description?: string;
+  readonly security?: readonly SecurityRequirement[];
   readonly tags?: readonly string[];
   readonly parameters?: readonly Parameter[];
   readonly requestBody?: Body;
@@ -50,12 +58,14 @@ export interface Operation {
   readonly method: string;
   readonly name: string;
   readonly summary: string;
+  readonly description: string;
+  readonly access: string | undefined;
   readonly parameters: readonly Parameter[];
-  readonly requestSchema: Schema | undefined;
+  readonly requestBody: JsonBody | undefined;
   readonly responses: readonly {
     readonly status: string;
     readonly description: string;
-    readonly schema: Schema | undefined;
+    readonly body: JsonBody | undefined;
   }[];
 }
 
@@ -66,8 +76,28 @@ export interface OperationGroup {
 
 const WEBHOOK_GROUP_TITLE = 'Webhook events';
 
-function jsonSchema(body: Body | undefined): Schema | undefined {
-  return body?.content?.['application/json']?.schema;
+const TOKEN_NAMES: Readonly<Record<string, string>> = {
+  apiKey: 'an API key',
+  session: 'a wallet sign-in',
+};
+
+function describeToken([scheme, needs]: readonly [string, readonly string[]]): string {
+  const name = TOKEN_NAMES[scheme] ?? scheme;
+  if (needs.length === 0) return name;
+  if (scheme === 'session') return `${name} as the ${needs.join(' and ')}`;
+  return `${name} with ${needs.map((scope) => `\`${scope}\``).join(' and ')}`;
+}
+
+export function describeAccess(security: readonly SecurityRequirement[] = []): string {
+  const choices = security.map((requirement) => Object.entries(requirement).map(describeToken).join(' and '));
+  const tokens = choices.filter((choice) => choice !== '').join(' or ');
+  if (tokens === '') return 'Works without a token.';
+  return choices.includes('') ? `Works without a token. Also takes ${tokens}.` : `Needs ${tokens}.`;
+}
+
+function jsonBodyOf({ content }: Body): JsonBody | undefined {
+  const body = content?.['application/json'];
+  return body && { schema: {}, ...body };
 }
 
 function toOperation(method: string, name: string, operation: OperationObject): Operation {
@@ -76,12 +106,14 @@ function toOperation(method: string, name: string, operation: OperationObject): 
     method: method.toUpperCase(),
     name,
     summary: operation.summary ?? '',
+    description: operation.description ?? '',
+    access: describeAccess(operation.security),
     parameters: operation.parameters ?? [],
-    requestSchema: jsonSchema(operation.requestBody),
-    responses: Object.entries(operation.responses ?? {}).map(([status, body]) => ({
+    requestBody: jsonBodyOf(operation.requestBody ?? {}),
+    responses: Object.entries(operation.responses ?? {}).map(([status, response]) => ({
       status,
-      description: body.description ?? '',
-      schema: jsonSchema(body),
+      description: response.description ?? '',
+      body: jsonBodyOf(response),
     })),
   };
 }
@@ -99,6 +131,7 @@ export function groupOperations(document: OpenApiDocument): OperationGroup[] {
   const events = Object.entries(document.webhooks ?? {}).flatMap(([event, item]) =>
     Object.values(item).map((operation) => ({
       ...toOperation('event', event, operation),
+      access: undefined,
       responses: [],
     })),
   );
@@ -148,6 +181,10 @@ export function sampleOf(
   }
   const samples: Readonly<Record<string, unknown>> = { string: 'string', number: 0, integer: 0, boolean: true, object: {} };
   return typeof resolved.type === 'string' ? (samples[resolved.type] ?? null) : null;
+}
+
+export function sampleBody(document: OpenApiDocument, { schema, examples = {} }: JsonBody): unknown {
+  return Object.values(examples)[0]?.value ?? sampleOf(document, schema);
 }
 
 function isOpenApiDocument(value: unknown): value is OpenApiDocument {

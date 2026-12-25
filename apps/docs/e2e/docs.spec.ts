@@ -4,7 +4,10 @@ import { readGuides } from '../src/guides.ts';
 
 const PAYMENT = {
   type: 'object',
-  properties: { deposit_address: { type: 'string', example: `0x${'ab12'.repeat(16)}` } },
+  properties: {
+    deposit_address: { type: 'string', example: `0x${'ab12'.repeat(16)}` },
+    settlement_status: { type: 'string', description: 'Such as 10000000000000000000' },
+  },
 };
 
 testPages(readGuides().map((guide) => guide.path));
@@ -77,6 +80,14 @@ test('the API reference on a phone is drawn from the document that the API serve
 
   await page.getByText('List payments').click();
   await expect(page.getByRole('cell', { name: 'limit' })).toBeVisible();
+  const brokenNames = await page
+    .locator('.docs-operation[open] td:first-child code')
+    .evaluateAll((names) => names.filter((name) => name.getClientRects().length > 1).map((name) => name.textContent));
+  expect(brokenNames).toEqual([]);
+  const sidewaysScroll = await page
+    .locator('.docs-operation[open] .zk-table-wrap')
+    .evaluateAll((tables) => tables.map((table) => table.scrollWidth - table.clientWidth));
+  expect(sidewaysScroll).toEqual(sidewaysScroll.map(() => 0));
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expectAccessible(page);
 });
