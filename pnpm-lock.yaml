@@ -192,14 +192,14 @@ importers:
         specifier: 8.6.0
         version: 8.6.0(@typescript/typescript6@6.0.2)
       '@zkpay/core':
-        specifier: 2.0.2
-        version: 2.0.2
+        specifier: 2.1.0
+        version: 2.1.0
       '@zkpay/registry':
         specifier: 2.0.1
         version: 2.0.1
       '@zkpay/sdk':
-        specifier: 2.1.2
-        version: 2.1.2(@mysten/sui@3.2.0(@typescript/typescript6@6.0.2))(@solana/kit@8.6.0(@typescript/typescript6@6.0.2))(viem@2.58.14(@typescript/typescript6@6.0.2))
+        specifier: 2.2.0
+        version: 2.2.0(@mysten/sui@3.2.0(@typescript/typescript6@6.0.2))(@solana/kit@8.6.0(@typescript/typescript6@6.0.2))(viem@2.58.14(@typescript/typescript6@6.0.2))
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -271,8 +271,8 @@ importers:
   apps/dashboard:
     dependencies:
       '@zkpay/core':
-        specifier: 2.0.2
-        version: 2.0.2
+        specifier: 2.1.0
+        version: 2.1.0
       '@zkpay/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -280,8 +280,8 @@ importers:
         specifier: 2.0.1
         version: 2.0.1
       '@zkpay/sdk':
-        specifier: 2.1.2
-        version: 2.1.2(@mysten/sui@3.2.0(@typescript/typescript6@6.0.2))(@solana/kit@8.6.0(@typescript/typescript6@6.0.2))(viem@2.58.14(@typescript/typescript6@6.0.2))
+        specifier: 2.2.0
+        version: 2.2.0(@mysten/sui@3.2.0(@typescript/typescript6@6.0.2))(@solana/kit@8.6.0(@typescript/typescript6@6.0.2))(viem@2.58.14(@typescript/typescript6@6.0.2))
       '@zkpay/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -301,8 +301,8 @@ importers:
   apps/docs:
     dependencies:
       '@zkpay/sdk':
-        specifier: 2.1.2
-        version: 2.1.2(@mysten/sui@3.2.0(@typescript/typescript6@6.0.2))(@solana/kit@8.6.0(@typescript/typescript6@6.0.2))(viem@2.58.14(@typescript/typescript6@6.0.2))
+        specifier: 2.2.0
+        version: 2.2.0(@mysten/sui@3.2.0(@typescript/typescript6@6.0.2))(@solana/kit@8.6.0(@typescript/typescript6@6.0.2))(viem@2.58.14(@typescript/typescript6@6.0.2))
       '@zkpay/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -326,8 +326,8 @@ importers:
   apps/pay:
     dependencies:
       '@zkpay/core':
-        specifier: 2.0.2
-        version: 2.0.2
+        specifier: 2.1.0
+        version: 2.1.0
       '@zkpay/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -335,8 +335,8 @@ importers:
         specifier: 2.0.1
         version: 2.0.1
       '@zkpay/sdk':
-        specifier: 2.1.2
-        version: 2.1.2(@mysten/sui@3.2.0(@typescript/typescript6@6.0.2))(@solana/kit@8.6.0(@typescript/typescript6@6.0.2))(viem@2.58.14(@typescript/typescript6@6.0.2))
+        specifier: 2.2.0
+        version: 2.2.0(@mysten/sui@3.2.0(@typescript/typescript6@6.0.2))(@solana/kit@8.6.0(@typescript/typescript6@6.0.2))(viem@2.58.14(@typescript/typescript6@6.0.2))
       '@zkpay/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -366,8 +366,8 @@ importers:
   packages/ui:
     dependencies:
       '@zkpay/core':
-        specifier: 2.0.2
-        version: 2.0.2
+        specifier: 2.1.0
+        version: 2.1.0
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -378,14 +378,14 @@ importers:
   packages/wallets:
     dependencies:
       '@zkpay/core':
-        specifier: 2.0.2
-        version: 2.0.2
+        specifier: 2.1.0
+        version: 2.1.0
       '@zkpay/registry':
         specifier: 2.0.1
         version: 2.0.1
       '@zkpay/sdk':
-        specifier: 2.1.2
-        version: 2.1.2(@mysten/sui@3.2.0(@typescript/typescript6@6.0.2))(@solana/kit@8.6.0(@typescript/typescript6@6.0.2))(viem@2.58.14(@typescript/typescript6@6.0.2))
+        specifier: 2.2.0
+        version: 2.2.0(@mysten/sui@3.2.0(@typescript/typescript6@6.0.2))(@solana/kit@8.6.0(@typescript/typescript6@6.0.2))(viem@2.58.14(@typescript/typescript6@6.0.2))
       viem:
         specifier: 2.58.14
         version: 2.58.14(@typescript/typescript6@6.0.2)
@@ -1436,8 +1436,8 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
-  '@zkpay/core@2.0.2':
-    resolution: {integrity: sha512-H7TsM2yMI3yvRR3dIGrt9CRftwAnC3PzEoE/Mf6DrbDiNjTgo+02N2MNn95irL4hvwXPVbwEJXPlYiiTFTR2Tg==}
+  '@zkpay/core@2.1.0':
+    resolution: {integrity: sha512-rq3A1IaAZ3/CMcNSTGox+CJGHnfbe5hSVuy3+LWQ1Kff4E78jKjtL3vqfJ6Yi16qa3Um5Dh02cqB6Qa5gNRjRw==}
     engines: {node: '>=26'}
 
   '@zkpay/registry@2.0.1':
@@ -1445,8 +1445,8 @@ packages:
     engines: {node: '>=26'}
     hasBin: true
 
-  '@zkpay/sdk@2.1.2':
-    resolution: {integrity: sha512-rPjYRKabUeRW3KtDYOrS63nYe4kH0SsUgaDeZdIEkgxlJ9am2A8g6/8C8PgTDZUtkJMsm9nL4zrhItOnAyCHig==}
+  '@zkpay/sdk@2.2.0':
+    resolution: {integrity: sha512-aBg5ZQzafL4mR6kBfggtoO2NeUSwKg39W6nqHatoxKbqXBlLrstJBopmMoVQLLBP52j5Twt4irzbJyPtlF27MQ==}
     engines: {node: '>=26'}
     peerDependencies:
       '@mysten/sui': ^3.2.0
@@ -3338,19 +3338,19 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
-  '@zkpay/core@2.0.2':
+  '@zkpay/core@2.1.0':
     dependencies:
       '@noble/hashes': 2.5.1
       '@scure/base': 2.5.1
 
   '@zkpay/registry@2.0.1': {}
 
-  '@zkpay/sdk@2.1.2(@mysten/sui@3.2.0(@typescript/typescript6@6.0.2))(@solana/kit@8.6.0(@typescript/typescript6@6.0.2))(viem@2.58.14(@typescript/typescript6@6.0.2))':
+  '@zkpay/sdk@2.2.0(@mysten/sui@3.2.0(@typescript/typescript6@6.0.2))(@solana/kit@8.6.0(@typescript/typescript6@6.0.2))(viem@2.58.14(@typescript/typescript6@6.0.2))':
     dependencies:
       '@noble/hashes': 2.5.1
       '@noble/secp256k1': 3.3.0
       '@scure/base': 2.5.1
-      '@zkpay/core': 2.0.2
+      '@zkpay/core': 2.1.0
       '@zkpay/registry': 2.0.1
     optionalDependencies:
       '@mysten/sui': 3.2.0(@typescript/typescript6@6.0.2)
