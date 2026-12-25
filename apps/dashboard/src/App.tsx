@@ -534,8 +534,8 @@ export function DashboardApp({
               />
             )}
           </main>
+          <PolicyLinks />
         </div>
-        <PolicyLinks />
       </div>
     </UiProvider>
   );
