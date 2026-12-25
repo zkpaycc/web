@@ -208,8 +208,8 @@ describe('paying from the wallets of the other networks', () => {
 
     expect(await screen.findByRole('heading', { name: 'Sent from Phantom' })).toBeDefined();
     expect(sign).toHaveBeenCalledOnce();
-    expect(screen.getByRole('link', { name: /Solana\.\.\.e777/ }).getAttribute('href')).toBe(
-      'https://solscan.io/tx/SolanaSignature777',
+    expect(screen.getByRole('link', { name: /^1+\.\.\.1+/ }).getAttribute('href')).toBe(
+      `https://solscan.io/tx/${'1'.repeat(64)}`,
     );
   });
 
@@ -220,7 +220,7 @@ describe('paying from the wallets of the other networks', () => {
     const payment = await mint({ network: SOLANA, asset, amount: 25_000_000n });
     const sign = signer();
     installStandardWallet(solanaWallet('Phantom', sign));
-    const mintAccount = new Uint8Array(82).fill(decimals, 44, 45);
+    const mintAccount = new Uint8Array(82).fill(decimals, 44, 45).fill(1, 45, 46);
     const getAccountInfo = { value: { owner: TOKEN_PROGRAM_ID, data: [btoa(String.fromCharCode(...mintAccount)), 'base64'] } };
     openCheckout(payment, createSolanaFixtureReader(), {
       options: { fetchFn: solanaNode('SolanaSignature777', { getAccountInfo }) },

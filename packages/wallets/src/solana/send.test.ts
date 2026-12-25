@@ -1,7 +1,13 @@
 import { SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { keyOf, someBytes } from '../../test/bytes.ts';
-import { solanaTestNodes, type NodeAnswers, type SolanaTestNode } from '../../test/solana-node.ts';
+import { BLOCKHASH, CONFIRMED, LAST_VALID_BLOCK_HEIGHT, chainAt } from '../../test/solana-chain.ts';
+import {
+  NodeProblem,
+  solanaTestNodes,
+  type NodeAnswers,
+  type SolanaTestNode,
+} from '../../test/solana-node.ts';
 import {
   PAYER,
   SIGNATURE,
@@ -13,6 +19,7 @@ import {
 } from '../../test/solana-wallet.ts';
 import { encodeBase58 } from './base58.ts';
 import { decodeBase64, encodeBase64 } from './base64.ts';
+import type { SignedSolanaTransaction } from './delivery.ts';
 import {
   buildComputeUnitLimitInstruction,
   buildCreateAtaIdempotentInstruction,
@@ -24,7 +31,6 @@ import { sendSolanaOperatorInstructions, sendSolanaPayerTransfer } from './send.
 import { decodeSolanaTransaction, type SignedTransaction } from './transaction.ts';
 import type { SolanaWalletAdapter } from './types.ts';
 
-const BLOCKHASH = keyOf(9);
 const PAYMENT_IN_SOL = {
   rpcUrl: 'https://node.example.test',
   chain: 'solana:mainnet',
@@ -37,18 +43,7 @@ const PAYMENT = {
   token: { mint: keyOf(4), tokenProgramId: TOKEN_PROGRAM_ID, decimals: 6 },
 };
 
-const HEALTHY_NODE: NodeAnswers = {
-  getLatestBlockhash: () => ({
-    context: { slot: 100 },
-    value: { blockhash: BLOCKHASH, lastValidBlockHeight: 250 },
-  }),
-  sendTransaction: () => encodeBase58(SIGNATURE),
-  getEpochInfo: () => ({ absoluteSlot: 101, blockHeight: 101 }),
-  getSignatureStatuses: () => ({
-    context: { slot: 102 },
-    value: [{ err: null, confirmationStatus: 'confirmed' }],
-  }),
-};
+const HEALTHY_NODE = chainAt(200, CONFIRMED);
 
 function firstSent({ callsTo }: SolanaTestNode): SignedTransaction {
   const [bytes] = callsTo('sendTransaction')[0]?.params ?? [];
@@ -92,6 +87,15 @@ describe('sending a payment from a Solana wallet', () => {
     },
   );
 
+  it('sends by itself also when the wallet offers to do it', async () => {
+    const signAndSendTransaction = vi.fn<NonNullable<SolanaWalletAdapter['signAndSendTransaction']>>();
+
+    await pay({ ...signingWallet(), signAndSendTransaction });
+
+    expect(signAndSendTransaction).not.toHaveBeenCalled();
+    expect(node.callsTo('sendTransaction')).toHaveLength(1);
+  });
+
   it('leaves the sending to a wallet that can not only sign', async () => {
     const signAndSendTransaction = vi.fn(() => Promise.resolve({ signature: 'SentByTheWallet' }));
 
@@ -126,6 +130,123 @@ describe('sending a payment from a Solana wallet', () => {
     const wallet = solanaTestWallet({ signAndSendTransaction: () => Promise.reject(trouble) });
 
     await expect(pay(wallet)).rejects.toBe(trouble);
+  });
+});
+
+describe('a page that notes what the wallet has signed', () => {
+  type OnSigned = (signed: SignedSolanaTransaction) => void | Promise<void>;
+
+  function pay(onSigned: OnSigned, wallet = signingWallet()) {
+    const node = solanaTestNodes(() => HEALTHY_NODE);
+    const payment = sendSolanaPayerTransfer({ ...PAYMENT, wallet, onSigned, fetchFn: node.fetchFn });
+    return { ...node, payment };
+  }
+
+  it('gets the transaction with its name before anybody else', async () => {
+    const onSigned = vi.fn<OnSigned>(() => {
+      expect(callsTo('sendTransaction')).toEqual([]);
+    });
+    const { callsTo, payment } = pay(onSigned);
+
+    await payment;
+
+    const [transaction] = callsTo('sendTransaction')[0]?.params ?? [];
+    expect(onSigned).toHaveBeenCalledExactlyOnceWith({
+      signature: encodeBase58(SIGNATURE),
+      transaction,
+      lastValidBlockHeight: LAST_VALID_BLOCK_HEIGHT,
+    });
+  });
+
+  it('can take its time', async () => {
+    const noted = Promise.withResolvers<undefined>();
+    const onSigned = vi.fn<OnSigned>(() => noted.promise);
+    const { callsTo, payment } = pay(onSigned);
+
+    await vi.waitFor(() => {
+      expect(onSigned).toHaveBeenCalled();
+    });
+    expect(callsTo('sendTransaction')).toEqual([]);
+    noted.resolve(undefined);
+
+    expect(await payment).toBe(encodeBase58(SIGNATURE));
+  });
+
+  it('keeps the transaction back when it can not note it', async () => {
+    const { callsTo, payment } = pay(() => Promise.reject(new Error('The storage is full')));
+
+    await expect(payment).rejects.toMatchObject({ name: 'NotSentError', message: 'The storage is full' });
+    expect(callsTo('sendTransaction')).toEqual([]);
+  });
+
+  it('gets nothing when the wallet has changed the transaction', async () => {
+    const onSigned = vi.fn<OnSigned>();
+    const { payment } = pay(onSigned, signingWallet(rewritten(() => ({ instructions: [] }))));
+
+    await expect(payment).rejects.toMatchObject({ reason: 'changed' });
+    expect(onSigned).not.toHaveBeenCalled();
+  });
+
+  it('gets nothing from a wallet that sends by itself', async () => {
+    const onSigned = vi.fn<OnSigned>();
+    const signAndSendTransaction = () => Promise.resolve({ signature: 'SentByTheWallet' });
+
+    await pay(onSigned, solanaTestWallet({ signAndSendTransaction })).payment;
+
+    expect(onSigned).not.toHaveBeenCalled();
+  });
+});
+
+describe('sending with several nodes', () => {
+  const nodes = { rpcUrl: 'https://first.example.test', fallbackRpcUrls: ['https://second.example.test'] };
+  const closed = () => new NodeProblem({}, 403);
+
+  function payWith(answersOf: (url: string) => NodeAnswers, wallet = signingWallet()) {
+    const node = solanaTestNodes(answersOf);
+    return {
+      ...node,
+      payment: sendSolanaPayerTransfer({ ...PAYMENT, ...nodes, wallet, fetchFn: node.fetchFn }),
+    };
+  }
+
+  it('sends to the node first that has given the blockhash', async () => {
+    const { callsTo, payment } = payWith((url) =>
+      url === nodes.rpcUrl ? { ...HEALTHY_NODE, getLatestBlockhash: closed } : HEALTHY_NODE,
+    );
+
+    await payment;
+
+    expect(callsTo('sendTransaction').map(({ url }) => url)).toEqual(nodes.fallbackRpcUrls);
+  });
+
+  it('asks the other nodes when that one does not take the transaction', async () => {
+    const { callsTo, payment } = payWith((url) =>
+      url === nodes.rpcUrl
+        ? { ...HEALTHY_NODE, getLatestBlockhash: closed }
+        : { ...HEALTHY_NODE, sendTransaction: closed },
+    );
+
+    await payment;
+
+    expect(callsTo('sendTransaction').map(({ url }) => url)).toEqual([
+      ...nodes.fallbackRpcUrls,
+      nodes.rpcUrl,
+    ]);
+  });
+
+  it('does not bother the wallet when no node can be reached', async () => {
+    const signTransaction = vi.fn<NonNullable<SolanaWalletAdapter['signTransaction']>>();
+    const { payment } = payWith(
+      () => ({ getLatestBlockhash: closed }),
+      solanaTestWallet({ signTransaction }),
+    );
+
+    await expect(payment).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'no-node',
+      message: 'Solana RPC HTTP 403',
+    });
+    expect(signTransaction).not.toHaveBeenCalled();
   });
 });
 
@@ -287,10 +408,14 @@ describe('sending other instructions from a Solana wallet', () => {
     expect(firstSent(node).instructions).toEqual(instructions);
   });
 
-  it('sends nothing when the wallet has changed them', async () => {
+  it.each<[string, Rewrite]>([
+    ['has changed them', rewritten(() => ({ instructions: [] }))],
+    ['has someone else pay the fee', rewritten(() => ({ feePayer: keyOf(66) }))],
+  ])('sends nothing when the wallet %s', async (_case, rewrite) => {
     const { fetchFn, callsTo } = solanaTestNodes(() => HEALTHY_NODE);
-    const wallet = signingWallet(rewritten(() => ({ instructions: [] })));
-    const request = { wallet, rpcUrl, chain, feePayer: PAYER, instructions, fetchFn };
+    const withoutPayer = instructions.map((instruction) => ({ ...instruction, accounts: [] }));
+    const wallet = signingWallet(rewrite);
+    const request = { wallet, rpcUrl, chain, feePayer: PAYER, instructions: withoutPayer, fetchFn };
 
     await expect(sendSolanaOperatorInstructions(request)).rejects.toMatchObject({
       name: 'NotSentError',

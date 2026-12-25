@@ -1,11 +1,14 @@
 import { NotSentError, beforeSending } from '../errors.ts';
+import { nodesOf, type RpcNodeList, type RpcNodes } from '../rpc-nodes.ts';
+import { encodeBase64 } from './base64.ts';
+import { deliverSolanaTransaction, type SignedSolanaTransaction } from './delivery.ts';
 import {
   buildSolanaPayerTransferInstructions,
   type SolanaPayerTransferRequest,
   type SolanaWireInstruction,
 } from './instructions.ts';
-import { broadcastSignedSolanaTransaction, fetchSolanaLatestBlockhash } from './nodes.ts';
-import { meansTheSame } from './signed-transaction.ts';
+import { fetchRecentBlockhash } from './nodes.ts';
+import { meansTheSame, signatureOf } from './signed-transaction.ts';
 import { compileSolanaTransaction } from './transaction.ts';
 import type { SolanaWalletAdapter, TransactionToSign } from './types.ts';
 
@@ -13,11 +16,14 @@ const PAYMENT_CHANGED =
   "Your wallet changed this payment, so this page didn't send it. Copy the address instead.";
 const TRANSACTION_CHANGED = "Your wallet changed this transaction, so this page didn't send it.";
 
-interface SendOptions {
+interface SendOptions extends RpcNodes {
   readonly wallet: SolanaWalletAdapter;
-  readonly rpcUrl: string;
   readonly chain: string;
-  readonly fetchFn?: typeof fetch;
+  /**
+   * Gets the signed transaction before it goes out, and holds it back until its promise resolves. Whoever keeps
+   * it can go on with `resumeSolanaTransaction` later. A wallet that sends by itself hands nothing out.
+   */
+  readonly onSigned?: (signed: SignedSolanaTransaction) => void | Promise<void>;
 }
 
 interface Operation {
@@ -25,6 +31,10 @@ interface Operation {
   readonly instructions: readonly SolanaWireInstruction[];
 }
 
+/**
+ * Resolves with the signature once the network has confirmed the payment, or as soon as a wallet that sends by
+ * itself has named it.
+ */
 export function sendSolanaPayerTransfer({
   depositAddress,
   amountAtomic,
@@ -63,42 +73,47 @@ async function signAndSend(
   changedText: string,
   prepare: () => Operation | Promise<Operation>,
 ): Promise<string> {
-  const { wallet, rpcUrl, chain, fetchFn = globalThis.fetch } = options;
+  const { wallet, chain } = options;
   const send = senderFor(options, changedText);
-  const request = await beforeSending(async () => {
+  const prepared = await beforeSending(async () => {
     const { feePayer, instructions } = await prepare();
-    const { blockhash } = await fetchSolanaLatestBlockhash(rpcUrl, fetchFn);
-    const transaction = compileSolanaTransaction({
-      version: versionFor(wallet),
-      feePayer,
-      recentBlockhash: blockhash,
-      instructions,
-    });
-    return { transaction, chain, address: feePayer };
+    const { blockhash: recentBlockhash, ...rest } = await fetchRecentBlockhash(nodesOf(options));
+    const version = versionFor(wallet);
+    const transaction = compileSolanaTransaction({ version, feePayer, recentBlockhash, instructions });
+    return { ...rest, request: { transaction, chain, address: feePayer } };
   });
-  return send(request);
+  return send(prepared);
 }
 
-/** Most wallets only sign, and the page sends. The others do both at once. */
+interface PreparedTransaction {
+  readonly request: TransactionToSign;
+  readonly lastValidBlockHeight: number;
+  readonly nodes: RpcNodeList;
+}
+
+/** Prefers to send by itself, because only then the page can check first what the wallet has signed. */
 function senderFor(
-  { wallet, rpcUrl, fetchFn = globalThis.fetch }: SendOptions,
+  { wallet, onSigned }: SendOptions,
   changedText: string,
-): (request: TransactionToSign) => Promise<string> {
+): (prepared: PreparedTransaction) => Promise<string> {
   const { name, signTransaction, signAndSendTransaction } = wallet;
   if (signTransaction !== undefined) {
-    return async (request) => {
+    return async ({ request, lastValidBlockHeight, nodes }) => {
       const signed = await beforeSending(async () => {
         const { signedTransaction } = await signTransaction(request);
         if (!meansTheSame(signedTransaction, request.transaction)) {
           throw new NotSentError('changed', changedText);
         }
-        return signedTransaction;
+        const signature = signatureOf(signedTransaction);
+        const noted = { signature, transaction: encodeBase64(signedTransaction), lastValidBlockHeight };
+        await onSigned?.(noted);
+        return noted;
       });
-      return broadcastSignedSolanaTransaction(rpcUrl, signed, fetchFn);
+      return deliverSolanaTransaction(signed, nodes);
     };
   }
   if (signAndSendTransaction !== undefined) {
-    return async (request) => (await signAndSendTransaction(request)).signature;
+    return async ({ request }) => (await signAndSendTransaction(request)).signature;
   }
   throw new NotSentError('unsupported', `${name} does not support Solana transaction signing`);
 }

@@ -15,7 +15,15 @@ export {
   subscribeEip6963Wallets,
   watchEvmWalletEvents,
 } from './evm/wallets.ts';
+export type { RpcNodes } from './rpc-nodes.ts';
 export { buildCaip122Message } from './sign-in-text.ts';
+export {
+  CLASSIC_SPL_ATA_SIZE,
+  TOKEN_2022_MIN_ATA_SIZE,
+  fetchSolanaAccountExists,
+  fetchSolanaMinimumRent,
+  fetchSolanaMintInfo,
+} from './solana/accounts.ts';
 export { decodeBase58, encodeBase58 } from './solana/base58.ts';
 export {
   buildCreateAtaIdempotentInstruction,
@@ -23,13 +31,7 @@ export {
   type KitLikeInstruction,
   type SolanaWireInstruction,
 } from './solana/instructions.ts';
-export {
-  CLASSIC_SPL_ATA_SIZE,
-  TOKEN_2022_MIN_ATA_SIZE,
-  fetchSolanaAccountExists,
-  fetchSolanaMinimumRent,
-  fetchSolanaMintInfo,
-} from './solana/nodes.ts';
+export { resumeSolanaTransaction, type SignedSolanaTransaction } from './solana/delivery.ts';
 export { sendSolanaOperatorInstructions, sendSolanaPayerTransfer } from './solana/send.ts';
 export { signSolanaCaip122 } from './solana/sign-in.ts';
 export { decodeSolanaTransaction } from './solana/transaction.ts';

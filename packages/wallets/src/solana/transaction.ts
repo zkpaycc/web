@@ -3,7 +3,7 @@ import { encodeBase58 } from './base58.ts';
 import { ByteReader } from './byte-reader.ts';
 import type { SolanaAccountMeta, SolanaWireInstruction } from './instructions.ts';
 
-const SIGNATURE_BYTES = 64;
+export const SIGNATURE_BYTES = 64;
 const KEY_BYTES = 32;
 /** Set in the first byte of a message with a version. A legacy message starts with its number of signers. */
 const VERSION_FLAG = 0x80;
@@ -17,7 +17,6 @@ export interface SolanaTransaction {
 }
 
 export interface SignedTransaction extends SolanaTransaction {
-  /** One for each signer. The fee payer signs first, and that signature names the transaction. */
   readonly signatures: readonly string[];
 }
 
@@ -95,12 +94,11 @@ function withCount(items: readonly Iterable<number>[]): readonly number[] {
   return [...compactU16(items.length), ...items.flatMap((item) => [...item])];
 }
 
-/** Seven bits to a byte, the lowest first. The eighth bit says that another byte follows. */
 function compactU16(value: number): readonly number[] {
   return value < 0x80 ? [value] : [(value & 0x7f) | 0x80, ...compactU16(value >> 7)];
 }
 
-/** Reads only what this package writes: no lookup tables, no later versions and nothing behind the message. */
+/** Fails for any form that this package doesn't write, because no check can see what a reader skips. */
 export function decodeSolanaTransaction(bytes: Uint8Array): SignedTransaction {
   const reader = new ByteReader(bytes);
   const signatures = reader.list(() => encodeBase58(reader.bytes(SIGNATURE_BYTES)));

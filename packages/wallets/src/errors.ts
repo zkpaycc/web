@@ -85,6 +85,6 @@ export function messageOf(error: unknown): string {
   return typeof message === 'string' ? message : '';
 }
 
-function fieldOf(value: unknown, field: string): unknown {
+export function fieldOf(value: unknown, field: string): unknown {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[field] : undefined;
 }

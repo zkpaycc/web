@@ -25,20 +25,26 @@ export interface SolanaTestNode {
   readonly callsTo: (method: string) => readonly NodeCall[];
 }
 
-/** One `fetch` for all nodes. `answersOf` tells what the node at a URL says. */
 export function solanaTestNodes(answersOf: (url: string) => NodeAnswers): SolanaTestNode {
   const calls: NodeCall[] = [];
-  // eslint-disable-next-line @typescript-eslint/require-await -- an answer that throws has to reject the promise
   const fetchFn = vi.fn<typeof fetch>(async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
     const { method, params } = JSON.parse(init?.body as string) as Omit<NodeCall, 'url'>;
     calls.push({ url, method, params });
     const answer = answersOf(url)[method];
     if (answer === undefined) throw new Error(`The test node does not know ${method}`);
-    const result = answer(params);
+    const result = await Promise.race([answer(params), endOf(init?.signal)]);
     return result instanceof NodeProblem
       ? Response.json(result.body, { status: result.status })
       : Response.json({ jsonrpc: '2.0', id: 1, result });
   });
   return { fetchFn, calls, callsTo: (wanted) => calls.filter(({ method }) => method === wanted) };
+}
+
+function endOf(signal: AbortSignal | null | undefined): Promise<never> {
+  return new Promise((_, reject) => {
+    signal?.addEventListener('abort', () => {
+      reject(signal.reason as Error);
+    });
+  });
 }
