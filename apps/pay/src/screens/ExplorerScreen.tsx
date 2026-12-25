@@ -1244,7 +1244,7 @@ export function ExplorerRecordScreen({
 
       <section className="zk-card zk-stack" data-testid="explorer-record-balances" data-source="local">
         <div className="zk-page-header">
-          <h2>Balances &amp; Payouts</h2>
+          <h2>Balances</h2>
           <span className="zk-field__hint">
             Source: {result.activeRpcUrl ?? 'Offline (no RPC configured)'}
           </span>
@@ -1369,7 +1369,7 @@ export function ExplorerRecordScreen({
               <div className="zk-stack">
                 {apiKnownTransfers.length > 0 ? (
                   <div className="zk-stack">
-                    <h3>Transfers (from zkpay)</h3>
+                    <h3>Transfers, as recorded by zkpay</h3>
                     <table className="zk-table">
                       <thead>
                         <tr>
@@ -1397,7 +1397,7 @@ export function ExplorerRecordScreen({
 
                 {apiSettlements.length > 0 ? (
                   <div className="zk-stack">
-                    <h3>Settlements (from zkpay)</h3>
+                    <h3>Sent to the recipient, as recorded by zkpay</h3>
                     <table className="zk-table">
                       <thead>
                         <tr>

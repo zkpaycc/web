@@ -928,11 +928,11 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Transfers (from zkpay)')).toBeDefined();
+      expect(screen.getByText('Transfers, as recorded by zkpay')).toBeDefined();
     });
     expect(historyFetch).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('explorer-record-api-history').getAttribute('data-source')).toBe('api');
-    expect(screen.getByText('Settlements (from zkpay)')).toBeDefined();
+    expect(screen.getByText('Sent to the recipient, as recorded by zkpay')).toBeDefined();
     expect(screen.getByText('24875000')).toBeDefined();
     const unknownTokens = screen.getByTestId('explorer-record-unknown-tokens');
     expect(unknownTokens.getAttribute('data-source')).toBe('api');
@@ -1387,7 +1387,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     const usdc = ACTIVE_SNAPSHOT.assets.find((a) => a.network === 'eip155:8453' && a.symbol === 'USDC');
     fireEvent.change(screen.getByLabelText('Asset'), { target: { value: usdc?.id } });
     fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: typed } });
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: MERCHANT_DEST },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -1411,7 +1411,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         pipelineOptions={{ apiBaseUrl: null, readerOverride: rejectingEvmReader }}
       />,
     );
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: MERCHANT_DEST },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -1436,7 +1436,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     fireEvent.change(screen.getByLabelText('Network'), {
       target: { value: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' },
     });
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SOL_PROGRAM_ID },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -1445,7 +1445,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     });
     expect(screen.queryByText('Payment link ready')).toBeNull();
 
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SOL_DEST },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -1467,7 +1467,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       </UiProvider>,
     );
     fireEvent.change(screen.getByLabelText('Network'), { target: { value: 'sui:mainnet' } });
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SUI_REGISTRY_ID },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -1476,7 +1476,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     });
     expect(screen.queryByText('Payment link ready')).toBeNull();
 
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SUI_DEST },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));

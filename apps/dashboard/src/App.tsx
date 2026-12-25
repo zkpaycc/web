@@ -433,13 +433,13 @@ export function DashboardApp({
           <main id="main-content" className="zk-dash-main zk-stack zk-stack--lg">
             {recentDestChange !== null ? (
               <Banner tone="warning" icon="alert" surface="trust">
-                Payout address for {recentDestChange.family} ({recentDestChange.action}):{' '}
+                Your destination for {recentDestChange.family} ({recentDestChange.action}):{' '}
                 <bdi dir="ltr" className="zk-mono">
                   {recentDestChange.old ?? 'none'} -&gt; {recentDestChange.new ?? 'retired'}
                 </bdi>{' '}
                 signed by {recentDestChange.signed_by} on {recentDestChange.applied_at}. Not you?
-                Your owner wallet is no longer safe — stop sharing links from this account and open
-                a new account with a new wallet.
+                Your owner wallet is no longer safe. Stop sharing links from this account and open a
+                new account with a new wallet.
               </Banner>
             ) : null}
 

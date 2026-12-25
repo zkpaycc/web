@@ -49,11 +49,11 @@ await zkpay.createPayment({ network: 'base-sepolia', asset: 'ETH' });
 
 Each arrival sends its own `payment.confirmed` webhook. There is no amount to reach, so `isPaid` is always false for such a payment.
 
-On Ethereum, Base and BNB Smart Chain, the address becomes a contract after its first payout. A wallet that sends ETH or BNB to it with exactly 21,000 gas will then fail, and the money stays with the sender.
+On Ethereum, Base and BNB Smart Chain, the address becomes a contract the first time its money is forwarded. A wallet that sends ETH or BNB to it with exactly 21,000 gas will then fail, and the money stays with the sender.
 
 ## Small amounts
 
-Moving money costs a network fee, so zkpay only forwards a payment above a minimum for each coin. If yours is below it, the answer has a warning with the code `below_sweep_threshold`. The payment still works. The money waits at its address until more arrives or you [forward it yourself](/recovery).
+Moving money costs a network fee, so our bot only forwards a payment above a minimum for each coin. If yours is below it, the answer has a warning with the code `below_sweep_threshold`. The payment still works. The money waits at its address until more arrives or you [forward it yourself](/recovery).
 
 ## Prices that expire
 

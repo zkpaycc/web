@@ -44,13 +44,13 @@ function formatDestinationRefusal(code: string, family: string): string {
     return `Destination refused (${code}): this contract address rejected a 1-wei native transfer probe.`;
   }
   if (code === DESTINATION_REFUSAL_CODES.solana.executable) {
-    return `Destination refused (${code}): executable Solana program accounts cannot receive payouts.`;
+    return `Destination refused (${code}): this is a Solana program, not a wallet address.`;
   }
   if (code === DESTINATION_REFUSAL_CODES.solana.tokenAccount) {
     return `Destination refused (${code}): use your Solana wallet owner address, not a token account (ATA).`;
   }
   if (code === DESTINATION_REFUSAL_CODES.solana.programOwned) {
-    return `Destination refused (${code}): Solana payout destination must be owned by the System Program.`;
+    return `Destination refused (${code}): a Solana address must be owned by the System Program to receive the money.`;
   }
   if (code === DESTINATION_REFUSAL_CODES.sui.isObject) {
     return `Destination refused (${code}): this Sui ID belongs to an existing on-chain object, not a wallet address.`;
@@ -124,7 +124,7 @@ export function CreateScreen({
 
       const trimmedDest = destination.trim();
       if (trimmedDest.length === 0) {
-        throw new Error('Enter a payout destination address.');
+        throw new Error('Enter your address.');
       }
 
       let destBytes: Uint8Array;
@@ -141,7 +141,7 @@ export function CreateScreen({
 
       if (destBytes.every((b) => b === 0)) {
         throw new Error(
-          'Destination refused (destination_zero_address): the zero address cannot be used as a payout destination.',
+          'Destination refused (destination_zero_address): nobody controls the zero address, so the money would be lost.',
         );
       }
 
@@ -286,7 +286,7 @@ export function CreateScreen({
         ) : null}
 
         <TextField
-          label="Your payout destination address"
+          label="Your address"
           kind="address"
           value={destination}
           onChange={setDestination}
@@ -306,7 +306,7 @@ export function CreateScreen({
           value={amount}
           onChange={setAmount}
           placeholder="25.00"
-          hint="zkpay takes 0.5% when funds are forwarded, rounded up to the smallest unit. The rest goes straight to your address."
+          hint="The contract pays zkpay a 0.5% fee when it forwards the money, rounded up to the token's smallest unit. The rest goes straight to your address."
         />
 
         {selectedNetwork?.family === 'eip155' && assetChoice === 'native' ? (

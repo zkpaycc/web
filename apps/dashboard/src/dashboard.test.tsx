@@ -285,7 +285,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Forwards (Payouts) Reconciliation Ledger')).toBeDefined();
+      expect(screen.getByRole('heading', { name: 'Forwards' })).toBeDefined();
     });
     expect(screen.getByText('99500000')).toBeDefined();
     expect(screen.getByText('500000')).toBeDefined();

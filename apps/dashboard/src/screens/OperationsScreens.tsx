@@ -470,7 +470,7 @@ export function DestinationsScreen({
         action_signature: signature,
       });
       setNewAddress('');
-      setStatusMsg(`Payout destination for ${family} updated immediately (D-171).`);
+      setStatusMsg(`Your ${family} destination is updated. New payment links use it from now on.`);
       onChanged();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to update destination');
@@ -499,10 +499,10 @@ export function DestinationsScreen({
 
   return (
     <section className="zk-card zk-stack">
-      <h1>Payout Destinations</h1>
+      <h1>Destinations</h1>
       <p className="zk-field__hint">
-        Destination changes require a fresh owner signature and apply immediately (D-171). Links you
-        already shared keep paying the destination baked into their immutable payment ID.
+        A change needs a fresh signature from the owner wallet and applies immediately. Links you
+        already shared always pay the address they were created with.
       </p>
 
       {isOwner ? (
@@ -526,7 +526,7 @@ export function DestinationsScreen({
             </select>
           </div>
           <TextField
-            label="New payout destination address"
+            label="New destination address"
             kind="address"
             value={newAddress}
             onChange={setNewAddress}
@@ -730,9 +730,9 @@ export function TeamAndSettingsScreen({
     <section className="zk-card zk-stack">
       <h1>Team Operational Wallets</h1>
       <Banner tone="info" icon="info">
-        There is no recovery wallet and no owner replacement (D-127): if the owner wallet is lost,
-        create a new merchant account with a new wallet. Existing payment links keep forwarding to
-        their bound payout destinations automatically.
+        There is no recovery wallet and no owner replacement: if the owner wallet is lost, create a
+        new merchant account with a new wallet. Existing payment links keep paying the address they
+        were created with.
       </Banner>
 
       {isOwner ? (

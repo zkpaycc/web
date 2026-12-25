@@ -57,7 +57,7 @@ export function renderLlmsTxt(guides: readonly GuideSource[]): string {
   return [
     '# zkpay',
     '',
-    '> Take crypto payments to an address that can only forward to you.',
+    '> zkpay is software for taking crypto payments. Your customer pays a contract that can only pay you, and zkpay never holds or controls the money.',
     '',
     '## Docs',
     '',

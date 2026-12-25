@@ -64,8 +64,8 @@ export function HomeScreen({
         <div className="zk-stack zk-stack--xs">
           <h1>{testMode ? 'Home (Test Mode Sandbox)' : 'Merchant Home'}</h1>
           <p className="zk-field__hint">
-            Funds move straight from each payment address to your pinned payout destinations. zkpay
-            never holds merchant balances.
+            The money goes straight from each payment address to your own. zkpay never holds or
+            controls it.
           </p>
         </div>
         <div className="zk-row">
@@ -86,7 +86,7 @@ export function HomeScreen({
           <span className="zk-kpi-card__value">{String(payments.length)}</span>
         </div>
         <div className="zk-kpi-card">
-          <span className="zk-kpi-card__label">Settled forwards</span>
+          <span className="zk-kpi-card__label">Forwards</span>
           <span className="zk-kpi-card__value">{String(forwards.length)}</span>
         </div>
         <div className="zk-kpi-card">
@@ -94,7 +94,7 @@ export function HomeScreen({
           <span className="zk-kpi-card__value">{String(exceptionCount)}</span>
         </div>
         <div className="zk-kpi-card">
-          <span className="zk-kpi-card__label">Active payout destinations</span>
+          <span className="zk-kpi-card__label">Active destinations</span>
           <span className="zk-kpi-card__value">{String(activeDests.length)}</span>
         </div>
       </div>
@@ -275,7 +275,7 @@ export function PaymentsListScreen({
               <th>Network</th>
               <th>Kind</th>
               <th>Status</th>
-              <th>Settlement</th>
+              <th>Forward status</th>
               <th>Destination check</th>
             </tr>
           </thead>
@@ -512,7 +512,7 @@ export function PaymentDetailScreen({
       </section>
 
       <section className="zk-card zk-stack">
-        <h2>Transfers ({String(payment.transfers.length)}) &amp; Settlements ({String(payment.settlements.length)})</h2>
+        <h2>Transfers ({String(payment.transfers.length)}) &amp; Forwards ({String(payment.settlements.length)})</h2>
         <div className="zk-table-wrap">
           <table className="zk-table">
           <thead>
@@ -534,7 +534,7 @@ export function PaymentDetailScreen({
             ))}
             {payment.settlements.map((s, i) => (
               <tr key={`s-${String(i)}`}>
-                <td>Settlement ({s.kind})</td>
+                <td>Forward ({s.kind})</td>
                 <td className="zk-mono">{s.tx_hash}</td>
                 <td className="zk-mono">{s.merchant_amount}</td>
                 <td className="zk-mono">{s.fee_amount}</td>
@@ -549,9 +549,8 @@ export function PaymentDetailScreen({
       <section className="zk-card zk-stack">
         <h2>Refund helper (transfer-only)</h2>
         <Banner tone="warning" icon="alert">
-          Never blindly refund to the sender address — if the customer paid from a centralized
-          exchange hot wallet, funds sent back there may be lost. Confirm a self-custody refund
-          address with the customer first.
+          Don&apos;t send a refund back to the address it came from. If the customer paid from an
+          exchange, money sent there may be lost. Ask the customer for an address they control.
         </Banner>
         <TextField
           label="Customer refund destination address"
@@ -611,7 +610,7 @@ export function PaymentDetailScreen({
 }
 
 /**
- * Forwards (Payouts) Reconciliation Ledger (`DASH-09`, `API-06`, `D-172`):
+ * Forwards ledger (`DASH-09`, `API-06`, `D-172`):
  * keyed by `sweep_tx_hash` with gross = fee + net landed, constituent payments drawer, and CSV export.
  */
 export function ForwardsLedgerScreen({
@@ -639,7 +638,7 @@ export function ForwardsLedgerScreen({
   return (
     <section className="zk-card zk-stack">
       <div className="zk-page-header">
-        <h1>Forwards (Payouts) Reconciliation Ledger</h1>
+        <h1>Forwards</h1>
         <Button
           variant="secondary"
           onClick={() => {
@@ -650,8 +649,8 @@ export function ForwardsLedgerScreen({
         </Button>
       </div>
       <p className="zk-field__hint">
-        Reconciles every on-chain payout transaction (`sweep_tx_hash`) to its constituent payments
-        with exact on-chain gross, zkpay fee, and net landed amounts.
+        Each transaction that moved money to your wallet, with the payments in it, the zkpay fee and
+        the amount that arrived.
       </p>
 
       {csvText !== null ? (
@@ -749,8 +748,8 @@ export function ExceptionsScreen({
     <section className="zk-card zk-stack">
       <h1>Exceptions Queue</h1>
       <p className="zk-field__hint">
-        Wrong-network funds are never swept by zkpay&apos;s bot — forward them directly with your
-        own wallet using the Explorer Forward tool if you control that address on the other network.
+        Our bot never touches money sent on the wrong network. If you control your address on that
+        network too, forward it with your own wallet in the explorer&apos;s Forward tool.
       </p>
       {items.length === 0 ? (
         <p className="zk-field__hint">No open exceptions.</p>

@@ -1076,8 +1076,8 @@ export function CheckoutScreen({
 
             {evmNativeReusable ? (
               <p className="zk-field__hint">
-                After its first payout this address is a contract, so a wallet or exchange that sends
-                with exactly 21,000 gas will fail. The {symbol} then stays with you.
+                After the first payment has moved on to the recipient, a wallet or exchange that sends
+                here with exactly 21,000 gas will fail. The {symbol} then stays with you.
               </p>
             ) : null}
 
