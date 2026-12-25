@@ -79,8 +79,12 @@ import {
 } from '../watch-store.ts';
 
 function isOrderLink(input: string): boolean {
-  const url = URL.parse(input);
-  return url !== null && parsePayLocation(url.pathname, url.hash).route.kind === 'unsupported_order';
+  try {
+    const { pathname, hash } = new URL(input);
+    return parsePayLocation(pathname, hash).route.kind === 'unsupported_order';
+  } catch {
+    return false;
+  }
 }
 
 function bytesToHex(bytes: Uint8Array): string {

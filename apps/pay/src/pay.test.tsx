@@ -50,6 +50,7 @@ import {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.restoreAllMocks();
 });
 
 const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
@@ -234,6 +235,24 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     expect(screen.getByRole('heading', { name: 'zkpay Explorer' })).toBeDefined();
   });
 
+  it('explains a pasted order link in a browser that has no URL.parse', () => {
+    vi.spyOn(URL, 'parse').mockImplementation(() => {
+      throw new TypeError('URL.parse is not a function');
+    });
+    render(<PayApp initialPathname="/x" apiBaseUrl={null} />);
+    const inspect = (value: string): void => {
+      fireEvent.change(screen.getByLabelText('Payment id, checkout link, or address'), {
+        target: { value },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+    };
+
+    inspect('https://pay.zkpay.cc/o/01H9X3Y5Z7K2');
+    expect(screen.getByText(/Order links are no longer supported/)).toBeDefined();
+    inspect('AB12C DE34F');
+    expect(screen.getByText(/A payment ref cannot be turned back into a payment/)).toBeDefined();
+  });
+
   it('D-160 & D-145: warns about a destination on a scam list and leaves payment address & controls working', async () => {
     const minted = await mintId(
       {
@@ -274,6 +293,39 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     ).toBe('https://gopluslabs.io');
     // Pay controls remain active (`D-145`)
     expect(screen.getByText(/Send 10.00 USDC/)).toBeDefined();
+  });
+
+  it('D-145: shows the pay controls while the scam list has not answered', async () => {
+    const minted = await mintId(
+      { network: 'eip155:8453', asset: 'USDC', amount: '10.00' },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
+    );
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation((input) =>
+      (input as string).startsWith('https://api.gopluslabs.io/')
+        ? new Promise<Response>(() => {})
+        : Promise.resolve(new Response(null, { status: 404 })),
+    );
+    const reader = createStubEip155Reader();
+    const { container } = render(
+      <PayApp
+        initialPathname={`/p/${minted.id}`}
+        apiBaseUrl="https://api.zkpay.cc"
+        pipelineOptions={{
+          fetchFn: mockFetch,
+          readerOverride: reader,
+          crossCheckReaderOverride: reader,
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(mockFetch.mock.calls.map(([url]) => url)).toContainEqual(
+        expect.stringMatching(/^https:\/\/api\.gopluslabs\.io\//),
+      );
+    });
+    expect(screen.getByText(/Send 10.00 USDC/)).toBeDefined();
+    expect(container.querySelector('[data-pay-control]')).not.toBeNull();
+    expect(screen.queryByText(/recipient address flagged/)).toBeNull();
   });
 
   it('EXP-01, EXP-02 & D-172: Record area has ZERO wallet connect + agent summary; Forward area renders exact 50-bps ceil split', async () => {
