@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { assertAccessible, getE2eGoldenIds, installLocalFirstNetwork, pixelsCutOff } from './fixtures.ts';
 
 function focusRing(element: Locator): Promise<string> {
@@ -42,6 +42,55 @@ test('the terms, privacy and support links are large enough to tap, at the botto
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(1200, 0);
   expect(heights).toHaveLength(3);
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+});
+
+test.describe('skipping to the content', () => {
+  const openPayment = async (page: Page, path: string): Promise<void> => {
+    const { evmBaseUsdc } = await getE2eGoldenIds();
+    await installLocalFirstNetwork(page, { evmDepositAddress: evmBaseUsdc.deposit.address });
+    await page.goto(path.replace('<id>', evmBaseUsdc.id));
+  };
+
+  for (const { path, shows } of [
+    { path: '/#/p/<id>', shows: 'Send 25.00 USDC' },
+    { path: '/x/<id>#area=forward', shows: 'Merchant & Recovery Forward Tool' },
+  ]) {
+    test(`of ${path} keeps the screen, and the next Tab reaches the content`, async ({ page }) => {
+      await openPayment(page, path);
+      await expect(page.getByText(shows)).toBeVisible();
+      const address = page.url();
+      await page.locator('.zk-skip-link').press('Enter');
+      await page.keyboard.press('Tab');
+
+      await expect(page.locator('main :focus')).toHaveCount(1);
+      await expect(page.getByText(shows)).toBeVisible();
+      expect(page.url()).toBe(address);
+    });
+  }
+
+  test('shows it from its top in a small window, without a ring around it', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 180 });
+    await openPayment(page, '/x/<id>#area=forward');
+    await expect(page.getByText('Merchant & Recovery Forward Tool')).toBeVisible();
+    await page.locator('.zk-skip-link').press('Enter');
+
+    const main = page.locator('main');
+    expect((await main.boundingBox())?.y).toBeCloseTo(0, 0);
+    await expect(main).toHaveCSS('outline-style', 'none');
+  });
+
+  test('lets Tab go on from where the reader clicks later', async ({ page }) => {
+    const focused = page.locator('main :focus');
+    await openPayment(page, '/p/<id>');
+    await expect(page.getByText('Send 25.00 USDC')).toBeVisible();
+    await page.locator('.zk-skip-link').press('Enter');
+    await page.keyboard.press('Tab');
+    const firstControl = await focused.textContent();
+    await page.locator('main p').last().click();
+    await page.keyboard.press('Tab');
+
+    await expect(focused).not.toHaveText(firstControl ?? '');
+  });
 });
 
 const PHONE_SCREENS = [

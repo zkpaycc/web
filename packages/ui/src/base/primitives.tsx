@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -693,8 +694,20 @@ export function VisuallyHidden({ children }: { readonly children: ReactNode }): 
 
 export function SkipLink({ targetId = 'main-content' }: { readonly targetId?: string }): ReactElement {
   const strings = useUiStrings();
+  // Following the link would replace the fragment, where the pay app keeps its screen.
+  const focusTarget = (event: MouseEvent): void => {
+    const target = document.getElementById(targetId);
+    if (target === null) return;
+    event.preventDefault();
+    if (!target.hasAttribute('tabindex')) {
+      target.tabIndex = -1;
+      target.addEventListener('blur', () => { target.removeAttribute('tabindex'); }, { once: true });
+    }
+    target.focus({ preventScroll: true });
+    target.scrollIntoView();
+  };
   return (
-    <a href={`#${targetId}`} className="zk-skip-link">
+    <a href={`#${targetId}`} className="zk-skip-link" onClick={focusTarget}>
       {strings.skipToContent}
     </a>
   );
