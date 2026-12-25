@@ -30,6 +30,7 @@ export interface Screen {
 interface ScreenSetup extends NetworkOptions {
   readonly path: string;
   readonly hasWallet?: boolean;
+  readonly hasProblemSolver?: boolean;
   readonly ready?: (page: Page, messages: Messages) => Locator;
   readonly then?: Step;
 }
@@ -44,21 +45,25 @@ const button = (page: Page, name: string): Locator => page.getByRole('button', {
 const expectOpen = (page: Page, title: string): Promise<void> =>
   expect(page.getByRole('dialog', { name: title })).toHaveCSS('opacity', '1');
 
-function screen(name: string, { path, hasWallet = false, ready = heading, then, ...network }: ScreenSetup): Screen {
+function screen(name: string, setup: ScreenSetup): Screen {
+  const { path, hasWallet = false, hasProblemSolver = false, ready = heading, then, ...network } = setup;
   return {
     name,
     show: async (page, messages) => {
+      const { pay, ui } = messages;
       if (hasWallet) await installWallet(page, 'TestMask');
       await mockNetworks(page, network);
       await page.goto(path);
       await expect(ready(page, messages).first()).toBeVisible();
+      await expect(button(page, ui.displaySettings.title)).toBeVisible();
+      if (hasProblemSolver) await expect(button(page, pay.problem.title)).toBeVisible();
       await then?.(page, messages);
     },
   };
 }
 
 const checkout = (name: string, payment: MintedId, setup: Partial<ScreenSetup> = {}): Screen =>
-  screen(name, { path: `/p/${payment.id}`, ready: address, ...setup });
+  screen(name, { path: `/p/${payment.id}`, ready: address, hasProblemSolver: true, ...setup });
 
 const registered = (
   name: string,
@@ -69,6 +74,7 @@ const registered = (
   screen(name, {
     path: `${WITH_ZKPAY}/p/${payment.id}`,
     registered: paymentAnswer(payment, answer),
+    hasProblemSolver: true,
     ready,
   });
 
@@ -106,7 +112,11 @@ export const SCREENS: readonly Screen[] = [
       await expect(address(page)).toBeVisible();
     },
   }),
-  checkout('the stop for an address that does not match', usdc, { mode: 'disagreeing', ready: alert }),
+  screen('the stop for an address that does not match', {
+    path: `/p/${usdc.id}`,
+    mode: 'disagreeing',
+    ready: alert,
+  }),
   screen('the stop for a damaged link', { path: `/p/${DAMAGED_ID}`, ready: alert }),
   checkout('the payment details', usdc, {
     then: async (page, { pay }) => {

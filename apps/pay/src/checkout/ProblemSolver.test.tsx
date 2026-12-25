@@ -20,8 +20,8 @@ function press(name: string): void {
   fireEvent.click(dialog().getByRole('button', { name }));
 }
 
-function openSolver(): void {
-  fireEvent.click(screen.getByRole('button', { name: 'Problem with your payment?' }));
+async function openSolver(): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: 'Problem with your payment?' }));
 }
 
 function check(hash: string): void {
@@ -40,8 +40,7 @@ beforeEach(async () => {
     apiBaseUrl: API,
     options: { fetchFn },
   });
-  await screen.findByText('Waiting for your payment');
-  openSolver();
+  await openSolver();
 });
 
 afterEach(() => {
@@ -71,11 +70,11 @@ it.each([
   expect(dialog().getByRole('button', { name: question })).toBeDefined();
 });
 
-it('starts with the questions again when it is opened a second time', () => {
+it('starts with the questions again when it is opened a second time', async () => {
   press("It's stuck at the payment address");
   press('Close');
 
-  openSolver();
+  await openSolver();
 
   expect(dialog().getByRole('button', { name: "It's stuck at the payment address" })).toBeDefined();
 });
@@ -193,7 +192,7 @@ describe('the check of a transaction', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-    openSolver();
+    await openSolver();
     press('I sent it, but nothing shows');
 
     expect(dialog().getByRole<HTMLInputElement>('textbox', { name: 'Transaction hash (TxID)' }).value).toBe('');

@@ -9,7 +9,7 @@ import {
   suiGraphqlData,
   withLastByteChanged,
 } from '../test/chain-fixtures.ts';
-import { payControls, press } from '../test/page.ts';
+import { payControls, press, pressOnceThere } from '../test/page.ts';
 import { MERCHANT, SUI, mint } from '../test/payments.ts';
 import { openPage } from '../test/render.tsx';
 
@@ -84,7 +84,7 @@ describe('the language', () => {
     openPage('/new');
     await screen.findByRole('heading', { name: 'Create a payment link' });
 
-    press('Display settings');
+    await pressOnceThere('Display settings');
     fireEvent.click(screen.getByRole('radio', { name: 'العربية' }));
 
     await waitFor(() => {

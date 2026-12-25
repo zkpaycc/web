@@ -2,7 +2,7 @@ import type { StatusText } from '@zkpay/i18n';
 import { Button } from '@zkpay/ui/components/button';
 import { useAnnounce } from '@zkpay/ui/components/ui-provider';
 import { ChevronDownIcon, SendIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NetworkDown } from '../components/NetworkDown.tsx';
 import { StatusCard } from '../components/StatusCard.tsx';
 import { TransactionLink } from '../components/TransactionLink.tsx';
@@ -12,10 +12,10 @@ import { usePageTitle, useLanguage } from '../language.tsx';
 import { describeRequest } from '../money.ts';
 import { progressOf } from '../payment-progress.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
+import { LoadBoundary } from '../shell/LoadBoundary.tsx';
 import type { Retry } from '../use-verification.ts';
 import { useBrowserWallets } from '../wallets/browser-wallets.ts';
 import { Arrivals } from './Arrivals.tsx';
-import { CheckoutFooter } from './CheckoutFooter.tsx';
 import { PayCard } from './PayCard.tsx';
 import { PaymentStatus } from './PaymentStatus.tsx';
 import { describeStatus, type StatusAnswers } from './status-text.ts';
@@ -23,6 +23,8 @@ import { StatusLine } from './StatusLine.tsx';
 import { useLivePayment } from './use-live-payment.ts';
 import type { SentTransfer } from './WalletPay.tsx';
 import { Warnings } from './Warnings.tsx';
+
+const CheckoutFooter = lazy(() => import('./CheckoutFooter.tsx'));
 
 function useStatusNews(state: string | undefined, { happened, next }: StatusText): void {
   const announce = useAnnounce();
@@ -165,9 +167,9 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
       {!isOnItsWay && controls === 'open' ? payCard : null}
       {!isOnItsWay && controls === 'folded' ? <PayAgain label={statusText.payAgain}>{payCard}</PayAgain> : null}
       {live !== null && (asked === undefined || live.kind !== 'single') ? <Arrivals transfers={live.transfers} /> : null}
-      {payment === undefined ? null : (
+      <LoadBoundary loading={null}>
         <CheckoutFooter payment={payment} hasRef={live === null || isWaiting || isOnItsWay} />
-      )}
+      </LoadBoundary>
     </div>
   );
 }

@@ -10,13 +10,13 @@ import type { PipelineOptions } from './pipeline.ts';
 import { formatPayHref, type PayRoute } from './router.ts';
 import { getRpcUrlsForNetwork, saveCustomRpcUrl, type RpcOverrides } from './rpc.ts';
 import { Header } from './shell/Header.tsx';
-import { ScreenBoundary } from './shell/ScreenBoundary.tsx';
-import { SourcePicker } from './shell/SourcePicker.tsx';
+import { LoadBoundary } from './shell/LoadBoundary.tsx';
 import { usePayLocation } from './shell/use-pay-location.ts';
 import { UnsupportedOrderScreen } from './shell/UnsupportedOrderScreen.tsx';
 
 const ExplorerScreen = lazy(() => import('./explorer/ExplorerScreen.tsx'));
 const CreateScreen = lazy(() => import('./create/CreateScreen.tsx'));
+const SourcePicker = lazy(() => import('./shell/SourcePicker.tsx'));
 
 interface ScreenProps {
   readonly route: PayRoute;
@@ -100,20 +100,22 @@ export function PayApp({
             id="main-content"
             className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 outline-none sm:px-6 sm:py-10"
           >
-            <ScreenBoundary key={route.kind}>
+            <LoadBoundary loading={null} failed={sourceOf === undefined ? null : undefined}>
+              <SourcePicker
+                caip2={sourceOf}
+                urls={sourceOf === undefined ? [] : getRpcUrlsForNetwork(sourceOf, chosenRpcs)}
+                onChoose={chooseSource}
+                onClose={() => {
+                  setSourceOf(undefined);
+                }}
+              />
+            </LoadBoundary>
+            <LoadBoundary key={route.kind}>
               <Screen route={route} opened={opened} />
-            </ScreenBoundary>
+            </LoadBoundary>
           </main>
           {isHosted() ? <AppFooter className="max-w-4xl" /> : null}
         </div>
-        <SourcePicker
-          caip2={sourceOf}
-          urls={sourceOf === undefined ? [] : getRpcUrlsForNetwork(sourceOf, chosenRpcs)}
-          onChoose={chooseSource}
-          onClose={() => {
-            setSourceOf(undefined);
-          }}
-        />
       </PayEnvironmentContext>
     </LanguageProvider>
   );

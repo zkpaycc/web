@@ -1,13 +1,12 @@
-import { SUPPORTED_LOCALES, type SupportedLocale } from '@zkpay/i18n';
 import { ZkpayLogo } from '@zkpay/ui/brand/logo';
-import { DisplaySettings } from '@zkpay/ui/components/display-settings';
 import { Link } from '@zkpay/ui/components/link';
+import { lazy } from 'react';
 import { usePayEnvironment } from '../environment.ts';
-import { useLanguage, useText } from '../language.tsx';
+import { useText } from '../language.tsx';
 import type { PayRoute } from '../router.ts';
+import { LoadBoundary } from './LoadBoundary.tsx';
 
-/** Each in its own words, for a reader who doesn't know the language of the page. */
-const LANGUAGE_NAMES: Readonly<Record<SupportedLocale, string>> = { en: 'English', ar: 'العربية' };
+const Settings = lazy(() => import('./Settings.tsx'));
 
 const TAB_CLASSES =
   'inline-flex min-h-11 items-center rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground sm:px-3 sm:aria-[current=page]:bg-secondary';
@@ -24,20 +23,6 @@ function Navigation({ route }: { readonly route: PayRoute['kind'] }) {
         {text.createLink}
       </Link>
     </nav>
-  );
-}
-
-function Settings() {
-  const { locale, choose, hasFailed, text } = useLanguage();
-  return (
-    <DisplaySettings
-      language={{
-        current: locale,
-        choices: SUPPORTED_LOCALES.map((value) => ({ value, label: LANGUAGE_NAMES[value] })),
-        onChange: choose,
-        problem: hasFailed ? text.pages.languageFailed : undefined,
-      }}
-    />
   );
 }
 
@@ -58,8 +43,10 @@ export function Header({ route }: { readonly route: PayRoute['kind'] }) {
             <Navigation route={route} />
           </>
         )}
-        <div className="-me-3 ms-auto">
-          <Settings />
+        <div className="-me-3 ms-auto size-11">
+          <LoadBoundary loading={null} failed={null}>
+            <Settings />
+          </LoadBoundary>
         </div>
       </div>
     </header>

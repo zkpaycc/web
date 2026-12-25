@@ -60,7 +60,7 @@ describe('a payment that zkpay knows', () => {
   });
 
   it('changes on the page the moment zkpay has news, and says so without moving the focus', async () => {
-    const button = screen.getByRole('button', { name: 'Problem with your payment?' });
+    const button = await screen.findByRole('button', { name: 'Problem with your payment?' });
     button.focus();
 
     push({ status: 'paid', received: { confirmed: '25000000', pending: '0' }, transfers: [transferAnswer('25000000')] });

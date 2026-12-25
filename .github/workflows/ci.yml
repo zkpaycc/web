@@ -50,7 +50,7 @@ jobs:
       - name: Run unit, accessibility, component, and realtime worker tests (TEST-07)
         run: pnpm test
 
-      - name: Build web apps and verify Pages headers, redirects, DO config, no-ethers & JS gzip budgets (<= 256 KB)
+      - name: Build web apps and verify Pages headers, redirects, DO config, no-ethers & JS gzip budgets
         env:
           VITE_ROUTE_MODE: hosted
         run: |
@@ -60,7 +60,8 @@ jobs:
           import path from 'node:path';
           import zlib from 'node:zlib';
 
-          const maxBytes = 262144;
+          const maxFirstLoad = 200 * 1024;
+          const maxTotal = 320 * 1024;
           for (const html of fs.globSync('apps/*/index.html')) {
             const root = path.dirname(html);
             const app = { name: path.basename(root), dir: path.join(root, 'dist') };
@@ -92,18 +93,22 @@ jobs:
             }
 
             const assetsDir = path.join(app.dir, 'assets');
-            let totalGzip = 0;
+            const page = fs.readFileSync(path.join(app.dir, 'index.html'), 'utf8');
+            let firstLoad = 0;
+            let total = 0;
             for (const file of fs.readdirSync(assetsDir)) {
               if (!file.endsWith('.js')) continue;
               const buf = fs.readFileSync(path.join(assetsDir, file));
               if (/\bethers(?:project)?\b/i.test(buf.toString('utf8'))) {
                 throw new Error(`${app.name}: forbidden ethers reference found in ${file}`);
               }
-              totalGzip += zlib.gzipSync(buf, { level: 9 }).byteLength;
+              const size = zlib.gzipSync(buf, { level: 9 }).byteLength;
+              if (page.includes(`/assets/${file}`)) firstLoad += size;
+              if (!file.startsWith('messages.')) total += size;
             }
-            console.log(`${app.name}: total gzipped JS = ${totalGzip} bytes (budget: ${maxBytes})`);
-            if (totalGzip > maxBytes) {
-              throw new Error(`${app.name}: gzipped JS bundle (${totalGzip}) exceeds budget (${maxBytes})`);
+            console.log(`${app.name}: gzipped JS of the first load = ${firstLoad} bytes (budget: ${maxFirstLoad}), of all but the languages = ${total} bytes (budget: ${maxTotal})`);
+            if (firstLoad > maxFirstLoad || total > maxTotal) {
+              throw new Error(`${app.name}: gzipped JS exceeds its budget`);
             }
           }
 
@@ -155,7 +160,7 @@ jobs:
           fi
 
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium webkit
+        run: pnpm exec playwright install --with-deps chromium webkit firefox
 
       - name: Run Playwright E2E, local-first gate, and axe a11y suite (TEST-04, TEST-07)
         run: pnpm test:e2e

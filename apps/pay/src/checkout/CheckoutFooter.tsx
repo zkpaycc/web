@@ -10,13 +10,14 @@ import { PaymentDetails } from './PaymentDetails.tsx';
 import { ProblemSolver } from './ProblemSolver.tsx';
 
 interface CheckoutFooterProps {
-  readonly payment: VerifiedPayment;
+  readonly payment: VerifiedPayment | undefined;
   readonly hasRef: boolean;
 }
 
-export function CheckoutFooter({ payment, hasRef }: CheckoutFooterProps) {
+export default function CheckoutFooter({ payment, hasRef }: CheckoutFooterProps) {
   const { details: text, receipt } = useText();
   const { href } = usePayEnvironment();
+  if (payment === undefined) return null;
   return (
     <div className="flex flex-col gap-4 text-sm text-muted-foreground">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">

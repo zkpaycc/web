@@ -36,11 +36,13 @@ function Loading() {
   );
 }
 
-interface ScreenBoundaryProps {
+interface LoadBoundaryProps {
   readonly children: ReactNode;
+  readonly loading?: ReactNode;
+  readonly failed?: ReactNode;
 }
 
-export class ScreenBoundary extends Component<ScreenBoundaryProps, { readonly hasFailed: boolean }> {
+export class LoadBoundary extends Component<LoadBoundaryProps, { readonly hasFailed: boolean }> {
   static getDerivedStateFromError(): { readonly hasFailed: boolean } {
     return { hasFailed: true };
   }
@@ -48,6 +50,7 @@ export class ScreenBoundary extends Component<ScreenBoundaryProps, { readonly ha
   override state = { hasFailed: false };
 
   override render(): ReactNode {
-    return this.state.hasFailed ? <LoadFailed /> : <Suspense fallback={<Loading />}>{this.props.children}</Suspense>;
+    const { children, loading = <Loading />, failed = <LoadFailed /> } = this.props;
+    return this.state.hasFailed ? failed : <Suspense fallback={loading}>{children}</Suspense>;
   }
 }

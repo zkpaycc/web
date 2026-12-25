@@ -12,7 +12,15 @@ import {
   createSolanaFixtureReader,
   createSuiFixtureReader,
 } from '../../test/chain-fixtures.ts';
-import { addressesInView, focusMovesTo, hears, pageText, payControls, press } from '../../test/page.ts';
+import {
+  addressesInView,
+  focusMovesTo,
+  hears,
+  pageText,
+  payControls,
+  press,
+  pressOnceThere,
+} from '../../test/page.ts';
 import { paymentAnswer, transferAnswer, zkpayKnowing } from '../../test/payment-answer.ts';
 import { BASE, MERCHANT, SOLANA, SUI, mint } from '../../test/payments.ts';
 import { openCheckout, openPage } from '../../test/render.tsx';
@@ -67,7 +75,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
     await screen.findByText('Waiting for your payment');
     expect(pageText()).not.toContain(MERCHANT);
 
-    press('Payment details');
+    await pressOnceThere('Payment details');
 
     const details = await screen.findByRole('dialog', { name: 'Payment details' });
     expect(within(details).getByText('Final destination - do not send directly here.')).toBeDefined();
@@ -85,7 +93,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
     });
     await screen.findByText('Waiting for your payment');
 
-    press('Payment details');
+    await pressOnceThere('Payment details');
 
     expect(await screen.findByText('Destination not checked, because the network gave no answer.')).toBeDefined();
   });

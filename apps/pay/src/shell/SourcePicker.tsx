@@ -78,7 +78,7 @@ interface SourcePickerProps extends Pick<SourceFormProps, 'urls' | 'onChoose'> {
   readonly onClose: () => void;
 }
 
-export function SourcePicker({ caip2, urls, onChoose, onClose }: SourcePickerProps) {
+export default function SourcePicker({ caip2, urls, onChoose, onClose }: SourcePickerProps) {
   const { source: text } = useText();
   const networkName = caip2 === undefined ? '' : (PAY_REGISTRY.getNetwork(caip2)?.name ?? caip2);
   return (

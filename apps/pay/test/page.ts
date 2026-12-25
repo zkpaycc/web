@@ -34,3 +34,9 @@ export function press(name: string | RegExp): void {
   button.focus();
   fireEvent.click(button);
 }
+
+/** For a button that the page loads after its first screen. */
+export async function pressOnceThere(name: string): Promise<void> {
+  await screen.findByRole('button', { name });
+  press(name);
+}
