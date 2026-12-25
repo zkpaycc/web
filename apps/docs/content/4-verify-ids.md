@@ -27,7 +27,7 @@ If you call the HTTP API without the SDK, decode each id yourself and compare it
 
 ## Creating an id without zkpay
 
-`createPaymentId` makes a payment id on your server and calls nobody. The address works at once, but our bot does not watch it or forward its money until someone registers the id. You can do that later with a plain request:
+`createPaymentId` makes a payment id on your server and calls nobody. The address works at once, but our bot does not watch it or forward its money until someone registers the id. Do that before anyone pays, because our bot does not see money that arrived earlier. A plain request is enough:
 
 ```ts
 import { createZkpay } from '@zkpay/sdk';

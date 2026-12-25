@@ -398,7 +398,6 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
         <CreateScreen
           apiBaseUrl={null}
           isMirrorFragment={false}
-          onNavigate={vi.fn()}
           pipelineOptions={{ readerOverride: createEip155FixtureReader() }}
           snapshotOverride={ACTIVE_SNAPSHOT}
         />

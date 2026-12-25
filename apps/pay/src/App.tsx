@@ -327,7 +327,6 @@ export function PayApp({
               apiBaseUrl={apiBaseUrl}
               isMirrorFragment={isMirrorRouting}
               pipelineOptions={mergedPipelineOptions}
-              onNavigate={navigate}
             />
           ) : route.kind === 'unsupported_order' ? (
             <UnsupportedOrderScreen

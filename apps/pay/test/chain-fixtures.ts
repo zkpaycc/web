@@ -26,6 +26,7 @@ export const SUI_DEST = '0x00000000000000000000000000000000000000000000000000000
 
 const MAINNET_ANCHORS = [
   { caip2: 'eip155:1', scheme: 'eip155/1', anchor: evmSchemeConstants().factory, treasury: evmSchemeConstants().treasury },
+  { caip2: 'eip155:56', scheme: 'eip155/1', anchor: evmSchemeConstants().factory, treasury: evmSchemeConstants().treasury },
   { caip2: 'eip155:8453', scheme: 'eip155/1', anchor: evmSchemeConstants().factory, treasury: evmSchemeConstants().treasury },
   {
     caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',

@@ -114,17 +114,10 @@ export function parsePayLocation(pathname: string, hash: string): {
     const rawId = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3)));
     const id = normalizeStrictUppercaseId(rawId);
     const state = parseStateParams(stateQuery);
-    const qs = serializeStateParams(state);
     return {
       route: { kind: 'pay', id, uppercased: id !== rawId, state },
       isMirrorFragment,
-      ...(id !== rawId
-        ? {
-            canonicalHref: isMirrorFragment
-              ? `/#/p/${id}${qs.length > 0 ? `?${qs}` : ''}`
-              : `/p/${id}${qs.length > 0 ? `#${qs}` : ''}`,
-          }
-        : {}),
+      ...(id !== rawId ? { canonicalHref: formatPayHref(`/p/${id}`, state, isMirrorFragment) } : {}),
     };
   }
 
@@ -164,16 +157,11 @@ export function parsePayLocation(pathname: string, hash: string): {
     const rawId = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3)));
     const id = normalizeStrictUppercaseId(rawId);
     const state = parseStateParams(stateQuery);
-    const qs = serializeStateParams(state);
     return {
       route: { kind: 'explorer_record', id, state },
       isMirrorFragment,
       ...(id !== rawId || stateQuery === 'forward'
-        ? {
-            canonicalHref: isMirrorFragment
-              ? `/#/x/${id}${qs.length > 0 ? `?${qs}` : ''}`
-              : `/x/${id}${qs.length > 0 ? `#${qs}` : ''}`,
-          }
+        ? { canonicalHref: formatPayHref(`/x/${id}`, state, isMirrorFragment) }
         : {}),
     };
   }
@@ -181,17 +169,11 @@ export function parsePayLocation(pathname: string, hash: string): {
   if (effectivePath.startsWith('/x/')) {
     const id = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3)));
     const state = parseStateParams(stateQuery);
-    const needsForwardCanonical = stateQuery === 'forward';
-    const qs = serializeStateParams(state);
     return {
       route: { kind: 'explorer_record', id, state },
       isMirrorFragment,
-      ...(needsForwardCanonical
-        ? {
-            canonicalHref: isMirrorFragment
-              ? `/#/x/${id}?${qs}`
-              : `/x/${id}#${qs}`,
-          }
+      ...(stateQuery === 'forward'
+        ? { canonicalHref: formatPayHref(`/x/${id}`, state, isMirrorFragment) }
         : {}),
     };
   }
@@ -202,6 +184,7 @@ export function parsePayLocation(pathname: string, hash: string): {
   };
 }
 
+/** A mirror can sit in any folder, such as `/ipfs/<cid>/`, so its links hold only the fragment. */
 export function formatPayHref(
   path: string,
   state: Partial<PayStateParams> | undefined,
@@ -209,7 +192,7 @@ export function formatPayHref(
 ): string {
   const qs = state !== undefined ? serializeStateParams(state) : '';
   if (isMirrorFragment) {
-    return `/#${path}${qs.length > 0 ? `?${qs}` : ''}`;
+    return `#${path}${qs.length > 0 ? `?${qs}` : ''}`;
   }
   return `${path}${qs.length > 0 ? `#${qs}` : ''}`;
 }

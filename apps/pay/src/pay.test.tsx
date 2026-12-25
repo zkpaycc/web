@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import {
   CORE_TERM_TAGS,
   FAMILY_CODES,
-  decodeId,
   encodeId,
   type Eip155Reader,
   type SolanaReader,
@@ -1381,35 +1380,6 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     });
   });
 
-  it.each([
-    ['25.5', 25_500_000n],
-    ['', undefined],
-  ])('CreateScreen puts the typed amount "%s" into the id in smallest units', async (typed, units) => {
-    const onNavigate = vi.fn();
-    render(
-      <UiProvider strings={createUiStrings('en')}>
-        <CreateScreen
-          apiBaseUrl={null}
-          isMirrorFragment={false}
-          onNavigate={onNavigate}
-          pipelineOptions={{ readerOverride: createStubEip155Reader() }}
-          snapshotOverride={ACTIVE_SNAPSHOT}
-        />
-      </UiProvider>,
-    );
-    const usdc = ACTIVE_SNAPSHOT.assets.find((a) => a.network === 'eip155:8453' && a.symbol === 'USDC');
-    fireEvent.change(screen.getByLabelText('Asset'), { target: { value: usdc?.id } });
-    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: typed } });
-    fireEvent.change(screen.getByLabelText('Your address'), {
-      target: { value: MERCHANT_DEST },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Open checkout preview' }));
-    const href = onNavigate.mock.calls[0]?.[0] as string;
-    expect(decodeId(href.replace('/p/', '')).terms.amount).toBe(units);
-  });
-
   it('EXP-03, EXP-04, EXP-07 & D-111: CreateScreen runs RPC destination checks across EVM, Solana, and Sui and refuses bad destinations', async () => {
     // 1. EVM destination rejecting 1-wei native probe is refused (`destination_rejects_native`)
     const rejectingEvmReader: Eip155Reader = {
@@ -1441,7 +1411,6 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         <CreateScreen
           apiBaseUrl={null}
           isMirrorFragment={false}
-          onNavigate={vi.fn()}
           pipelineOptions={{ readerOverride: solCreateReader }}
           snapshotOverride={ACTIVE_SNAPSHOT}
         />
@@ -1475,7 +1444,6 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         <CreateScreen
           apiBaseUrl={null}
           isMirrorFragment={false}
-          onNavigate={vi.fn()}
           pipelineOptions={{ readerOverride: suiCreateReader }}
           snapshotOverride={ACTIVE_SNAPSHOT}
         />
