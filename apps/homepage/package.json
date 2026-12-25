@@ -1,0 +1,28 @@
+{
+  "name": "@zkpay/homepage",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "BUSL-1.1",
+  "engines": {
+    "node": ">=26"
+  },
+  "dependencies": {
+    "@zkpay/i18n": "workspace:*",
+    "@zkpay/registry": "2.0.1",
+    "@zkpay/sdk": "2.2.0",
+    "@zkpay/site": "workspace:*",
+    "@zkpay/ui": "workspace:*",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@zkpay/core": "2.1.0"
+  },
+  "scripts": {
+    "dev": "vite --port 5176",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  }
+}

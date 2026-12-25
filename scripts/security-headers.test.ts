@@ -1,6 +1,8 @@
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   auditSecurityConfig,
   parseCloudflareHeadersFile,
@@ -12,6 +14,20 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 describe('SEC-06 security headers, strict CSP, Renovate, and workflow pins', () => {
   it('passes full security header, CSP, Renovate, and GitHub Actions version-pin audit', () => {
     expect(auditSecurityConfig(ROOT)).toEqual([]);
+  });
+
+  it('finds every app with an index.html, so a new one cannot go live without headers', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zkpay-headers-'));
+    onTestFinished(() => {
+      fs.rmSync(root, { recursive: true });
+    });
+    fs.mkdirSync(path.join(root, 'apps/shop'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'apps/shop/index.html'), '<title>Shop</title>');
+
+    expect(auditSecurityConfig(root)).toContainEqual({
+      file: 'apps/shop/public/_headers',
+      message: 'Missing Cloudflare Pages _headers file',
+    });
   });
 
   it('parses Cloudflare Pages _headers blocks and CSP directives accurately', () => {

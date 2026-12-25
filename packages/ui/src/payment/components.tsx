@@ -1,6 +1,5 @@
 import { markedGroup } from '@zkpay/core';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { encode as encodeQr } from 'uqr';
 import { AssetMark, ChainMark } from '../base/BrandMarks.tsx';
 import { Icon } from '../base/Icon.tsx';
 import {
@@ -14,6 +13,7 @@ import {
   Toggletip,
 } from '../base/primitives.tsx';
 import { useUiStrings } from '../context.tsx';
+import { drawQr, QrImage } from './QrImage.tsx';
 import { isRpcUrl } from './rpc-url.ts';
 import { stateTone } from './status.ts';
 
@@ -413,26 +413,11 @@ export function PaymentQR({
 
   const qr = useMemo(() => {
     try {
-      return encodeQr(activePayload, { ecc, border: 4 });
+      return drawQr(activePayload, ecc);
     } catch {
       return null;
     }
   }, [activePayload, ecc]);
-
-  const pathData = useMemo(() => {
-    if (qr === null) return '';
-    const parts: string[] = [];
-    for (let y = 0; y < qr.data.length; y += 1) {
-      const row = qr.data[y];
-      if (row === undefined) continue;
-      for (let x = 0; x < row.length; x += 1) {
-        if (row[x] === true) {
-          parts.push(`M${String(x)},${String(y)}h1v1h-1z`);
-        }
-      }
-    }
-    return parts.join('');
-  }, [qr]);
 
   return (
     <div
@@ -453,15 +438,7 @@ export function PaymentQR({
 
       {qr !== null ? (
         <div className="zk-qr-card__frame">
-          <svg
-            viewBox={`0 0 ${String(qr.size)} ${String(qr.size)}`}
-            role="img"
-            aria-label={caption}
-            shapeRendering="crispEdges"
-          >
-            <rect width={qr.size} height={qr.size} fill="var(--zk-qr-bg)" />
-            <path d={pathData} fill="var(--zk-qr-fg)" />
-          </svg>
+          <QrImage drawing={qr} label={caption} />
         </div>
       ) : (
         <Banner tone="warning" icon="alert">

@@ -1,19 +1,8 @@
-import hljs from 'highlight.js/lib/core';
-import json from 'highlight.js/lib/languages/json';
-import plaintext from 'highlight.js/lib/languages/plaintext';
-import shell from 'highlight.js/lib/languages/bash';
-import typescript from 'highlight.js/lib/languages/typescript';
 import { Marked, Parser, Renderer, TextRenderer, type Token } from 'marked';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import TurndownService from 'turndown';
-
-hljs.registerLanguage('json', json);
-hljs.registerLanguage('sh', shell);
-hljs.registerLanguage('text', plaintext);
-hljs.registerLanguage('ts', typescript);
-
-export function highlight(code: string, language: string): string {
-  return hljs.highlight(code, { language }).value;
-}
+import { Code } from './code.ts';
 
 function headingId(text: string): string {
   return text
@@ -29,9 +18,7 @@ const marked = new Marked({
       return `<${tag} id="${headingId(text)}">${this.parser.parseInline(tokens)}</${tag}>\n`;
     },
     code({ text, lang }) {
-      const language = lang || 'text';
-      const code = `<code class="language-${language}">${highlight(text, language)}\n</code>`;
-      return `<div class="site-code"><pre tabindex="0">${code}</pre></div>\n`;
+      return `${renderToStaticMarkup(createElement(Code, { language: lang || 'text', children: text }))}\n`;
     },
     table(token) {
       const table = new Renderer();
@@ -45,6 +32,7 @@ const marked = new Marked({
 export interface RenderedMarkdown {
   readonly title: string;
   readonly description: string;
+  readonly markdown: string;
   readonly html: string;
 }
 
@@ -57,6 +45,7 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
   return {
     title: plainText(heading.tokens),
     description: plainText(paragraph.tokens),
+    markdown,
     html: marked.parser(tokens),
   };
 }
@@ -70,7 +59,7 @@ const turndown = new TurndownService({
   codeBlockStyle: 'fenced',
   emDelimiter: '*',
 })
-  .remove(['button', 'input', 'label', 'script', 'style'])
+  .remove(['button', 'input', 'label', 'legend', 'script', 'style'])
   .remove((node) => node.nodeName === 'svg')
   .addRule('listItem', {
     filter: 'li',

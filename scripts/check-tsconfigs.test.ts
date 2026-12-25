@@ -36,6 +36,7 @@ describe('check-tsconfigs', () => {
     expect(result.checked).toEqual([
       'apps/dashboard/tsconfig.json',
       'apps/docs/tsconfig.json',
+      'apps/homepage/tsconfig.json',
       'apps/pay/tsconfig.json',
       'apps/pos/tsconfig.json',
       'apps/realtime/tsconfig.json',

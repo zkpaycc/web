@@ -661,6 +661,32 @@ export function StopScreen({ heading, body, address, details }: StopScreenProps)
   );
 }
 
+export interface TableProps {
+  readonly label: string;
+  readonly columns: readonly string[];
+  readonly className?: string;
+  readonly children: ReactNode;
+}
+
+export function Table({ label, columns, className, children }: TableProps): ReactElement {
+  return (
+    <div className="zk-table-wrap" role="group" aria-label={label} tabIndex={0}>
+      <table className={['zk-table', className ?? ''].filter(Boolean).join(' ')}>
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th key={column} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
 export function VisuallyHidden({ children }: { readonly children: ReactNode }): ReactElement {
   return <span className="zk-sr-only">{children}</span>;
 }

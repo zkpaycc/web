@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { Button } from '@zkpay/ui';
+import { Button, Table } from '@zkpay/ui';
 import {
   describeType,
   fetchOpenApiDocument,
@@ -67,28 +67,18 @@ interface FieldRow {
 
 function FieldTable({ rows }: { readonly rows: readonly FieldRow[] }): ReactElement {
   return (
-    <div className="zk-table-wrap" role="group" aria-label="Table" tabIndex={0}>
-      <table className="zk-table">
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Notes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.name}>
-              <td>
-                <code>{row.name}</code> <span className="docs-field-type">{row.type}</span>
-              </td>
-              <td>
-                <Prose text={[row.required ? 'Required.' : 'Optional.', row.note].join(' ').trim()} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Table label="Table" columns={['Name', 'Notes']}>
+      {rows.map((row) => (
+        <tr key={row.name}>
+          <td>
+            <code>{row.name}</code> <span className="docs-field-type">{row.type}</span>
+          </td>
+          <td>
+            <Prose text={[row.required ? 'Required.' : 'Optional.', row.note].join(' ').trim()} />
+          </td>
+        </tr>
+      ))}
+    </Table>
   );
 }
 

@@ -1,4 +1,4 @@
-import { createElement, type ReactElement } from 'react';
+import { createElement, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AGENT_NOTES, DESCRIPTION } from './agents.ts';
 import { toMarkdown } from './markdown.ts';
@@ -6,14 +6,13 @@ import { SHARE_HEIGHT, SHARE_WIDTH } from './share-picture.ts';
 
 export interface PageText {
   readonly title: string;
-  /** Everything inside `<body>`, with the page's own text in `<main>`. */
-  readonly body: ReactElement;
+  readonly content: ReactElement;
 }
 
 export interface Page extends PageText {
   readonly path: string;
   readonly description: string;
-  /** The Markdown copy. Left out, it is made from `<main>`. */
+  /** The Markdown copy. Left out, it is made from `content`. */
   readonly markdown?: string;
 }
 
@@ -23,12 +22,22 @@ export interface SiteLink {
   readonly description: string;
 }
 
+export interface LayoutProps {
+  /** The page that the layout is around, unless that is the 404 page. */
+  readonly path: string | undefined;
+  readonly children: ReactNode;
+}
+
 export interface Site {
   readonly url: string;
   readonly name: string;
+  /** Draws everything inside `<body>`. */
+  readonly Layout: ComponentType<LayoutProps>;
   readonly pages: readonly Page[];
   readonly notFound: PageText;
   readonly llmsLinks: readonly SiteLink[];
+  /** Other files by name, such as `.well-known/security.txt`. */
+  readonly textFiles?: Readonly<Record<string, string>>;
 }
 
 const HEAD_SLOT = '<!--page-head-->';
@@ -81,16 +90,15 @@ function renderPage(site: Site, page: PageText | Page, template: string): string
   for (const slot of [HEAD_SLOT, BODY_SLOT]) {
     if (!template.includes(slot)) throw new Error(`The template has no ${slot}`);
   }
+  const path = 'path' in page ? page.path : undefined;
+  const body = createElement(site.Layout, { path, children: page.content });
   return template
     .replace(HEAD_SLOT, () => headTags(site, page).map((tag) => renderToStaticMarkup(tag)).join('\n    '))
-    .replace(BODY_SLOT, () => renderToStaticMarkup(page.body));
+    .replace(BODY_SLOT, () => renderToStaticMarkup(body));
 }
 
-function markdownCopy({ path, body, markdown }: Page): string {
-  if (markdown !== undefined) return markdown;
-  const main = /<main[^>]*>([\s\S]*)<\/main>/.exec(renderToStaticMarkup(body))?.[1];
-  if (main === undefined) throw new Error(`${path} has no <main>`);
-  return toMarkdown(main);
+function markdownCopy({ content, markdown }: Page): string {
+  return markdown ?? toMarkdown(renderToStaticMarkup(content));
 }
 
 function robotsTxt(site: Site): string {
@@ -139,6 +147,7 @@ export function renderSite(site: Site, template: string): Map<string, string> {
     ['robots.txt', robotsTxt(site)],
     ['sitemap.xml', sitemapXml(site)],
     ['llms.txt', llmsTxt(site)],
+    ...Object.entries(site.textFiles ?? {}),
   ]);
   for (const page of site.pages) {
     files.set(`${fileStem(page.path)}.html`, renderPage(site, page, template));

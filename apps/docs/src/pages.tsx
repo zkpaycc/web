@@ -1,4 +1,5 @@
-import type { Page, Site } from '@zkpay/site';
+import type { ReactElement } from 'react';
+import type { LayoutProps, Page, Site } from '@zkpay/site';
 import { ApiReferenceIntro } from './ApiReference.tsx';
 import { DocsLayout } from './DocsLayout.tsx';
 import { readGuides } from './guides.ts';
@@ -9,17 +10,17 @@ const API_REFERENCE = { path: '/api', title: 'API reference' };
 const guides = readGuides();
 const menu = [...guides, API_REFERENCE];
 
+function Layout(props: LayoutProps): ReactElement {
+  return <DocsLayout menu={menu} {...props} />;
+}
+
 const guidePages = guides.map(
   ({ path, title, description, markdown, html }): Page => ({
     path,
     title,
     description,
     markdown,
-    body: (
-      <DocsLayout menu={menu} path={path}>
-        <div dangerouslySetInnerHTML={{ __html: html }} />
-      </DocsLayout>
-    ),
+    content: <div dangerouslySetInnerHTML={{ __html: html }} />,
   }),
 );
 
@@ -32,31 +33,30 @@ Every route and webhook event of the zkpay API is in the OpenAPI document that t
 
 Read [API basics](/api-basics.md) first for keys, errors and limits.
 `,
-  body: (
-    <DocsLayout menu={menu} path={API_REFERENCE.path}>
-      <div id="api-reference">
-        <ApiReferenceIntro url={OPENAPI_URL} />
-        <noscript>
-          <p>The list of routes needs JavaScript. The OpenAPI document has all of it.</p>
-        </noscript>
-      </div>
-    </DocsLayout>
+  content: (
+    <div id="api-reference">
+      <ApiReferenceIntro url={OPENAPI_URL} />
+      <noscript>
+        <p>The list of routes needs JavaScript. The OpenAPI document has all of it.</p>
+      </noscript>
+    </div>
   ),
 };
 
 export const site: Site = {
   url: 'https://docs.zkpay.cc',
   name: 'zkpay docs',
+  Layout,
   pages: [...guidePages, apiReferencePage],
   notFound: {
     title: 'Page not found',
-    body: (
-      <DocsLayout menu={menu}>
+    content: (
+      <>
         <h1>Page not found</h1>
         <p>
           There is no page at this address. Start from the <a href="/">first guide</a>.
         </p>
-      </DocsLayout>
+      </>
     ),
   },
   llmsLinks: [

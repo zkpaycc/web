@@ -30,13 +30,13 @@ function wording(hint: string, pattern: RegExp): Rule {
 const WORDS: readonly Rule[] = [
   wording(
     'say that the contract moves the money',
-    /\bzkpay(?:'s bot)? (?:(?:also|always|automatically|can|does not|doesn't|never|only|then|will|would) )*(?:\w+ (?:and|or) )?(?:charg|collect|deduct|forward|mov|process|settl|sweep|tak)(?:e|es|s)?\b/,
+    /(?<!\bcan )\bzkpay(?:'s bot)? (?:(?:also|always|automatically|can|does not|doesn't|never|only|then|will|would) )*(?:\w+ (?:and|or) )?(?:charg|collect|deduct|forward|mov|process|settl|sweep|tak)(?:e|es|s)?\b/,
   ),
   wording('say "forward", "your address" or "destination"', /\bpayouts?\b|\bpa(?:id|ys?) out\b/),
   wording('say "forward"', /\bsettle(?:d|s|ments?)?\b/),
   wording(
     'say "software" or "contracts"',
-    /(?<!\bis zkpay a )\bpayments?(?: |-)(?:gateway|platform|processing|processor|provider|service)s?\b/,
+    /\bpayments?(?: |-)(?:gateway|platform|processing|processor|provider|service)s?\b(?![^.]*\?)/,
   ),
   wording(
     'say "software for taking crypto payments"',
