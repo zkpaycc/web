@@ -502,13 +502,14 @@ pre {
   border: 1px solid var(--zk-border-strong);
   border-radius: var(--zk-radius-md);
   box-shadow: var(--zk-shadow-xs);
-  transition: border-color var(--zk-duration-fast) ease, box-shadow var(--zk-duration-fast) ease;
 }
 
-.zk-field__input:focus {
-  border-color: var(--zk-focus);
-  box-shadow: 0 0 0 3px rgb(37 99 235 / 0.14);
-  outline: none;
+.zk-field__input--copy {
+  max-height: 8lh;
+  font-family: var(--zk-font-mono);
+  field-sizing: content;
+  overflow-wrap: anywhere;
+  resize: none;
 }
 
 .zk-field__hint {
@@ -529,6 +530,11 @@ pre {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--zk-space-2);
+}
+
+.zk-inline-form > .zk-field__hint {
+  order: 1;
+  flex-basis: 100%;
 }
 
 .zk-checkbox {
@@ -791,9 +797,7 @@ pre {
 }
 
 .zk-address__groups {
-  display: flex;
-  flex-wrap: wrap;
-  row-gap: var(--zk-space-1);
+  display: block;
   font-family: var(--zk-font-mono);
   font-variant-numeric: tabular-nums slashed-zero;
   font-size: 0.95rem;
@@ -802,8 +806,11 @@ pre {
   color: var(--zk-text);
 }
 
+/* Not flex items: Chrome and Safari would put a line break between them when somebody copies the address by hand. */
 .zk-address__groups .g {
+  display: inline-block;
   white-space: nowrap;
+  margin-block: calc(var(--zk-space-1) / 2);
   margin-inline-end: 0.48em;
 }
 

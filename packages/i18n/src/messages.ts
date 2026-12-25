@@ -16,6 +16,7 @@ export interface UiStrings {
   readonly copied: string;
   readonly copyFallback: string;
   readonly paste: string;
+  readonly pasteFallback: string;
   readonly showAll: string;
   readonly showLess: string;
   readonly revealAddress: string;
@@ -211,8 +212,9 @@ export function createUiStrings(locale: SupportedLocale = 'en'): UiStrings {
       copyAmount: 'نسخ المبلغ',
       copyValue: 'نسخ',
       copied: 'تم النسخ',
-      copyFallback: 'اضغط Ctrl+C أو اضغط مطولا للنسخ',
+      copyFallback: 'اضغط Ctrl+C (أو Cmd+C على ماك) أو اضغط مطولا للنسخ',
       paste: 'لصق',
+      pasteFallback: 'اضغط Ctrl+V (أو Cmd+V على ماك) أو اضغط مطولا داخل الحقل للصق',
       showAll: 'إظهار الكل',
       showLess: 'إظهار أقل',
       revealAddress: 'إظهار العنوان على أي حال',
@@ -281,8 +283,9 @@ export function createUiStrings(locale: SupportedLocale = 'en'): UiStrings {
     copyAmount: 'Copy amount',
     copyValue: 'Copy',
     copied: 'Copied',
-    copyFallback: 'Press Ctrl+C or long-press to copy',
+    copyFallback: 'Press Ctrl+C (Cmd+C on a Mac) or long-press to copy',
     paste: 'Paste',
+    pasteFallback: 'Press Ctrl+V (Cmd+V on a Mac) or long-press in the field to paste',
     showAll: 'Show all',
     showLess: 'Show less',
     revealAddress: 'Show the address anyway',

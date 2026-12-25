@@ -1,5 +1,24 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { assertAccessible, getE2eGoldenIds, installLocalFirstNetwork } from './fixtures.ts';
+
+function focusRing(element: Locator): Promise<string> {
+  return element.evaluate((node) => {
+    const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(node);
+    return `${outlineStyle} ${outlineWidth} ${outlineOffset}`;
+  });
+}
+
+test('the keyboard shows the same ring on a text field as on the button after it', async ({ page }) => {
+  await page.goto('/x');
+  const field = page.getByRole('textbox', { name: 'Payment id, checkout link, or address' });
+  await field.focus();
+  const ringOnField = await focusRing(field);
+  await page.keyboard.press('Tab');
+  const button = page.getByRole('button', { name: 'Paste' });
+  await expect(button).toBeFocused();
+
+  expect([ringOnField, await focusRing(button)]).toEqual(['solid 2px 2px', 'solid 2px 2px']);
+});
 
 test.describe('TEST-07 & PAY-08: WCAG 2.2 AA axe-core accessibility across primary routes in light and dark themes', () => {
   for (const theme of ['light', 'dark'] as const) {
