@@ -1837,6 +1837,16 @@ a.zk-brand::after {
 }
 
 /* Merchant Dashboard App Shell */
+.zk-policy-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--zk-space-2) var(--zk-space-5);
+  margin-block-start: auto;
+  padding: var(--zk-space-5) var(--zk-space-4);
+  font-size: var(--zk-text-xs);
+}
+
 .zk-dash-shell {
   min-height: 100dvh;
   display: flex;
@@ -1969,7 +1979,7 @@ a.zk-brand::after {
 }
 
 .zk-auth-shell {
-  min-height: 100dvh;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   align-items: center;

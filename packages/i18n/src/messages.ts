@@ -36,6 +36,9 @@ export interface UiStrings {
   readonly testnetBadge: string;
   readonly unknownTokenPrefix: string;
   readonly skipToContent: string;
+  readonly terms: string;
+  readonly privacy: string;
+  readonly support: string;
   readonly unknownStatus: {
     readonly heading: (status: string) => string;
     readonly happened: string;
@@ -240,6 +243,9 @@ export function createUiStrings(locale: SupportedLocale = 'en'): UiStrings {
       testnetBadge: 'شبكة اختبار',
       unknownTokenPrefix: 'رمز غير معروف',
       skipToContent: 'الانتقال إلى المحتوى الرئيسي',
+      terms: 'الشروط',
+      privacy: 'الخصوصية',
+      support: 'الدعم',
       unknownStatus: {
         heading: (status) => `الحالة: ${status}`,
         happened: 'أبلغ الخادم عن حالة لا يعرفها هذا الإصدار من الصفحة بعد.',
@@ -307,6 +313,9 @@ export function createUiStrings(locale: SupportedLocale = 'en'): UiStrings {
     testnetBadge: 'TEST',
     unknownTokenPrefix: 'Unknown token',
     skipToContent: 'Skip to main content',
+    terms: 'Terms',
+    privacy: 'Privacy',
+    support: 'Support',
     unknownStatus: {
       heading: (status) => `Status: ${status}`,
       happened: 'The server returned a status this build of the page has not seen before.',

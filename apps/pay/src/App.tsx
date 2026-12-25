@@ -9,6 +9,7 @@ import {
   Dialog,
   Icon,
   IconButton,
+  PolicyLinks,
   RpcPicker,
   SkipLink,
   UiProvider,
@@ -345,6 +346,7 @@ export function PayApp({
             />
           )}
         </main>
+        {isHosted() ? <PolicyLinks /> : null}
 
         <Dialog
           open={rpcModal !== null}

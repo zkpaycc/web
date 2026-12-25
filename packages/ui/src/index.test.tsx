@@ -10,6 +10,7 @@ import {
   KNOWN_STATUSES,
   PaymentDetailsDrawer,
   PaymentQR,
+  PolicyLinks,
   RpcPicker,
   StateCard,
   StopScreen,
@@ -258,6 +259,26 @@ describe('@zkpay/ui (DS-01, DS-02, DS-04, D-73, D-172)', () => {
       expect(liveRegion.textContent).toContain('Paid. The full amount is confirmed on the network.');
     });
     expect(document.activeElement).toBe(btn);
+  });
+});
+
+describe('PolicyLinks', () => {
+  it.each([
+    ['en', ['Terms', 'Privacy', 'Support']],
+    ['ar', ['الشروط', 'الخصوصية', 'الدعم']],
+  ] as const)('leads to the terms, privacy and support pages in %s', (locale, names) => {
+    render(
+      <UiProvider strings={createUiStrings(locale)}>
+        <PolicyLinks />
+      </UiProvider>,
+    );
+
+    const links = names.map((name) => screen.getByRole('link', { name: new RegExp(`^${name}`) }));
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://zkpay.cc/terms',
+      'https://zkpay.cc/privacy',
+      'https://zkpay.cc/support',
+    ]);
   });
 });
 

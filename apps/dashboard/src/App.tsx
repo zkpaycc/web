@@ -5,6 +5,7 @@ import {
   Button,
   Icon,
   IconButton,
+  PolicyLinks,
   SkipLink,
   UiProvider,
   ZkpayLogo,
@@ -284,44 +285,47 @@ export function DashboardApp({
   if (!showShell) {
     return (
       <UiProvider strings={strings}>
-        <SkipLink />
-        <main id="main-content" className="zk-auth-shell">
-          <div className="zk-auth-card zk-stack">
-            <div className="zk-row zk-row--between">
-              <span className="zk-brand">
-                <ZkpayLogo />
-                <span className="zk-brand__tag">Dashboard</span>
-              </span>
-              <IconButton
-                icon={isDarkActive ? 'sun' : 'moon'}
-                label={isDarkActive ? 'Switch to light theme' : 'Switch to dark theme'}
-                variant="quiet"
-                className="zk-utility-btn"
-                onClick={toggleTheme}
-              />
-            </div>
+        <div className="zk-dash-shell">
+          <SkipLink />
+          <main id="main-content" className="zk-auth-shell">
+            <div className="zk-auth-card zk-stack">
+              <div className="zk-row zk-row--between">
+                <span className="zk-brand">
+                  <ZkpayLogo />
+                  <span className="zk-brand__tag">Dashboard</span>
+                </span>
+                <IconButton
+                  icon={isDarkActive ? 'sun' : 'moon'}
+                  label={isDarkActive ? 'Switch to light theme' : 'Switch to dark theme'}
+                  variant="quiet"
+                  className="zk-utility-btn"
+                  onClick={toggleTheme}
+                />
+              </div>
 
-            {session === null || screen.kind === 'signin' ? (
-              <SignInScreen
-                api={api}
-                onSignedIn={(nextSession, profile) => {
-                  saveSessionToStorage(nextSession);
-                  setSession(nextSession);
-                  setMerchant(profile);
-                  navigate(profile !== null ? dashboardHref('/', testMode) : '/onboarding');
-                }}
-              />
-            ) : (
-              <OnboardingScreen
-                api={api}
-                session={session}
-                payHost={payHost}
-                onSignAction={signAction}
-                onNavigate={navigate}
-              />
-            )}
-          </div>
-        </main>
+              {session === null || screen.kind === 'signin' ? (
+                <SignInScreen
+                  api={api}
+                  onSignedIn={(nextSession, profile) => {
+                    saveSessionToStorage(nextSession);
+                    setSession(nextSession);
+                    setMerchant(profile);
+                    navigate(profile !== null ? dashboardHref('/', testMode) : '/onboarding');
+                  }}
+                />
+              ) : (
+                <OnboardingScreen
+                  api={api}
+                  session={session}
+                  payHost={payHost}
+                  onSignAction={signAction}
+                  onNavigate={navigate}
+                />
+              )}
+            </div>
+          </main>
+          <PolicyLinks />
+        </div>
       </UiProvider>
     );
   }
@@ -531,6 +535,7 @@ export function DashboardApp({
             )}
           </main>
         </div>
+        <PolicyLinks />
       </div>
     </UiProvider>
   );

@@ -43,6 +43,9 @@ export interface UiStringsContract {
   readonly testnetBadge: string;
   readonly unknownTokenPrefix: string;
   readonly skipToContent: string;
+  readonly terms: string;
+  readonly privacy: string;
+  readonly support: string;
   readonly unknownStatus: {
     readonly heading: (status: string) => string;
     readonly happened: string;
