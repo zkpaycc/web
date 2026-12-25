@@ -43,6 +43,7 @@ export function storeRefundRecord(paymentId: string, record: RefundRecord): void
 }
 
 export function clearRefundRecord(paymentId: string): void {
+  if (storedText(paymentId) === null) return;
   localStorage.removeItem(keyOf(paymentId));
   tellAll();
 }
