@@ -48,6 +48,19 @@ test('a language that does not load leaves the page in the one it has, and can b
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
+test('says so when the choice of another network source does not load', async ({ page }) => {
+  await page.route(/\/assets\/SourcePicker-[^/]+\.js$/, (route) => route.abort());
+  await mockNetworks(page, { mode: 'silent' });
+  await page.goto(`/p/${usdc.id}`);
+  const changeSource = page.getByRole('button', { name: 'Change network source' });
+  await expect(changeSource).toBeVisible();
+  await expect(page.getByText("This page didn't load completely")).toHaveCount(0);
+
+  await changeSource.click();
+
+  await expect(page.getByText("This page didn't load completely")).toBeVisible();
+});
+
 test('dialogs that do not load leave the payment on the page, with a way to try again', async ({ page }) => {
   await page.route(LATE_PARTS, (route) => route.abort());
   await page.goto(`/p/${usdc.id}`);

@@ -70,6 +70,7 @@ describe('the record of a payment', () => {
     expect(addressesInView()).toEqual([payment.deposit.address, MERCHANT]);
     expect(within(part('bound-destination')).getByText('Final destination - do not send directly here.')).toBeDefined();
     expect(fact('At the payment address now')).toMatch(/^10\.00 USDC/);
+    expect(fact('Read from')).toContain('mainnet.base.org');
     expect(document.title).toBe('Payment record - zkpay');
   });
 
@@ -122,6 +123,21 @@ describe('the record of a payment', () => {
       bound_destination: MERCHANT,
       cross_check: 'checked',
       api_status: null,
+    });
+  });
+
+  it('has the end of a price hold in that text as a date and in seconds', async () => {
+    const written = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
+    vi.stubGlobal('navigator', { clipboard: { writeText: written } });
+    const held = await mint({ quoteExpiry: new Date('2099-12-31T12:00:00Z') });
+    openRecord(held.id, onBase(held));
+    await screen.findByText('zkpay contract verified');
+
+    press('Copy summary');
+
+    expect(JSON.parse(written.mock.calls[0]?.[0] ?? '')).toMatchObject({
+      quote_expiry: '2099-12-31T12:00:00.000Z',
+      quote_expiry_seconds: '4102401600',
     });
   });
 
@@ -250,9 +266,12 @@ describe('the record of a payment that this page reads only in part', () => {
     expect(fact('Unknown terms')).toBe('0x80! 0x01');
   });
 
-  it('shows the parts of the id of a network whose address it cannot compute', async () => {
+  it.each([
+    ['whose address it cannot compute', FAMILY_CODES.near, 'near/1'],
+    ['that it has never heard of', 0x7e, '0x7e/1'],
+  ])('shows the parts of the id of a network %s', async (_network, family, scheme) => {
     const id = encodeId({
-      family: FAMILY_CODES.near,
+      family,
       scheme: 1,
       networkRef: new TextEncoder().encode('mainnet'),
       anchor: new Uint8Array(32).fill(0xa8),
@@ -264,7 +283,7 @@ describe('the record of a payment that this page reads only in part', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Payment record' })).toBeDefined();
     expect(screen.getByRole('alert').textContent).toMatch(/^This page can't compute the address of this payment yet/);
-    expect(fact('Scheme')).toBe('near/1');
+    expect(fact('Scheme')).toBe(scheme);
     expect(isOpen('anatomy')).toBe(true);
   });
 
@@ -361,8 +380,26 @@ describe('the history from zkpay', () => {
     expect(deferred?.textContent).toMatch(/5\.00 USDC.*Could not be forwarded/);
     expect(deferred?.textContent).not.toContain('zkpay fee');
     const [unknown] = within(part('unknown-tokens')).getAllByRole('listitem');
+    expect(unknown?.textContent).toMatch(/^777 base units/);
     expect(unknown?.textContent).toContain(unknownToken);
     expect(unknown?.textContent).not.toContain('USDC');
+  });
+
+  it('lists a transfer that has not been forwarded yet, and says when it is another coin', async () => {
+    const answer = paymentAnswer(payment, {
+      transfers: [
+        transferAnswer('25000000'),
+        transferAnswer('20000000000000000', { asset: 'eip155:8453/slip44:60', match: 'wrong_asset' }),
+      ],
+    });
+    openWithZkpay(payment.id, onBase(payment), zkpayKnowing(answer));
+    await turnOn();
+
+    expect(await screen.findByRole('region', { name: 'Transfers, from zkpay' })).toBeDefined();
+    const [expected, other] = listOf('Transfers, from zkpay').getAllByRole('listitem');
+    expect(expected?.textContent).not.toContain('Different coin');
+    expect(other?.textContent).toMatch(/^0\.02 ETH.*Different coin/);
+    expect(screen.queryByRole('region', { name: 'Forwards, from zkpay' })).toBeNull();
   });
 
   const failing: typeof fetch = () => Promise.reject(new TypeError('Failed to fetch'));

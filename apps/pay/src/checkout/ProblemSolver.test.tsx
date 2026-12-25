@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import type { MintedId } from '@zkpay/sdk/mint';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEip155FixtureReader } from '../../test/chain-fixtures.ts';
-import { mint } from '../../test/payments.ts';
+import { BASE, mint } from '../../test/payments.ts';
 import { openCheckout } from '../../test/render.tsx';
 
 const API = 'https://api.example.test';
@@ -160,6 +160,21 @@ describe('the check of a transaction', () => {
 
     const answer = within(await dialog().findByTestId('tx-lookup-result'));
     expect(answer.getByText(payment.ref)).toBeDefined();
+  });
+
+  it('asks the source that the payer has chosen for the network', async () => {
+    const chosen = 'https://chosen.example.test';
+    cleanup();
+    openCheckout(payment, createEip155FixtureReader({ deposit: payment.deposit.address }), {
+      options: { fetchFn, rpcOverrideUrls: { [BASE]: [chosen] } },
+    });
+    await openSolver();
+    press('I sent it, but nothing shows');
+
+    check(FIRST_HASH);
+
+    await dialog().findByText('Transaction not found');
+    expect(fetchFn.mock.calls.map(([url]) => url)).toContain(chosen);
   });
 
   it('offers another source when the network of the payment gives no answer', async () => {

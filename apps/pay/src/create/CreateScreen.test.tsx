@@ -267,6 +267,7 @@ describe('a new payment link', () => {
 
     await focusMovesTo(() => screen.getByRole('heading', { name: 'Your payment link is ready' }));
     expect(screen.queryByRole('button', { name: 'Create payment link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Copy Base Sepolia/ })).toBeNull();
     expect(document.title).toContain('Your payment link is ready');
   });
 

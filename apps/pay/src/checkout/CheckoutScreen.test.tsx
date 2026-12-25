@@ -36,6 +36,8 @@ const onBase = ({ deposit }: MintedId, balance = 0n): Eip155Reader =>
 
 const ACCOUNT_COST = /^Your wallet also pays about 0\.00076 SOL to open this address's USDC account/;
 
+const REUSABLE_NOTE = "Always copy this address from the seller's page, not from your wallet history.";
+
 const qrCode = () => document.querySelector<HTMLElement>('[data-qr-ecc]');
 const addressGroup = () => screen.getByRole('group', { name: /payment address$/ });
 
@@ -60,6 +62,9 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeDefined();
     expect(screen.getByText('USDC on Base only')).toBeDefined();
     expect(addressesInView()).toEqual([payment.deposit.address]);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByText(REUSABLE_NOTE)).toBeNull();
+    expect(await screen.findAllByText(payment.ref)).toHaveLength(1);
     expect(qrCode()?.dataset['qrEcc']).toBe('M');
     expect(document.title).toBe('Pay 25.00 USDC on Base - zkpay');
     expect(fetchFn).not.toHaveBeenCalled();
@@ -155,7 +160,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
     it('holds it back until the payer wants it anyway', async () => {
       openCheckout(payment, SILENT_READER);
 
-      expect(await screen.findByText('Not cross-checked yet')).toBeDefined();
+      expect((await screen.findByRole('alert')).textContent).toContain('Not cross-checked yet');
       expect(screen.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeDefined();
       expect(payControls()).toHaveLength(0);
       expect(pageText()).not.toContain(payment.deposit.address);
@@ -165,6 +170,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
       expect(addressesInView()).toEqual([payment.deposit.address]);
       expect(qrCode()).not.toBeNull();
       expect(screen.getByText('Not cross-checked yet')).toBeDefined();
+      expect(screen.queryByRole('alert')).toBeNull();
       expect(document.activeElement).toBe(addressGroup());
     });
 
@@ -301,6 +307,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
       openPaid({});
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Paid in full' })).toBeDefined();
+      expect(screen.getAllByText(payment.ref)).toHaveLength(1);
       expect(screen.getByRole('button', { name: 'Copy receipt link' })).toBeDefined();
       expect(screen.getByRole('link', { name: /0x5e5e\.\.\.5e5e/ }).getAttribute('href')).toBe(
         `https://basescan.org/tx/0x${'5e'.repeat(32)}`,
@@ -346,6 +353,19 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
       expect(screen.getByRole('list', { name: 'Progress of your payment' })).toBeDefined();
     });
 
+    it.each<[string, Partial<Payment>, readonly string[], string | undefined]>([
+      ['has only been seen', { status: 'seen' }, ['Seen'], 'Confirmed'],
+      ['is paid', {}, ['Seen', 'Confirmed'], 'Sent to the recipient'],
+      ['has been sent on', { settlement_status: 'forwarded' }, ['Seen', 'Confirmed', 'Sent to the recipient'], undefined],
+    ])('marks what is done, and what comes next, for a payment that %s', async (_what, changes, done, next) => {
+      openPaid(changes);
+
+      const steps = within(await screen.findByRole('list', { name: 'Progress of your payment' })).getAllByRole('listitem');
+      expect(steps.filter(({ textContent }) => textContent.includes('(done)'))).toHaveLength(done.length);
+      expect(steps.slice(0, done.length).map(({ textContent }) => textContent)).toEqual(done.map((step) => `${step}(done)`));
+      expect(steps.find((step) => step.ariaCurrent === 'step')?.textContent).toBe(next);
+    });
+
     it('is no receipt while a part is missing', async () => {
       openPaid({
         status: 'partial',
@@ -356,6 +376,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
       await screen.findByRole('heading', { level: 1, name: /20\.00 USDC/ });
       expect(screen.queryByRole('link', { name: /^Return to/ })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Copy receipt link' })).toBeNull();
+      expect(screen.queryByRole('list', { name: 'Progress of your payment' })).toBeNull();
     });
   });
 });
@@ -425,6 +446,13 @@ describe('the checkout of a payment on a network that tells whether an address c
       expect(await screen.findByText(/^Send at least 0\.0003296 SOL/)).toBeDefined();
     });
 
+    it('has these costs from the network, where they can change', async () => {
+      const fetchFn: typeof fetch = () => Promise.resolve(Response.json({ jsonrpc: '2.0', id: 1, result: 2_039_280 }));
+      openCheckout(await mint({ network: SOLANA }), createSolanaFixtureReader(), { options: { fetchFn } });
+
+      expect(await screen.findByText(/^Your wallet also pays about 0\.00204 SOL to open this address's USDC account/)).toBeDefined();
+    });
+
     it('says what the first payer of a token pays on top', async () => {
       openCheckout(await mint({ network: SOLANA }), createSolanaFixtureReader());
 
@@ -479,6 +507,12 @@ describe('the checkout of a payment that takes any amount', () => {
 
     expect(screen.getByText(/uint256=12500000$/)).toBeDefined();
     expect(screen.getByRole('img', { name: 'Scan with your wallet. Send exactly 12.50 USDC on Base.' })).toBeDefined();
+  });
+
+  it('tells the payer where to copy an address that they may use again', async () => {
+    openCheckout(await mint({ amount: null }), SILENT_READER);
+
+    expect(screen.getByText(REUSABLE_NOTE)).toBeDefined();
   });
 
   it('lists what has arrived, because each payer has to find their own', async () => {
@@ -561,6 +595,16 @@ describe('the checkout of a link with something this page does not know', () => 
     expect(screen.getByRole('heading', { name: heading })).toBeDefined();
     expect(within(screen.getByRole('alert')).queryByRole('link')).toBeNull();
   });
+});
+
+it.each([
+  ['2099-12-31T12:00:00Z', /^Price held until .*2099/],
+  ['2020-01-01T12:00:00Z', /^The seller's price hold has ended\. Your payment still arrives/],
+])('says how long the price of a payment is held: until %s', async (until, line) => {
+  const { id } = await mint({ quoteExpiry: new Date(until) });
+  openPage(`/p/${id}`);
+
+  expect(screen.getByText(line)).toBeDefined();
 });
 
 it('never ends the price hold of a payment that has none, however far away it is', async () => {

@@ -296,6 +296,7 @@ describe('the watch list', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Open merchant mode' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Merchant mode' })).toBeDefined();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const forward = await screen.findByRole('link', { name: 'Forward' });
     expect(forward.getAttribute('href')).toBe(`/x/${id}#area=forward`);
     expect(document.getElementById(forward.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Order 1042');

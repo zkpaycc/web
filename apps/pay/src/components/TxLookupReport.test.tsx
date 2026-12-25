@@ -63,6 +63,12 @@ describe('the report on a transaction', () => {
     expect(screen.getByRole('link', { name: /Open in the block explorer/ })).toBeDefined();
   });
 
+  it('names no address when there is nothing to compare', () => {
+    show();
+
+    expect(screen.getByTestId('tx-lookup-result').textContent).not.toContain('Payment address');
+  });
+
   it.each([
     ['paid', 'Payment ref 7W301-Z651K, Status at zkpay: Paid'],
     ['future_status', 'Payment ref 7W301-Z651K, Status at zkpay: future_status'],

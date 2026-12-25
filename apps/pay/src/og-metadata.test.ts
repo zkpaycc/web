@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { decodeId, encodeId } from '@zkpay/core';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { SOLANA, mint } from '../test/payments.ts';
+import { BASE, SOLANA, mint } from '../test/payments.ts';
 import { DEFAULT_PAY_OG_METADATA, buildPaymentOgMetadata, handlePaymentPreviewMiddleware, injectOgTagsIntoHtml } from './og-metadata.ts';
 
 const PAGE = fs.readFileSync(path.resolve(import.meta.dirname, '../index.html'), 'utf8');
@@ -35,8 +36,20 @@ describe('the title of a shared payment link', () => {
     expect(buildPaymentOgMetadata((await mint(payment)).id)).toMatchObject({ title, decoded: true });
   });
 
-  it('stays general for a damaged id', () => {
-    expect(buildPaymentOgMetadata(id.slice(0, -4))).toEqual(DEFAULT_PAY_OG_METADATA);
+  it.each([
+    ['an EVM network', BASE, Uint8Array.of(0x89), 2_000_000_000_000_000_000n],
+    ['another Solana cluster', SOLANA, new Uint8Array(32).fill(5), 2_000_000_000n],
+  ])('counts the coin of %s in its usual units, even if the registry does not list it', async (_network, network, networkRef, amount) => {
+    const { fields } = decodeId((await mint({ network, asset: network === BASE ? 'ETH' : 'SOL', amount })).id);
+
+    expect(buildPaymentOgMetadata(encodeId({ ...fields, networkRef })).title).toMatch(/^Pay 2(?:\.00)? /);
+  });
+
+  it.each([
+    ['damaged', (link: string) => link.slice(0, -4)],
+    ['in mixed cases', (link: string) => link.slice(0, -4) + link.slice(-4).toUpperCase()],
+  ])('stays general for an id that is %s', (_what, spoil) => {
+    expect(buildPaymentOgMetadata(spoil(id))).toEqual(DEFAULT_PAY_OG_METADATA);
   });
 });
 

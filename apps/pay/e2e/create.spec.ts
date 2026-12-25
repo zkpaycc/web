@@ -4,6 +4,17 @@ import { scanQrCode, test } from '@zkpay/ui/browser-checks';
 import { MERCHANT } from '../test/payments.ts';
 import { mockNetworks } from './network.ts';
 
+test('a new link is in view on a phone, although its form ended further down', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 620 });
+  await mockNetworks(page);
+  await page.goto('/new');
+  await page.getByRole('textbox', { name: 'Your address' }).fill(MERCHANT);
+
+  await page.getByRole('button', { name: 'Create payment link' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Your payment link is ready' })).toBeInViewport();
+});
+
 test('the QR code of a new link opens a checkout that asks for what the merchant entered', async ({ page }) => {
   const { zkpayRequests } = await mockNetworks(page);
   await page.goto('/new');

@@ -36,6 +36,17 @@ describe('PasteButton', () => {
     expect(screen.queryByText(uiEn.pasteByHand)).toBeNull();
   });
 
+  it('leaves the field alone when the clipboard is empty', async () => {
+    const readText = vi.fn(() => Promise.resolve(''));
+    stubClipboard({ readText });
+    fireEvent.click(screen.getByRole('button', { name: 'Paste' }));
+
+    await vi.waitFor(() => {
+      expect(readText).toHaveResolved();
+    });
+    expect(onPaste).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['refuses', { readText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) }],
     ['has no clipboard, as on a page without https', undefined],

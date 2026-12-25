@@ -113,6 +113,17 @@ describe('readPaymentTerms, from the link alone', () => {
     expect(reading.terms.display.contractAddress).toBe(`0x${'11'.repeat(20)}`);
   });
 
+  it.each([
+    ['an EVM network', 'eip155', new Uint8Array([0x89]), 18],
+    ['another Solana cluster', 'solana', new Uint8Array(32).fill(5), 9],
+  ] as const)('counts the coin of %s in its usual units, even if the registry does not list it', (_network, family, networkRef, decimals) => {
+    const id = changed(family === 'eip155' ? onBase : onSolana, { networkRef, terms: [] });
+    const reading = readPaymentTerms(id);
+
+    if (!reading.ok) throw new Error(reading.stop.kind);
+    expect(reading.terms.coin).toEqual({ symbol: undefined, decimals, isNative: true });
+  });
+
   it('stops only the checkout at a term that it must understand and does not', () => {
     const { terms } = decodeId(onBase.id).fields;
     const id = changed(onBase, { terms: [...terms, { tag: 0x80, value: Uint8Array.of(1) }] });
@@ -363,6 +374,30 @@ describe('what the page knows of the network', () => {
 
     balance = 25_000_000n;
     expect(await readReceivedBalance(payment)).toBe(25_000_000n);
+  });
+
+  it('is still to be trusted when the node only refuses to try the recipient', async () => {
+    const node = onNetwork(onBase, 5_000_000n);
+    const call: typeof node.call = (request) =>
+      request.stateOverride === undefined ? node.call(request) : Promise.reject(new Error('state overrides are not supported'));
+
+    expect(await runPaymentPipeline(onBase.id, { openReader: () => ({ ...node, call }) })).toMatchObject({
+      destinationCheck: { status: 'unchecked' },
+      balances: [{ amount: 5_000_000n }],
+      rpcDegraded: false,
+    });
+  });
+
+  it('says that the balance is missing when only that has no answer', async () => {
+    const payment = await mint({ asset: 'ETH' });
+    const reader = { ...onNetwork(payment), getBalance: () => Promise.reject(new Error('timeout')) };
+
+    expect(await runPaymentPipeline(payment.id, { openReader: () => reader })).toMatchObject({
+      ok: true,
+      crossCheck: { kind: 'checked' },
+      balances: [],
+      rpcDegraded: true,
+    });
   });
 
   it.each(['USDC', 'ETH'])('is no balance of %s when it gives no answer, instead of a zero', async (asset) => {

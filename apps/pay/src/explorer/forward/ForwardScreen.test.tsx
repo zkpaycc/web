@@ -14,10 +14,10 @@ import {
   createSuiFixtureReader,
 } from '../../../test/chain-fixtures.ts';
 import { addressesInView, focusMovesTo, hears, pageText, press } from '../../../test/page.ts';
-import { MERCHANT, SOLANA, SUI, mint } from '../../../test/payments.ts';
+import { MERCHANT, SOLANA, SOLANA_DEVNET, SUI, mint } from '../../../test/payments.ts';
 import { openPage } from '../../../test/render.tsx';
 import { solanaNode } from '../../../test/solana-rpc.ts';
-import { SUI_TESTNET_PAYMENT } from '../../../test/testnet-payments.ts';
+import { SOLANA_DEVNET_PAYMENT, SUI_TESTNET_PAYMENT } from '../../../test/testnet-payments.ts';
 import {
   EVM_ACCOUNT,
   evmWallet,
@@ -61,6 +61,7 @@ describe('forwarding a payment on Base', () => {
     await screen.findByRole('button', { name: 'Forward with MetaMask' });
     expect(screen.getByText(/^For merchants and operators: .+ it's a scam\.$/)).toBeDefined();
     expect(addressesInView()).toEqual([MERCHANT]);
+    expect(screen.queryByRole('button', { name: /^Copy Base/ })).toBeNull();
     expect(bill()).toMatch(/At the payment address.*100\.00 USDC.*zkpay fee \(0\.5%\).*0\.50 USDC.*To the recipient.*99\.50 USDC/);
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(fetchFn).not.toHaveBeenCalled();
@@ -83,6 +84,7 @@ describe('forwarding a payment on Base', () => {
     const link = screen.getByRole('link', { name: /0xabab\.\.\.abab/ });
     expect(link.getAttribute('href')).toBe(`https://basescan.org/tx/${HASH}`);
     expect(link.closest('dd')?.previousElementSibling?.textContent).toBe('Your transaction');
+    expect(document.title).toBe('Forward sent - zkpay');
     expect(screen.getByRole('link', { name: 'Back to the record' }).getAttribute('href')).toBe(`/x/${payment.id}`);
   });
 
@@ -161,6 +163,31 @@ describe('forwarding a payment on Solana', () => {
     expect(sign).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: /Solana\.\.\.d777/ })).toBeDefined();
     expect(addressesInView()).not.toContain(SOL_DEST);
+  });
+
+  it('is signed for the network of the payment', async () => {
+    const sign = signer();
+    installStandardWallet(solanaWallet('Phantom', sign));
+    const { id } = await mint({ network: SOLANA_DEVNET });
+    const onDevnet = { ...SOLANA_DEVNET_PAYMENT.reader, getTokenAccountBalance: () => Promise.resolve(25_000_000n) };
+    openForward(id, onDevnet, solanaNode('SolanaForward777'));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Forward with Phantom' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Forward sent' })).toBeDefined();
+    expect(sign).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ chain: 'solana:devnet' }));
+  });
+
+  it('is refused by a wallet that only knows the old kind of transaction, and left to the command', async () => {
+    const sign = signer();
+    installStandardWallet(solanaWallet('Oldtimer', sign, ['legacy']));
+    openForward(payment.id, reader, solanaNode('SolanaForward777'));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Forward with Oldtimer' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Oldtimer does not advertise v0 transaction support.');
+    expect(sign).not.toHaveBeenCalled();
+    expect(await command()).toContain('zkpay-recover');
   });
 
   it('opens the token account of an address that has none, and keeps the way to forward', async () => {

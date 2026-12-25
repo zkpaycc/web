@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { MintedId } from '@zkpay/sdk/mint';
+import { TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
+import { decodeSolanaTransaction } from '@zkpay/wallets';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createEip155FixtureReader,
@@ -8,9 +10,10 @@ import {
   createSuiFixtureReader,
 } from '../../test/chain-fixtures.ts';
 import { focusMovesTo } from '../../test/page.ts';
-import { SOLANA, SUI, mint } from '../../test/payments.ts';
+import { SOLANA, SOLANA_DEVNET, SUI, mint } from '../../test/payments.ts';
 import { openCheckout } from '../../test/render.tsx';
 import { solanaNode } from '../../test/solana-rpc.ts';
+import { SOLANA_DEVNET_PAYMENT } from '../../test/testnet-payments.ts';
 import {
   EVM_ACCOUNT,
   evmWallet,
@@ -32,7 +35,7 @@ const strangerTo = (wallet: EvmWalletStub): Pick<EvmWalletStub, 'request'> => ({
   request: (asked) => (asked.method === 'eth_accounts' ? Promise.resolve([]) : wallet.request(asked)),
 });
 
-async function pressPay(name: string): Promise<void> {
+async function pressPay(name: string | RegExp): Promise<void> {
   const button = await screen.findByRole<HTMLButtonElement>('button', { name });
   await waitFor(() => {
     expect(button.disabled).toBe(false);
@@ -207,11 +210,12 @@ describe('paying from an EVM wallet', () => {
 });
 
 describe('paying from the wallets of the other networks', () => {
+  const signer = () =>
+    vi.fn(({ transaction }: { readonly transaction: Uint8Array }) => Promise.resolve([{ signedTransaction: transaction }]));
+
   it('sends SOL through the node of the payment, after the wallet has signed', async () => {
     const payment = await mint({ network: SOLANA, asset: 'SOL', amount: 10_000_000n });
-    const sign = vi.fn(({ transaction }: { readonly transaction: Uint8Array }) =>
-      Promise.resolve([{ signedTransaction: transaction }]),
-    );
+    const sign = signer();
     installStandardWallet(solanaWallet('Phantom', sign));
     openCheckout(payment, createSolanaFixtureReader(), { options: { fetchFn: solanaNode('SolanaSignature777') } });
 
@@ -222,6 +226,40 @@ describe('paying from the wallets of the other networks', () => {
     expect(screen.getByRole('link', { name: /Solana\.\.\.e777/ }).getAttribute('href')).toBe(
       'https://solscan.io/tx/SolanaSignature777',
     );
+  });
+
+  it.each([
+    ['of the registry', 'USDC', 6],
+    ['that only the network knows', { address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', decimals: 0 }, 5],
+  ])('sends a token %s with its own number of decimals', async (_token, asset, decimals) => {
+    const payment = await mint({ network: SOLANA, asset, amount: 25_000_000n });
+    const sign = signer();
+    installStandardWallet(solanaWallet('Phantom', sign));
+    const mintAccount = new Uint8Array(82).fill(decimals, 44, 45);
+    const getAccountInfo = { value: { owner: TOKEN_PROGRAM_ID, data: [btoa(String.fromCharCode(...mintAccount)), 'base64'] } };
+    openCheckout(payment, createSolanaFixtureReader(), {
+      options: { fetchFn: solanaNode('SolanaSignature777', { getAccountInfo }) },
+    });
+
+    await pressPay(/^Pay .+ with Phantom$/);
+
+    expect(await screen.findByRole('heading', { name: 'Sent from Phantom' })).toBeDefined();
+    const { instructions } = decodeSolanaTransaction(sign.mock.calls[0]?.[0].transaction ?? new Uint8Array());
+    const transfer = instructions.find(({ programId, data }) => programId === TOKEN_PROGRAM_ID && data[0] === 12);
+    expect(transfer?.data.at(-1)).toBe(decimals);
+  });
+
+  it('asks a Solana wallet to sign for the network of the payment', async () => {
+    const sign = signer();
+    installStandardWallet(solanaWallet('Phantom', sign));
+    openCheckout(await mint({ network: SOLANA_DEVNET }), SOLANA_DEVNET_PAYMENT.reader, {
+      options: { fetchFn: solanaNode('SolanaSignature777') },
+    });
+
+    await pressPay('Pay 25.00 USDC with Phantom');
+
+    expect(await screen.findByRole('heading', { name: 'Sent from Phantom' })).toBeDefined();
+    expect(sign).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ chain: 'solana:devnet' }));
   });
 
   it('leaves the sending to a Sui wallet', async () => {

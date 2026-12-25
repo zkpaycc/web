@@ -1,10 +1,14 @@
+import { loadMessages } from '@zkpay/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createSolanaFixtureReader } from '../test/chain-fixtures.ts';
 import { IN_ENGLISH } from '../test/english.ts';
+import { SOLANA, mint } from '../test/payments.ts';
 import type { Coin } from './money.ts';
+import { runPaymentPipeline } from './pipeline.ts';
 import { PAY_REGISTRY } from './registry.ts';
 import { getRpcUrlsForNetwork } from './rpc.ts';
 import { classifyTxHash, lookupTransaction, type TxLookupOptions, type TxLookupResult } from './tx-lookup.ts';
-import type { TxLookupExpectedContext } from './tx-verdict.ts';
+import { expectedOf, type TxLookupExpectedContext } from './tx-verdict.ts';
 
 const EVM_HASH = `0x${'ab'.repeat(32)}`;
 const SOLANA_SIGNATURE = '5'.repeat(88);
@@ -257,6 +261,18 @@ describe('an EVM transaction', () => {
     });
   });
 
+  it('lists several coins the way the language of the page does', async () => {
+    const { pay: text } = await loadMessages('ar');
+    const { explanation } = await lookupTransaction(EVM_HASH, {
+      expected: USDC_PAYMENT,
+      rpcOverrideUrls: { [USDC_PAYMENT.caip2]: [NODE] },
+      apiBaseUrl: null,
+      fetchFn: fetchFrom(evmNode({ receipt: { logs: [log({ address: CONTRACT })] } })),
+    });
+
+    expect(explanation[0]?.({ locale: 'ar', text })).toContain(`ETH و${text.lookup.unknownCoin}`);
+  });
+
   it('is not described with what a node calls the coin, because that can be any text', async () => {
     const nodes = evmNode(contractCall(log({ address: 'Your refund is ready at zkpay-refund.example' })));
 
@@ -376,6 +392,23 @@ describe('a transaction on another network than the payment', () => {
 
     expect(found.status).toBe(status);
     expect(found.explanation).toMatch(/^This transaction is on Ethereum, but the payment is on Base\. \w/);
+  });
+});
+
+it('expects the coin and the token account that the payment id names', async () => {
+  const { id, deposit } = await mint({ network: SOLANA });
+  const opened = await runPaymentPipeline(id, { openReader: () => createSolanaFixtureReader() });
+  if (!opened.ok) throw new Error(opened.stop.kind);
+
+  expect(expectedOf(opened)).toEqual({
+    family: 'solana',
+    caip2: SOLANA,
+    networkName: 'Solana',
+    testnet: false,
+    depositAddress: deposit.address,
+    depositAta: deposit.extras['depositAta'],
+    expectedAssetContract: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+    coin: USDC,
   });
 });
 

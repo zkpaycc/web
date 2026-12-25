@@ -40,10 +40,11 @@ function standardWallet(
 export function solanaWallet(
   name: string,
   signTransaction: (...inputs: readonly { readonly transaction: Uint8Array }[]) => Promise<unknown>,
+  supportedTransactionVersions: readonly ('legacy' | 0)[] = ['legacy', 0],
 ): WalletStandardWallet {
   const account = { address: SOL_DEST, publicKey: decodeBase58(SOL_DEST), chain: 'solana:mainnet' };
   return standardWallet(name, account, 'solana:signTransaction', {
-    supportedTransactionVersions: ['legacy', 0],
+    supportedTransactionVersions,
     signTransaction,
   });
 }
