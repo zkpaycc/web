@@ -95,6 +95,10 @@
   overflow-wrap: normal;
 }
 
+.docs-operation td:last-child {
+  overflow-wrap: anywhere;
+}
+
 .docs-field-type {
   display: block;
   color: var(--zk-text-muted);
