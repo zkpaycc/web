@@ -80,3 +80,32 @@ test('the API reference on a phone is drawn from the document that the API serve
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expectAccessible(page);
 });
+
+test.describe('on a phone with letters twice as large', () => {
+  test.use({ viewport: { width: 320, height: 740 } });
+
+  test.beforeEach(async ({ page }) => {
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  });
+
+  test('the API reference fits when it cannot load', async ({ page }) => {
+    await page.route('https://api.zkpay.cc/v2/openapi.json', (route) => route.abort());
+    await page.goto('/api');
+    await expect(page.getByRole('alert')).toBeVisible();
+
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    ).toBe(0);
+  });
+
+  test('the menu opens below its button', async ({ page }) => {
+    await page.goto('/webhooks');
+    const button = page.getByRole('button', { name: 'Menu' });
+    await button.click();
+
+    const buttonBox = await button.boundingBox();
+    const menuBox = await page.locator('#menu').boundingBox();
+    expect(menuBox?.y).toBeGreaterThanOrEqual((buttonBox?.y ?? 0) + (buttonBox?.height ?? 0));
+  });
+});

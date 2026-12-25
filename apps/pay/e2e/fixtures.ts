@@ -21,6 +21,7 @@ export const BASE_USDC_CONTRACT = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 
 export interface E2eGoldenIds {
   readonly evmBaseUsdc: MintedId;
+  readonly evmBaseEth: MintedId;
   readonly solanaUsdc: MintedId;
   readonly suiUsdc: MintedId;
 }
@@ -35,6 +36,10 @@ export function getE2eGoldenIds(): Promise<E2eGoldenIds> {
         { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
         { destination: MERCHANT_DEST, snapshot: snap },
       );
+      const evmBaseEth = await mintId(
+        { network: 'eip155:8453', asset: 'ETH', amount: 8_123_456_789_012_345n },
+        { destination: MERCHANT_DEST, snapshot: snap },
+      );
       const solanaUsdc = await mintId(
         { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: 25_000_000n },
         { destination: SOL_DEST, snapshot: snap },
@@ -43,7 +48,7 @@ export function getE2eGoldenIds(): Promise<E2eGoldenIds> {
         { network: 'sui:mainnet', asset: 'USDC', amount: 25_000_000n },
         { destination: SUI_DEST, snapshot: snap },
       );
-      return { evmBaseUsdc, solanaUsdc, suiUsdc };
+      return { evmBaseUsdc, evmBaseEth, solanaUsdc, suiUsdc };
     })();
   }
   return cachedIds;
@@ -273,6 +278,14 @@ export async function installLocalFirstNetwork(
       expect(blockedZkpayRequests, 'Zero requests to zkpay hosts allowed in local-first mode').toEqual([]);
     },
   };
+}
+
+/** The checkout card hides what does not fit in it, so the page alone would not get wider. */
+export function pixelsCutOff(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const boxes = [document.documentElement, ...document.querySelectorAll('.zk-checkout-card')];
+    return Math.max(...boxes.map((box) => box.scrollWidth - box.clientWidth));
+  });
 }
 
 export async function assertAccessible(page: Page, contextLabel: string): Promise<void> {
