@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { DESCRIPTION } from '../packages/site/src/agents.ts';
 import { checkText, scanWording } from './check-wording.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -138,12 +139,9 @@ describe('what zkpay is', () => {
   it.each([
     'README.md',
     'apps/dashboard/index.html',
-    'apps/docs/guides.ts',
     'apps/pay/index.html',
     'apps/pay/src/og-metadata.ts',
   ])('%s says it in the words of D-200', (file) => {
-    expect(fs.readFileSync(path.join(ROOT, file), 'utf8')).toContain(
-      'zkpay is software for taking crypto payments. Your customer pays a contract that can only pay you, and zkpay never holds or controls the money.',
-    );
+    expect(fs.readFileSync(path.join(ROOT, file), 'utf8')).toContain(DESCRIPTION);
   });
 });

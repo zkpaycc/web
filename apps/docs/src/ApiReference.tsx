@@ -52,7 +52,7 @@ interface FieldRow {
 
 function FieldTable({ rows }: { readonly rows: readonly FieldRow[] }): ReactElement {
   return (
-    <div className="zk-table-wrap">
+    <div className="zk-table-wrap" role="group" aria-label="Table" tabIndex={0}>
       <table className="zk-table">
         <thead>
           <tr>
@@ -115,9 +115,9 @@ function BodySection({
   const rows = bodyRows(document, schema);
   return (
     <>
-      <h4>{title}</h4>
+      <h3>{title}</h3>
       {rows.length > 0 ? <FieldTable rows={rows} /> : null}
-      <pre>{JSON.stringify(sampleOf(document, schema), null, 2)}</pre>
+      <pre tabIndex={0}>{JSON.stringify(sampleOf(document, schema), null, 2)}</pre>
     </>
   );
 }
@@ -138,7 +138,7 @@ function OperationDetails({
       <div className="docs-operation__body">
         {operation.parameters.length > 0 ? (
           <>
-            <h4>Parameters</h4>
+            <h3>Parameters</h3>
             <FieldTable rows={operation.parameters.map((parameter) => parameterRow(document, parameter))} />
           </>
         ) : null}
@@ -186,8 +186,7 @@ function Reference({ document }: { readonly document: OpenApiDocument }): ReactE
   );
 }
 
-export function ApiReference({ url }: { readonly url: string }): ReactElement {
-  const { state, retry } = useOpenApiDocument(url);
+export function ApiReferenceIntro({ url }: { readonly url: string }): ReactElement {
   return (
     <>
       <h1>API reference</h1>
@@ -195,6 +194,15 @@ export function ApiReference({ url }: { readonly url: string }): ReactElement {
         Built from the <a href={url}>OpenAPI document</a> the live API serves. Read{' '}
         <a href="/api-basics">API basics</a> first for keys, errors and limits.
       </p>
+    </>
+  );
+}
+
+export function ApiReference({ url }: { readonly url: string }): ReactElement {
+  const { state, retry } = useOpenApiDocument(url);
+  return (
+    <>
+      <ApiReferenceIntro url={url} />
       {state.kind === 'loading' ? <p role="status">Loading the API document...</p> : null}
       {state.kind === 'failed' ? (
         <div role="alert" className="zk-banner zk-banner--danger">

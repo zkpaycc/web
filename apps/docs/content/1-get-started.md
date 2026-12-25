@@ -4,6 +4,8 @@ zkpay gives every payment its own deposit address. Your customer sends a plain t
 
 > Only testnets are open today: Ethereum Sepolia, Base Sepolia, BNB Smart Chain Testnet, Solana Devnet and Sui Testnet. Mainnets open after the contract audits.
 
+Working with a coding agent? [Give it this prompt](/agents).
+
 ## 1. Create a payment
 
 You need no account for this. Say which network, which coin, how much, and which wallet should get the money. With curl:
@@ -77,7 +79,7 @@ Take the payment id from the order in your database, never from the browser or a
 
 Both create the same payment. The difference is who makes the payment id, which holds the wallet that gets the money.
 
-- With curl, zkpay makes it. You trust zkpay to use your wallet, so check that `destination` in the answer ends with your address before you show the payment to anyone.
+- With curl, zkpay makes it. You trust zkpay to use your wallet, so check that `destination` in the answer ends with your address before you show the payment to anyone. Upper and lower case can differ in an address that starts with `0x`, and in no other.
 - With the SDK, your own server makes it, and the SDK checks every answer against it. zkpay cannot change where the money goes.
 
 ## Making retries safe

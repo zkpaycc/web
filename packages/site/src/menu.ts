@@ -1,0 +1,7 @@
+/** On a wide screen the menu is part of the page and its button is hidden, so an open menu has to close. */
+export function closeMenuOnWideScreens(): void {
+  addEventListener('resize', () => {
+    const button = document.querySelector('[popovertarget="menu"]');
+    if (button?.checkVisibility() === false) document.getElementById('menu')?.hidePopover();
+  });
+}

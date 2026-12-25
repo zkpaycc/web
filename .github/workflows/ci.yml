@@ -64,7 +64,7 @@ jobs:
           for (const app of [
             { name: 'pay', dir: 'apps/pay/dist' },
             { name: 'dashboard', dir: 'apps/dashboard/dist' },
-            { name: 'docs', dir: 'apps/docs/dist' },
+            { name: 'docs', dir: 'apps/docs/dist', isStatic: true },
           ]) {
             for (const file of ['_headers', '_redirects', 'favicon.svg']) {
               if (!fs.existsSync(path.join(app.dir, file))) throw new Error(`${app.name}: missing ${file} in dist`);
@@ -85,7 +85,10 @@ jobs:
             }
 
             const redirects = fs.readFileSync(path.join(app.dir, '_redirects'), 'utf8');
-            if (!redirects.includes('/* /index.html 200')) {
+            if (app.isStatic) {
+              if (!fs.existsSync(path.join(app.dir, '404.html'))) throw new Error(`${app.name}: missing 404.html in dist`);
+              if (redirects.includes(' 200')) throw new Error(`${app.name}: _redirects hides the 404 page`);
+            } else if (!redirects.includes('/* /index.html 200')) {
               throw new Error(`${app.name}: _redirects missing SPA fallback`);
             }
             if (app.name === 'pay' && !redirects.includes('/P/* /index.html 200')) {
