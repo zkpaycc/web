@@ -71,6 +71,10 @@ jobs:
             if (!fs.existsSync(headersPath)) throw new Error(`${app.name}: missing _headers in dist`);
             if (!fs.existsSync(redirectsPath)) throw new Error(`${app.name}: missing _redirects in dist`);
 
+            for (const icon of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'site.webmanifest']) {
+              if (!fs.existsSync(path.join(app.dir, icon))) throw new Error(`${app.name}: missing ${icon} in dist`);
+            }
+
             const headers = fs.readFileSync(headersPath, 'utf8');
             for (const required of [
               "frame-ancestors 'none'",

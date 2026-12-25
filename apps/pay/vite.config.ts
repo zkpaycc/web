@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
+import { brandIcons } from '@zkpay/ui/icons-plugin';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
@@ -82,6 +83,7 @@ export default defineConfig({
   base: isMirrorBuild ? './' : '/',
   plugins: [
     react(),
+    ...(isMirrorBuild ? [] : [brandIcons({ name: 'zkpay' })]),
     ...(isSingleFileMirror ? [viteSingleFile(), singleFileMirrorCspPlugin()] : []),
   ],
   server: {

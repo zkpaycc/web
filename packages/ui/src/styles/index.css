@@ -335,9 +335,9 @@ pre {
   transform: scaleX(-1);
 }
 
-.zk-brand-svg {
-  width: 26px;
-  height: 26px;
+.zk-logo {
+  block-size: 24px;
+  inline-size: auto;
   flex-shrink: 0;
   display: block;
 }
@@ -1355,9 +1355,6 @@ pre {
   gap: 10px;
   text-decoration: none;
   color: var(--zk-text);
-  font-weight: 750;
-  font-size: var(--zk-text-base);
-  letter-spacing: -0.025em;
   background: transparent;
   border: 0;
   padding: 0;

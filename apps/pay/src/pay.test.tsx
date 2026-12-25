@@ -235,6 +235,17 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     expect(screen.getByRole('heading', { name: 'zkpay Explorer' })).toBeDefined();
   });
 
+  it('shows the logo on checkout, and makes it the way to the explorer everywhere else', () => {
+    const { unmount } = render(<PayApp initialPathname="/p/zkpay1abc" apiBaseUrl={null} />);
+    expect(screen.getByRole('img', { name: 'zkpay' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'zkpay' })).toBeNull();
+    unmount();
+
+    render(<PayApp initialPathname="/new" apiBaseUrl={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'zkpay' }));
+    expect(screen.getByRole('heading', { name: 'zkpay Explorer' })).toBeDefined();
+  });
+
   it('explains a pasted order link in a browser that has no URL.parse', () => {
     vi.spyOn(URL, 'parse').mockImplementation(() => {
       throw new TypeError('URL.parse is not a function');

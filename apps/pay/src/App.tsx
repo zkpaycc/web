@@ -193,7 +193,6 @@ export function PayApp({
               {isCheckoutRoute ? (
                 <span className="zk-brand">
                   <ZkpayLogo />
-                  <span>zkpay</span>
                 </span>
               ) : (
                 <button
@@ -204,7 +203,6 @@ export function PayApp({
                   }}
                 >
                   <ZkpayLogo />
-                  <span>zkpay</span>
                 </button>
               )}
 

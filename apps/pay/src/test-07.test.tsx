@@ -867,7 +867,7 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
 
     const og = buildPaymentOgMetadata(minted.id);
     expect(og.decoded).toBe(true);
-    expect(og.title).toBe('Pay 25.00 USDC on Base — zkpay');
+    expect(og.title).toBe('Pay 25.00 USDC on Base - zkpay');
     expect(og.description).toContain('25.00 USDC on Base');
     expect(og.description).not.toContain('http');
 
@@ -888,8 +888,8 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
     });
 
     const html = await res.text();
-    expect(html).toContain('<title>Pay 25.00 USDC on Base — zkpay</title>');
-    expect(html).toContain('property="og:title" content="Pay 25.00 USDC on Base — zkpay"');
+    expect(html).toContain('<title>Pay 25.00 USDC on Base - zkpay</title>');
+    expect(html).toContain('property="og:title" content="Pay 25.00 USDC on Base - zkpay"');
     expect(html).toContain('name="twitter:card" content="summary"');
     expect(res.headers.get('x-frame-options')).toBe('DENY');
     expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");

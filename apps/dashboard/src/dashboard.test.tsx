@@ -357,6 +357,12 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     }
   });
 
+  it('shows the logo before anyone signs in', () => {
+    render(<DashboardApp initialPath="/signin" fetchFn={stubApi({})} />);
+
+    expect(screen.getByRole('img', { name: 'zkpay' })).toBeDefined();
+  });
+
   describe('onboarding', () => {
     const announceWallet = (): void => {
       const provider: Eip1193Provider = {
