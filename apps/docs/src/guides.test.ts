@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { createRegistryClient, getSnapshot } from '@zkpay/registry';
+import { resolveNetwork } from '@zkpay/sdk/mint';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { CONTENT_DIR, readGuides, renderLlmsTxt } from '../guides.ts';
@@ -64,6 +66,46 @@ describe('guides', () => {
     const llmsTxt = renderLlmsTxt(guides);
     for (const guide of guides) {
       expect(llmsTxt).toContain(`https://docs.zkpay.cc/${guide.slug}.md`);
+    }
+  });
+
+  it('lists every network with the decimals that the registry has', () => {
+    const snapshot = getSnapshot();
+    const registry = createRegistryClient(snapshot);
+    const amounts = guides.find((guide) => guide.slug === 'amounts')?.markdown ?? '';
+    const documented = [...amounts.matchAll(/^\| [^|]+ \| `([a-z-]+)` \| ([^|]+) \|$/gm)].map(
+      ([, name = '', assets = '']) => [resolveNetwork(registry, name).caip2, assets.split(', ').sort()],
+    );
+
+    const inRegistry = snapshot.networks
+      .filter(({ family }) => ['eip155', 'solana', 'sui'].includes(family))
+      .map(({ caip2 }) => [
+        caip2,
+        snapshot.assets
+          .filter((asset) => asset.network === caip2)
+          .map((asset) => `${asset.symbol} ${String(asset.decimals)}`)
+          .sort(),
+      ]);
+    expect(Object.fromEntries(documented)).toEqual(Object.fromEntries(inRegistry));
+  });
+
+  it('sends whole numbers of the smallest unit in every example', () => {
+    const amounts = guides.flatMap(({ markdown }) =>
+      [...markdown.matchAll(/```(?:ts|sh)\n([\s\S]*?)```/g)].flatMap(([, code = '']) =>
+        [...code.matchAll(/"?amount"?: (.+?),?$/gm)].map((match) => match[1] ?? ''),
+      ),
+    );
+    expect(amounts.length).toBeGreaterThan(0);
+    expect(amounts.filter((amount) => !/^(['"])[1-9]\d*\1$/.test(amount))).toEqual([]);
+  });
+
+  it('sends valid JSON in every curl example', () => {
+    const bodies = guides.flatMap(({ markdown }) =>
+      [...markdown.matchAll(/-d '([^']+)'/g)].map((match) => match[1] ?? ''),
+    );
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const body of bodies) {
+      expect(() => JSON.parse(body) as unknown).not.toThrow();
     }
   });
 

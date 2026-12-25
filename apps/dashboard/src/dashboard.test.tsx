@@ -4,6 +4,7 @@ import { decodeId, paymentRef } from '@zkpay/core';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
 import { createUiStrings } from '@zkpay/i18n';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
+import type { Payment } from '@zkpay/sdk';
 import { mintId } from '@zkpay/sdk/mint';
 import { UiProvider } from '@zkpay/ui';
 import type { Eip1193Provider } from '@zkpay/wallets';
@@ -24,7 +25,6 @@ import {
   type DashboardSession,
   type DestinationRecord,
   type MerchantProfile,
-  type Payment,
   type WebhookEndpointRow,
 } from './index.ts';
 import { LinksScreen } from './screens/LinksScreen.tsx';
@@ -132,7 +132,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
 
     // Byte-for-byte assertRegistered passes on case variation, throws on 1-byte mismatch
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: PAYOUT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
@@ -307,7 +307,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
 
   it('DASH-08: builds offline Recovery Kit with ids.jsonl, recover.md, and SHA-256 MANIFEST.json', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '50.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 50_000_000n },
       { destination: PAYOUT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const kit = await buildRecoveryKit('Acme Store', [

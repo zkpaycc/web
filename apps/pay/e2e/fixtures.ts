@@ -32,15 +32,15 @@ export function getE2eGoldenIds(): Promise<E2eGoldenIds> {
     const snap = buildActiveSnapshot();
     cachedIds = (async () => {
       const evmBaseUsdc = await mintId(
-        { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+        { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
         { destination: MERCHANT_DEST, snapshot: snap },
       );
       const solanaUsdc = await mintId(
-        { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
+        { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: 25_000_000n },
         { destination: SOL_DEST, snapshot: snap },
       );
       const suiUsdc = await mintId(
-        { network: 'sui:mainnet', asset: 'USDC', amount: '25.00' },
+        { network: 'sui:mainnet', asset: 'USDC', amount: 25_000_000n },
         { destination: SUI_DEST, snapshot: snap },
       );
       return { evmBaseUsdc, solanaUsdc, suiUsdc };

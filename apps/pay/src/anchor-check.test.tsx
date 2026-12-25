@@ -117,7 +117,7 @@ describe('Payment IDs of the deployed testnet contracts', () => {
 describe('Sui anchor check over GraphQL', () => {
   const mintSuiId = async (): Promise<string> => {
     const { id } = await mintId(
-      { network: 'sui:mainnet', asset: 'USDC', amount: '25.00' },
+      { network: 'sui:mainnet', asset: 'USDC', amount: 25_000_000n },
       { destination: SUI_DEST, snapshot: buildActiveSnapshot() },
     );
     return id;

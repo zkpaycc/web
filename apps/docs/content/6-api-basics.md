@@ -1,17 +1,17 @@
 # API basics
 
-The API lives at `https://api.zkpay.cc`, and every path starts with `/v2`. The SDK covers what most shops need, so call the API directly only when it does not. The [API reference](/api) lists every route, and the [OpenAPI document](https://api.zkpay.cc/v2/openapi.json) behind it is there for code generators.
+The API lives at `https://api.zkpay.cc`, and every path starts with `/v2`. The [first guide](/) creates a payment with curl and with the SDK. The [API reference](/api) lists every route, and the [OpenAPI document](https://api.zkpay.cc/v2/openapi.json) behind it is there for code generators.
 
 ## Keys
 
-Anyone can register a payment and read one by its id without a key. Listing your own payments needs one:
+Anyone can create a payment and read one by its id without a key. Listing your own payments needs one:
 
 ```sh
 curl https://api.zkpay.cc/v2/payments \
   -H "Authorization: Bearer $ZKPAY_API_KEY"
 ```
 
-Create keys in the [dashboard](https://app.zkpay.cc). A `zk_test_` key only sees testnets and a `zk_live_` key only sees mainnets. Using the wrong one gives `403` with `key_mode_mismatch`. A key can read and register payments. It cannot change where your money goes.
+Create keys in the [dashboard](https://app.zkpay.cc). A `zk_test_` key only sees testnets and a `zk_live_` key only sees mainnets. Using the wrong one gives `403` with `key_mode_mismatch`. A key can read and create payments. It cannot change where your money goes.
 
 ## Errors
 
@@ -37,8 +37,8 @@ Send an `Idempotency-Key` header with a POST. For 24 hours the same key and body
 
 | Route | Limit |
 | --- | --- |
-| Registering payments and orders | 10 requests in 10 seconds per IP, with or without a key |
-| Registering payments with a key | 600 a minute per merchant |
+| Creating payments | 10 requests in 10 seconds per IP, with or without a key |
+| Creating payments with a key | 600 a minute per merchant |
 
 The first limit answers `429` with an HTML page instead of the error above, so do not assume the body is JSON.
 

@@ -90,7 +90,7 @@ export function WebhooksScreen({
     "import { verifyWebhook } from '@zkpay/sdk/webhooks';",
     '',
     'const verified = await verifyWebhook(rawBody, req.headers, {',
-    '  expectedPaymentId: order.paymentId,',
+    '  isMyPayment: (id) => payments.has(id),',
     '});',
   ].join('\n');
 

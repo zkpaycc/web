@@ -2,7 +2,7 @@
 
 A payment id holds everything about a payment: the network, the asset, the amount, your destination and the contract that forwards the money. The deposit address is computed from it. Anyone can do that sum without asking zkpay.
 
-The SDK creates ids on your own server and checks each answer from the API against them, so a wrong destination never gets through. If you get an id from anywhere else, check it before you show it to a customer:
+The SDK creates ids on your own server and checks each answer from the API against them, so a wrong destination never gets through. If you get an id from curl or anywhere else, check it before you show it to a customer:
 
 ```ts
 import { createZkpay } from '@zkpay/sdk';
@@ -24,6 +24,32 @@ export function isMine(paymentId: string): boolean {
 `assertOwnId` throws when the id is damaged or pays someone else.
 
 If you call the HTTP API without the SDK, decode each id yourself and compare its destination with yours. The format and its test vectors are in the [spec repo](https://github.com/zkpaycc/spec).
+
+## Creating an id without zkpay
+
+`createPaymentId` makes a payment id on your server and calls nobody. The address works at once, but zkpay does not watch or forward it until someone registers the id. You can do that later with a plain request:
+
+```ts
+import { createZkpay } from '@zkpay/sdk';
+
+const zkpay = createZkpay({
+  destinations: { evm: '0x1111111111111111111111111111111111111111' },
+});
+
+const { id, deposit } = await zkpay.createPaymentId({
+  network: 'base-sepolia',
+  asset: 'USDC',
+  amount: '25000000',
+});
+
+console.log(id, deposit.address);
+```
+
+```sh
+curl https://api.zkpay.cc/v2/payments \
+  -H "Content-Type: application/json" \
+  -d '{ "id": "zkpay1..." }'
+```
 
 ## Reading a deposit from the chain
 

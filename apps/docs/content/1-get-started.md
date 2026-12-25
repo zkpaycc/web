@@ -4,17 +4,22 @@ zkpay gives every payment its own deposit address. Your customer sends a plain t
 
 > Only testnets are open today: Ethereum Sepolia, Base Sepolia, BNB Smart Chain Testnet, Solana Devnet and Sui Testnet. Mainnets open after the contract audits.
 
-## 1. Install the SDK
+## 1. Create a payment
 
-It needs Node.js 26 or newer.
+You need no account for this. Say which network, which coin, how much, and which wallet should get the money. With curl:
 
 ```sh
-npm install @zkpay/sdk
+curl https://api.zkpay.cc/v2/payments \
+  -H "Content-Type: application/json" \
+  -d '{
+    "network": "base-sepolia",
+    "asset": "USDC",
+    "amount": "25000000",
+    "destination": "0x1111111111111111111111111111111111111111"
+  }'
 ```
 
-## 2. Create a payment
-
-You need no account for this. Put the wallet that should receive the money in `destinations`: `evm` for Ethereum, Base and BNB Smart Chain, `solana` and `sui` for those.
+Or with the SDK, which needs Node.js 26 or newer (`npm install @zkpay/sdk`):
 
 ```ts
 import { createZkpay } from '@zkpay/sdk';
@@ -26,70 +31,96 @@ const zkpay = createZkpay({
 const { payment, checkoutUrl } = await zkpay.createPayment({
   network: 'base-sepolia',
   asset: 'USDC',
-  amount: '25.00',
+  amount: '25000000',
 });
 
 console.log(payment.id, checkoutUrl);
 ```
 
-The networks open today are `sepolia`, `base-sepolia`, `bnb-testnet`, `solana-devnet` and `sui-testnet`.
+`25000000` is 25 USDC. Every amount is a whole number in the coin's smallest unit, and [Amounts and networks](/amounts) has the decimals of each one.
 
-Save `payment.id` with your order before you show anything to the customer. The amount is a decimal string, or a `bigint` in the token's smallest unit. It is never a JavaScript number.
+In the SDK, `evm` is your wallet on Ethereum, Base and BNB Smart Chain. Add `solana` and `sui` to take payments there.
+
+## 2. Save the payment id
+
+Save `payment.id` with the order in your own database before you show anything to the customer. It is how you know later what the money was for.
 
 ## 3. Send the customer to checkout
 
-Redirect to `checkoutUrl`. The page shows the address, the amount and a QR code, and follows the payment until it confirms. Any wallet or exchange that can send a normal transfer can pay.
+Redirect to `checkoutUrl` (`checkout_url` in the API). The page shows the address, the amount and a QR code, and follows the payment until it confirms. Any wallet or exchange that can send a normal transfer can pay.
 
-## 4. Wait for the webhook
+## 4. Ship when it is paid
 
-Fulfil the order when a signed `payment.confirmed` event arrives, never from the browser redirect. [Webhooks](/webhooks) shows how to check one.
+Ship when a signed [webhook](/webhooks) says the payment is paid, never when the browser comes back from checkout. You can also ask at any time:
 
-## Let the customer choose the network
-
-`createOrder` makes one payment per network and one checkout page that offers them all.
+```sh
+curl https://api.zkpay.cc/v2/payments/zkpay1...
+```
 
 ```ts
-import { createZkpay } from '@zkpay/sdk';
+import { createZkpay, isPaid } from '@zkpay/sdk';
 
 const zkpay = createZkpay({
-  destinations: {
-    evm: '0x1111111111111111111111111111111111111111',
-    solana: 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m',
-  },
+  destinations: { evm: '0x1111111111111111111111111111111111111111' },
 });
 
-const { order, checkoutUrl } = await zkpay.createOrder({
-  orderId: 'ORD-4411',
-  networks: ['base-sepolia', 'solana-devnet'],
-  asset: 'USDC',
-  amount: '25.00',
-});
-
-console.log(order.handle, checkoutUrl);
+export async function canShip(paymentId: string): Promise<boolean> {
+  return isPaid(await zkpay.getPayment(paymentId));
+}
 ```
+
+`isPaid` is true once the full amount is confirmed on the network, also when it came late or was more than you asked. Without the SDK, check that `amount_status` is `paid`, `paid_within_tolerance`, `paid_late` or `overpaid`.
+
+## curl or the SDK
+
+Both create the same payment. The difference is who makes the payment id, which holds the wallet that gets the money.
+
+- With curl, zkpay makes it. You trust zkpay to use your wallet, so check that `destination` in the answer ends with your address before you show the payment to anyone.
+- With the SDK, your own server makes it, and the SDK checks every answer against it. zkpay cannot change where the money goes.
 
 ## Making retries safe
 
-By default each call makes a new id with a new address. If your server might retry, set `orderSecret` and pass an `orderId`: the same order then always gives the same id.
+Every call makes a new payment with a new address. The SDK already retries a failed request with the same payment, so a network error never leaves you with two.
+
+With curl, send an `Idempotency-Key`. The same key and body give back the same payment for 24 hours:
+
+```sh
+curl https://api.zkpay.cc/v2/payments \
+  -H "Authorization: Bearer $ZKPAY_API_KEY" \
+  -H "Idempotency-Key: ORD-4411" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "network": "base-sepolia",
+    "asset": "USDC",
+    "amount": "25000000",
+    "destination": "0x1111111111111111111111111111111111111111",
+    "reference_id": "ORD-4411"
+  }'
+```
+
+If your own code runs twice for one order, look in your database first and show the payment you saved.
+
+## Use an account
+
+With an API key from the [dashboard](https://app.zkpay.cc), your payments show up there and you can list them. A reference id puts your own label on a payment, such as an order number:
 
 ```ts
 import { createZkpay } from '@zkpay/sdk';
 
 const zkpay = createZkpay({
   apiKey: process.env['ZKPAY_API_KEY'] ?? '',
-  orderSecret: process.env['ZKPAY_ORDER_SECRET'] ?? '',
   destinations: { evm: '0x1111111111111111111111111111111111111111' },
 });
 
 await zkpay.createPayment({
   network: 'base-sepolia',
   asset: 'USDC',
-  amount: '25.00',
-  orderId: 'ORD-4411',
+  amount: '25000000',
+  referenceId: 'ORD-4411',
 });
 ```
 
-`orderSecret` is at least 32 bytes and stays on your server. With an `apiKey` the payment also shows up in your [dashboard](https://app.zkpay.cc) and in `listPayments()`.
+Only you can see the reference id. It never changes the payment, and two payments can share one. Without a key it is not stored, and the answer has a warning that says so.
 
 ## What goes where
 
@@ -97,5 +128,5 @@ await zkpay.createPayment({
 | --- | --- |
 | A wallet's send field | The deposit address, or its QR code |
 | An exchange withdrawal | The deposit address and the network, exactly as the exchange names it. No memo |
-| Chat, email or an invoice | The checkout link |
+| Chat or email | The checkout link |
 | Your database, webhooks and receipts | The full payment id, `zkpay1...` |

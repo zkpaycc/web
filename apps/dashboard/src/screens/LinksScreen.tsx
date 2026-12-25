@@ -1,5 +1,6 @@
 import { parseExactDecimal } from '@zkpay/i18n';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
+import type { Payment } from '@zkpay/sdk';
 import { mintId, type MintedId } from '@zkpay/sdk/mint';
 import { Banner, Button, CopyButton, IdText, PaymentQR, RadioGroup, TextField } from '@zkpay/ui';
 import { useEffect, useState, type ReactElement } from 'react';
@@ -7,8 +8,6 @@ import {
   DashboardApiClient,
   type DestinationRecord,
   type MerchantProfile,
-  type Payment,
-  type PaymentWarning,
 } from '../api-client.ts';
 import { dashboardHref } from '../router.ts';
 import { assertRegistered, isSameOpenPayment, verifyDestinationOwnerProof } from '../verification.ts';
@@ -137,7 +136,7 @@ interface SharedPayment {
   readonly networkName: string;
   readonly assetSymbol: string;
   readonly amount: string;
-  readonly warnings: readonly PaymentWarning[];
+  readonly warnings: NonNullable<Payment['warnings']>;
 }
 
 interface CreateLinkProps extends Omit<LinksScreenProps, 'createMode' | 'snapshotOverride'> {

@@ -1,24 +1,4 @@
-import type {
-  ForwardLedgerItem as SdkForwardLedgerItem,
-  Payment as SdkPayment,
-  PaymentOwner,
-} from '@zkpay/sdk';
-
-/** The installed `@zkpay/sdk` types still have the field's old name, `merchant_reference`. */
-type WithReferenceId<T> = Omit<T, 'merchant_reference'> & { readonly reference_id: string | null };
-
-export type Payment = Omit<SdkPayment, 'owner'> & {
-  readonly owner?: WithReferenceId<PaymentOwner> | null;
-};
-
-export type ForwardLedgerItem = Omit<SdkForwardLedgerItem, 'payments'> & {
-  readonly payments: readonly WithReferenceId<SdkForwardLedgerItem['payments'][number]>[];
-};
-
-export interface Page<T> {
-  readonly data: readonly T[];
-  readonly next_cursor: string | null;
-}
+import type { ForwardListResponse, ListPaymentsResponse, Payment } from '@zkpay/sdk';
 
 export interface DashboardSession {
   readonly token: string;
@@ -102,13 +82,6 @@ export interface StaffWalletRow {
   readonly role: 'owner' | 'staff';
   readonly added_at: string;
 }
-
-export interface PaymentWarning {
-  readonly code: string;
-  readonly message: string;
-}
-
-export type RegisteredPayment = Payment & { readonly warnings?: readonly PaymentWarning[] };
 
 export interface MerchantSettingsRecord {
   readonly tolerance_bps: number;
@@ -399,7 +372,7 @@ export class DashboardApiClient {
   }
 
   // Payments, Forwards, Exports (`DASH-04`, `DASH-05`, `DASH-06`, `DASH-09`)
-  listPayments(params: URLSearchParams, livemode: boolean): Promise<Page<Payment>> {
+  listPayments(params: URLSearchParams, livemode: boolean): Promise<ListPaymentsResponse> {
     const qs = new URLSearchParams(params);
     qs.set('livemode', livemode ? 'true' : 'false');
     return this.request(`/v2/payments?${qs.toString()}`, { slot: 'payments-list' });
@@ -418,7 +391,7 @@ export class DashboardApiClient {
       readonly metadata?: Record<string, unknown>;
     },
     idempotencyKey: string,
-  ): Promise<RegisteredPayment> {
+  ): Promise<Payment> {
     return this.request('/v2/payments', {
       method: 'POST',
       body,
@@ -439,7 +412,7 @@ export class DashboardApiClient {
     });
   }
 
-  listForwards(params: URLSearchParams, livemode: boolean): Promise<Page<ForwardLedgerItem>> {
+  listForwards(params: URLSearchParams, livemode: boolean): Promise<ForwardListResponse> {
     const qs = new URLSearchParams(params);
     qs.set('livemode', livemode ? 'true' : 'false');
     return this.request(`/v2/forwards?${qs.toString()}`, { slot: 'forwards-list' });

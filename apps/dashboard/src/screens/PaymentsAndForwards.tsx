@@ -1,6 +1,7 @@
 import { encodeId, parse } from '@zkpay/core';
 import { getSnapshot } from '@zkpay/registry';
 import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
+import type { ForwardLedgerItem, Payment } from '@zkpay/sdk';
 import {
   AddressBlock,
   Banner,
@@ -24,8 +25,6 @@ import type { Address } from 'viem';
 import {
   DashboardApiClient,
   type DestinationRecord,
-  type ForwardLedgerItem,
-  type Payment,
 } from '../api-client.ts';
 import { dashboardHref } from '../router.ts';
 import { isPaymentDestinationPinned } from '../verification.ts';

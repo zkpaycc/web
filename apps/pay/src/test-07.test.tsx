@@ -88,7 +88,7 @@ function hexBytes(hex: string): Uint8Array {
 describe('TEST-07: RPC-failure graceful degradation across EVM, Solana, and Sui', () => {
   it('EVM: all RPCs failing keeps decoded terms visible, gates address reveal, and exposes RpcPicker', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
@@ -123,7 +123,7 @@ describe('TEST-07: RPC-failure graceful degradation across EVM, Solana, and Sui'
 
   it('EVM: disagreeing factory RPC triggers Mismatch StopScreen naming both hosts with ZERO pay controls', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
@@ -165,7 +165,7 @@ describe('TEST-07: RPC-failure graceful degradation across EVM, Solana, and Sui'
 
   it('Solana: all RPCs down keeps decoded terms visible with RpcPicker; disagreeing/upgradeable anchor blocks pay controls', async () => {
     const minted = await mintId(
-      { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
+      { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: 25_000_000n },
       { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
@@ -221,7 +221,7 @@ describe('TEST-07: RPC-failure graceful degradation across EVM, Solana, and Sui'
 
   it('Sui: all RPCs down keeps decoded terms visible with RpcPicker; mutable package blocks pay controls', async () => {
     const minted = await mintId(
-      { network: 'sui:mainnet', asset: 'USDC', amount: '25.00' },
+      { network: 'sui:mainnet', asset: 'USDC', amount: 25_000_000n },
       { destination: SUI_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
@@ -266,7 +266,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
       {
         network: 'eip155:8453',
         asset: { address: customToken, decimals: 6 },
-        amount: '42',
+        amount: 42_000_000n,
       },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
@@ -305,7 +305,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
 
   it('notes Destination not checked in PaymentDetailsDrawer when eth_call state override fails, and renders lookalike warning copy', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
@@ -342,7 +342,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
 
   it('never shows a scam warning when the scam list is down, and never asks it offline', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const reader: Eip155Reader = {
@@ -489,7 +489,7 @@ describe('TEST-07: QR version, error-correction bounds, and independent decode p
 
     // Solana bare address (ECC H <= V6)
     const solMinted = await mintId(
-      { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
+      { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: 25_000_000n },
       { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const solAddrDecoded = decodeQrIndependently(solMinted.deposit.address, 'H');
@@ -498,7 +498,7 @@ describe('TEST-07: QR version, error-correction bounds, and independent decode p
 
     // Sui bare address (ECC H <= V8) and sui:pay URI (ECC M <= V14, zero registry=)
     const suiMinted = await mintId(
-      { network: 'sui:mainnet', asset: 'USDC', amount: '999999999999' },
+      { network: 'sui:mainnet', asset: 'USDC', amount: 999_999_999_999_000_000n },
       { destination: SUI_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const suiAddrDecoded = decodeQrIndependently(suiMinted.deposit.address, 'H');
@@ -826,7 +826,7 @@ describe('PAY-10 & TEST-07: Problem Solver & TxID lookup across EVM, Solana, and
 
   it('opens ProblemSolverDialog from Checkout footer with zero wallet-connect controls and one-click /x/<id> navigation', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const reader: Eip155Reader = {
@@ -867,7 +867,7 @@ describe('PAY-10 & TEST-07: Problem Solver & TxID lookup across EVM, Solana, and
 describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hosted Solana extras', () => {
   it('generates clean generic OG/Twitter tags for /p/<id> and /P/<ID> via Pages middleware with zero merchant names or third-party URLs', async () => {
     const minted = await mintId(
-      { network: 'eip155:8453', asset: 'USDC', amount: '25.00' },
+      { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
@@ -913,7 +913,7 @@ describe('PAY-10: Link previews (OG/Twitter metadata), Travel Rule card, and Hos
 
   it('shows the deposit address as the Solana QR, whatever the page host answers, and leaves the token account cost to the payer', async () => {
     const mintedSol = await mintId(
-      { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: '25.00' },
+      { network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'USDC', amount: 25_000_000n },
       { destination: SOL_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const solReader = createSolanaFixtureReader({ getOtherAccount: () => null });
