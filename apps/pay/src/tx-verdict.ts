@@ -11,6 +11,7 @@ export type TxLookupStatus =
   | 'wrong_account'
   | 'not_seen'
   | 'not_found'
+  | 'search_incomplete'
   | 'rpc_error'
   | 'invalid_hash';
 
@@ -88,12 +89,21 @@ function coinNames(credits: readonly Credit[], { caip2, family }: Network): stri
   return list(new Set(names));
 }
 
+function contractOn(network: string): string | undefined {
+  const { schemeDeployments } = PAY_REGISTRY.getSnapshot();
+  return schemeDeployments.find(({ caip2, status }) => caip2 === network && status !== 'planned')?.anchor;
+}
+
+function canBeForwardedOn({ caip2 }: Network, payment: TxLookupExpectedContext): boolean {
+  const contract = contractOn(caip2);
+  return contract !== undefined && contract === contractOn(payment.caip2);
+}
+
 function wrongNetwork(network: Network, arrived: readonly Credit[], expected: TxLookupExpectedContext): Verdict {
   const { name } = network;
-  const next =
-    expected.family === 'eip155'
-      ? `There it can only go to the recipient's address, and zkpay doesn't send it on. Contact the seller: they can send it on themselves if they control that address on ${name}.`
-      : "zkpay can't move it there, and the recipient may not be able to either. Contact the seller.";
+  const next = canBeForwardedOn(network, expected)
+    ? `There it can only go to the recipient's address, and zkpay doesn't send it on. Contact the seller: they can send it on themselves if they control that address on ${name}.`
+    : "zkpay can't move it there, and the recipient may not be able to either. Contact the seller.";
   return {
     status: 'wrong_network',
     headline: `Sent on ${name} instead of ${expected.networkName}`,
@@ -158,7 +168,6 @@ export function judge(facts: TxFacts, network: Network, expected?: TxLookupExpec
 }
 
 export interface FruitlessSearch {
-  /** Names of the networks that answered and don't know the transaction. */
   readonly unaware: readonly string[];
   readonly silent: readonly string[];
 }
@@ -181,7 +190,7 @@ export function judgeFruitlessSearch({ unaware, silent }: FruitlessSearch, expec
   const known = `${list(unaware)} ${unaware.length === 1 ? "doesn't" : "don't"} know this transaction`;
   const missing = silent.length === 0 ? '' : `, and ${list(silent)} didn't answer`;
   return {
-    status: 'not_found',
+    status: silent.length === 0 ? 'not_found' : 'search_incomplete',
     headline: 'Transaction not found',
     explanation: `${known}${missing}. If your wallet or exchange hasn't sent it yet, wait a few minutes and check again.`,
   };

@@ -106,13 +106,8 @@ describe('ExplorerHomeScreen, for a text that can be a transaction hash or an ad
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['no network knows such a transaction', unknownEverywhere],
-    ['one network does not answer and no other knows such a transaction', silentOnTestnets],
-  ])('opens the Solana address when %s', async (_case, nodes) => {
+  it('opens the Solana address when no network knows such a transaction', async () => {
     open();
-    fetchFn.mockImplementation(nodes);
-
     inspect(DIGEST_OR_SOLANA_ADDRESS);
 
     await waitFor(() => {
@@ -150,13 +145,16 @@ describe('ExplorerHomeScreen, for a text that can be a transaction hash or an ad
     expect(addressLink()).toBe(href);
   });
 
-  it('does not guess that it is an address when no network answers', async () => {
+  it.each([
+    ['no network answers', silent, "Can't reach the networks right now"],
+    ['one network does not answer', silentOnTestnets, 'Transaction not found'],
+  ])('does not guess that it is an address when %s', async (_case, nodes, headline) => {
     open();
-    fetchFn.mockImplementation(silent);
+    fetchFn.mockImplementation(nodes);
 
     inspect(DIGEST_OR_SOLANA_ADDRESS);
 
-    expect(await screen.findByText("Can't reach the networks right now")).toBeDefined();
+    expect(await screen.findByText(headline)).toBeDefined();
     expect(addressLink()).toBe(`/x/addr/solana/${DIGEST_OR_SOLANA_ADDRESS}`);
     expect(onNavigate).not.toHaveBeenCalled();
   });

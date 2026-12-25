@@ -9,7 +9,6 @@ export interface TxLookup {
   readonly clear: () => void;
 }
 
-/** Looks up one transaction at a time, and drops an answer that comes after `clear`, another `lookUp` or unmounting. */
 export function useTxLookup(options: TxLookupOptions): TxLookup {
   const [isLooking, setIsLooking] = useState(false);
   const [result, setResult] = useState<TxLookupResult | null>(null);

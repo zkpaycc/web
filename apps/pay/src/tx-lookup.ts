@@ -51,7 +51,6 @@ interface Sighting {
   readonly facts: TxFacts;
 }
 
-/** The first network that knows the transaction, without waiting for the slower ones. */
 async function firstToKnow(
   networks: readonly Network[],
   read: (network: Network) => Promise<NodeAnswer<TxFacts>>,

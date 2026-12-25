@@ -22,14 +22,11 @@ function AnnounceButton(): ReactElement {
 describe('Dialog', () => {
   afterEach(cleanup);
 
-  it('announces within itself, because a screen reader hears nothing else of the page while it is open', async () => {
-    render(
-      <UiProvider strings={createUiStrings('en')}>
-        <Dialog open onClose={vi.fn()} title="Details">
-          <AnnounceButton />
-        </Dialog>
-      </UiProvider>,
-    );
+  it.each([
+    ['itself', <Dialog open onClose={vi.fn()} title="Details"><AnnounceButton /></Dialog>],
+    ['the page behind it', <><AnnounceButton /><Dialog open onClose={vi.fn()} title="Details">Text</Dialog></>],
+  ])('reads out what %s announces, because a screen reader hears only the open dialog', async (_source, page) => {
+    render(<UiProvider strings={createUiStrings('en')}>{page}</UiProvider>);
     const liveRegion = within(screen.getByRole('dialog', { name: 'Details' })).getByRole('status');
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }));

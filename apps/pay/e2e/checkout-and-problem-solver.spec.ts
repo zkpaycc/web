@@ -1,6 +1,21 @@
 import { expect, test } from '@playwright/test';
 import { getE2eGoldenIds, installLocalFirstNetwork } from './fixtures.ts';
 
+test('a long dialog keeps its close button in view when the payer scrolls to its end', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const { evmBaseUsdc } = await getE2eGoldenIds();
+  await installLocalFirstNetwork(page, { evmDepositAddress: evmBaseUsdc.deposit.address });
+  await page.goto(`/p/${evmBaseUsdc.id}`);
+  await page.getByRole('button', { name: 'Payment details' }).click();
+  const dialog = page.getByRole('dialog');
+
+  await dialog.evaluate((node) => {
+    node.scrollTo(0, node.scrollHeight);
+  });
+
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport();
+});
+
 test.describe('TEST-07 & PAY-10: Checkout wallet rail, RPC failure, mismatch stop, QR fallback, and Problem Solver', () => {
   test('pays EVM USDC via injected EIP-6963 test wallet with ZERO approvals or off-chain signature calls (D-71)', async ({
     page,

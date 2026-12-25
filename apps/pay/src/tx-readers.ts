@@ -80,7 +80,7 @@ interface EvmTx {
 }
 
 interface EvmReceipt {
-  readonly status: string;
+  readonly status?: string | null;
   readonly logs: readonly EvmLog[];
 }
 
@@ -117,7 +117,7 @@ const readEvmTx: ReadTx = async (node, question) => {
   ]);
   const isConfirmed = newestConfirmed !== undefined && Number(tx.blockNumber) <= newestConfirmed;
   if (receipt === null || receipt === undefined) return { outcome: 'unknown', isConfirmed };
-  if (Number(receipt.status) === 0) return { outcome: 'failed', isConfirmed };
+  if (receipt.status === '0x0') return { outcome: 'failed', isConfirmed };
   return { outcome: 'succeeded', isConfirmed, credits: [...nativeCredits(tx), ...loggedCredits(receipt.logs)] };
 };
 

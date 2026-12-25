@@ -63,6 +63,7 @@ export interface UiStringsContract {
 interface UiContextValue {
   readonly strings: UiStringsContract;
   readonly announce: (message: string) => void;
+  readonly announced: string;
 }
 
 const UiContext = createContext<UiContextValue | null>(null);
@@ -73,25 +74,31 @@ export interface UiProviderProps {
 }
 
 /**
- * Gives its children the strings and a polite live region (`WCAG 4.1.3`). An app has one at its root, and an open
- * `Dialog` its own, because browsers hide the rest of the page from screen readers.
+ * Makes a screen reader say what the app announces (`WCAG 4.1.3`). The page has one, and an open `Dialog` another,
+ * because browsers hide the rest of the page from screen readers.
  */
+export function LiveRegion(): ReactElement {
+  return (
+    <div role="status" aria-live="polite" aria-atomic="true" className="zk-sr-only">
+      {useContext(UiContext)?.announced}
+    </div>
+  );
+}
+
 export function UiProvider({ strings, children }: UiProviderProps): ReactElement {
-  const [liveMessage, setLiveMessage] = useState('');
+  const [announced, setAnnounced] = useState('');
 
   const announce = useCallback((message: string) => {
-    setLiveMessage('');
+    setAnnounced('');
     queueMicrotask(() => {
-      setLiveMessage(message);
+      setAnnounced(message);
     });
   }, []);
 
   return (
-    <UiContext.Provider value={{ strings, announce }}>
+    <UiContext.Provider value={{ strings, announce, announced }}>
       {children}
-      <div role="status" aria-live="polite" aria-atomic="true" className="zk-sr-only">
-        {liveMessage}
-      </div>
+      <LiveRegion />
     </UiContext.Provider>
   );
 }

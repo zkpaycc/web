@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PAY_REGISTRY } from './rpc.ts';
+import { PAY_REGISTRY, getRpcUrlsForNetwork } from './rpc.ts';
 import { classifyTxHash, lookupTransaction, type TxLookupOptions, type TxLookupResult } from './tx-lookup.ts';
 import type { TxLookupExpectedContext } from './tx-verdict.ts';
 
@@ -119,14 +119,14 @@ function lookUp(
   });
 }
 
-/** The network of the payment has two nodes, asked in this order. */
 function twoNodes(caip2: string): TxLookupOptions {
   return { rpcOverrideUrls: { [caip2]: [NODE, SECOND_NODE] } };
 }
 
-function onlyOnEthereum(scene: EvmScene = {}): Nodes {
-  const ethereum = evmNode({ blocks: { finalized: TRANSFER_BLOCK }, ...scene });
-  return (url, ...rest) => (/eth/.test(new URL(url).hostname) ? ethereum(url, ...rest) : unknownTx());
+function onlyOn(caip2: string, scene: EvmScene = {}): Nodes {
+  const itsNodes = getRpcUrlsForNetwork(caip2);
+  const knowing = evmNode({ blocks: { finalized: TRANSFER_BLOCK, safe: TRANSFER_BLOCK }, ...scene });
+  return (url, ...rest) => (itsNodes.includes(url) ? knowing(url, ...rest) : unknownTx());
 }
 
 afterEach(() => {
@@ -207,6 +207,10 @@ describe('an EVM transaction', () => {
     });
   });
 
+  it('is not called failed when its receipt has no status, as before October 2017', async () => {
+    expect((await lookUp(EVM_HASH, payment(), evmNode({ receipt: { status: null } }))).status).toBe('matched');
+  });
+
   it('failed in a block that can still change, so the payer waits before paying again', async () => {
     const nodes = evmNode({ receipt: { status: '0x0' }, blocks: { safe: TRANSFER_BLOCK - 1 } });
 
@@ -264,20 +268,31 @@ describe('ETH that a contract sends, such as a Safe or the batch of an exchange'
 });
 
 describe('a transaction on another network than the payment', () => {
-  it('paid the payment address there, and the seller may still collect it', async () => {
-    const onEthereum = await lookUp(EVM_HASH, payment(), onlyOnEthereum());
+  const onBaseSepolia = payment({ caip2: 'eip155:84532', networkName: 'Base Sepolia', testnet: true });
 
-    expect(onEthereum).toMatchObject({
+  it('paid the payment address there, and the seller can collect it with the same contract', async () => {
+    const found = await lookUp(EVM_HASH, onBaseSepolia, onlyOn('eip155:11155111'));
+
+    expect(found).toMatchObject({
       status: 'wrong_network',
-      foundNetworkCaip2: 'eip155:1',
-      headline: 'Sent on Ethereum instead of Base',
+      foundNetworkCaip2: 'eip155:11155111',
+      headline: 'Sent on Ethereum Sepolia instead of Base Sepolia',
       explanation:
-        "We found ETH at the payment address on Ethereum. There it can only go to the recipient's address, and zkpay doesn't send it on. Contact the seller: they can send it on themselves if they control that address on Ethereum.",
+        "We found ETH at the payment address on Ethereum Sepolia. There it can only go to the recipient's address, and zkpay doesn't send it on. Contact the seller: they can send it on themselves if they control that address on Ethereum Sepolia.",
     });
-    expect(onEthereum.explanation.toLowerCase()).not.toContain('safe');
+    expect(found.explanation.toLowerCase()).not.toContain('safe');
   });
 
-  it('promises nothing where the seller may have no way to collect it', async () => {
+  it('promises nothing on an EVM network without that contract', async () => {
+    expect(await lookUp(EVM_HASH, onBaseSepolia, onlyOn('eip155:8453'))).toMatchObject({
+      status: 'wrong_network',
+      headline: 'Sent on Base instead of Base Sepolia',
+      explanation:
+        "We found ETH at the payment address on Base. zkpay can't move it there, and the recipient may not be able to either. Contact the seller.",
+    });
+  });
+
+  it('promises nothing on Solana, where every network has its own contract', async () => {
     const devnet = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
     const expected = payment({ family: 'solana', caip2: devnet, networkName: 'Solana Devnet', testnet: true, depositAddress: 'Deposit', expectedSymbol: 'SOL' });
     const transfer = { meta: { preBalances: [0], postBalances: [5] }, transaction: { message: { accountKeys: ['Deposit'] } } };
@@ -300,7 +315,7 @@ describe('a transaction on another network than the payment', () => {
     ['not_seen', { tx: { to: SOMEBODY_ELSE } }],
     ['not_seen', { receipt: null }],
   ])('is named first when the transaction is %s there', async (status, scene) => {
-    const found = await lookUp(EVM_HASH, payment(), onlyOnEthereum(scene));
+    const found = await lookUp(EVM_HASH, payment(), onlyOn('eip155:1', scene));
 
     expect(found.status).toBe(status);
     expect(found.explanation).toMatch(/^This transaction is on Ethereum, but the payment is on Base\. \w/);
@@ -425,14 +440,14 @@ describe('a Solana signature', () => {
 describe('a Sui digest', () => {
   const coin = '0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC';
   const deposit = `0x${'0'.repeat(62)}ab`;
-  const usdc = payment({
+  const sui = payment({
     family: 'sui',
     caip2: 'sui:mainnet',
     networkName: 'Sui',
     depositAddress: deposit,
-    expectedAssetContract: coin,
-    expectedSymbol: 'USDC',
+    expectedSymbol: 'SUI',
   });
+  const usdc = { ...sui, expectedAssetContract: coin, expectedSymbol: 'USDC' };
   const change = (over = {}) => ({ address: deposit, coinType: coin, amount: '25000000', ...over });
   const transaction = (balanceChangesJson: readonly unknown[] | null, over = {}) => ({
     effects: { status: 'SUCCESS', checkpoint: { sequenceNumber: 42 }, balanceChangesJson, ...over },
@@ -453,7 +468,7 @@ describe('a Sui digest', () => {
 
   it.each([
     ['USDC', usdc, coin],
-    ['SUI', payment({ ...usdc, expectedAssetContract: '0x2::sui::SUI', expectedSymbol: 'SUI' }), `0x${'0'.repeat(63)}2::sui::SUI`],
+    ['SUI', sui, `0x${'0'.repeat(63)}2::sui::SUI`],
   ])('paid %s', async (_symbol, expected, coinType) => {
     expect(await lookUp(SUI_DIGEST, expected, suiNode(transaction([change({ coinType })])))).toMatchObject({
       status: 'matched',
@@ -643,11 +658,12 @@ describe('when a node does not answer', () => {
     });
   });
 
-  it('and it was the last one of another network, that network is named', async () => {
+  it('and it was the last one of another network, that network is named and the search is incomplete', async () => {
     const nodes: Nodes = (url) => (/bsc|bnb/.test(url) ? tooManyRequests() : unknownTx());
 
     expect(await lookUp(EVM_HASH, payment(), nodes)).toMatchObject({
-      status: 'not_found',
+      status: 'search_incomplete',
+      headline: 'Transaction not found',
       explanation:
         "Base and Ethereum don't know this transaction, and BNB Smart Chain didn't answer. If your wallet or exchange hasn't sent it yet, wait a few minutes and check again.",
     });

@@ -601,6 +601,7 @@ pre {
 }
 
 .zk-dialog__body {
+  position: relative;
   padding: var(--zk-space-6);
   overflow-y: auto;
 }
