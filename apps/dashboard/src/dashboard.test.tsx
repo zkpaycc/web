@@ -751,7 +751,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
         initialMerchant={OWNER_MERCHANT}
         fetchFn={stubApi({
           'GET /v2/merchant/settings': () => ({
-            body: { tolerance_bps: 50, fiat_currency: 'USD', price_hold_seconds: 900 },
+            body: { tolerance_bps: 50 },
           }),
           'PATCH /v2/merchant/settings': (init) => {
             saved = parseBody(init);

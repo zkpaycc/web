@@ -658,7 +658,7 @@ export function TeamAndSettingsScreen({
             <Button
               variant="primary"
               onClick={() => {
-                void api.patchSettings({ tolerance_bps: settings.tolerance_bps }).then((saved) => {
+                void api.patchSettings(settings).then((saved) => {
                   setSettings(saved);
                   setMsg('Payment settings saved.');
                 });
