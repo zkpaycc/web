@@ -1,9 +1,19 @@
+import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { AGENT_NOTES } from './agents.ts';
-import { brokenLinks, renderSite, type Site } from './site.ts';
+import { brokenLinks, renderSite, type LayoutProps, type Site } from './site.ts';
 
 const TEMPLATE =
   '<!doctype html><html><head><!--page-head--></head><body><!--page-body--></body></html>';
+
+function Layout({ path, children }: LayoutProps): ReactElement {
+  return (
+    <>
+      <header>Menu of {path ?? 'no page'}</header>
+      <main>{children}</main>
+    </>
+  );
+}
 
 const SITE: Site = {
   url: 'https://docs.example.test',
@@ -13,13 +23,10 @@ const SITE: Site = {
       path: '/',
       title: 'Start & go',
       description: 'The "first" page.',
-      body: (
+      content: (
         <>
-          <header>Menu</header>
-          <main>
-            <h1 id="top">Start</h1>
-            <a href="/fees#small">Fees</a>
-          </main>
+          <h1 id="top">Start</h1>
+          <a href="/fees#small">Fees</a>
         </>
       ),
     },
@@ -27,11 +34,11 @@ const SITE: Site = {
       path: '/fees',
       title: 'Fees',
       description: 'What it costs.',
-      body: (
-        <main>
+      content: (
+        <>
           <h1 id="small">Fees</h1>
           <a href="/#top">Back</a>
-        </main>
+        </>
       ),
       markdown: '# Fees, as written\n',
     },
@@ -39,11 +46,13 @@ const SITE: Site = {
       path: '/api',
       title: 'API reference',
       description: 'Every route.',
-      body: <main>API</main>,
+      content: <p>API</p>,
     },
   ],
-  notFound: { title: 'Page not found', body: <main>Nothing</main> },
+  notFound: { title: 'Page not found', content: <p>Nothing</p> },
+  Layout,
   llmsLinks: [{ title: 'OpenAPI', url: 'https://api.example.test/openapi.json', description: 'Routes' }],
+  textFiles: { '.well-known/security.txt': 'Contact: mailto:help@example.test\n' },
 };
 
 describe('renderSite', () => {
@@ -52,6 +61,7 @@ describe('renderSite', () => {
 
   it('writes one HTML file per page, a 404 page and the files for machines', () => {
     expect([...files.keys()].sort()).toEqual([
+      '.well-known/security.txt',
       '404.html',
       'api.html',
       'api.md',
@@ -68,7 +78,7 @@ describe('renderSite', () => {
   it('puts the text and the head of each page into the template', () => {
     const html = read('index.html');
 
-    expect(html).toContain('<body><header>Menu</header><main><h1 id="top">Start</h1>');
+    expect(html).toContain('<body><header>Menu of /</header><main><h1 id="top">Start</h1>');
     expect(html).toContain('<title>Start &amp; go - Test docs</title>');
     expect(html).toContain('<meta name="description" content="The &quot;first&quot; page."/>');
     expect(html).toContain('<link rel="canonical" href="https://docs.example.test/"/>');
@@ -80,13 +90,14 @@ describe('renderSite', () => {
     expect(read('fees.html')).toContain('<link rel="canonical" href="https://docs.example.test/fees"/>');
   });
 
-  it('points to the Markdown copy, and makes one from <main> when the page has none of its own', () => {
+  it('points to the Markdown copy, and makes one from the text when the page has none of its own', () => {
     expect(read('fees.html')).toContain('href="https://docs.example.test/fees.md" type="text/markdown"');
     expect(read('fees.md')).toBe('# Fees, as written\n');
     expect(read('index.md')).toBe('# Start\n\n[Fees](/fees#small)\n');
   });
 
   it('keeps the 404 page out of search engines and out of the sitemap', () => {
+    expect(read('404.html')).toContain('<header>Menu of no page</header><main><p>Nothing</p></main>');
     expect(read('404.html')).toContain('<meta name="robots" content="noindex"/>');
     expect(read('404.html')).not.toContain('canonical');
     expect([...read('sitemap.xml').matchAll(/<loc>([^<]+)/g)].map((match) => match[1])).toEqual([

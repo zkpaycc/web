@@ -92,7 +92,9 @@ describe('toMarkdown', () => {
   });
 
   it('leaves out drawings and controls', () => {
-    const html = '<p>Before</p><svg><title>Logo</title></svg><button>Copy</button><p>After</p>';
+    const html =
+      '<p>Before</p><svg><title>Logo</title></svg><button>Copy</button>' +
+      '<fieldset><legend>Pick one</legend><label><input type="radio">By hand</label></fieldset><p>After</p>';
 
     expect(toMarkdown(html)).toBe('Before\n\nAfter\n');
   });

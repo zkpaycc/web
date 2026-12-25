@@ -1,0 +1,60 @@
+# Where each claim comes from
+
+The site only says what one of these sources shows. When a source changes, change the page. When you add a claim, add its row. Where a row says "tested", `pnpm test` fails when the page and the source disagree.
+
+`docs` and `contracts` are private repos today. `D-03` and the like are decisions in `docs/01-decisions`.
+
+## The money
+
+| Claim | Source |
+| --- | --- |
+| A payment address can only pay the merchant and the fee. There is no owner, no admin and no pause | `docs/04-contracts/README.md`, rule I-2. The pay page checks the contract before it shows an address (`apps/pay/src/pipeline.ts`) |
+| Anyone can make the contract forward the money, and it always goes to the same wallet | D-03, `ts-sdk/packages/sdk/src/*/sweep.ts` |
+| The fee is 0.5%, rounded up, paid in the same transaction, and not taken when the money can't be forwarded | `computeEip155Fee` in `@zkpay/sdk/evm/sweep` works out every amount on the pages. `docs/04-contracts/README.md`, rule I-5 |
+| The first USDC or USDT payment to an address on Solana also costs about 0.00075 SOL, and some exchanges may not be able to make it | `getMinimumBalanceForRentExemption(165)` gave 754,475 lamports on 25 December 2026. `docs/07-ux/checkout.md`, "Solana token account for exchange payers" |
+| Our bot calls the contract and pays the network fee, once a minimum has arrived | `app/apps/sweeper`. The minimums are tested |
+| Our bot doesn't see money that arrived before a link was registered | `docs/12-roadmap/MON-02.md`. Change the answers when that is built |
+| The money can be collected without our servers, with one command or by hand | `ts-sdk/packages/recover`, `spec/recovery` |
+| Money sent over the wrong Ethereum-style network can often be collected | `docs/07-ux/checkout.md`, "Wrong network" |
+| An exchange may never credit money that comes from a contract | D-154 |
+| USDC and USDT can be frozen by the companies behind them, in any wallet | The blacklist functions of both contracts |
+| On Sui, Circle could stop USDC from being forwarded by blocking the wallet that gets our fee | `docs/04-contracts/sui.md`, "DenyList v2" |
+
+## Networks, coins and time
+
+| Claim | Source |
+| --- | --- |
+| The networks, coins, minimums, and what is open | `@zkpay/registry`, tested. A test also fails when a main network opens, and lists the sentences that then have to change |
+| On BNB Smart Chain, USDC and USDT are Binance's versions | [CoinGecko on USDT](https://www.coingecko.com/en/coins/binance-bridged-usdt-bnb-smart-chain) and [on USDC](https://www.coingecko.com/en/coins/binance-bridged-usdc-bnb-smart-chain) name the contracts in the registry. That they are the same contracts is tested |
+| The contracts have not been audited yet | D-190 |
+| A payment counts as paid after about 17 minutes on Ethereum, a minute or two on Base, and a few seconds on BNB Smart Chain, Solana and Sui | Measured on 25 December 2026: 999 to 1039 s, 19 to 100 s depending on the node (77 to 201 s on Base Sepolia), 1 to 2 s, 2 s, and 1 to 2 s. What our monitor waits for is in `docs/05-backend/monitor.md`. On Base that is `safe`, which is not final yet, so don't write "final" |
+| An example payment of 10 USDC is enough to be forwarded automatically on every network | The minimums in `@zkpay/registry`. The create tool starts with the same amount, and its test compares the two |
+| Circle gives out 20 test USDC at a time | [faucet.circle.com](https://faucet.circle.com), read on 25 December 2026 |
+
+## The software
+
+| Claim | Source |
+| --- | --- |
+| The request on the front page works as it is, and made the payment that is shown next to it | Run against the live API on 25 December 2026. That the payment asks for what the request asks for is tested |
+| The code sample works with the SDK on npm | `pnpm typecheck` compiles `samples/` against the version in `package.json` |
+| Nobody needs an account to create a payment | `POST /v2/payments` is public (`app/apps/api/src/controllers/payments.controller.ts`) |
+| We never ask for an email address or a password | D-187 |
+| The SDK makes the payment id on the merchant's server and checks every answer | `ts-sdk/packages/sdk/src/mint.ts` and `client.ts` |
+| Webhooks are signed, and tried again for 72 hours | `app/apps/relay/src/signing-service.ts` and `backoff.ts` |
+| With an account, a merchant can accept small differences | `tolerance_bps` in `app/apps/api/src/controllers/merchants.controller.ts` |
+| A payment can show until when its price holds | `quote_expiry`, in `apps/docs/content/2-amounts.md` |
+| The explorer checks the contract on every network, and compares the address on Ethereum, Base and BNB Smart Chain | `apps/pay/src/pipeline.ts`, `checkAnchor` of each adapter in `@zkpay/sdk` |
+| The pay page warns when a recipient on Ethereum, Base or BNB Smart Chain is on a sanctions list, and blocks nothing | `apps/pay/src/sanctions-check.ts`, D-160 |
+| The licence lets anyone run the pay page, the dashboard and the backend, on zkpay's own contracts | `LICENSE`, D-148 |
+
+## Privacy and security
+
+| Claim | Source |
+| --- | --- |
+| What we store about a payment and an account | `app/libs/db/src/entities/index.ts` |
+| An IP address is stored only as a keyed hash, and an API key only as a hash | `app/apps/api/src/common/errors.filter.ts`, `app/apps/api/src/auth/auth.service.ts` |
+| Request logs are kept for 30 days, load balancer logs for 90, backups for 14 | Google Cloud's default for logs, `app/terraform/modules/gcp/edge`, `app/terraform/modules/gcp/data` |
+| No analytics and no cookies | D-124, `scripts/check-no-analytics.ts` |
+| What stays in the browser | `apps/pay/src/App.tsx`, `apps/pay/src/watch-store.ts`, `apps/dashboard/src/api-client.ts` |
+| Who runs the nodes that we and the pay page ask | `app/terraform/live/rpc-config.json`, `@zkpay/registry/public-rpcs` |
+| How fast we answer a security report, and when it can be published | `SECURITY.md` |

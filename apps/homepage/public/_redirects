@@ -1,0 +1,2 @@
+/docs https://docs.zkpay.cc/ 301
+/docs/* https://docs.zkpay.cc/:splat 301

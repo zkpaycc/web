@@ -12,11 +12,12 @@ export const site = {
   url: 'https://example.test',
   name: 'Example',
   pages: [
-    { path: '/', title: 'Home', description: 'The home page.', body: <main><h1>Home</h1></main> },
-    { path: '/fees', title: 'Fees', description: 'Costs.', body: <main><h1>Fees</h1>{costs}</main> },
-    { path: '/built', title: 'Built', description: 'How.', body: <main>{import.meta.env.MODE} {VERSION}</main> },
+    { path: '/', title: 'Home', description: 'The home page.', content: <h1>Home</h1> },
+    { path: '/fees', title: 'Fees', description: 'Costs.', content: <><h1>Fees</h1>{costs}</> },
+    { path: '/built', title: 'Built', description: 'How.', content: <p>{import.meta.env.MODE} {VERSION}</p> },
   ],
-  notFound: { title: 'Not found', body: <main><h1>Nothing here</h1></main> },
+  notFound: { title: 'Not found', content: <h1>Nothing here</h1> },
+  Layout: ({ children }) => <main>{children}</main>,
   llmsLinks: [],
 };
 `;
@@ -72,7 +73,7 @@ describe('staticPages', () => {
   it("builds the pages with the app's own mode and constants", async () => {
     await build(config);
 
-    expect(fs.readFileSync(path.join(root, 'dist/built.html'), 'utf8')).toContain('<main>production 1.2.3</main>');
+    expect(fs.readFileSync(path.join(root, 'dist/built.html'), 'utf8')).toContain('<p>production 1.2.3</p>');
   });
 
   it('renders the same pages in the dev server, with the texts as they are now', async () => {

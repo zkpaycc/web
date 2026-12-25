@@ -9,6 +9,7 @@ This repo holds the web apps and the packages they share, as one pnpm workspace.
 - `apps/pay` (`@zkpay/pay`) - Local-first payer checkout, receipt, explorer, Forward tool, and create tool (`pay.zkpay.cc` and static mirrors).
 - `apps/dashboard` (`@zkpay/dashboard`) - Merchant dashboard (`app.zkpay.cc`).
 - `apps/docs` (`@zkpay/docs`) - Developer docs (`docs.zkpay.cc`): plain HTML pages made from the guides in `content/`, and an API reference that reads `https://api.zkpay.cc/v2/openapi.json` in the browser.
+- `apps/homepage` (`@zkpay/homepage`) - The public site with its policy pages (`zkpay.cc`), made the same way as the docs. [CLAIMS.md](apps/homepage/CLAIMS.md) says where each claim comes from.
 - `apps/pos` (`@zkpay/pos`) - Merchant point-of-sale PWA.
 - `packages/ui` (`@zkpay/ui`) - Design tokens and accessible base/payment UI components.
 - `packages/site` (`@zkpay/site`) - Turns pages into static HTML at build time, with a Markdown copy of each, `404.html`, `robots.txt`, `sitemap.xml` and `llms.txt`.

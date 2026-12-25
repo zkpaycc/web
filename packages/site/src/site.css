@@ -1,3 +1,24 @@
+.site-menu-button {
+  min-height: var(--zk-target);
+  padding-inline: var(--zk-space-4);
+  border: 1px solid var(--zk-border);
+  border-radius: var(--zk-radius-sm);
+  background: var(--zk-surface);
+  color: var(--zk-text);
+  font: 600 var(--zk-text-sm) / 1 var(--zk-font-sans);
+}
+
+.site-menu {
+  width: auto;
+  max-height: calc(100dvh - 6rem);
+  padding: var(--zk-space-2);
+  overflow-y: auto;
+  border: 1px solid var(--zk-border);
+  border-radius: var(--zk-radius-md);
+  background: var(--zk-surface);
+  box-shadow: var(--zk-shadow-lg);
+}
+
 .site-prose {
   line-height: 1.65;
 }
@@ -32,11 +53,8 @@
   margin-block-end: var(--zk-space-1);
 }
 
-.site-prose a {
-  color: var(--zk-accent);
-}
-
-.site-prose td {
+.site-prose td,
+.site-prose tbody th {
   vertical-align: top;
 }
 
@@ -61,12 +79,16 @@
 
 .site-prose pre {
   margin-block: 0 var(--zk-space-4);
+}
+
+.site-prose pre,
+.site-code pre {
   font-size: 0.8125rem;
   white-space: pre;
   overflow-wrap: normal;
 }
 
-.site-prose .language-text {
+.language-text {
   white-space: pre-wrap;
 }
 

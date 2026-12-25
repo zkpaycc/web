@@ -12,7 +12,10 @@ export function siteTestConfig(port: number): PlaywrightTestConfig {
     ...(isCi ? { workers: 2 } : {}),
     reporter: 'list',
     use: { baseURL: origin, trace: 'retain-on-failure' },
-    projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+    projects: [
+      { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+      { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    ],
     webServer: {
       command: `../../node_modules/.bin/vite preview --host 127.0.0.1 --port ${String(port)} --strictPort`,
       url: origin,

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectAccessible, testPages } from '@zkpay/site/browser-tests';
+import { expectAccessible, setBrowserFontSize, testPages } from '@zkpay/site/browser-tests';
 import { readGuides } from '../src/guides.ts';
 
 const PAYMENT = {
@@ -12,22 +12,8 @@ const PAYMENT = {
 
 testPages(readGuides().map((guide) => guide.path));
 
-test.describe('on a phone without JavaScript', () => {
-  test.use({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
-
-  test('the menu stays out of the way until it is opened', async ({ page }) => {
-    await page.goto('/webhooks');
-    const link = page.getByRole('link', { name: 'Amounts and networks' });
-    await expect(link).toBeHidden();
-
-    await page.getByRole('button', { name: 'Menu' }).click();
-    await link.click();
-
-    await expect(page).toHaveURL('/amounts');
-  });
-});
-
-test('a reader can copy a sample', async ({ page, context }) => {
+test('a reader can copy a sample', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'webkit', 'only Chromium lets a test read the clipboard');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByRole('button', { name: 'Copy' }).first().click();
@@ -93,11 +79,11 @@ test('the API reference on a phone is drawn from the document that the API serve
 });
 
 test.describe('on a phone with letters twice as large', () => {
+  test.skip(({ browserName }) => browserName === 'webkit', 'only Chromium lets a test set the font size of the browser');
   test.use({ viewport: { width: 320, height: 740 } });
 
   test.beforeEach(async ({ page }) => {
-    const devtools = await page.context().newCDPSession(page);
-    await devtools.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await setBrowserFontSize(page, 32);
   });
 
   test('the API reference fits when it cannot load', async ({ page }) => {

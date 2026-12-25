@@ -61,11 +61,9 @@ jobs:
           import zlib from 'node:zlib';
 
           const maxBytes = 262144;
-          for (const app of [
-            { name: 'pay', dir: 'apps/pay/dist' },
-            { name: 'dashboard', dir: 'apps/dashboard/dist' },
-            { name: 'docs', dir: 'apps/docs/dist', isStatic: true },
-          ]) {
+          for (const html of fs.globSync('apps/*/index.html')) {
+            const root = path.dirname(html);
+            const app = { name: path.basename(root), dir: path.join(root, 'dist') };
             for (const file of ['_headers', '_redirects', 'favicon.svg']) {
               if (!fs.existsSync(path.join(app.dir, file))) throw new Error(`${app.name}: missing ${file} in dist`);
             }
@@ -85,11 +83,9 @@ jobs:
             }
 
             const redirects = fs.readFileSync(path.join(app.dir, '_redirects'), 'utf8');
-            if (app.isStatic) {
-              if (!fs.existsSync(path.join(app.dir, '404.html'))) throw new Error(`${app.name}: missing 404.html in dist`);
-              if (redirects.includes(' 200')) throw new Error(`${app.name}: _redirects hides the 404 page`);
-            } else if (!redirects.includes('/* /index.html 200')) {
-              throw new Error(`${app.name}: _redirects missing SPA fallback`);
+            const isSinglePage = redirects.includes('/* /index.html 200');
+            if (isSinglePage === fs.existsSync(path.join(app.dir, '404.html'))) {
+              throw new Error(`${app.name}: needs either a 404.html or the SPA fallback in _redirects`);
             }
             if (app.name === 'pay' && !redirects.includes('/P/* /index.html 200')) {
               throw new Error('pay: _redirects missing /P/* rule');
@@ -158,8 +154,8 @@ jobs:
             exit 1
           fi
 
-      - name: Install Playwright Chromium browser
-        run: pnpm exec playwright install --with-deps chromium
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium webkit
 
       - name: Run Playwright E2E, local-first gate, and axe a11y suite (TEST-04, TEST-07)
         run: pnpm test:e2e

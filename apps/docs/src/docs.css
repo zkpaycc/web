@@ -15,26 +15,8 @@
   border-block-end: 1px solid var(--zk-border);
 }
 
-.docs-menu-button {
-  min-height: var(--zk-target);
-  padding-inline: var(--zk-space-4);
-  border: 1px solid var(--zk-border);
-  border-radius: var(--zk-radius-sm);
-  background: var(--zk-surface);
-  color: var(--zk-text);
-  font: 600 var(--zk-text-sm) / 1 var(--zk-font-sans);
-}
-
 .docs-menu {
   inset: 4.5rem var(--zk-space-4) auto;
-  width: auto;
-  max-height: calc(100dvh - 4.5rem - var(--zk-space-4));
-  padding: var(--zk-space-2);
-  overflow-y: auto;
-  border: 1px solid var(--zk-border);
-  border-radius: var(--zk-radius-md);
-  background: var(--zk-surface);
-  box-shadow: var(--zk-shadow-lg);
 }
 
 .docs-sidebar nav {
@@ -109,7 +91,7 @@
   padding: 0 var(--zk-space-4) var(--zk-space-4);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .docs-shell {
     display: grid;
     grid-template-columns: 248px minmax(0, 1fr);
@@ -126,7 +108,7 @@
     border-inline-end: 1px solid var(--zk-border);
   }
 
-  .docs-menu-button {
+  .site-menu-button {
     display: none;
   }
 

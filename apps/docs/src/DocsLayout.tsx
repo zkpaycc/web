@@ -1,4 +1,5 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
+import type { LayoutProps } from '@zkpay/site';
 import { ZkpayLogo } from '@zkpay/ui';
 
 interface MenuLink {
@@ -6,10 +7,8 @@ interface MenuLink {
   readonly title: string;
 }
 
-export interface DocsLayoutProps {
+export interface DocsLayoutProps extends LayoutProps {
   readonly menu: readonly MenuLink[];
-  readonly path?: string;
-  readonly children: ReactNode;
 }
 
 export function DocsLayout({ menu, path, children }: DocsLayoutProps): ReactElement {
@@ -23,10 +22,10 @@ export function DocsLayout({ menu, path, children }: DocsLayoutProps): ReactElem
           <ZkpayLogo />
           <span className="zk-brand__tag">Docs</span>
         </a>
-        <button type="button" className="docs-menu-button" popoverTarget="menu">
+        <button type="button" className="site-menu-button" popoverTarget="menu">
           Menu
         </button>
-        <div className="docs-menu" id="menu" popover="auto">
+        <div className="docs-menu site-menu" id="menu" popover="auto">
           <nav aria-label="Docs">
             {menu.map((link) => (
               <a key={link.path} href={link.path} aria-current={link.path === path ? 'page' : undefined}>

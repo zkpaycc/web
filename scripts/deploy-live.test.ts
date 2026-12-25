@@ -52,7 +52,7 @@ esac`,
   curl: `
 for url; do :; done
 case "$url" in
-  https://pay.*) app=pay ;; https://app.*) app=dashboard ;; https://docs.*) app=docs ;; https://rt.*) app=realtime ;;
+  https://pay.*) app=pay ;; https://app.*) app=dashboard ;; https://docs.*) app=docs ;; https://zkpay-homepage.*) app=homepage ;; https://rt.*) app=realtime ;;
 esac
 case "$*" in
   *" -I "*) printf 'HTTP/2 200\\nstrict-transport-security: max-age=1\\ncontent-security-policy: none\\n' | grep -v "^$MISSING_HEADER:" ;;
@@ -82,7 +82,8 @@ describe('scripts/deploy-live.sh', { timeout: 30_000 }, () => {
 
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), 'zkpay-deploy-'));
-    for (const folder of ['bin', 'live', 'scripts', 'apps/realtime', 'apps/pay/dist', 'apps/dashboard/dist', 'apps/docs/dist']) {
+    const sites = ['pay', 'dashboard', 'docs', 'homepage'].map((app) => `apps/${app}/dist`);
+    for (const folder of ['bin', 'live', 'scripts', 'apps/realtime', ...sites]) {
       mkdirSync(path.join(root, folder), { recursive: true });
     }
     copyFileSync(path.join(import.meta.dirname, 'deploy-live.sh'), path.join(root, 'scripts/deploy-live.sh'));
@@ -115,14 +116,14 @@ describe('scripts/deploy-live.sh', { timeout: 30_000 }, () => {
     return { status, stderr, changes: existsSync(changes) ? readFileSync(changes, 'utf8').trim().split('\n') : [] };
   }
 
-  it.each(['pay', 'dashboard', 'docs', 'realtime'])('puts %s live, then records it', (app) => {
+  it.each(['pay', 'dashboard', 'docs', 'homepage', 'realtime'])('puts %s live, then records it', (app) => {
     expect(deploy(app)).toMatchObject({ status: 0, changes: liveAndRecorded(app) });
   });
 
   it('records each app of "all" before it starts with the next one', () => {
     expect(deploy('all')).toMatchObject({
       status: 0,
-      changes: ['realtime', 'pay', 'dashboard', 'docs'].flatMap((app) => liveAndRecorded(app)),
+      changes: ['realtime', 'pay', 'dashboard', 'docs', 'homepage'].flatMap((app) => liveAndRecorded(app)),
     });
   });
 

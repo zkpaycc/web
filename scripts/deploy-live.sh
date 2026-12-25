@@ -3,9 +3,9 @@ set -euo pipefail
 
 TARGET="${1:-all}"
 case "$TARGET" in
-  pay|dashboard|docs|realtime|all) ;;
+  pay|dashboard|docs|homepage|realtime|all) ;;
   *)
-    echo "Usage: $0 [pay|dashboard|docs|realtime|all]" >&2
+    echo "Usage: $0 [pay|dashboard|docs|homepage|realtime|all]" >&2
     exit 2
     ;;
 esac
@@ -19,6 +19,7 @@ REALTIME_URL="${VITE_REALTIME_URL:-https://rt.${ROOT_DOMAIN}}"
 PAY_URL="${PAY_URL:-https://pay.${ROOT_DOMAIN}}"
 DASHBOARD_URL="${DASHBOARD_URL:-https://app.${ROOT_DOMAIN}}"
 DOCS_URL="${DOCS_URL:-https://docs.${ROOT_DOMAIN}}"
+HOMEPAGE_URL="${HOMEPAGE_URL:-https://zkpay-homepage.pages.dev}"
 export CLOUDSDK_CONFIG="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud-zkpay}"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
@@ -184,6 +185,7 @@ deploy_and_record() {
     pay) live_url="$PAY_URL"; deploy_pages_app pay zkpay-pay "$live_url" ;;
     dashboard) live_url="$DASHBOARD_URL"; deploy_pages_app dashboard zkpay-dashboard "$live_url" ;;
     docs) live_url="$DOCS_URL"; deploy_pages_app docs zkpay-docs "$live_url" ;;
+    homepage) live_url="$HOMEPAGE_URL"; deploy_pages_app homepage zkpay-homepage "$live_url" ;;
   esac
   record_git_and_github_deploy "$target" "$live_url"
   if [ "$target" != "realtime" ]; then
@@ -195,7 +197,7 @@ deploy_and_record() {
 (cd "$WEB_ROOT" && pnpm check:security)
 
 if [ "$TARGET" = "all" ]; then
-  for target in realtime pay dashboard docs; do
+  for target in realtime pay dashboard docs homepage; do
     deploy_and_record "$target"
   done
 else

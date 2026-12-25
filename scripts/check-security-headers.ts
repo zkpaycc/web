@@ -115,9 +115,10 @@ function validateCsp(
 
 export function auditSecurityConfig(rootDir: string): SecurityViolation[] {
   const violations: SecurityViolation[] = [];
-  const pagesApps = ['apps/pay', 'apps/dashboard', 'apps/docs'] as const;
+  const htmlFiles = fs.globSync('apps/*/index.html', { cwd: rootDir }).sort();
 
-  for (const appRel of pagesApps) {
+  for (const htmlRel of htmlFiles) {
+    const appRel = path.dirname(htmlRel);
     const headersRel = path.join(appRel, 'public', '_headers');
     const headersAbs = path.join(rootDir, headersRel);
     if (!fs.existsSync(headersAbs)) {
@@ -184,25 +185,19 @@ export function auditSecurityConfig(rootDir: string): SecurityViolation[] {
       }
     }
 
-    const htmlRel = path.join(appRel, 'index.html');
-    const htmlAbs = path.join(rootDir, htmlRel);
-    if (!fs.existsSync(htmlAbs)) {
-      violations.push({ file: htmlRel, message: 'Missing index.html' });
+    const html = fs.readFileSync(path.join(rootDir, htmlRel), 'utf8');
+    if (!/<meta\s+name="referrer"\s+content="no-referrer"\s*\/?>/i.test(html)) {
+      violations.push({ file: htmlRel, message: 'index.html missing <meta name="referrer" content="no-referrer">' });
+    }
+    const metaCspMatch =
+      /<meta[^>]+http-equiv="Content-Security-Policy"[^>]+content="([^"]+)"/i.exec(html);
+    if (metaCspMatch === null || metaCspMatch[1] === undefined) {
+      violations.push({ file: htmlRel, message: 'index.html missing Content-Security-Policy meta tag' });
     } else {
-      const html = fs.readFileSync(htmlAbs, 'utf8');
-      if (!/<meta\s+name="referrer"\s+content="no-referrer"\s*\/?>/i.test(html)) {
-        violations.push({ file: htmlRel, message: 'index.html missing <meta name="referrer" content="no-referrer">' });
-      }
-      const metaCspMatch =
-        /<meta[^>]+http-equiv="Content-Security-Policy"[^>]+content="([^"]+)"/i.exec(html);
-      if (metaCspMatch === null || metaCspMatch[1] === undefined) {
-        violations.push({ file: htmlRel, message: 'index.html missing Content-Security-Policy meta tag' });
-      } else {
-        violations.push(...validateCsp(htmlRel, metaCspMatch[1], { isMeta: true }));
-      }
-      if (/https?:\/\/(?!127\.0\.0\.1|localhost|pay\.zkpay\.cc|app\.zkpay\.cc|api\.zkpay\.cc|zkpay\.cc)/i.test(html)) {
-        violations.push({ file: htmlRel, message: 'index.html must not reference third-party origins' });
-      }
+      violations.push(...validateCsp(htmlRel, metaCspMatch[1], { isMeta: true }));
+    }
+    if (/https?:\/\/(?!127\.0\.0\.1|localhost|pay\.zkpay\.cc|app\.zkpay\.cc|api\.zkpay\.cc|zkpay\.cc)/i.test(html)) {
+      violations.push({ file: htmlRel, message: 'index.html must not reference third-party origins' });
     }
   }
 

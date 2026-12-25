@@ -14,6 +14,7 @@ import {
   StateCard,
   StopScreen,
   THEMES,
+  Table,
   UI_PACKAGE_NAME,
   UiProvider,
   contrastRatio,
@@ -289,5 +290,22 @@ describe('RpcPicker', () => {
     expect(
       screen.getByText('Enter an http:// or https:// RPC URL without a username or password'),
     ).toBeDefined();
+  });
+});
+
+describe('Table', () => {
+  it('has a name and takes the focus, so that a keyboard can scroll a wide one', () => {
+    render(
+      <Table label="Fees by amount" columns={['Paid', 'Fee']}>
+        <tr>
+          <td>25</td>
+          <td>0.125</td>
+        </tr>
+      </Table>,
+    );
+
+    expect(screen.getByRole('group', { name: 'Fees by amount' }).tabIndex).toBe(0);
+    expect(screen.getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual(['Paid', 'Fee']);
+    expect(screen.getByRole('cell', { name: '0.125' })).toBeTruthy();
   });
 });
