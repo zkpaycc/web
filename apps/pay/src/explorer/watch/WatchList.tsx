@@ -58,7 +58,7 @@ function WatchedPayment({ entry: { id, label }, canForward, onRemove }: WatchedP
             <Link
               id={nameId}
               href={href(`/x/${id}`)}
-              className="font-medium text-primary underline decoration-1 underline-offset-4 wrap-anywhere after:absolute after:inset-0 hover:decoration-2"
+              className="font-medium wrap-anywhere text-primary underline decoration-1 underline-offset-4 after:absolute after:inset-0 hover:decoration-2"
             >
               {label ?? <CopyValue>{ref}</CopyValue>}
             </Link>

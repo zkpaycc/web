@@ -50,7 +50,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['packages/ui/{src,gallery}/**/*.{ts,tsx}'],
+    files: ['packages/ui/{src,gallery}/**/*.{ts,tsx}', 'apps/pay/src/**/*.{ts,tsx}'],
     ignores: ['packages/ui/src/{base/**,context.tsx,payment/components.tsx}'],
     plugins: { 'better-tailwindcss': tailwindcss },
     settings: {

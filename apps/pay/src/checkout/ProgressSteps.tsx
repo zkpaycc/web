@@ -6,7 +6,7 @@ export function ProgressSteps({ done }: { readonly done: number }) {
   const { steps: text } = useText();
   return (
     <div className="@container">
-      <ol aria-label={text.label} className="grid grid-cols-1 gap-2 @min-[17.5rem]:grid-cols-3 sm:gap-3">
+      <ol aria-label={text.label} className="grid grid-cols-1 gap-2 sm:gap-3 @min-[17.5rem]:grid-cols-3">
         {[text.seen, text.confirmed, text.sent].map((label, index) => {
           const isDone = index < done;
           return (

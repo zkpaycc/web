@@ -43,7 +43,7 @@ export function Header({ route }: { readonly route: PayRoute['kind'] }) {
             <Navigation route={route} />
           </>
         )}
-        <div className="-me-3 ms-auto size-11">
+        <div className="ms-auto -me-3 size-11">
           <LoadBoundary loading={null} failed={null}>
             <Settings />
           </LoadBoundary>
