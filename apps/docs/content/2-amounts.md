@@ -57,4 +57,4 @@ Moving money costs a network fee, so zkpay only forwards a payment above a minim
 
 ## Prices that expire
 
-`quote_expiry` (`quoteExpiry` in the SDK) shows the customer how long your price holds. It does not close the address. Money that comes later still reaches you, and the payment then ends as `paid_late`.
+`quote_expiry` is a UTC time such as `2027-01-31T12:00:00Z`. In the SDK it is `quoteExpiry`, a `Date`. It shows the customer how long your price holds. It does not close the address. Money that comes later still reaches you, and the payment then ends as `paid_late`.

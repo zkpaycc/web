@@ -102,7 +102,11 @@ If your own code runs twice for one order, look in your database first and show 
 
 ## Use an account
 
-With an API key from the [dashboard](https://app.zkpay.cc), your payments show up there and you can list them. A reference id puts your own label on a payment, such as an order number:
+With an API key from the [dashboard](https://app.zkpay.cc), your payments show up there and you can list them.
+
+A key only creates payments to a wallet that you signed for in the dashboard, so somebody who steals the key cannot send your money elsewhere. With curl you can then leave `destination` out, and zkpay uses that wallet. If you have several active wallets for a network, say which one.
+
+A reference id puts your own label on a payment, such as an order number:
 
 ```ts
 import { createZkpay } from '@zkpay/sdk';
