@@ -1,5 +1,12 @@
 import { parseExactDecimal } from '@zkpay/i18n';
-import { getSnapshot, type Snapshot } from '@zkpay/registry';
+import {
+  NETWORKS,
+  createRegistryClient,
+  getSnapshot,
+  type Asset,
+  type Network,
+  type Snapshot,
+} from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
 import { mintId, type MintedId } from '@zkpay/sdk/mint';
 import { Banner, Button, CopyButton, IdText, PaymentQR, RadioGroup, TextField } from '@zkpay/ui';
@@ -26,6 +33,8 @@ export interface LinksScreenProps {
 }
 
 const MAX_CUSTOMER_REF_LENGTH = 119;
+const FAMILIES = ['eip155', 'solana', 'sui'];
+const PREFERRED_NETWORKS: readonly string[] = [NETWORKS.BASE, NETWORKS.BASE_SEPOLIA];
 
 function checkoutLink(payHost: string, id: string): string {
   return `https://${payHost}/p/${id}`;
@@ -37,8 +46,46 @@ export function LinksScreen({
   snapshotOverride,
   ...props
 }: LinksScreenProps): ReactElement {
+  const { testMode, onNavigate } = props;
   if (!createMode) return <PaymentLinksList {...props} />;
-  return <CreateLink key={String(props.testMode)} snapshot={snapshotOverride ?? getSnapshot()} {...props} />;
+
+  const snapshot = snapshotOverride ?? getSnapshot();
+  const networks = createRegistryClient(snapshot)
+    .listNetworks({ status: 'active' })
+    .filter(({ family, testnet }) => FAMILIES.includes(family) && testnet === testMode);
+  const firstNetwork = networks.find(({ caip2 }) => PREFERRED_NETWORKS.includes(caip2)) ?? networks[0];
+  if (firstNetwork === undefined) return <NoOpenNetwork onNavigate={onNavigate} />;
+  return (
+    <CreateLink
+      key={String(testMode)}
+      snapshot={snapshot}
+      networks={networks}
+      firstNetwork={firstNetwork}
+      {...props}
+    />
+  );
+}
+
+function NoOpenNetwork({ onNavigate }: Pick<LinksScreenProps, 'onNavigate'>): ReactElement {
+  return (
+    <section className="zk-card zk-stack">
+      <h1>Create a payment link</h1>
+      <p>
+        No live network is open yet. They open after the contract audits. Until then, you can create links
+        in test mode, with coins that are worth nothing.
+      </p>
+      <div>
+        <Button
+          variant="primary"
+          onClick={() => {
+            onNavigate(dashboardHref('/links/new', true));
+          }}
+        >
+          Switch to test mode
+        </Button>
+      </div>
+    </section>
+  );
 }
 
 type PaymentLinksListProps = Pick<LinksScreenProps, 'api' | 'testMode' | 'payHost' | 'onNavigate'>;
@@ -141,6 +188,12 @@ interface SharedPayment {
 
 interface CreateLinkProps extends Omit<LinksScreenProps, 'createMode' | 'snapshotOverride'> {
   readonly snapshot: Snapshot;
+  readonly networks: readonly Network[];
+  readonly firstNetwork: Network;
+}
+
+function firstSymbol(assets: readonly Asset[]): string {
+  return (assets.find(({ symbol }) => symbol === 'USDC') ?? assets[0])?.symbol ?? '';
 }
 
 /**
@@ -154,10 +207,14 @@ function CreateLink({
   testMode,
   payHost,
   snapshot,
+  networks,
+  firstNetwork,
 }: CreateLinkProps): ReactElement {
+  const assetsOn = (caip2: string): readonly Asset[] => snapshot.assets.filter((a) => a.network === caip2);
+
   const [kind, setKind] = useState<LinkFormKind>('payment');
-  const [network, setNetwork] = useState(testMode ? 'eip155:84532' : 'eip155:8453');
-  const [assetSymbol, setAssetSymbol] = useState('USDC');
+  const [network, setNetwork] = useState(firstNetwork.caip2);
+  const [assetSymbol, setAssetSymbol] = useState(() => firstSymbol(assetsOn(firstNetwork.caip2)));
   const [amount, setAmount] = useState('25.00');
   const [customerRef, setCustomerRef] = useState('');
   const [mintedForRetry, setMintedForRetry] = useState<MintedId | null>(null);
@@ -165,12 +222,9 @@ function CreateLink({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const networks = snapshot.networks.filter(
-    (n) => (n.family === 'eip155' || n.family === 'solana' || n.family === 'sui') && n.testnet === testMode,
-  );
   const selectedNetwork = networks.find((n) => n.caip2 === network);
   const networkName = selectedNetwork?.name ?? network;
-  const networkAssets = snapshot.assets.filter((a) => a.network === network);
+  const networkAssets = assetsOn(network);
   const typedAmount = kind === 'payment' ? amount.trim() : '';
 
   /** A changed field is a new payment, so the next attempt must not resend the old one. */
@@ -183,11 +237,8 @@ function CreateLink({
 
   const handleNetworkChange = editing((nextNetwork: string): void => {
     setNetwork(nextNetwork);
-    const nextAssets = snapshot.assets.filter((a) => a.network === nextNetwork);
-    if (!nextAssets.some((a) => a.symbol === assetSymbol)) {
-      const preferred = nextAssets.find((a) => a.symbol === 'USDC') ?? nextAssets[0];
-      setAssetSymbol(preferred?.symbol ?? '');
-    }
+    const nextAssets = assetsOn(nextNetwork);
+    if (!nextAssets.some((a) => a.symbol === assetSymbol)) setAssetSymbol(firstSymbol(nextAssets));
   });
 
   const signedDestination = async (): Promise<string> => {

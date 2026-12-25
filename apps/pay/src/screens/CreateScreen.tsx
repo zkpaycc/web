@@ -1,7 +1,14 @@
-import { DESTINATION_REFUSAL_CODES } from '@zkpay/core';
+import { DESTINATION_REFUSAL_CODES, type Eip155Reader } from '@zkpay/core';
 import { parseExactDecimal } from '@zkpay/i18n';
-import type { Snapshot } from '@zkpay/registry';
-import { mintId, type AssetInput, type MintedId } from '@zkpay/sdk/mint';
+import {
+  NETWORKS,
+  createRegistryClient,
+  type Asset,
+  type Network,
+  type RegistryClient,
+  type Snapshot,
+} from '@zkpay/registry';
+import { mintId, type MintedId } from '@zkpay/sdk/mint';
 import {
   AddressBlock,
   Banner,
@@ -13,7 +20,9 @@ import {
   PaymentQR,
   TextField,
 } from '@zkpay/ui';
-import { useMemo, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
+import { bytesToHex, hexToBytes, type Hex } from 'viem';
+import type { PipelineOptions } from '../pipeline.ts';
 import { formatPayHref } from '../router.ts';
 import {
   PAY_ADAPTERS,
@@ -21,22 +30,58 @@ import {
   createReaderForFamily,
   getRpcUrlsForNetwork,
 } from '../rpc.ts';
+import { RegisterLink } from './RegisterLink.tsx';
+
+const CUSTOM_ASSET = 'custom';
+const PREFERRED_NETWORKS = [NETWORKS.BASE, NETWORKS.BASE_SEPOLIA];
+const CONTRACT_WARNING =
+  'Payments sent on the wrong network to this address can be forwarded by anyone. If someone else controls this address on another network, they would receive them.';
 
 export interface CreateScreenProps {
+  readonly apiBaseUrl: string | null;
   readonly isMirrorFragment: boolean;
-  readonly onNavigate: (href: string) => void;
-  readonly readerOverride?: unknown;
-  readonly rpcOverrideUrls?: readonly string[];
+  readonly pipelineOptions?: PipelineOptions;
   readonly snapshotOverride?: Snapshot;
 }
 
-function hexToBytes(hex: string): Uint8Array {
-  const clean = hex.replace(/^0x/i, '');
-  const out = new Uint8Array(clean.length / 2);
-  for (let i = 0; i < out.length; i += 1) {
-    out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+interface CreatedLink {
+  readonly minted: MintedId;
+  readonly network: Network;
+  readonly registryAsset: Asset | undefined;
+}
+
+function supportedNetworks(registry: RegistryClient): {
+  readonly open: readonly Network[];
+  readonly closed: readonly Network[];
+} {
+  const supported = registry.listNetworks().filter(({ family }) => PAY_ADAPTERS.has(family));
+  const active = registry.listNetworks({ status: 'active' });
+  return {
+    open: supported.filter((network) => active.includes(network)),
+    closed: supported.filter((network) => !active.includes(network)),
+  };
+}
+
+function defaultNetworkId(open: readonly Network[]): string {
+  const ids = open.map(({ caip2 }) => caip2);
+  return PREFERRED_NETWORKS.find((caip2) => ids.includes(caip2)) ?? ids[0] ?? '';
+}
+
+function defaultAssetId({ assets }: Snapshot, network: string): string {
+  const onNetwork = assets.filter((asset) => asset.network === network);
+  return (onNetwork.find(({ symbol }) => symbol === 'USDC') ?? onNetwork[0])?.id ?? CUSTOM_ASSET;
+}
+
+function findByContract(assets: readonly Asset[], address: string): Asset | undefined {
+  return assets.find(({ contract }) => contract?.toLowerCase() === address.toLowerCase());
+}
+
+function parseTokenDecimals(typed: string): number {
+  const decimals = Number.parseInt(typed, 10);
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
+    throw new Error('Enter valid token decimals (0 to 18)');
   }
-  return out;
+  return decimals;
 }
 
 function formatDestinationRefusal(code: string, family: string): string {
@@ -58,158 +103,128 @@ function formatDestinationRefusal(code: string, family: string): string {
   return `Destination refused on ${family} (${code}).`;
 }
 
+function readerFor(
+  { caip2, family }: Network,
+  { readerOverride, rpcOverrideUrls }: PipelineOptions,
+): unknown {
+  const [rpcUrl] = getRpcUrlsForNetwork(caip2, rpcOverrideUrls);
+  return readerOverride ?? (rpcUrl !== undefined ? createReaderForFamily(family, rpcUrl) : undefined);
+}
+
+/** Throws when the address can't receive the money, and when nobody could check it. */
+async function checkDestination(
+  network: Network,
+  typed: string,
+  reader: unknown,
+): Promise<Uint8Array> {
+  const adapter = PAY_ADAPTERS.getByFamily(network.family);
+  if (adapter === undefined) {
+    throw new Error(`Unsupported family ${network.family}`);
+  }
+  if (typed.length === 0) {
+    throw new Error('Enter your address.');
+  }
+
+  let address: Uint8Array;
+  try {
+    address = adapter.parseAddress(typed);
+  } catch (err: unknown) {
+    throw new Error(
+      err instanceof Error
+        ? `Invalid ${network.family} destination address: ${err.message}`
+        : `Invalid ${network.family} destination address`,
+      { cause: err },
+    );
+  }
+
+  if (reader === undefined) {
+    throw new Error(
+      `Destination could not be verified on ${network.name} (no RPC configured). No link was created.`,
+    );
+  }
+  const networkRef = hexToBytes(network.networkRef as Hex);
+  const check = await adapter.checkDestination(address, networkRef, reader);
+  if (check.status === 'refused') {
+    throw new Error(formatDestinationRefusal(check.code, network.family));
+  }
+  if (check.status === 'unchecked') {
+    throw new Error(
+      `Destination could not be verified against ${network.name} RPC (${check.reason}). No link was created.`,
+    );
+  }
+  return address;
+}
+
+/** Only decides whether to show a warning, so a failed read counts as no. */
+async function isEvmContract({ family }: Network, address: Uint8Array, reader: unknown): Promise<boolean> {
+  if (family !== 'eip155') return false;
+  try {
+    return (await (reader as Eip155Reader).getCode(bytesToHex(address))).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export function CreateScreen({
+  apiBaseUrl,
   isMirrorFragment,
-  onNavigate,
-  readerOverride,
-  rpcOverrideUrls,
+  pipelineOptions = {},
   snapshotOverride,
 }: CreateScreenProps): ReactElement {
-  const launchNetworks = useMemo(
-    () =>
-      PAY_REGISTRY.listNetworks().filter(
-        (n) => n.family === 'eip155' || n.family === 'solana' || n.family === 'sui',
-      ),
-    [],
-  );
+  const registry =
+    snapshotOverride === undefined ? PAY_REGISTRY : createRegistryClient(snapshotOverride);
+  const snapshot = registry.getSnapshot();
+  const { open, closed } = supportedNetworks(registry);
 
-  const [network, setNetwork] = useState('eip155:8453');
+  const [caip2, setCaip2] = useState(() => defaultNetworkId(open));
+  const [assetId, setAssetId] = useState(() => defaultAssetId(snapshot, caip2));
   const [destination, setDestination] = useState('');
-  const [assetChoice, setAssetChoice] = useState<string>('native');
   const [customTokenAddress, setCustomTokenAddress] = useState('');
   const [customTokenDecimals, setCustomTokenDecimals] = useState('6');
   const [amount, setAmount] = useState('25.00');
-  const [minted, setMinted] = useState<MintedId | null>(null);
-  const [checking, setChecking] = useState(false);
+  const [created, setCreated] = useState<CreatedLink | null>(null);
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [destWarning, setDestWarning] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
 
-  const selectedNetwork = PAY_REGISTRY.getNetwork(network);
-  const officialAssets = useMemo(() => {
-    const snap = snapshotOverride ?? PAY_REGISTRY.getSnapshot();
-    return snap.assets.filter((a) => a.network === network);
-  }, [network, snapshotOverride]);
+  const network = open.find((candidate) => candidate.caip2 === caip2);
+  const assets = snapshot.assets.filter((candidate) => candidate.network === caip2);
+  const chosenAsset = assets.find(({ id }) => id === assetId);
 
-  const chooseAsset = (): { readonly asset: AssetInput; readonly decimals: number } => {
-    if (assetChoice === 'custom') {
-      const decimals = Number.parseInt(customTokenDecimals, 10);
-      if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
-        throw new Error('Enter valid token decimals (0 to 18)');
-      }
-      return { asset: { address: customTokenAddress.trim(), decimals }, decimals };
-    }
-    const official = officialAssets.find((a) =>
-      assetChoice === 'native' ? a.standard === 'native' : a.symbol === assetChoice || a.id === assetChoice,
+  const createLink = async (): Promise<CreatedLink> => {
+    if (network === undefined) throw new Error(`Unknown network ${caip2}`);
+    const reader = readerFor(network, pipelineOptions);
+    const address = await checkDestination(network, destination.trim(), reader);
+    setWarning((await isEvmContract(network, address, reader)) ? CONTRACT_WARNING : null);
+
+    const tokenAddress = customTokenAddress.trim();
+    const registryAsset = chosenAsset ?? findByContract(assets, tokenAddress);
+    const decimals = registryAsset?.decimals ?? parseTokenDecimals(customTokenDecimals);
+    const typedAmount = amount.trim();
+    const minted = await mintId(
+      {
+        network: caip2,
+        asset: registryAsset?.id ?? { address: tokenAddress, decimals },
+        ...(typedAmount.length > 0 ? { amount: parseExactDecimal(typedAmount, decimals) } : {}),
+      },
+      { destination: address, snapshot },
     );
-    if (official === undefined) {
-      throw new Error(`Unknown asset "${assetChoice}" on ${network}.`);
-    }
-    return { asset: official.id, decimals: official.decimals };
+    return { minted, network, registryAsset };
   };
 
-  const handleMint = async (): Promise<void> => {
+  const handleCreate = async (): Promise<void> => {
     setError(null);
-    setDestWarning(null);
-    setMinted(null);
-    setChecking(true);
+    setWarning(null);
+    setCreated(null);
+    setCreating(true);
     try {
-      const net = selectedNetwork;
-      if (net === undefined) {
-        throw new Error(`Unknown network ${network}`);
-      }
-      const adapter = PAY_ADAPTERS.getByFamily(net.family);
-      if (adapter === undefined) {
-        throw new Error(`Unsupported family ${net.family}`);
-      }
-
-      const trimmedDest = destination.trim();
-      if (trimmedDest.length === 0) {
-        throw new Error('Enter your address.');
-      }
-
-      let destBytes: Uint8Array;
-      try {
-        destBytes = adapter.parseAddress(trimmedDest);
-      } catch (err: unknown) {
-        throw new Error(
-          err instanceof Error
-            ? `Invalid ${net.family} destination address: ${err.message}`
-            : `Invalid ${net.family} destination address`,
-          { cause: err },
-        );
-      }
-
-      if (destBytes.every((b) => b === 0)) {
-        throw new Error(
-          'Destination refused (destination_zero_address): nobody controls the zero address, so the money would be lost.',
-        );
-      }
-
-      const rpcUrls = getRpcUrlsForNetwork(network, rpcOverrideUrls);
-      const reader =
-        readerOverride ??
-        (rpcUrls[0] !== undefined ? createReaderForFamily(net.family, rpcUrls[0]) : undefined);
-      if (reader === undefined) {
-        throw new Error(
-          `Destination could not be verified on ${net.name} (no RPC configured). Nothing was minted.`,
-        );
-      }
-
-      const networkRefBytes = hexToBytes(net.networkRef);
-      const destCheck = await adapter.checkDestination(destBytes, networkRefBytes, reader);
-      if (destCheck.status === 'refused') {
-        throw new Error(formatDestinationRefusal(destCheck.code, net.family));
-      }
-      if (destCheck.status === 'unchecked') {
-        throw new Error(
-          `Destination could not be verified against ${net.name} RPC (${destCheck.reason}). Nothing was minted.`,
-        );
-      }
-
-      if (net.family === 'eip155') {
-        const evmReader = reader as { getCode?: (addr: string) => Promise<Uint8Array> };
-        if (typeof evmReader.getCode === 'function') {
-          try {
-            const code = await evmReader.getCode(adapter.formatAddress(destBytes, networkRefBytes));
-            if (code.length > 0) {
-              setDestWarning(
-                'Payments sent on the wrong network to this address can be forwarded by anyone. If someone else controls this address on another network, they would receive them.',
-              );
-            }
-          } catch {
-            // Non-fatal advisory check
-          }
-        }
-      }
-
-      const { asset, decimals } = chooseAsset();
-      const trimmedAmount = amount.trim();
-      const result = await mintId(
-        {
-          network,
-          asset,
-          ...(trimmedAmount.length > 0 ? { amount: parseExactDecimal(trimmedAmount, decimals) } : {}),
-        },
-        {
-          destination: trimmedDest,
-          ...(snapshotOverride !== undefined ? { snapshot: snapshotOverride } : {}),
-        },
-      );
-      setMinted(result);
+      setCreated(await createLink());
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setChecking(false);
+      setCreating(false);
     }
   };
-
-  const checkoutPath =
-    minted !== null ? formatPayHref(`/p/${minted.id}`, undefined, isMirrorFragment) : '';
-  const checkoutFullUrl =
-    minted !== null
-      ? `${typeof location !== 'undefined' ? location.origin : 'https://pay.zkpay.cc'}${checkoutPath}`
-      : '';
-  const printedQrUrl = minted !== null ? `HTTPS://PAY.ZKPAY.CC/P/${minted.id.toUpperCase()}` : '';
 
   return (
     <div className="zk-stack zk-stack--lg">
@@ -217,8 +232,7 @@ export function CreateScreen({
         <div className="zk-stack zk-stack--xs">
           <h1>Create a payment link</h1>
           <p className="zk-field__hint">
-            Your browser creates the payment id, so you need no account. Our bot doesn&apos;t know
-            about a link made here, so you forward the money yourself in the explorer.
+            Your browser creates the payment id, so you need no account.
           </p>
         </div>
 
@@ -230,17 +244,26 @@ export function CreateScreen({
             <select
               id="create-network"
               className="zk-field__input"
-              value={network}
+              value={caip2}
               onChange={(e) => {
-                setNetwork(e.target.value);
-                setAssetChoice('native');
+                setCaip2(e.target.value);
+                setAssetId(defaultAssetId(snapshot, e.target.value));
               }}
             >
-              {launchNetworks.map((n) => (
+              {open.map((n) => (
                 <option key={n.caip2} value={n.caip2}>
-                  {n.name} ({n.caip2}){n.testnet ? ' [TESTNET]' : ''}
+                  {n.testnet ? `${n.name} (test network)` : n.name}
                 </option>
               ))}
+              {closed.length > 0 ? (
+                <optgroup label="Not open" disabled>
+                  {closed.map((n) => (
+                    <option key={n.caip2} value={n.caip2}>
+                      {n.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
             </select>
           </div>
 
@@ -251,25 +274,25 @@ export function CreateScreen({
             <select
               id="create-asset"
               className="zk-field__input"
-              value={assetChoice}
+              value={assetId}
               onChange={(e) => {
-                setAssetChoice(e.target.value);
+                setAssetId(e.target.value);
               }}
             >
-              {officialAssets.map((a) => (
-                <option key={a.id} value={a.standard === 'native' ? 'native' : a.id}>
-                  {a.symbol} ({a.standard})
+              {assets.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.symbol}
                 </option>
               ))}
-              <option value="custom">Custom token contract / mint (permissionless)</option>
+              <option value={CUSTOM_ASSET}>Another token, by its address</option>
             </select>
           </div>
         </div>
 
-        {assetChoice === 'custom' ? (
+        {chosenAsset === undefined ? (
           <div className="zk-grid-2">
             <TextField
-              label="Custom token contract / mint / coin type"
+              label="Token address (contract, mint or coin type)"
               kind="address"
               value={customTokenAddress}
               onChange={setCustomTokenAddress}
@@ -291,17 +314,17 @@ export function CreateScreen({
           value={destination}
           onChange={setDestination}
           placeholder={
-            selectedNetwork?.family === 'solana'
+            network?.family === 'solana'
               ? 'Solana wallet address...'
-              : selectedNetwork?.family === 'sui'
+              : network?.family === 'sui'
                 ? '0x... (64-hex Sui address)'
                 : '0x...'
           }
-          hint="Funds sent to this payment link can only ever move to this address. Use a self-custody wallet or multisig you control on this network."
+          hint="Money sent to this payment link can only go to this address. Use your own wallet or multisig, one that you control on this network."
         />
 
         <TextField
-          label="Amount (leave empty for reusable / open amount)"
+          label="Amount (leave it empty to take any amount, any number of times)"
           kind="amount"
           value={amount}
           onChange={setAmount}
@@ -309,7 +332,7 @@ export function CreateScreen({
           hint="The contract pays zkpay a 0.5% fee when it forwards the money, rounded up to the token's smallest unit. The rest goes straight to your address."
         />
 
-        {selectedNetwork?.family === 'eip155' && assetChoice === 'native' ? (
+        {network?.family === 'eip155' && chosenAsset?.standard === 'native' ? (
           <p className="zk-field__hint">
             A few services send native coin with too little gas. If a payer&apos;s exchange
             withdrawal fails, the money stays with their exchange.
@@ -319,68 +342,100 @@ export function CreateScreen({
         <Button
           variant="primary"
           fullWidth
-          busy={checking}
+          busy={creating}
           onClick={() => {
-            void handleMint();
+            void handleCreate();
           }}
         >
-          Mint payment link locally
+          Create payment link
         </Button>
 
         {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
-        {destWarning !== null ? <Banner tone="warning" icon="alert">{destWarning}</Banner> : null}
+        {warning !== null ? <Banner tone="warning" icon="alert">{warning}</Banner> : null}
       </section>
 
-      {minted !== null ? (
-        <section className="zk-card zk-card--elevated zk-stack">
-          <div className="zk-row zk-row--between">
-            <h2>Payment link ready</h2>
-            {selectedNetwork !== undefined ? (
-              <NetworkBadge
-                networkName={selectedNetwork.name}
-                testnet={selectedNetwork.testnet}
-              />
-            ) : null}
-          </div>
-
-          <AddressBlock
-            address={minted.deposit.address}
-            networkName={selectedNetwork?.name ?? network}
-            caseSensitive={selectedNetwork?.family === 'solana'}
-            variant="checked"
-          />
-
-          <div className="zk-row">
-            <CopyButton value={checkoutFullUrl} label="Copy checkout link" variant="primary" />
-            <Button
-              variant="secondary"
-              onClick={() => {
-                onNavigate(checkoutPath);
-              }}
-            >
-              Open checkout preview
-            </Button>
-            <Link
-              href={formatPayHref(`/x/${minted.id}`, undefined, isMirrorFragment)}
-              onClick={() => {
-                onNavigate(formatPayHref(`/x/${minted.id}`, undefined, isMirrorFragment));
-              }}
-            >
-              Open explorer record
-            </Link>
-          </div>
-
-          <PaymentQR
-            request={printedQrUrl}
-            kind="uri"
-            fallbackAddress={minted.deposit.address}
-            caption="Printable checkout link QR (uppercase alphanumeric mode)"
-            networkName={selectedNetwork?.name ?? network}
-          />
-
-          <IdText id={minted.id} />
-        </section>
+      {created !== null ? (
+        <CreatedLinkCard
+          link={created}
+          apiBaseUrl={apiBaseUrl}
+          fetchFn={pipelineOptions.fetchFn ?? globalThis.fetch}
+          isMirrorFragment={isMirrorFragment}
+        />
       ) : null}
     </div>
+  );
+}
+
+function CreatedLinkCard({
+  link: { minted, network, registryAsset },
+  apiBaseUrl,
+  fetchFn,
+  isMirrorFragment,
+}: {
+  readonly link: CreatedLink;
+  readonly apiBaseUrl: string | null;
+  readonly fetchFn: typeof fetch;
+  readonly isMirrorFragment: boolean;
+}): ReactElement {
+  const checkoutHref = formatPayHref(`/p/${minted.id}`, undefined, isMirrorFragment);
+  const recordPath = `/x/${minted.id}`;
+  const forwardHref = formatPayHref(recordPath, { area: 'forward' }, isMirrorFragment);
+
+  return (
+    <section className="zk-card zk-card--elevated zk-stack">
+      <div className="zk-row zk-row--between">
+        <h2>Payment link ready</h2>
+        <NetworkBadge networkName={network.name} testnet={network.testnet} />
+      </div>
+
+      <AddressBlock
+        address={minted.deposit.address}
+        networkName={network.name}
+        caseSensitive={network.family === 'solana'}
+        variant="checked"
+      />
+
+      {apiBaseUrl !== null && registryAsset !== undefined ? (
+        <RegisterLink
+          minted={minted}
+          asset={registryAsset}
+          forwardHref={forwardHref}
+          apiBaseUrl={apiBaseUrl}
+          fetchFn={fetchFn}
+        />
+      ) : (
+        <p className="zk-p">
+          The money from this link is not forwarded automatically. When it arrives,{' '}
+          <Link href={forwardHref} external>
+            forward it yourself in the explorer
+          </Link>
+          . It can only go to your address.
+        </p>
+      )}
+
+      <div className="zk-row">
+        <CopyButton
+          value={new URL(checkoutHref, location.href).href}
+          label="Copy checkout link"
+          variant="primary"
+        />
+        <Link href={checkoutHref} external>
+          Open checkout preview
+        </Link>
+        <Link href={formatPayHref(recordPath, undefined, isMirrorFragment)} external>
+          Open explorer record
+        </Link>
+      </div>
+
+      <PaymentQR
+        request={minted.checkoutUrl.toUpperCase()}
+        kind="uri"
+        fallbackAddress={minted.deposit.address}
+        caption="The checkout link as a QR code, to show or to print"
+        networkName={network.name}
+      />
+
+      <IdText id={minted.id} />
+    </section>
   );
 }

@@ -24,6 +24,7 @@ import {
   SOL_DEST,
   SUI_DEST,
   buildActiveSnapshot,
+  createEip155FixtureReader,
   createSolanaFixtureReader,
   createSuiFixtureReader,
 } from '../test/chain-fixtures.ts';
@@ -345,11 +346,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
       { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
-    const reader: Eip155Reader = {
-      getCode: vi.fn().mockResolvedValue(new Uint8Array(0)),
-      getBalance: vi.fn().mockResolvedValue(0n),
-      call: vi.fn().mockResolvedValue(Uint8Array.from([0x01])),
-    };
+    const reader = createEip155FixtureReader();
 
     const failingFetch = vi.fn<typeof fetch>().mockImplementation((_input, init) =>
       Promise.resolve(new Response(null, { status: asksSanctionsList(init) ? 500 : 404 })),
@@ -396,18 +393,12 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
   });
 
   it('refuses zero-address destinations across EVM, Solana, and Sui on CreateScreen', async () => {
-    const reader: Eip155Reader = {
-      getCode: vi.fn().mockResolvedValue(new Uint8Array(0)),
-      getBalance: vi.fn().mockResolvedValue(0n),
-      call: vi.fn().mockResolvedValue(Uint8Array.from([0x01])),
-    };
-
     render(
       <UiProvider strings={createUiStrings('en')}>
         <CreateScreen
+          apiBaseUrl={null}
           isMirrorFragment={false}
-          onNavigate={vi.fn()}
-          readerOverride={reader}
+          pipelineOptions={{ readerOverride: createEip155FixtureReader() }}
           snapshotOverride={ACTIVE_SNAPSHOT}
         />
       </UiProvider>,
@@ -417,9 +408,9 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: '0x0000000000000000000000000000000000000000' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
     await waitFor(() => {
-      expect(screen.getByText(/Zero EVM address|destination_zero_address/i)).toBeDefined();
+      expect(screen.getByText(/Zero EVM address/)).toBeDefined();
     });
     expect(screen.queryByText('Payment link ready')).toBeNull();
 
@@ -430,9 +421,9 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SYSTEM_PROGRAM_ID },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
     await waitFor(() => {
-      expect(screen.getByText(/zero|destination_zero_address/i)).toBeDefined();
+      expect(screen.getByText(/all-zero system program address/)).toBeDefined();
     });
     expect(screen.queryByText('Payment link ready')).toBeNull();
 
@@ -443,9 +434,9 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: '0x0000000000000000000000000000000000000000000000000000000000000000' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
     await waitFor(() => {
-      expect(screen.getByText(/zero|destination_zero_address/i)).toBeDefined();
+      expect(screen.getByText(/Zero Sui address/)).toBeDefined();
     });
     expect(screen.queryByText('Payment link ready')).toBeNull();
   });
@@ -823,11 +814,7 @@ describe('PAY-10 & TEST-07: Problem Solver & TxID lookup across EVM, Solana, and
       { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
-    const reader: Eip155Reader = {
-      getCode: vi.fn().mockResolvedValue(new Uint8Array(0)),
-      getBalance: vi.fn().mockResolvedValue(0n),
-      call: vi.fn().mockResolvedValue(Uint8Array.from([0x01])),
-    };
+    const reader = createEip155FixtureReader();
 
     render(
       <PayApp
