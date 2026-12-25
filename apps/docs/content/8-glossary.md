@@ -14,6 +14,8 @@ The words you meet in the guides, the API and the dashboard, and what each one m
 | Checkout link | The page on pay.zkpay.cc that shows the customer how to pay |
 | Asset | The coin or token to pay with, such as `USDC` or `ETH` |
 | Smallest unit | The smallest piece a coin can be split into. One USDC on Base is 1,000,000 of them |
-| Confirmed, or final | The network will not undo the transfer any more |
+| Seen | The network has the transfer but could still undo it. zkpay does not count it yet |
+| Confirmed | zkpay counts the transfer. That takes a few seconds on Solana, Sui and BNB Smart Chain, a minute or two on Base and about 17 minutes on Ethereum |
+| Final | The transfer can't be undone any more. A confirmed transfer is final on every network but Base, which needs [about 20 minutes](https://docs.base.org/specifications/transactions/transaction-finality). Base says that it has never undone one in that time |
 | Webhook | A signed message that zkpay sends to your server when a payment changes |
 | Testnet | A copy of a network for trying things out, with coins that are worth nothing |

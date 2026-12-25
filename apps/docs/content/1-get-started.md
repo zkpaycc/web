@@ -16,7 +16,7 @@ curl https://api.zkpay.cc/v2/payments \
   -d '{
     "network": "base-sepolia",
     "asset": "USDC",
-    "amount": "25000000",
+    "amount": "10000000",
     "destination": "0x1111111111111111111111111111111111111111"
   }'
 ```
@@ -33,13 +33,13 @@ const zkpay = createZkpay({
 const { payment, checkoutUrl } = await zkpay.createPayment({
   network: 'base-sepolia',
   asset: 'USDC',
-  amount: '25000000',
+  amount: '10000000',
 });
 
 console.log(payment.id, checkoutUrl);
 ```
 
-`25000000` is 25 USDC. Every amount is a whole number in the coin's smallest unit, and [Amounts and networks](/amounts) has the decimals of each one.
+`10000000` is 10 USDC. Every amount is a whole number in the coin's smallest unit, and [Amounts and networks](/amounts) has the decimals of each one.
 
 In the SDK, `evm` is your wallet on Ethereum, Base and BNB Smart Chain. Add `solana` and `sui` to take payments there.
 
@@ -50,6 +50,8 @@ Save `payment.id` with the order in your own database before you show anything t
 ## 3. Send the customer to checkout
 
 Redirect to `checkoutUrl` (`checkout_url` in the API). The page shows the address, the amount and a QR code, and follows the payment until it confirms. Any wallet or exchange that can send a normal transfer can pay.
+
+To try all of it, create the payment with the address of your own wallet and pay it yourself. You need two test coins on Base Sepolia, both free: USDC, which [Circle](https://faucet.circle.com) gives out 20 at a time, and a little ETH for the network fee, from one of the sites that [Base lists](https://docs.base.org/get-started/get-funds).
 
 ## 4. Ship when it is paid
 
@@ -96,7 +98,7 @@ curl https://api.zkpay.cc/v2/payments \
   -d '{
     "network": "base-sepolia",
     "asset": "USDC",
-    "amount": "25000000",
+    "amount": "10000000",
     "destination": "0x1111111111111111111111111111111111111111",
     "reference_id": "ORD-4411"
   }'
@@ -123,12 +125,14 @@ const zkpay = createZkpay({
 await zkpay.createPayment({
   network: 'base-sepolia',
   asset: 'USDC',
-  amount: '25000000',
+  amount: '10000000',
   referenceId: 'ORD-4411',
 });
 ```
 
 Only you can see the reference id. It never changes the payment, and two payments can share one. Without a key it is not stored, and the answer has a warning that says so.
+
+`metadata` takes notes of your own as well, such as `{ "cart": "4411" }`, with or without a key. The values have to be text. Everyone who has the payment id can read them, your customer included, so never put a name, an email address or a remark about the customer there.
 
 ## What goes where
 

@@ -615,11 +615,19 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
         expect(onNavigate).toHaveBeenCalledWith('/test/links/new');
       });
 
-      it('starts test mode with USDC on Base Sepolia', () => {
+      it('starts test mode with 10 USDC, which one drop of test USDC can pay twice', () => {
         renderForm(true);
 
         expect(screen.getByLabelText<HTMLSelectElement>(/^Network/).value).toBe('eip155:84532');
         expect(screen.getByLabelText<HTMLSelectElement>('Asset').value).toBe('USDC');
+        expect(screen.getByLabelText<HTMLInputElement>('Amount (USDC)').value).toBe('10.00');
+      });
+
+      it('suggests no amount for a coin that is not worth a dollar', () => {
+        renderForm(true);
+        fireEvent.change(screen.getByLabelText(/^Network/), { target: { value: 'eip155:97' } });
+
+        expect(screen.getByLabelText<HTMLInputElement>('Amount (tBNB)').value).toBe('');
       });
     });
 

@@ -2,8 +2,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { decodeId, type DecodedId } from '@zkpay/core';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
-import { createUiStrings } from '@zkpay/i18n';
-import { UiProvider } from '@zkpay/ui';
+import { createUiStrings, parseExactDecimal } from '@zkpay/i18n';
+import { suggestedAmount, UiProvider } from '@zkpay/ui';
 import { bytesToHex } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildActiveSnapshot, createEip155FixtureReader } from '../../test/chain-fixtures.ts';
@@ -14,6 +14,8 @@ const MERCHANT = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
 const TOKEN = '0x9999999999999999999999999999999999999999';
 const BNB_CHAIN_USDC = '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d';
 const SOLANA_DEVNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
+const BASE_SEPOLIA = 'eip155:84532';
+const BNB_CHAIN_TESTNET = 'eip155:97';
 const REGISTERED =
   'Registered. USDC is forwarded automatically once 1.00 is waiting. Smaller amounts wait until more arrives, or until you forward them yourself.';
 
@@ -66,6 +68,14 @@ function createdPayment(): DecodedId {
   return decodeId(href?.replace('/p/', '') ?? '');
 }
 
+function chooseNetwork(caip2: string): void {
+  fireEvent.change(screen.getByLabelText('Network'), { target: { value: caip2 } });
+}
+
+function amountField(): HTMLInputElement {
+  return screen.getByLabelText<HTMLInputElement>(/^Amount/);
+}
+
 function selectedText(label: string): string | undefined {
   return screen.getByLabelText<HTMLSelectElement>(label).selectedOptions[0]?.text;
 }
@@ -115,7 +125,36 @@ describe('the create tool', () => {
 
     const { fields, terms } = createdPayment();
     expect(bytesToHex(fields.destination)).toBe(MERCHANT.toLowerCase());
-    expect(terms.amount).toBe(25_000_000n);
+    expect(terms.amount).toBe(10_000_000n);
+  });
+
+  it('suggests an amount for dollar coins only', () => {
+    renderCreate();
+    expect(amountField().value).toBe('10.00');
+
+    chooseNetwork(BNB_CHAIN_TESTNET);
+    expect(selectedText('Asset')).toBe('tBNB');
+    expect(amountField().value).toBe('');
+
+    chooseNetwork(BASE_SEPOLIA);
+    expect(amountField().value).toBe('10.00');
+  });
+
+  it('keeps the amount that the merchant typed, whatever the coin', () => {
+    renderCreate();
+    fireEvent.change(amountField(), { target: { value: '0.5' } });
+    chooseNetwork(BNB_CHAIN_TESTNET);
+
+    expect(amountField().value).toBe('0.5');
+  });
+
+  it('suggests no amount that is too small for our bot', () => {
+    const suggested = getSnapshot().assets.filter(({ symbol }) => suggestedAmount(symbol) !== '');
+
+    expect(new Set(suggested.map(({ symbol }) => symbol))).toEqual(new Set(['USDC', 'USDT']));
+    for (const { id, symbol, decimals, sweepThreshold } of suggested) {
+      expect(parseExactDecimal(suggestedAmount(symbol), decimals), id).toBeGreaterThanOrEqual(BigInt(sweepThreshold));
+    }
   });
 
   it.each([
@@ -141,9 +180,10 @@ describe('the create tool', () => {
     renderCreate({ snapshotOverride: buildActiveSnapshot() });
     fireEvent.change(screen.getByLabelText('Network'), { target: { value: 'eip155:56' } });
     chooseAnotherToken(BNB_CHAIN_USDC);
+    fireEvent.change(amountField(), { target: { value: '20' } });
     await createLink();
 
-    expect(createdPayment().terms.amount).toBe(25n * 10n ** 18n);
+    expect(createdPayment().terms.amount).toBe(20n * 10n ** 18n);
   });
 
   it('makes no link when it could not check the address', async () => {

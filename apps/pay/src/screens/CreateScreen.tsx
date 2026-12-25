@@ -18,6 +18,7 @@ import {
   Link,
   NetworkBadge,
   PaymentQR,
+  suggestedAmount,
   TextField,
 } from '@zkpay/ui';
 import { useState, type ReactElement } from 'react';
@@ -181,7 +182,7 @@ export function CreateScreen({
   const [destination, setDestination] = useState('');
   const [customTokenAddress, setCustomTokenAddress] = useState('');
   const [customTokenDecimals, setCustomTokenDecimals] = useState('6');
-  const [amount, setAmount] = useState('25.00');
+  const [typedAmount, setTypedAmount] = useState<string>();
   const [created, setCreated] = useState<CreatedLink | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -190,6 +191,7 @@ export function CreateScreen({
   const network = open.find((candidate) => candidate.caip2 === caip2);
   const assets = snapshot.assets.filter((candidate) => candidate.network === caip2);
   const chosenAsset = assets.find(({ id }) => id === assetId);
+  const amount = typedAmount ?? suggestedAmount(chosenAsset?.symbol);
 
   const createLink = async (): Promise<CreatedLink> => {
     if (network === undefined) throw new Error(`Unknown network ${caip2}`);
@@ -200,12 +202,12 @@ export function CreateScreen({
     const tokenAddress = customTokenAddress.trim();
     const registryAsset = chosenAsset ?? findByContract(assets, tokenAddress);
     const decimals = registryAsset?.decimals ?? parseTokenDecimals(customTokenDecimals);
-    const typedAmount = amount.trim();
+    const askedAmount = amount.trim();
     const minted = await mintId(
       {
         network: caip2,
         asset: registryAsset?.id ?? { address: tokenAddress, decimals },
-        ...(typedAmount.length > 0 ? { amount: parseExactDecimal(typedAmount, decimals) } : {}),
+        ...(askedAmount.length > 0 ? { amount: parseExactDecimal(askedAmount, decimals) } : {}),
       },
       { destination: address, snapshot },
     );
@@ -327,8 +329,7 @@ export function CreateScreen({
           label="Amount (leave it empty to take any amount, any number of times)"
           kind="amount"
           value={amount}
-          onChange={setAmount}
-          placeholder="25.00"
+          onChange={setTypedAmount}
           hint="The contract pays zkpay a 0.5% fee when it forwards the money, rounded up to the token's smallest unit. The rest goes straight to your address."
         />
 

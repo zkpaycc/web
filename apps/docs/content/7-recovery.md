@@ -21,6 +21,6 @@ npx zkpay-recover@2.2.0 sweep <id> --rpc <url> --key prompt
 
 With a hardware wallet, use `--print-unsigned` instead of `--key` and sign the transaction yourself.
 
-## Without any zkpay code
+## By hand
 
-The [recovery guide](https://github.com/zkpaycc/spec/blob/main/recovery/README.md) in the spec repo has the steps for each chain with its usual tools, and an id decoder with no dependencies.
+The [recovery guide](https://github.com/zkpaycc/spec/blob/main/recovery/README.md) in the spec repo has a script that decodes an id (Node.js 26, no packages), the commands for `cast` and `sui`, and the layout of the Solana instruction, which takes a few lines of code to send.

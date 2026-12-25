@@ -9,7 +9,7 @@ import {
 } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
 import { mintId, type MintedId } from '@zkpay/sdk/mint';
-import { Banner, Button, CopyButton, IdText, PaymentQR, RadioGroup, TextField } from '@zkpay/ui';
+import { Banner, Button, CopyButton, IdText, PaymentQR, RadioGroup, suggestedAmount, TextField } from '@zkpay/ui';
 import { useEffect, useState, type ReactElement } from 'react';
 import {
   DashboardApiClient,
@@ -215,7 +215,7 @@ function CreateLink({
   const [kind, setKind] = useState<LinkFormKind>('payment');
   const [network, setNetwork] = useState(firstNetwork.caip2);
   const [assetSymbol, setAssetSymbol] = useState(() => firstSymbol(assetsOn(firstNetwork.caip2)));
-  const [amount, setAmount] = useState('25.00');
+  const [typedAmount, setTypedAmount] = useState<string>();
   const [customerRef, setCustomerRef] = useState('');
   const [mintedForRetry, setMintedForRetry] = useState<MintedId | null>(null);
   const [shared, setShared] = useState<SharedPayment | null>(null);
@@ -225,7 +225,8 @@ function CreateLink({
   const selectedNetwork = networks.find((n) => n.caip2 === network);
   const networkName = selectedNetwork?.name ?? network;
   const networkAssets = assetsOn(network);
-  const typedAmount = kind === 'payment' ? amount.trim() : '';
+  const amount = typedAmount ?? suggestedAmount(assetSymbol);
+  const askedAmount = kind === 'payment' ? amount.trim() : '';
 
   /** A changed field is a new payment, so the next attempt must not resend the old one. */
   const editing =
@@ -264,7 +265,7 @@ function CreateLink({
       {
         network,
         asset: asset.id,
-        ...(typedAmount.length > 0 ? { amount: parseExactDecimal(typedAmount, asset.decimals) } : {}),
+        ...(askedAmount.length > 0 ? { amount: parseExactDecimal(askedAmount, asset.decimals) } : {}),
       },
       { destination, snapshot },
     );
@@ -296,7 +297,7 @@ function CreateLink({
   const createOrFindPayment = async (): Promise<SharedPayment> => {
     const referenceId = kind === 'per_customer' ? customerReference() : undefined;
     const minted = mintedForRetry ?? (await mintPayment());
-    const link = { networkName, assetSymbol, amount: typedAmount };
+    const link = { networkName, assetSymbol, amount: askedAmount };
     if (referenceId !== undefined) {
       const existing = await findCustomerPayment(referenceId, minted);
       if (existing !== undefined) {
@@ -427,7 +428,7 @@ function CreateLink({
           label={`Amount (${assetSymbol})`}
           kind="amount"
           value={amount}
-          onChange={editing(setAmount)}
+          onChange={editing(setTypedAmount)}
           hint="The contract pays zkpay a 0.5% fee when it forwards the money, rounded up to the token's smallest unit. The rest goes straight to your address."
         />
       ) : null}
