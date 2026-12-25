@@ -162,6 +162,26 @@ describe('Sui anchor check over GraphQL', () => {
     });
   });
 
+  it('still compares two sources after the payer chose one', async () => {
+    const chosen = 'https://sui.example.test/graphql';
+    let isDefaultDown = true;
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+      if (url !== chosen && isDefaultDown) return Promise.reject(new TypeError('Failed to fetch'));
+      const options = url === chosen ? {} : { module: withLastByteChanged(publishedSuiModule()) };
+      return Promise.resolve(Response.json({ data: suiGraphqlData(init.body as string, options) }));
+    });
+    const { container } = render(<PayApp initialPathname={`/p/${await mintSuiId()}`} apiBaseUrl={null} />);
+    const changeSource = await screen.findByRole('button', { name: 'Change network source' });
+    isDefaultDown = false;
+
+    fireEvent.click(changeSource);
+    fireEvent.change(screen.getByLabelText('Custom RPC URL'), { target: { value: chosen } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use custom RPC' }));
+
+    expect(await screen.findByRole('heading', { name: /Don't pay/ })).toBeDefined();
+    expect(container.querySelectorAll('[data-pay-control], .zk-qr-card')).toHaveLength(0);
+  });
+
   it('asks for another network source when the endpoint has no publish transaction', async () => {
     stubSuiGraphql({ publishTransactionPruned: true });
 

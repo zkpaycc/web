@@ -163,7 +163,7 @@ export function PayApp({
 
   const chooseRpc = (caip2: string, url: string): void => {
     saveCustomRpcUrl(caip2, url);
-    setChosenRpcs((chosen) => ({ ...chosen, [caip2]: [url] }));
+    setChosenRpcs((chosen) => ({ ...chosen, [caip2]: [url, ...getRpcUrlsForNetwork(caip2, chosen)] }));
     setRpcModal(null);
   };
 
@@ -356,7 +356,7 @@ export function PayApp({
           {rpcModal !== null ? (
             <RpcPicker
               networkName={rpcModal.name}
-              urls={getRpcUrlsForNetwork(rpcModal.caip2)}
+              urls={getRpcUrlsForNetwork(rpcModal.caip2, chosenRpcs)}
               selectedUrl={getRpcUrlsForNetwork(rpcModal.caip2, chosenRpcs)[0] ?? ''}
               onChange={(url) => {
                 chooseRpc(rpcModal.caip2, url);
