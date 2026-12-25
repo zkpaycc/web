@@ -10,7 +10,7 @@ function focusRing(element: Locator): Promise<string> {
 
 test('the keyboard shows the same ring on a text field as on the button after it', async ({ page }) => {
   await page.goto('/x');
-  const field = page.getByRole('textbox', { name: 'Payment id, checkout link, or address' });
+  const field = page.getByRole('textbox', { name: 'Payment id, checkout link, address or transaction hash' });
   await field.focus();
   const ringOnField = await focusRing(field);
   await page.keyboard.press('Tab');

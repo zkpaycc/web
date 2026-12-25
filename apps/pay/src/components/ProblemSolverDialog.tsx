@@ -10,12 +10,10 @@ import {
   TextField,
 } from '@zkpay/ui';
 import { useState, type ReactElement } from 'react';
-import {
-  lookupTransaction,
-  type TxLookupExpectedContext,
-  type TxLookupResult,
-} from '../tx-lookup.ts';
 import type { RpcOverrides } from '../rpc.ts';
+import type { TxLookupExpectedContext } from '../tx-verdict.ts';
+import { useTxLookup } from '../use-tx-lookup.ts';
+import { TxLookupReport } from './TxLookupReport.tsx';
 
 export interface ProblemSolverDialogProps {
   readonly open: boolean;
@@ -32,13 +30,6 @@ export interface ProblemSolverDialogProps {
 
 type SolverPath = 'menu' | 'missing' | 'stuck' | 'refund';
 
-function statusTone(status: TxLookupResult['status']): 'success' | 'info' | 'warning' | 'danger' {
-  if (status === 'matched') return 'success';
-  if (status === 'pending') return 'info';
-  if (status === 'failed') return 'danger';
-  return 'warning';
-}
-
 export function ProblemSolverDialog({
   open,
   onClose,
@@ -53,34 +44,36 @@ export function ProblemSolverDialog({
 }: ProblemSolverDialogProps): ReactElement {
   const [step, setStep] = useState<SolverPath>('menu');
   const [txInput, setTxInput] = useState('');
-  const [searching, setSearching] = useState(false);
-  const [lookupResult, setLookupResult] = useState<TxLookupResult | null>(null);
+  const txLookup = useTxLookup({
+    expected,
+    paymentRef,
+    apiBaseUrl,
+    ...(rpcOverrideUrls !== undefined ? { rpcOverrideUrls } : {}),
+    ...(fetchFn !== undefined ? { fetchFn } : {}),
+  });
 
-  const runLookup = async (hash: string): Promise<void> => {
-    const trimmed = hash.trim();
-    if (trimmed.length === 0) return;
-    setSearching(true);
-    try {
-      const res = await lookupTransaction(trimmed, {
-        expected,
-        apiBaseUrl,
-        ...(rpcOverrideUrls !== undefined ? { rpcOverrideUrls } : {}),
-        ...(fetchFn !== undefined ? { fetchFn } : {}),
-      });
-      setLookupResult(res);
-    } finally {
-      setSearching(false);
-    }
+  const changeTxInput = (next: string): void => {
+    setTxInput(next);
+    txLookup.clear();
+  };
+
+  const checkTransaction = (hash: string): void => {
+    if (hash.trim().length > 0) void txLookup.lookUp(hash);
   };
 
   const contactBundle =
-    lookupResult !== null && lookupResult.txHash.length > 0
-      ? `Payment ref: ${paymentRef}\nTransaction: ${lookupResult.txHash}`
-      : `Payment ref: ${paymentRef}`;
+    txLookup.result === null || txLookup.result.status === 'invalid_hash'
+      ? `Payment ref: ${paymentRef}`
+      : `Payment ref: ${paymentRef}\nTransaction: ${txLookup.result.txHash}`;
+
+  const close = (): void => {
+    txLookup.clear();
+    onClose();
+  };
 
   const handleClose = (): void => {
     setStep('menu');
-    onClose();
+    close();
   };
 
   const navigateRecord = (): void => {
@@ -135,15 +128,15 @@ export function ProblemSolverDialog({
         {step === 'missing' ? (
           <div className="zk-stack">
             <p className="zk-field__hint">
-              Paste your transaction hash (TxID) from your wallet or exchange. We will inspect it
-              directly over public {expected.family} RPCs across networks.
+              Paste the transaction hash (TxID) from your wallet or exchange. Your browser looks it up
+              on public networks.
             </p>
             <div className="zk-inline-form">
               <TextField
                 label="Transaction hash (TxID)"
                 kind="id"
                 value={txInput}
-                onChange={setTxInput}
+                onChange={changeTxInput}
                 placeholder={
                   expected.family === 'eip155'
                     ? '0x...'
@@ -154,65 +147,32 @@ export function ProblemSolverDialog({
               />
               <PasteButton
                 onPasteText={(txt) => {
-                  setTxInput(txt);
-                  void runLookup(txt);
+                  changeTxInput(txt);
+                  checkTransaction(txt);
                 }}
               />
               <Button
                 variant="primary"
-                busy={searching}
+                busy={txLookup.isLooking}
                 onClick={() => {
-                  void runLookup(txInput);
+                  checkTransaction(txInput);
                 }}
               >
                 Check transaction
               </Button>
             </div>
 
-            {lookupResult !== null ? (
-              <div
-                className="zk-stack zk-stack--sm"
-                data-testid="tx-lookup-result"
-                data-tx-status={lookupResult.status}
+            <TxLookupReport lookup={txLookup} />
+            {txLookup.result?.status === 'rpc_error' && onOpenRpcPicker !== undefined ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  close();
+                  onOpenRpcPicker();
+                }}
               >
-                <Banner
-                  tone={statusTone(lookupResult.status)}
-                  icon={lookupResult.status === 'matched' ? 'check' : 'alert'}
-                >
-                  <div className="zk-stack zk-stack--xs">
-                    <strong>{lookupResult.headline}</strong>
-                    <span>{lookupResult.explanation}</span>
-                    {lookupResult.recoveryHint !== undefined ? (
-                      <span className="zk-field__hint">{lookupResult.recoveryHint}</span>
-                    ) : null}
-                    {lookupResult.apiEnrichment !== undefined ? (
-                      <span className="zk-field__hint" data-source="api">
-                        zkpay API status: {lookupResult.apiEnrichment.status} (Ref{' '}
-                        {lookupResult.apiEnrichment.paymentRef})
-                      </span>
-                    ) : null}
-                  </div>
-                </Banner>
-
-                <div className="zk-row">
-                  {lookupResult.explorerTxUrl !== undefined ? (
-                    <Link href={lookupResult.explorerTxUrl} external>
-                      View transaction on explorer
-                    </Link>
-                  ) : null}
-                  {lookupResult.status === 'rpc_error' && onOpenRpcPicker !== undefined ? (
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        onClose();
-                        onOpenRpcPicker();
-                      }}
-                    >
-                      Change network source
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
+                Change network source
+              </Button>
             ) : null}
           </div>
         ) : null}

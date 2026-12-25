@@ -203,6 +203,9 @@ export function suiGraphqlData(
   if (requestBody.includes('chainIdentifier')) {
     return { chainIdentifier: SUI_MAINNET_CHAIN_ID };
   }
+  if (requestBody.includes('transaction(digest')) {
+    return { transaction: null };
+  }
   if (requestBody.includes('asMovePackage')) {
     return {
       object: {

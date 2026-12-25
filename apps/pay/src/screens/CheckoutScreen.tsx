@@ -1374,7 +1374,6 @@ export function CheckoutScreen({
             setProblemOpen(false);
           }}
           expected={{
-            id: result.id,
             family: result.decoded.familyName,
             caip2: result.display.caip2,
             networkName: result.display.networkName,
@@ -1383,7 +1382,6 @@ export function CheckoutScreen({
             ...(typeof result.deposit.extras['depositAta'] === 'string'
               ? { depositAta: result.deposit.extras['depositAta'] }
               : {}),
-            destinationAddress: result.destinationFormatted,
             ...(result.display.contractAddress !== undefined
               ? { expectedAssetContract: result.display.contractAddress }
               : {}),

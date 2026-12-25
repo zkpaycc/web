@@ -7,7 +7,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { useAnnounce, useUiStrings } from '../context.tsx';
+import { LiveRegion, useAnnounce, useUiStrings } from '../context.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
@@ -192,7 +192,14 @@ export function Dialog({
           <h2 id={titleId} className="zk-dialog__title">{title}</h2>
           <IconButton icon="close" label={strings.close} onClick={onClose} />
         </div>
-        <div className="zk-dialog__body">{open ? children : null}</div>
+        <div className="zk-dialog__body">
+          {open ? (
+            <>
+              {children}
+              <LiveRegion />
+            </>
+          ) : null}
+        </div>
       </div>
     </dialog>
   );

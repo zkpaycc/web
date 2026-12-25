@@ -18,6 +18,7 @@ import { isZkpayHost } from './zkpay-hosts.ts';
 
 export const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
 export const BASE_USDC_CONTRACT = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+export const NEWEST_CONFIRMED_BLOCK = 37;
 
 export interface E2eGoldenIds {
   readonly evmBaseUsdc: MintedId;
@@ -57,7 +58,16 @@ export function getE2eGoldenIds(): Promise<E2eGoldenIds> {
 export interface RpcMockOptions {
   readonly evmDepositAddress?: string;
   readonly mode?: 'healthy' | 'all-down' | 'evm-factory-mismatch' | 'replaced-contracts';
-  readonly txMock?: Readonly<Record<string, { readonly networkHostIncludes: string; readonly kind: 'wrong_network' | 'failed' | 'wrong_address' }>>;
+  readonly txMock?: Readonly<
+    Record<
+      string,
+      {
+        readonly networkHostIncludes: string;
+        readonly kind: 'wrong_network' | 'failed' | 'wrong_address';
+        readonly block?: number;
+      }
+    >
+  >;
 }
 
 export async function installLocalFirstNetwork(
@@ -221,6 +231,7 @@ export async function installLocalFirstNetwork(
         });
         return;
       }
+      const blockNumber = `0x${(mockSpec.block ?? 1).toString(16)}`;
       if (body.method === 'eth_getTransactionByHash') {
         const to =
           mockSpec.kind === 'wrong_network'
@@ -234,7 +245,7 @@ export async function installLocalFirstNetwork(
           body: JSON.stringify({
             jsonrpc: '2.0',
             id,
-            result: { to, value: mockSpec.kind === 'failed' ? '0x0' : '0x100', blockNumber: '0x10' },
+            result: { to, value: mockSpec.kind === 'failed' ? '0x0' : '0x100', blockNumber },
           }),
         });
         return;
@@ -247,7 +258,7 @@ export async function installLocalFirstNetwork(
           id,
           result: {
             status: mockSpec.kind === 'failed' ? '0x0' : '0x1',
-            blockNumber: '0x10',
+            blockNumber,
             logs: [],
           },
         }),
@@ -255,11 +266,11 @@ export async function installLocalFirstNetwork(
       return;
     }
 
-    if (body.method === 'eth_blockNumber') {
+    if (body.method === 'eth_getBlockByNumber') {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ jsonrpc: '2.0', id, result: '0x25' }),
+        body: JSON.stringify({ jsonrpc: '2.0', id, result: { number: `0x${NEWEST_CONFIRMED_BLOCK.toString(16)}` } }),
       });
       return;
     }

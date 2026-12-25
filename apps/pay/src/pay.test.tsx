@@ -254,7 +254,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     });
     render(<PayApp initialPathname="/x" apiBaseUrl={null} />);
     const inspect = (value: string): void => {
-      fireEvent.change(screen.getByLabelText('Payment id, checkout link, or address'), {
+      fireEvent.change(screen.getByLabelText('Payment id, checkout link, address or transaction hash'), {
         target: { value },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
@@ -841,7 +841,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       />,
     );
     const inspect = (value: string): void => {
-      fireEvent.change(screen.getByLabelText('Payment id, checkout link, or address'), {
+      fireEvent.change(screen.getByLabelText('Payment id, checkout link, address or transaction hash'), {
         target: { value },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
