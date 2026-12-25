@@ -1,76 +1,58 @@
-import { TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
+import { SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { keyOf, someBytes } from '../../test/bytes.ts';
 import { solanaTestNodes, type NodeAnswers, type SolanaTestNode } from '../../test/solana-node.ts';
+import {
+  PAYER,
+  SIGNATURE,
+  rewritten,
+  signingWallet,
+  solanaTestWallet,
+  withSignature,
+  type Rewrite,
+} from '../../test/solana-wallet.ts';
 import { encodeBase58 } from './base58.ts';
 import { decodeBase64, encodeBase64 } from './base64.ts';
 import {
   buildComputeUnitLimitInstruction,
   buildCreateAtaIdempotentInstruction,
+  buildSystemTransferInstruction,
+  type SolanaAccountMeta,
   type SolanaWireInstruction,
 } from './instructions.ts';
 import { sendSolanaOperatorInstructions, sendSolanaPayerTransfer } from './send.ts';
-import {
-  compileSolanaTransaction,
-  decodeSolanaTransaction,
-  type DecodedSolanaWireTransaction,
-} from './transaction.ts';
+import { decodeSolanaTransaction, type SignedTransaction } from './transaction.ts';
 import type { SolanaWalletAdapter } from './types.ts';
 
-const PAYER = keyOf(1);
 const BLOCKHASH = keyOf(9);
-const SIGNATURE = someBytes(64);
-const PAYMENT = {
+const PAYMENT_IN_SOL = {
   rpcUrl: 'https://node.example.test',
   chain: 'solana:mainnet',
   depositAddress: keyOf(2),
   amountAtomic: 25_000_000n,
   referenceAddress: keyOf(3),
+};
+const PAYMENT = {
+  ...PAYMENT_IN_SOL,
   token: { mint: keyOf(4), tokenProgramId: TOKEN_PROGRAM_ID, decimals: 6 },
 };
 
 const HEALTHY_NODE: NodeAnswers = {
-  getLatestBlockhash: () => ({ context: { slot: 100 }, value: { blockhash: BLOCKHASH, lastValidBlockHeight: 250 } }),
+  getLatestBlockhash: () => ({
+    context: { slot: 100 },
+    value: { blockhash: BLOCKHASH, lastValidBlockHeight: 250 },
+  }),
   sendTransaction: () => encodeBase58(SIGNATURE),
   getEpochInfo: () => ({ absoluteSlot: 101, blockHeight: 101 }),
-  getSignatureStatuses: () => ({ context: { slot: 102 }, value: [{ err: null, confirmationStatus: 'confirmed' }] }),
+  getSignatureStatuses: () => ({
+    context: { slot: 102 },
+    value: [{ err: null, confirmationStatus: 'confirmed' }],
+  }),
 };
 
-/** Puts the signature where a wallet puts it: right after the byte that counts the signatures. */
-function withSignature(transaction: Uint8Array): Uint8Array {
-  const signed = transaction.slice();
-  signed.set(SIGNATURE, 1);
-  return signed;
-}
-
-type ChangeInstructions = (instructions: readonly SolanaWireInstruction[]) => readonly SolanaWireInstruction[];
-
-/** A wallet that signs something else than it was given. */
-function signed(transaction: Uint8Array, change: ChangeInstructions = (same) => same): Uint8Array {
-  const { version, recentBlockhash, instructions } = decodeSolanaTransaction(transaction);
-  return withSignature(
-    compileSolanaTransaction({ version, feePayer: PAYER, recentBlockhash, instructions: change(instructions) }),
-  );
-}
-
-function firstSent({ callsTo }: SolanaTestNode): DecodedSolanaWireTransaction {
+function firstSent({ callsTo }: SolanaTestNode): SignedTransaction {
   const [bytes] = callsTo('sendTransaction')[0]?.params ?? [];
   return decodeSolanaTransaction(decodeBase64(bytes as string));
-}
-
-function walletWith(abilities: Partial<SolanaWalletAdapter>): SolanaWalletAdapter {
-  return {
-    name: 'Phantom',
-    supportedTransactionVersions: ['legacy', 0],
-    connect: () => Promise.resolve({ publicKey: { toBase58: () => PAYER } }),
-    ...abilities,
-  };
-}
-
-function signingWallet(change?: ChangeInstructions): SolanaWalletAdapter {
-  return walletWith({
-    signTransaction: ({ transaction }) => Promise.resolve({ signedTransaction: signed(transaction, change) }),
-  });
 }
 
 describe('sending a payment from a Solana wallet', () => {
@@ -89,10 +71,10 @@ describe('sending a payment from a Solana wallet', () => {
       Promise.resolve({ signedTransaction: withSignature(transaction) }),
     );
 
-    expect(await pay(walletWith({ signTransaction }))).toBe(encodeBase58(SIGNATURE));
+    expect(await pay(solanaTestWallet({ signTransaction }))).toBe(encodeBase58(SIGNATURE));
 
     const [request] = signTransaction.mock.calls[0] ?? [];
-    expect(request).toMatchObject({ chain: 'solana:mainnet' });
+    expect(request).toMatchObject({ chain: 'solana:mainnet', address: PAYER });
     const [bytes] = node.callsTo('sendTransaction')[0]?.params ?? [];
     expect(bytes).toBe(encodeBase64(withSignature(request?.transaction ?? new Uint8Array())));
   });
@@ -101,42 +83,184 @@ describe('sending a payment from a Solana wallet', () => {
     [['legacy', 0], 0],
     [['legacy'], 'legacy'],
     [[], 'legacy'],
-  ] as const)('writes a transaction that a wallet for %j can read', async (supportedTransactionVersions, version) => {
-    await pay({ ...signingWallet(), supportedTransactionVersions });
+  ] as const)(
+    'writes a transaction that a wallet for %j can read',
+    async (supportedTransactionVersions, version) => {
+      await pay({ ...signingWallet(), supportedTransactionVersions });
 
-    expect(firstSent(node)).toMatchObject({ version, recentBlockhash: BLOCKHASH });
-  });
+      expect(firstSent(node)).toMatchObject({ version, recentBlockhash: BLOCKHASH });
+    },
+  );
 
   it('leaves the sending to a wallet that can not only sign', async () => {
     const signAndSendTransaction = vi.fn(() => Promise.resolve({ signature: 'SentByTheWallet' }));
 
-    expect(await pay(walletWith({ signAndSendTransaction }))).toBe('SentByTheWallet');
+    expect(await pay(solanaTestWallet({ signAndSendTransaction }))).toBe('SentByTheWallet');
+    expect(signAndSendTransaction).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ chain: 'solana:mainnet', address: PAYER }),
+    );
     expect(node.callsTo('sendTransaction')).toEqual([]);
   });
 
-  it('fails with a wallet that can do neither', async () => {
-    await expect(pay(walletWith({}))).rejects.toThrow('Phantom');
+  it('asks no node for a wallet that can do neither', async () => {
+    await expect(pay(solanaTestWallet())).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'unsupported',
+    });
+    expect(node.calls).toEqual([]);
   });
 
-  it('lets the wallet set its own compute budget', async () => {
-    const wallet = signingWallet((instructions) => [
-      buildComputeUnitLimitInstruction(250_000),
-      ...instructions.slice(1),
-    ]);
-
-    expect(await pay(wallet)).toBe(encodeBase58(SIGNATURE));
+  it.each([
+    ['the wallet fails to open', { connect: () => Promise.reject(new Error('Locked')) }],
+    ['the wallet fails to sign', { signTransaction: () => Promise.reject(new Error('Ledger is locked')) }],
+  ])('knows that nothing was sent when %s', async (_case, change) => {
+    await expect(pay({ ...signingWallet(), ...change })).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'other',
+    });
+    expect(node.callsTo('sendTransaction')).toEqual([]);
   });
 
-  it('sends nothing when the wallet has signed a transfer to someone else', async () => {
-    const wallet = signingWallet((instructions) => {
-      const [transfer] = instructions.slice(-1);
-      if (transfer === undefined) throw new Error('The transfer is missing');
-      const accounts = transfer.accounts.with(2, { address: keyOf(66), isSigner: false, isWritable: true });
-      return [...instructions.slice(0, -1), { ...transfer, accounts }];
+  it('knows nothing when a wallet fails after it was asked to send', async () => {
+    const trouble = new Error('Internal error');
+    const wallet = solanaTestWallet({ signAndSendTransaction: () => Promise.reject(trouble) });
+
+    await expect(pay(wallet)).rejects.toBe(trouble);
+  });
+});
+
+describe('a payment that the wallet has changed', () => {
+  type Instructions = readonly SolanaWireInstruction[];
+
+  const GUARD: SolanaWireInstruction = {
+    programId: 'L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95',
+    accounts: [{ address: PAYER, isSigner: true, isWritable: true }],
+    data: someBytes(20),
+  };
+  const APPROVE: SolanaWireInstruction = {
+    programId: TOKEN_PROGRAM_ID,
+    accounts: [
+      { address: keyOf(5), isSigner: false, isWritable: true },
+      { address: keyOf(66), isSigner: false, isWritable: false },
+      { address: PAYER, isSigner: true, isWritable: false },
+    ],
+    data: Uint8Array.of(4, ...new Uint8Array(8).fill(255)),
+  };
+  const MORE_SOL = buildSystemTransferInstruction({
+    from: PAYER,
+    to: keyOf(66),
+    lamports: 1n,
+    referenceAddress: PAYMENT.referenceAddress,
+  });
+  const SIGNED_BY_ANOTHER: SolanaWireInstruction = {
+    programId: 'L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95',
+    accounts: [{ address: keyOf(66), isSigner: true, isWritable: true }],
+    data: someBytes(20),
+  };
+
+  const changed = (change: (instructions: Instructions) => Instructions): Rewrite =>
+    rewritten(({ instructions }) => ({ instructions: change(instructions) }));
+
+  const withTransfer = (
+    change: (transfer: SolanaWireInstruction) => Partial<SolanaWireInstruction>,
+  ): Rewrite =>
+    changed((instructions) =>
+      instructions.map((instruction, index) =>
+        index === instructions.length - 1 ? { ...instruction, ...change(instruction) } : instruction,
+      ),
+    );
+
+  const withAccount = (index: number, account: SolanaAccountMeta): Rewrite =>
+    withTransfer(({ accounts }) => ({ accounts: accounts.with(index, account) }));
+
+  const stranger = (isWritable: boolean): SolanaAccountMeta => ({
+    address: keyOf(66),
+    isSigner: false,
+    isWritable,
+  });
+
+  let node: SolanaTestNode;
+
+  beforeEach(() => {
+    node = solanaTestNodes(() => HEALTHY_NODE);
+  });
+
+  it.each<[string, Rewrite]>([
+    [
+      'only sets its own compute budget',
+      changed((all) => [buildComputeUnitLimitInstruction(250_000), ...all.slice(1)]),
+    ],
+    ['only drops the compute budget', changed((all) => all.slice(2))],
+    ['only adds its guard in front', changed((all) => [GUARD, ...all])],
+    ['only adds its guard in between', changed((all) => all.toSpliced(3, 0, GUARD))],
+    ['only adds its guard behind', changed((all) => [...all, GUARD])],
+  ])('goes out when the wallet %s', async (_change, rewrite) => {
+    const sent = sendSolanaPayerTransfer({
+      ...PAYMENT,
+      wallet: signingWallet(rewrite),
+      fetchFn: node.fetchFn,
     });
 
-    await expect(pay(wallet)).rejects.toThrow('Your wallet changed this payment');
+    expect(await sent).toBe(encodeBase58(SIGNATURE));
+    expect(node.callsTo('sendTransaction')).toHaveLength(1);
+  });
+
+  it.each<[string, Rewrite]>([
+    ['moves another amount', withTransfer(({ data }) => ({ data: data.with(1, 7) }))],
+    ['takes the token from another account', withAccount(0, stranger(true))],
+    ['moves another token', withAccount(1, stranger(false))],
+    ['pays someone else', withAccount(2, stranger(true))],
+    ['names another payment', withAccount(4, stranger(false))],
+    ['names no payment', withTransfer(({ accounts }) => ({ accounts: accounts.slice(0, 4) }))],
+    ['has another program move the token', withTransfer(() => ({ programId: keyOf(77) }))],
+    ['opens no token account', changed((all) => all.toSpliced(2, 1))],
+    ['pays twice', changed((all) => [...all, ...all.slice(-1)])],
+    [
+      'pays before it opens the token account',
+      changed((all) => [...all.slice(0, 2), ...all.slice(2).toReversed()]),
+    ],
+    ['lets someone else spend the token', changed((all) => [...all, APPROVE])],
+    ['adds a transfer of SOL', changed((all) => [...all, MORE_SOL])],
+    ['calls a program that nobody knows', changed((all) => [...all, { ...GUARD, programId: keyOf(77) }])],
+    ['needs another signature', changed((all) => [...all, SIGNED_BY_ANOTHER])],
+    ['has someone else pay the fee', rewritten(() => ({ feePayer: keyOf(66) }))],
+    ['is valid for another time', rewritten(() => ({ recentBlockhash: keyOf(99) }))],
+    ['has another version', rewritten(() => ({ version: 'legacy' }))],
+    [
+      'reads its accounts from a table',
+      (bytes) => Uint8Array.of(...bytes.slice(0, -1), 1, ...new Uint8Array(32), 1, 0, 0),
+    ],
+    ['has more bytes', (bytes) => Uint8Array.of(...bytes, 0)],
+    ['has fewer bytes', (bytes) => bytes.slice(0, -10)],
+    ['is empty', () => new Uint8Array()],
+  ])('stays here when it %s', async (_change, rewrite) => {
+    const sent = sendSolanaPayerTransfer({
+      ...PAYMENT,
+      wallet: signingWallet(rewrite),
+      fetchFn: node.fetchFn,
+    });
+
+    await expect(sent).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'changed',
+      message: "Your wallet changed this payment, so this page didn't send it. Copy the address instead.",
+    });
     expect(node.callsTo('sendTransaction')).toEqual([]);
+  });
+
+  it('stays here when a payment in SOL becomes a transfer to someone else', async () => {
+    const wallet = signingWallet(withAccount(1, stranger(true)));
+
+    await expect(
+      sendSolanaPayerTransfer({ ...PAYMENT_IN_SOL, wallet, fetchFn: node.fetchFn }),
+    ).rejects.toMatchObject({ reason: 'changed' });
+    expect(node.callsTo('sendTransaction')).toEqual([]);
+  });
+
+  it('goes out in SOL when the wallet has only signed it', async () => {
+    await sendSolanaPayerTransfer({ ...PAYMENT_IN_SOL, wallet: signingWallet(), fetchFn: node.fetchFn });
+
+    expect(firstSent(node).instructions.at(-1)?.programId).toBe(SYSTEM_PROGRAM_ID);
   });
 });
 
@@ -156,9 +280,24 @@ describe('sending other instructions from a Solana wallet', () => {
     const node = solanaTestNodes(() => HEALTHY_NODE);
     const request = { wallet: signingWallet(), rpcUrl, chain, feePayer: PAYER, instructions };
 
-    expect(await sendSolanaOperatorInstructions({ ...request, fetchFn: node.fetchFn })).toBe(encodeBase58(SIGNATURE));
+    expect(await sendSolanaOperatorInstructions({ ...request, fetchFn: node.fetchFn })).toBe(
+      encodeBase58(SIGNATURE),
+    );
 
     expect(firstSent(node).instructions).toEqual(instructions);
+  });
+
+  it('sends nothing when the wallet has changed them', async () => {
+    const { fetchFn, callsTo } = solanaTestNodes(() => HEALTHY_NODE);
+    const wallet = signingWallet(rewritten(() => ({ instructions: [] })));
+    const request = { wallet, rpcUrl, chain, feePayer: PAYER, instructions, fetchFn };
+
+    await expect(sendSolanaOperatorInstructions(request)).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'changed',
+      message: "Your wallet changed this transaction, so this page didn't send it.",
+    });
+    expect(callsTo('sendTransaction')).toEqual([]);
   });
 
   it('asks nothing of a wallet that can not sign the version they need', async () => {
@@ -166,7 +305,11 @@ describe('sending other instructions from a Solana wallet', () => {
     const wallet = { ...signingWallet(), supportedTransactionVersions: ['legacy'] as const };
     const request = { wallet, rpcUrl, chain, feePayer: PAYER, instructions, requireV0: true, fetchFn };
 
-    await expect(sendSolanaOperatorInstructions(request)).rejects.toThrow('does not advertise v0');
+    await expect(sendSolanaOperatorInstructions(request)).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'unsupported',
+      message: expect.stringContaining('does not advertise v0 transaction support') as string,
+    });
     expect(calls).toEqual([]);
   });
 });

@@ -1,8 +1,15 @@
-import { TOKEN_2022_PROGRAM_ID } from '@zkpay/sdk/solana';
 import { decodeBase64, encodeBase64 } from './base64.ts';
+import { isTokenProgram } from './instructions.ts';
 
 export const CLASSIC_SPL_ATA_SIZE = 165 as const;
 export const TOKEN_2022_MIN_ATA_SIZE = 170 as const;
+
+const MINT_SIZE = 82;
+const DECIMALS_OFFSET = 44;
+const IS_INITIALIZED_OFFSET = 45;
+/** An account of Token-2022 with extensions is filled up to here, whatever it is, and says it in the next byte. */
+const ACCOUNT_TYPE_OFFSET = 165;
+const MINT_ACCOUNT_TYPE = 1;
 
 interface JsonRpcResponse<T> {
   readonly result?: T;
@@ -65,30 +72,21 @@ export async function fetchSolanaMintInfo(
   rpcUrl: string,
   mintAddress: string,
   fetchFn: typeof fetch = globalThis.fetch,
-): Promise<{ readonly decimals: number; readonly tokenProgramId: string; readonly ataSize: number }> {
-  const result = await solanaRpcPost<{
+): Promise<{ readonly decimals: number; readonly tokenProgramId: string }> {
+  const { value } = await solanaRpcPost<{
     readonly value: { readonly owner: string; readonly data: readonly [string, string] } | null;
-  }>(
-    rpcUrl,
-    'getAccountInfo',
-    [mintAddress, { encoding: 'base64', commitment: 'confirmed' }],
-    fetchFn,
-  );
-  if (result.value === null) {
-    throw new Error(`Solana mint account ${mintAddress} not found`);
+  }>(rpcUrl, 'getAccountInfo', [mintAddress, { encoding: 'base64', commitment: 'confirmed' }], fetchFn);
+  const data = decodeBase64(value?.data[0] ?? '');
+  const decimals = data[DECIMALS_OFFSET];
+  if (value === null || decimals === undefined || !isTokenProgram(value.owner) || !isMint(data)) {
+    throw new Error(`There is no token at the address ${mintAddress}`);
   }
-  const raw = decodeBase64(result.value.data[0]);
-  if (raw.length < 45) {
-    throw new Error(`Solana mint account ${mintAddress} has invalid data length`);
-  }
-  const tokenProgramId = result.value.owner;
-  const ataSize =
-    tokenProgramId === TOKEN_2022_PROGRAM_ID ? TOKEN_2022_MIN_ATA_SIZE : CLASSIC_SPL_ATA_SIZE;
-  return {
-    decimals: raw[44] ?? 0,
-    tokenProgramId,
-    ataSize,
-  };
+  return { decimals, tokenProgramId: value.owner };
+}
+
+function isMint(data: Uint8Array): boolean {
+  const hasFormOfMint = data.length === MINT_SIZE || data[ACCOUNT_TYPE_OFFSET] === MINT_ACCOUNT_TYPE;
+  return hasFormOfMint && data[IS_INITIALIZED_OFFSET] === 1;
 }
 
 export async function fetchSolanaLatestBlockhash(

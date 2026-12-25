@@ -1,11 +1,17 @@
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
   SYSTEM_PROGRAM_ID,
+  TOKEN_2022_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
   deriveSolanaAta,
   parseSolanaAddress,
 } from '@zkpay/sdk/solana';
 
 export const COMPUTE_BUDGET_PROGRAM_ID = 'ComputeBudget111111111111111111111111111111' as const;
+
+const SOL_TRANSFER_COMPUTE_UNITS = 25_000;
+const TOKEN_TRANSFER_COMPUTE_UNITS = 120_000;
+const LARGEST_AMOUNT = 2n ** 64n - 1n;
 
 export interface SolanaAccountMeta {
   readonly address: string;
@@ -19,23 +25,23 @@ export interface SolanaWireInstruction {
   readonly data: Uint8Array;
 }
 
+export interface SolanaToken {
+  readonly mint: string;
+  readonly tokenProgramId: string;
+  readonly decimals: number;
+}
+
 export interface SolanaPayerTransferRequest {
   readonly feePayer: string;
   readonly depositAddress: string;
   readonly amountAtomic: bigint;
   readonly referenceAddress: string;
-  readonly token?: {
-    readonly mint: string;
-    readonly tokenProgramId: string;
-    readonly decimals: number;
-  };
-  readonly computeUnitLimit?: number;
-  readonly computeUnitPriceMicroLamports?: bigint;
+  readonly token?: SolanaToken;
 }
 
 function writeU32Le(value: number): Uint8Array {
   const buf = new Uint8Array(4);
-  new DataView(buf.buffer).setUint32(0, value >>> 0, true);
+  new DataView(buf.buffer).setUint32(0, value, true);
   return buf;
 }
 
@@ -121,7 +127,7 @@ export function buildTransferCheckedInstruction(params: {
   const data = new Uint8Array(10);
   data[0] = 12;
   data.set(writeU64Le(params.amount), 1);
-  data[9] = params.decimals & 0xff;
+  data[9] = params.decimals;
   return {
     programId: params.tokenProgramId,
     accounts: [
@@ -135,66 +141,67 @@ export function buildTransferCheckedInstruction(params: {
   };
 }
 
-/**
- * Builds strictly transfer-only Solana payer instructions (`D-71`, `PAY-11`):
- * - Native SOL: `SetComputeUnitLimit` + `SetComputeUnitPrice` + `SystemProgram.Transfer` (with digest reference)
- * - SPL / Token-2022: `SetComputeUnitLimit` + `SetComputeUnitPrice` + `CreateIdempotent(depositAta)` + `TransferChecked` (with digest reference)
- */
-export function buildSolanaPayerTransferInstructions(req: SolanaPayerTransferRequest): {
-  readonly instructions: readonly SolanaWireInstruction[];
-  readonly depositAta?: string;
-} {
-  if (req.amountAtomic <= 0n) {
-    throw new RangeError('Solana transfer amount must be positive');
+export function buildSolanaPayerTransferInstructions({
+  feePayer,
+  depositAddress,
+  amountAtomic,
+  referenceAddress,
+  token,
+}: SolanaPayerTransferRequest): readonly SolanaWireInstruction[] {
+  if (amountAtomic <= 0n || amountAtomic > LARGEST_AMOUNT) {
+    throw new RangeError(`A transfer on Solana moves between 1 and ${String(LARGEST_AMOUNT)} units`);
   }
-  const cuLimit = req.computeUnitLimit ?? (req.token !== undefined ? 120_000 : 25_000);
-  const cuPrice = req.computeUnitPriceMicroLamports ?? 0n;
-  const instructions: SolanaWireInstruction[] = [
-    buildComputeUnitLimitInstruction(cuLimit),
-    buildComputeUnitPriceInstruction(cuPrice),
-  ];
-
-  if (req.token === undefined) {
-    instructions.push(
+  if (token === undefined) {
+    return [
+      buildComputeUnitLimitInstruction(SOL_TRANSFER_COMPUTE_UNITS),
+      buildComputeUnitPriceInstruction(0n),
       buildSystemTransferInstruction({
-        from: req.feePayer,
-        to: req.depositAddress,
-        lamports: req.amountAtomic,
-        referenceAddress: req.referenceAddress,
+        from: feePayer,
+        to: depositAddress,
+        lamports: amountAtomic,
+        referenceAddress,
       }),
-    );
-    return { instructions };
+    ];
   }
 
-  const feePayerBytes = parseSolanaAddress(req.feePayer);
-  const depositBytes = parseSolanaAddress(req.depositAddress);
-  const mintBytes = parseSolanaAddress(req.token.mint);
-  const tokenProgramBytes = parseSolanaAddress(req.token.tokenProgramId);
-
-  const sourceAta = deriveSolanaAta(feePayerBytes, tokenProgramBytes, mintBytes).address;
-  const depositAta = deriveSolanaAta(depositBytes, tokenProgramBytes, mintBytes).address;
-
-  instructions.push(
+  const { mint, tokenProgramId, decimals } = token;
+  if (!isTokenProgram(tokenProgramId)) {
+    throw new RangeError(`${tokenProgramId} is not a token program`);
+  }
+  const depositAta = ataOf(depositAddress, token);
+  return [
+    buildComputeUnitLimitInstruction(TOKEN_TRANSFER_COMPUTE_UNITS),
+    buildComputeUnitPriceInstruction(0n),
     buildCreateAtaIdempotentInstruction({
-      payer: req.feePayer,
+      payer: feePayer,
       ata: depositAta,
-      owner: req.depositAddress,
-      mint: req.token.mint,
-      tokenProgramId: req.token.tokenProgramId,
+      owner: depositAddress,
+      mint,
+      tokenProgramId,
     }),
     buildTransferCheckedInstruction({
-      sourceAta,
-      mint: req.token.mint,
+      sourceAta: ataOf(feePayer, token),
+      mint,
       destinationAta: depositAta,
-      owner: req.feePayer,
-      amount: req.amountAtomic,
-      decimals: req.token.decimals,
-      tokenProgramId: req.token.tokenProgramId,
-      referenceAddress: req.referenceAddress,
+      owner: feePayer,
+      amount: amountAtomic,
+      decimals,
+      tokenProgramId,
+      referenceAddress,
     }),
-  );
+  ];
+}
 
-  return { instructions, depositAta };
+export function isTokenProgram(programId: string): boolean {
+  return programId === TOKEN_PROGRAM_ID || programId === TOKEN_2022_PROGRAM_ID;
+}
+
+function ataOf(owner: string, { mint, tokenProgramId }: SolanaToken): string {
+  return deriveSolanaAta(
+    parseSolanaAddress(owner),
+    parseSolanaAddress(tokenProgramId),
+    parseSolanaAddress(mint),
+  ).address;
 }
 
 export interface KitLikeInstruction {
@@ -203,14 +210,22 @@ export interface KitLikeInstruction {
   readonly data?: Uint8Array;
 }
 
-export function kitInstructionToWire(ix: KitLikeInstruction): SolanaWireInstruction {
+/** The bits of an `AccountRole` in `@solana/kit`. */
+const SIGNER_ROLE = 0b10;
+const WRITABLE_ROLE = 0b01;
+
+export function kitInstructionToWire({
+  programAddress,
+  accounts = [],
+  data = new Uint8Array(),
+}: KitLikeInstruction): SolanaWireInstruction {
   return {
-    programId: ix.programAddress,
-    accounts: (ix.accounts ?? []).map((a) => ({
-      address: a.address,
-      isSigner: a.role === 2 || a.role === 3,
-      isWritable: a.role === 1 || a.role === 3,
+    programId: programAddress,
+    accounts: accounts.map(({ address, role }) => ({
+      address,
+      isSigner: (role & SIGNER_ROLE) !== 0,
+      isWritable: (role & WRITABLE_ROLE) !== 0,
     })),
-    data: ix.data ?? new Uint8Array(0),
+    data,
   };
 }

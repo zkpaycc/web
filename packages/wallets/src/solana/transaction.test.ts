@@ -15,6 +15,7 @@ import {
 } from '@solana/kit';
 import { describe, expect, it } from 'vitest';
 import { keyOf, someBytes } from '../../test/bytes.ts';
+import { encodeBase58 } from './base58.ts';
 import { kitInstructionToWire } from './instructions.ts';
 import { compileSolanaTransaction, decodeSolanaTransaction } from './transaction.ts';
 
@@ -85,7 +86,61 @@ describe.each(['legacy', 0] as const)('a transaction of version %s', (version) =
   ])('is read back when it comes from %s', (_origin, build) => {
     const decoded = decodeSolanaTransaction(build(version));
 
-    expect(decoded).toMatchObject({ version, signaturesCount: 3, recentBlockhash: BLOCKHASH });
-    expect(decoded.instructions).toEqual(WIRE_INSTRUCTIONS);
+    expect(decoded).toEqual({
+      version,
+      signatures: Array.from({ length: 3 }, () => encodeBase58(new Uint8Array(64))),
+      feePayer: FEE_PAYER,
+      recentBlockhash: BLOCKHASH,
+      instructions: WIRE_INSTRUCTIONS,
+    });
+  });
+
+  it('is not read when any of its last bytes is missing', () => {
+    const bytes = builtHere(version);
+
+    for (let length = 0; length < bytes.length; length += 1) {
+      expect(() => decodeSolanaTransaction(bytes.slice(0, length))).toThrow(RangeError);
+    }
+  });
+
+  it('is not read when something stands behind it', () => {
+    expect(() => decodeSolanaTransaction(Uint8Array.of(...builtHere(version), 0))).toThrow(RangeError);
+  });
+
+  it('is not read when it has fewer signatures than signers', () => {
+    const bytes = builtHere(version);
+
+    expect(() => decodeSolanaTransaction(Uint8Array.of(2, ...bytes.slice(1 + 64)))).toThrow(RangeError);
+  });
+
+  it('is not read when an instruction names an account that is not there', () => {
+    const bytes = compileSolanaTransaction({
+      version,
+      feePayer: FEE_PAYER,
+      recentBlockhash: BLOCKHASH,
+      instructions: [{ programId: PROGRAM, accounts: [], data: new Uint8Array() }],
+    });
+    const programIndex = bytes.length - (version === 0 ? 4 : 3);
+
+    expect(() => decodeSolanaTransaction(bytes.with(programIndex, 9))).toThrow(RangeError);
+  });
+});
+
+describe('a transaction of a form that this package never writes', () => {
+  const FIRST_BYTE_OF_THE_MESSAGE = 1 + 3 * 64;
+
+  it('is not read when its version is a later one', () => {
+    const bytes = builtHere(0).with(FIRST_BYTE_OF_THE_MESSAGE, 0x81);
+
+    expect(() => decodeSolanaTransaction(bytes)).toThrow(RangeError);
+  });
+
+  it.each([
+    ['takes accounts from a lookup table', [...someBytes(32), 1, 0, 0]],
+    ['only says that it has a lookup table', []],
+  ])('is not read when it %s', (_case, table) => {
+    expect(() => decodeSolanaTransaction(Uint8Array.of(...builtHere(0).slice(0, -1), 1, ...table))).toThrow(
+      RangeError,
+    );
   });
 });

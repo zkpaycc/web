@@ -1,119 +1,108 @@
-import { buildSolanaPayerTransferInstructions, type SolanaWireInstruction } from './instructions.ts';
+import { NotSentError, beforeSending } from '../errors.ts';
+import {
+  buildSolanaPayerTransferInstructions,
+  type SolanaPayerTransferRequest,
+  type SolanaWireInstruction,
+} from './instructions.ts';
 import { broadcastSignedSolanaTransaction, fetchSolanaLatestBlockhash } from './nodes.ts';
-import { verifySignedSolanaTransferTransaction } from './signed-transaction.ts';
+import { meansTheSame } from './signed-transaction.ts';
 import { compileSolanaTransaction } from './transaction.ts';
-import type { SolanaWalletAdapter } from './types.ts';
+import type { SolanaWalletAdapter, TransactionToSign } from './types.ts';
 
-/**
- * Signs and submits a Solana payer transfer (`PAY-11`):
- * - Uses `solana:signTransaction` + semantic instruction verification + RPC broadcast when available
- * - Falls back to `solana:signAndSendTransaction` when a wallet exposes only that feature.
- */
-export async function sendSolanaPayerTransfer(params: {
+const PAYMENT_CHANGED =
+  "Your wallet changed this payment, so this page didn't send it. Copy the address instead.";
+const TRANSACTION_CHANGED = "Your wallet changed this transaction, so this page didn't send it.";
+
+interface SendOptions {
   readonly wallet: SolanaWalletAdapter;
   readonly rpcUrl: string;
   readonly chain: string;
-  readonly depositAddress: string;
-  readonly amountAtomic: bigint;
-  readonly referenceAddress: string;
-  readonly token?: {
-    readonly mint: string;
-    readonly tokenProgramId: string;
-    readonly decimals: number;
-  };
   readonly fetchFn?: typeof fetch;
-}): Promise<string> {
-  const fetchFn = params.fetchFn ?? globalThis.fetch;
-  const { publicKey } = await params.wallet.connect();
-  const feePayer = publicKey.toBase58();
-  const { blockhash } = await fetchSolanaLatestBlockhash(params.rpcUrl, fetchFn);
-  const { instructions, depositAta } = buildSolanaPayerTransferInstructions({
-    feePayer,
-    depositAddress: params.depositAddress,
-    amountAtomic: params.amountAtomic,
-    referenceAddress: params.referenceAddress,
-    ...(params.token !== undefined ? { token: params.token } : {}),
-  });
-
-  const version: 'legacy' | 0 =
-    params.wallet.supportedTransactionVersions?.includes(0) === true ? 0 : 'legacy';
-  const unsignedBytes = compileSolanaTransaction({
-    version,
-    feePayer,
-    recentBlockhash: blockhash,
-    instructions,
-  });
-
-  if (typeof params.wallet.signTransaction === 'function') {
-    const { signedTransaction } = await params.wallet.signTransaction({
-      transaction: unsignedBytes,
-      chain: params.chain,
-    });
-    verifySignedSolanaTransferTransaction(signedTransaction, {
-      depositAddress: params.depositAddress,
-      amountAtomic: params.amountAtomic,
-      referenceAddress: params.referenceAddress,
-      ...(params.token !== undefined && depositAta !== undefined
-        ? { token: { ...params.token, depositAta } }
-        : {}),
-    });
-    return await broadcastSignedSolanaTransaction(params.rpcUrl, signedTransaction, fetchFn);
-  }
-
-  if (typeof params.wallet.signAndSendTransaction === 'function') {
-    const { signature } = await params.wallet.signAndSendTransaction({
-      transaction: unsignedBytes,
-      chain: params.chain,
-    });
-    return signature;
-  }
-
-  throw new Error(`${params.wallet.name} does not support Solana transaction signing`);
 }
 
-/**
- * Signs and submits Solana Forward (`sweep_native` / `sweep_token`) or deposit ATA creation
- * instructions as a v0 transaction (`EXP-04`).
- */
-export async function sendSolanaOperatorInstructions(params: {
-  readonly wallet: SolanaWalletAdapter;
-  readonly rpcUrl: string;
-  readonly chain: string;
+interface Operation {
   readonly feePayer: string;
   readonly instructions: readonly SolanaWireInstruction[];
-  readonly requireV0?: boolean;
-  readonly fetchFn?: typeof fetch;
-}): Promise<string> {
-  const fetchFn = params.fetchFn ?? globalThis.fetch;
-  const supportsV0 = params.wallet.supportedTransactionVersions?.includes(0) === true;
-  if (params.requireV0 === true && !supportsV0) {
-    throw new Error(
-      `${params.wallet.name} does not advertise v0 transaction support. Use the zkpay-recover CLI command below.`,
-    );
-  }
-  const { blockhash } = await fetchSolanaLatestBlockhash(params.rpcUrl, fetchFn);
-  const unsignedBytes = compileSolanaTransaction({
-    version: supportsV0 ? 0 : 'legacy',
-    feePayer: params.feePayer,
-    recentBlockhash: blockhash,
-    instructions: params.instructions,
+}
+
+export function sendSolanaPayerTransfer({
+  depositAddress,
+  amountAtomic,
+  referenceAddress,
+  token,
+  ...options
+}: SendOptions & Omit<SolanaPayerTransferRequest, 'feePayer'>): Promise<string> {
+  return signAndSend(options, PAYMENT_CHANGED, async () => {
+    const { publicKey } = await options.wallet.connect();
+    const feePayer = publicKey.toBase58();
+    const transfer = { feePayer, depositAddress, amountAtomic, referenceAddress, ...(token && { token }) };
+    return { feePayer, instructions: buildSolanaPayerTransferInstructions(transfer) };
   });
+}
 
-  if (typeof params.wallet.signTransaction === 'function') {
-    const { signedTransaction } = await params.wallet.signTransaction({
-      transaction: unsignedBytes,
-      chain: params.chain,
+export function sendSolanaOperatorInstructions({
+  feePayer,
+  instructions,
+  requireV0 = false,
+  ...options
+}: SendOptions & Operation & { readonly requireV0?: boolean }): Promise<string> {
+  const { wallet } = options;
+  return signAndSend(options, TRANSACTION_CHANGED, () => {
+    if (requireV0 && versionFor(wallet) !== 0) {
+      throw new NotSentError(
+        'unsupported',
+        `${wallet.name} does not advertise v0 transaction support. Use the zkpay-recover CLI command below.`,
+      );
+    }
+    return { feePayer, instructions };
+  });
+}
+
+async function signAndSend(
+  options: SendOptions,
+  changedText: string,
+  prepare: () => Operation | Promise<Operation>,
+): Promise<string> {
+  const { wallet, rpcUrl, chain, fetchFn = globalThis.fetch } = options;
+  const send = senderFor(options, changedText);
+  const request = await beforeSending(async () => {
+    const { feePayer, instructions } = await prepare();
+    const { blockhash } = await fetchSolanaLatestBlockhash(rpcUrl, fetchFn);
+    const transaction = compileSolanaTransaction({
+      version: versionFor(wallet),
+      feePayer,
+      recentBlockhash: blockhash,
+      instructions,
     });
-    return await broadcastSignedSolanaTransaction(params.rpcUrl, signedTransaction, fetchFn);
-  }
+    return { transaction, chain, address: feePayer };
+  });
+  return send(request);
+}
 
-  if (typeof params.wallet.signAndSendTransaction === 'function') {
-    const { signature } = await params.wallet.signAndSendTransaction({
-      transaction: unsignedBytes,
-      chain: params.chain,
-    });
-    return signature;
+/** Most wallets only sign, and the page sends. The others do both at once. */
+function senderFor(
+  { wallet, rpcUrl, fetchFn = globalThis.fetch }: SendOptions,
+  changedText: string,
+): (request: TransactionToSign) => Promise<string> {
+  const { name, signTransaction, signAndSendTransaction } = wallet;
+  if (signTransaction !== undefined) {
+    return async (request) => {
+      const signed = await beforeSending(async () => {
+        const { signedTransaction } = await signTransaction(request);
+        if (!meansTheSame(signedTransaction, request.transaction)) {
+          throw new NotSentError('changed', changedText);
+        }
+        return signedTransaction;
+      });
+      return broadcastSignedSolanaTransaction(rpcUrl, signed, fetchFn);
+    };
   }
+  if (signAndSendTransaction !== undefined) {
+    return async (request) => (await signAndSendTransaction(request)).signature;
+  }
+  throw new NotSentError('unsupported', `${name} does not support Solana transaction signing`);
+}
 
-  throw new Error(`${params.wallet.name} does not support Solana transaction signing`);
+function versionFor({ supportedTransactionVersions }: SolanaWalletAdapter): 'legacy' | 0 {
+  return supportedTransactionVersions?.includes(0) === true ? 0 : 'legacy';
 }

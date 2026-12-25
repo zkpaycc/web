@@ -9,15 +9,23 @@ const REFERENCE = keyOf(3);
 const MINT = keyOf(4);
 
 function ataOf(owner: string): string {
-  return deriveSolanaAta(parseSolanaAddress(owner), parseSolanaAddress(TOKEN_PROGRAM_ID), parseSolanaAddress(MINT))
-    .address;
+  return deriveSolanaAta(
+    parseSolanaAddress(owner),
+    parseSolanaAddress(TOKEN_PROGRAM_ID),
+    parseSolanaAddress(MINT),
+  ).address;
 }
 
 describe('the instructions of a payment', () => {
-  const PAYMENT = { feePayer: PAYER, depositAddress: DEPOSIT, amountAtomic: 258n, referenceAddress: REFERENCE };
+  const PAYMENT = {
+    feePayer: PAYER,
+    depositAddress: DEPOSIT,
+    amountAtomic: 258n,
+    referenceAddress: REFERENCE,
+  };
 
   it('move SOL with one transfer that names the payment', () => {
-    const { instructions } = buildSolanaPayerTransferInstructions(PAYMENT);
+    const instructions = buildSolanaPayerTransferInstructions(PAYMENT);
 
     expect(instructions.at(-1)).toEqual({
       programId: SYSTEM_PROGRAM_ID,
@@ -33,10 +41,17 @@ describe('the instructions of a payment', () => {
   it('move a token to the token account of the deposit, which they create if it is missing', () => {
     const token = { mint: MINT, tokenProgramId: TOKEN_PROGRAM_ID, decimals: 6 };
 
-    const { instructions } = buildSolanaPayerTransferInstructions({ ...PAYMENT, token });
+    const instructions = buildSolanaPayerTransferInstructions({ ...PAYMENT, token });
 
     expect(instructions.at(-2)).toMatchObject({
-      accounts: [{ address: PAYER }, { address: ataOf(DEPOSIT) }, { address: DEPOSIT }, { address: MINT }, {}, {}],
+      accounts: [
+        { address: PAYER },
+        { address: ataOf(DEPOSIT) },
+        { address: DEPOSIT },
+        { address: MINT },
+        {},
+        {},
+      ],
       data: Uint8Array.of(1),
     });
     expect(instructions.at(-1)).toEqual({
@@ -52,8 +67,23 @@ describe('the instructions of a payment', () => {
     });
   });
 
-  it.each([0n, -1n])('are not built for an amount of %s', (amountAtomic) => {
+  it('can move the largest amount that a transfer can hold', () => {
+    const [transfer] = buildSolanaPayerTransferInstructions({
+      ...PAYMENT,
+      amountAtomic: 2n ** 64n - 1n,
+    }).slice(-1);
+
+    expect(transfer?.data).toEqual(Uint8Array.of(2, 0, 0, 0, ...new Uint8Array(8).fill(255)));
+  });
+
+  it.each([0n, -1n, 2n ** 64n, 2n ** 64n + 258n])('are not built for an amount of %s', (amountAtomic) => {
     expect(() => buildSolanaPayerTransferInstructions({ ...PAYMENT, amountAtomic })).toThrow(RangeError);
+  });
+
+  it('are not built for a program that is not one of the two token programs', () => {
+    const token = { mint: MINT, tokenProgramId: keyOf(77), decimals: 6 };
+
+    expect(() => buildSolanaPayerTransferInstructions({ ...PAYMENT, token })).toThrow(keyOf(77));
   });
 });
 
