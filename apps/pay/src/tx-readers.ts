@@ -1,5 +1,5 @@
 import type { Network } from '@zkpay/registry';
-import { SUI_NATIVE_COIN_TYPE } from '@zkpay/sdk/sui';
+import { SUI_NATIVE_COIN_TYPE, normalizeSuiAddress } from '@zkpay/sdk/sui';
 
 export type TxLookupFamily = 'eip155' | 'solana' | 'sui';
 
@@ -14,19 +14,17 @@ export interface Credit {
   readonly asset: string | undefined;
 }
 
-export interface TxFacts {
-  /** `unreadable`: the node knows the transaction, but not how it ended or whom it paid. Many drop that after a while. */
-  readonly state: 'failed' | 'pending' | 'confirmed' | 'unreadable';
-  readonly credits?: readonly Credit[];
-  /** What the transaction can have moved without the node listing it. */
-  readonly unlisted?: 'native' | 'any';
-}
+/** `unknown`: it waits for a block, or the node has dropped what it did, as many do after a while. */
+export type TxFacts = { readonly isConfirmed: boolean } & (
+  | { readonly outcome: 'succeeded'; readonly credits: readonly Credit[] }
+  | { readonly outcome: 'failed' }
+  | { readonly outcome: 'unknown' }
+);
 
 interface TxQuestion {
   readonly network: Network;
   readonly hash: string;
   readonly nodes: readonly string[];
-  readonly payTo: string | undefined;
   readonly fetchFn: typeof fetch;
 }
 
@@ -65,20 +63,9 @@ async function askNode<T>(
   return answer?.error === undefined ? answer?.result : undefined;
 }
 
-async function askInTurn<T>(
-  nodes: Iterable<string>,
-  method: string,
-  params: readonly unknown[],
-  fetchFn: typeof fetch,
-): Promise<T | undefined> {
-  for (const node of nodes) {
-    const answer = await askNode<T>(node, method, params, fetchFn);
-    if (answer !== null && answer !== undefined) return answer;
-  }
-  return undefined;
-}
-
-const ERC20_TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+/** Networks with EIP-7708 log every transfer of the native coin in the name of this address. */
+const EIP7708_SYSTEM_ADDRESS = '0xfffffffffffffffffffffffffffffffffffffffe';
 
 interface EvmLog {
   readonly address: string;
@@ -89,70 +76,49 @@ interface EvmLog {
 interface EvmTx {
   readonly to: string | null;
   readonly value: string;
-  readonly input: string;
   readonly blockNumber: string | null;
 }
 
 interface EvmReceipt {
   readonly status: string;
-  readonly blockNumber: string;
   readonly logs: readonly EvmLog[];
 }
 
-function tokenCredits(logs: readonly EvmLog[]): Credit[] {
+function loggedCredits(logs: readonly EvmLog[]): Credit[] {
   return logs.flatMap(({ address, topics: [event, , to], data }) => {
     const hasAmount = /^0x.*[1-9a-f]/i.test(data);
-    return event === ERC20_TRANSFER_TOPIC && to !== undefined && hasAmount
-      ? [{ to: `0x${to.slice(-40)}`.toLowerCase(), asset: address.toLowerCase() }]
-      : [];
+    if (event !== TRANSFER_TOPIC || to === undefined || !hasAmount) return [];
+    const logger = address.toLowerCase();
+    return [{ to: `0x${to.slice(-40)}`.toLowerCase(), asset: logger === EIP7708_SYSTEM_ADDRESS ? undefined : logger }];
   });
 }
 
-/**
- * A contract leaves no log when it sends the native coin, so only the balance of the receiver shows it.
- * Undefined when that can't be read, or shrank: a forward in the same block hides what came in.
- */
-async function hasReceivedNativeCoin(
-  address: string,
-  { blockNumber }: EvmReceipt,
-  nodes: Iterable<string>,
-  fetchFn: typeof fetch,
-): Promise<boolean | undefined> {
-  const height = Number(blockNumber);
-  const [before, after] = await Promise.all(
-    [height - 1, height].map((block) =>
-      askInTurn<string>(nodes, 'eth_getBalance', [address, `0x${block.toString(16)}`], fetchFn),
-    ),
-  );
-  if (before === undefined || after === undefined || BigInt(after) < BigInt(before)) return undefined;
-  return BigInt(after) > BigInt(before);
+function nativeCredits({ to, value }: EvmTx): Credit[] {
+  return to !== null && BigInt(value) > 0n ? [{ to: to.toLowerCase(), asset: undefined }] : [];
 }
 
-const readEvmTx: ReadTx = async (node, { network, hash, nodes, payTo, fetchFn }) => {
+async function newestConfirmedBlock(node: string, { network, nodes, fetchFn }: TxQuestion): Promise<number | undefined> {
+  for (const next of new Set([node, ...nodes])) {
+    const block = await askNode<{ readonly number: string }>(next, 'eth_getBlockByNumber', [network.finality.value, false], fetchFn);
+    if (block) return Number(block.number);
+  }
+  return undefined;
+}
+
+const readEvmTx: ReadTx = async (node, question) => {
+  const { hash, fetchFn } = question;
   const tx = await askNode<EvmTx>(node, 'eth_getTransactionByHash', [hash], fetchFn);
   if (tx === null || tx === undefined) return tx;
-  if (tx.blockNumber === null) return { state: 'pending' };
+  if (tx.blockNumber === null) return { outcome: 'unknown', isConfirmed: false };
 
-  const nodesFromHere = new Set([node, ...nodes]);
   const [receipt, newestConfirmed] = await Promise.all([
     askNode<EvmReceipt>(node, 'eth_getTransactionReceipt', [hash], fetchFn),
-    askInTurn<{ readonly number: string }>(nodesFromHere, 'eth_getBlockByNumber', [network.finality.value, false], fetchFn),
+    newestConfirmedBlock(node, question),
   ]);
-  if (receipt === null || receipt === undefined) return { state: 'unreadable' };
-  if (Number(receipt.status) === 0) return { state: 'failed' };
-
-  const isConfirmed = newestConfirmed !== undefined && Number(receipt.blockNumber) <= Number(newestConfirmed.number);
-  const state = isConfirmed ? 'confirmed' : 'pending';
-  const credits = tokenCredits(receipt.logs);
-  const receiver = tx.to?.toLowerCase();
-  const callsContract = tx.input !== '0x';
-  const canPassMoneyOn = callsContract && receiver !== payTo;
-  if (receiver !== undefined && BigInt(tx.value) > 0n && !canPassMoneyOn) credits.push({ to: receiver, asset: undefined });
-
-  if (payTo === undefined || !callsContract || credits.some(({ to }) => to === payTo)) return { state, credits };
-  const isPaid = await hasReceivedNativeCoin(payTo, receipt, nodesFromHere, fetchFn);
-  if (isPaid === true) credits.push({ to: payTo, asset: undefined });
-  return isPaid === undefined ? { state, credits, unlisted: 'native' } : { state, credits };
+  const isConfirmed = newestConfirmed !== undefined && Number(tx.blockNumber) <= newestConfirmed;
+  if (receipt === null || receipt === undefined) return { outcome: 'unknown', isConfirmed };
+  if (Number(receipt.status) === 0) return { outcome: 'failed', isConfirmed };
+  return { outcome: 'succeeded', isConfirmed, credits: [...nativeCredits(tx), ...loggedCredits(receipt.logs)] };
 };
 
 interface SolanaStatuses {
@@ -213,16 +179,19 @@ const readSolanaTx: ReadTx = async (node, { network, hash, fetchFn }) => {
     ),
     askNode<SolanaStatuses>(node, 'getSignatureStatuses', [[hash], { searchTransactionHistory: true }], fetchFn),
   ]);
-  if (tx?.meta) {
-    const { err = null } = tx.meta;
-    return err === null ? { state: 'confirmed', credits: solanaCredits(tx.meta, tx.transaction) } : { state: 'failed' };
+  if (tx) {
+    const { meta, transaction } = tx;
+    if (meta === null) return { outcome: 'unknown', isConfirmed: true };
+    const { err = null } = meta;
+    return err === null
+      ? { outcome: 'succeeded', isConfirmed: true, credits: solanaCredits(meta, transaction) }
+      : { outcome: 'failed', isConfirmed: true };
   }
 
   if (statuses === null || statuses === undefined) return undefined;
   const [status = null] = statuses.value;
   if (status === null) return null;
-  if (status.err !== null) return { state: 'failed' };
-  return { state: status.confirmationStatus === commitment ? 'unreadable' : 'pending' };
+  return { outcome: status.err === null ? 'unknown' : 'failed', isConfirmed: status.confirmationStatus === commitment };
 };
 
 const SUI_TX_QUERY = `query ($digest: String!) {
@@ -230,31 +199,28 @@ const SUI_TX_QUERY = `query ($digest: String!) {
     effects {
       status
       checkpoint { sequenceNumber }
-      balanceChanges(first: 50) {
-        pageInfo { hasNextPage }
-        nodes { owner { address } coinType { repr } amount }
-      }
+      balanceChangesJson
     }
   }
 }`;
 
-interface SuiTx {
-  readonly effects: {
-    readonly status: string;
-    readonly checkpoint: { readonly sequenceNumber: number } | null;
-    readonly balanceChanges: {
-      readonly pageInfo: { readonly hasNextPage: boolean };
-      readonly nodes: ReadonlyArray<{
-        readonly owner: { readonly address: string } | null;
-        readonly coinType: { readonly repr: string } | null;
-        readonly amount: string;
-      }>;
-    };
-  };
+interface SuiBalanceChange {
+  readonly address: string;
+  readonly coinType: string;
+  readonly amount: string;
 }
 
-function normalizeSuiAddress(raw: string): string {
-  return `0x${raw.replace(/^0x/i, '').toLowerCase().padStart(64, '0')}`;
+interface SuiAnswer {
+  readonly errors?: readonly unknown[];
+  readonly data?: {
+    readonly transaction?: {
+      readonly effects: {
+        readonly status: string;
+        readonly checkpoint: { readonly sequenceNumber: number } | null;
+        readonly balanceChangesJson: readonly SuiBalanceChange[] | null;
+      };
+    } | null;
+  } | null;
 }
 
 function normalizeSuiCoinType(raw: string): string {
@@ -262,27 +228,23 @@ function normalizeSuiCoinType(raw: string): string {
   return [normalizeSuiAddress(address), ...path].join('::');
 }
 
+function suiCredits(changes: readonly SuiBalanceChange[]): Credit[] {
+  return changes
+    .filter(({ amount }) => BigInt(amount) > 0n)
+    .map(({ address, coinType }) => ({ to: normalizeSuiAddress(address), asset: normalizeAsset('sui', coinType) }));
+}
+
 const readSuiTx: ReadTx = async (node, { hash, fetchFn }) => {
-  const answer = await postJson<{ readonly data?: { readonly transaction?: SuiTx | null } | null }>(
-    node,
-    { query: SUI_TX_QUERY, variables: { digest: hash } },
-    fetchFn,
-  );
+  const answer = await postJson<SuiAnswer>(node, { query: SUI_TX_QUERY, variables: { digest: hash } }, fetchFn);
+  if (answer?.errors !== undefined) return undefined;
   const tx = answer?.data?.transaction;
   if (tx === null || tx === undefined) return tx;
 
-  const { status, checkpoint, balanceChanges } = tx.effects;
-  if (status === 'FAILURE') return { state: 'failed' };
-  const credits = balanceChanges.nodes.flatMap(({ owner, coinType, amount }) =>
-    BigInt(amount) > 0n && owner !== null && coinType !== null
-      ? [{ to: normalizeSuiAddress(owner.address), asset: normalizeAsset('sui', coinType.repr) }]
-      : [],
-  );
-  return {
-    state: checkpoint === null ? 'pending' : 'confirmed',
-    credits,
-    ...(balanceChanges.pageInfo.hasNextPage ? { unlisted: 'any' } : {}),
-  };
+  const { status, checkpoint, balanceChangesJson } = tx.effects;
+  const isConfirmed = checkpoint !== null;
+  if (status === 'FAILURE') return { outcome: 'failed', isConfirmed };
+  if (balanceChangesJson === null) return { outcome: 'unknown', isConfirmed };
+  return { outcome: 'succeeded', isConfirmed, credits: suiCredits(balanceChangesJson) };
 };
 
 export function normalizeAddress(family: TxLookupFamily, raw: string): string {
@@ -303,12 +265,13 @@ const READERS: Readonly<Record<TxLookupFamily, ReadTx>> = {
   sui: readSuiTx,
 };
 
+/** Asks one node after the other until one can say what the transaction did, or that it still waits. */
 export async function readTx(family: TxLookupFamily, question: TxQuestion): Promise<NodeAnswer<TxFacts>> {
   let best: NodeAnswer<TxFacts>;
   for (const node of question.nodes) {
     const facts = await READERS[family](node, question).catch(() => undefined);
-    if (facts && facts.state !== 'unreadable') return facts;
-    if (facts !== undefined && best?.state !== 'unreadable') best = facts;
+    if (facts && (facts.outcome !== 'unknown' || !facts.isConfirmed)) return facts;
+    if (facts || best === undefined) best = facts;
   }
   return best;
 }

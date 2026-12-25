@@ -73,7 +73,8 @@ export interface UiProviderProps {
 }
 
 /**
- * Root UI provider mounting one persistent polite `LiveRegion` (`WCAG 4.1.3`) and exposing `UiStrings`.
+ * Gives its children the strings and a polite live region (`WCAG 4.1.3`). An app has one at its root, and an open
+ * `Dialog` its own, because browsers hide the rest of the page from screen readers.
  */
 export function UiProvider({ strings, children }: UiProviderProps): ReactElement {
   const [liveMessage, setLiveMessage] = useState('');

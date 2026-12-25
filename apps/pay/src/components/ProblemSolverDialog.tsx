@@ -11,9 +11,9 @@ import {
 } from '@zkpay/ui';
 import { useState, type ReactElement } from 'react';
 import type { RpcOverrides } from '../rpc.ts';
-import type { TxLookupExpectedContext } from '../tx-lookup.ts';
+import type { TxLookupExpectedContext } from '../tx-verdict.ts';
 import { useTxLookup } from '../use-tx-lookup.ts';
-import { TxLookupBanner } from './TxLookupBanner.tsx';
+import { TxLookupReport } from './TxLookupReport.tsx';
 
 export interface ProblemSolverDialogProps {
   readonly open: boolean;
@@ -46,6 +46,7 @@ export function ProblemSolverDialog({
   const [txInput, setTxInput] = useState('');
   const txLookup = useTxLookup({
     expected,
+    paymentRef,
     apiBaseUrl,
     ...(rpcOverrideUrls !== undefined ? { rpcOverrideUrls } : {}),
     ...(fetchFn !== undefined ? { fetchFn } : {}),
@@ -65,9 +66,14 @@ export function ProblemSolverDialog({
       ? `Payment ref: ${paymentRef}`
       : `Payment ref: ${paymentRef}\nTransaction: ${txLookup.result.txHash}`;
 
+  const close = (): void => {
+    txLookup.clear();
+    onClose();
+  };
+
   const handleClose = (): void => {
     setStep('menu');
-    onClose();
+    close();
   };
 
   const navigateRecord = (): void => {
@@ -156,12 +162,12 @@ export function ProblemSolverDialog({
               </Button>
             </div>
 
-            {txLookup.result !== null ? <TxLookupBanner result={txLookup.result} /> : null}
+            <TxLookupReport lookup={txLookup} />
             {txLookup.result?.status === 'rpc_error' && onOpenRpcPicker !== undefined ? (
               <Button
                 variant="secondary"
                 onClick={() => {
-                  onClose();
+                  close();
                   onOpenRpcPicker();
                 }}
               >

@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExplorerHomeScreen } from './ExplorerScreen.tsx';
 
 const HASH_OR_SUI_ADDRESS = `0x${'ab'.repeat(32)}`;
+const NEAR_ADDRESS = 'ab'.repeat(32);
 const DIGEST_OR_SOLANA_ADDRESS = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
 const API = 'https://api.example.test';
-const LOOKING = /^Looking for this transaction/;
+const LOOKING = 'Looking for this transaction on public networks...';
 
 const fetchFn = vi.fn<typeof fetch>();
 const onNavigate = vi.fn<(href: string) => void>();
@@ -16,6 +17,7 @@ const onNavigate = vi.fn<(href: string) => void>();
 const unknownEverywhere = (): Promise<Response> =>
   Promise.resolve(Response.json({ result: null, data: { transaction: null } }));
 const silent = (): Promise<Response> => Promise.resolve(new Response(null, { status: 429 }));
+const silentOnTestnets: typeof fetch = (url) => ((url as string).includes('testnet') ? silent() : unknownEverywhere());
 const knownOnEvm: typeof fetch = (_url, init) => {
   const { method } = JSON.parse((init?.body ?? '{}') as string) as { method?: string };
   const transfer = { to: '0x9f3a6c1e5b7d2048aa61c3f09e4d7b12aa61c3f0', value: '0x1', status: '0x1', blockNumber: '0x10', logs: [] };
@@ -45,6 +47,12 @@ function inspect(text: string): void {
   fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
 }
 
+function announced(): string | null {
+  return screen.getByRole('status').textContent;
+}
+
+const BESIDE_THE_ANNOUNCEMENT = { ignore: '[role="status"]' };
+
 function addressLink(): string | null {
   return screen.getByRole('link', { name: 'Open it as an address' }).getAttribute('href');
 }
@@ -65,33 +73,68 @@ describe('ExplorerHomeScreen, for a text that can be a transaction hash or an ad
 
     inspect(HASH_OR_SUI_ADDRESS);
 
-    expect(await screen.findByText(/^Confirmed on /)).toBeDefined();
-    expect(screen.getByText(/^Confirmed transaction found on /)).toBeDefined();
-    expect(screen.queryByText(LOOKING)).toBeNull();
+    expect(await screen.findByText(/^Confirmed on /, BESIDE_THE_ANNOUNCEMENT)).toBeDefined();
+    expect(screen.getByRole('link', { name: /^View transaction on block explorer/ })).toBeDefined();
+    expect(screen.queryByText(LOOKING, BESIDE_THE_ANNOUNCEMENT)).toBeNull();
     expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('tells a screen reader that it looks, and then what it found', async () => {
+    const nodes = Promise.withResolvers<undefined>();
+    open();
+    fetchFn.mockImplementation((...asked) => nodes.promise.then(() => knownOnEvm(...asked)));
+
+    inspect(HASH_OR_SUI_ADDRESS);
+    await waitFor(() => {
+      expect(announced()).toBe(LOOKING);
+    });
+    nodes.resolve(undefined);
+
+    await waitFor(() => {
+      expect(announced()).toMatch(/^Confirmed on .+\. Open it in the block explorer to see what it did\.$/);
+    });
   });
 
   it('shows a Sui transaction when a network knows it', async () => {
     open();
-    const transaction = { effects: { status: 'SUCCESS', checkpoint: { sequenceNumber: 1 }, balanceChanges: { nodes: [], pageInfo: { hasNextPage: false } } } };
+    const transaction = { effects: { status: 'SUCCESS', checkpoint: { sequenceNumber: 1 }, balanceChangesJson: [] } };
     fetchFn.mockImplementation(() => Promise.resolve(Response.json({ data: { transaction } })));
 
     inspect(DIGEST_OR_SOLANA_ADDRESS);
 
-    expect(await screen.findByText(/^Confirmed on Sui/)).toBeDefined();
+    expect(await screen.findByText(/^Confirmed on Sui/, BESIDE_THE_ANNOUNCEMENT)).toBeDefined();
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['sui', HASH_OR_SUI_ADDRESS],
-    ['solana', DIGEST_OR_SOLANA_ADDRESS],
-  ])('opens the %s address when no network knows such a transaction', async (family, address) => {
+    ['no network knows such a transaction', unknownEverywhere],
+    ['one network does not answer and no other knows such a transaction', silentOnTestnets],
+  ])('opens the Solana address when %s', async (_case, nodes) => {
     open();
-    inspect(address);
+    fetchFn.mockImplementation(nodes);
+
+    inspect(DIGEST_OR_SOLANA_ADDRESS);
 
     await waitFor(() => {
-      expect(onNavigate).toHaveBeenCalledWith(`/x/addr/${family}/${address}`);
+      expect(onNavigate).toHaveBeenCalledWith(`/x/addr/solana/${DIGEST_OR_SOLANA_ADDRESS}`);
     });
+  });
+
+  it('leaves the choice to the reader when no network knows a hash that is more likely an EVM one', async () => {
+    open();
+    inspect(HASH_OR_SUI_ADDRESS);
+
+    expect(await screen.findByText('Transaction not found')).toBeDefined();
+    expect(addressLink()).toBe(`/x/addr/sui/${HASH_OR_SUI_ADDRESS}`);
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('opens a NEAR address at once, because no network we ask has such transactions', () => {
+    open();
+    inspect(NEAR_ADDRESS);
+
+    expect(onNavigate).toHaveBeenCalledWith(`/x/addr/near/${NEAR_ADDRESS}`);
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -103,27 +146,40 @@ describe('ExplorerHomeScreen, for a text that can be a transaction hash or an ad
 
     inspect(HASH_OR_SUI_ADDRESS);
 
-    expect(screen.getByText(LOOKING)).toBeDefined();
+    expect(screen.getByText(LOOKING, BESIDE_THE_ANNOUNCEMENT)).toBeDefined();
     expect(addressLink()).toBe(href);
   });
 
-  it('does not guess that it is an address when the networks do not answer', async () => {
+  it('does not guess that it is an address when no network answers', async () => {
     open();
     fetchFn.mockImplementation(silent);
 
-    inspect(HASH_OR_SUI_ADDRESS);
+    inspect(DIGEST_OR_SOLANA_ADDRESS);
 
-    expect(await screen.findByText("Can't reach network RPCs right now")).toBeDefined();
-    expect(addressLink()).toBe(`/x/addr/sui/${HASH_OR_SUI_ADDRESS}`);
+    expect(await screen.findByText("Can't reach the networks right now")).toBeDefined();
+    expect(addressLink()).toBe(`/x/addr/solana/${DIGEST_OR_SOLANA_ADDRESS}`);
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  it('says how a hash looks when its 0x is missing', async () => {
+  it('tells a screen reader too when a text is no payment, address or transaction', async () => {
     open();
-    inspect(HASH_OR_SUI_ADDRESS.slice(2));
+    inspect('zkpay1damaged');
 
-    expect(await screen.findByText('Not a recognised transaction hash')).toBeDefined();
-    expect(onNavigate).not.toHaveBeenCalled();
+    expect(screen.getByText(/^This id is damaged/, BESIDE_THE_ANNOUNCEMENT)).toBeDefined();
+    await waitFor(() => {
+      expect(announced()).toMatch(/^This id is damaged/);
+    });
+  });
+
+  it('tells a screen reader how an import went', async () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /^Import Watch List/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: /^Paste JSON/ }), { target: { value: 'not a record' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Import JSON' }));
+
+    await waitFor(() => {
+      expect(announced()).toBe('Imported 0 record(s), skipped 0 duplicate(s), 1 error(s).');
+    });
   });
 
   it.each([
@@ -134,13 +190,13 @@ describe('ExplorerHomeScreen, for a text that can be a transaction hash or an ad
     open();
     const nodes = Promise.withResolvers<undefined>();
     fetchFn.mockImplementation(() => nodes.promise.then(unknownEverywhere));
-    inspect(HASH_OR_SUI_ADDRESS);
+    inspect(DIGEST_OR_SOLANA_ADDRESS);
     meanwhile();
 
     nodes.resolve(undefined);
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect(screen.queryByText(LOOKING)).toBeNull();
+    expect(screen.queryByText(LOOKING, BESIDE_THE_ANNOUNCEMENT)).toBeNull();
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
@@ -150,12 +206,12 @@ describe('ExplorerHomeScreen, for a text that can be a transaction hash or an ad
     const askedZkpay = (): boolean => fetchFn.mock.calls.some(([url]) => (url as string).startsWith(API));
 
     inspect(HASH_OR_SUI_ADDRESS);
-    await screen.findByText(/^Confirmed on /);
+    await screen.findByText(/^Confirmed on /, BESIDE_THE_ANNOUNCEMENT);
     expect(askedZkpay()).toBe(false);
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Use zkpay for faster history' }));
     inspect(HASH_OR_SUI_ADDRESS);
-    await screen.findByText(/^Confirmed on /);
+    await screen.findByText(/^Confirmed on /, BESIDE_THE_ANNOUNCEMENT);
     expect(askedZkpay()).toBe(true);
   });
 });

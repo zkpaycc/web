@@ -115,7 +115,7 @@ test.describe('TEST-07 & PAY-10: Checkout wallet rail, RPC failure, mismatch sto
     await expect(page.locator('[data-pay-control]')).toHaveCount(0);
   });
 
-  test('Problem Solver & TxID lookup diagnoses wrong-network, failed, and wrong-address txs and navigates to /x/<id>', async ({
+  test('Problem Solver & TxID lookup explains txs on another network, that failed, or without a payment, and navigates to /x/<id>', async ({
     page,
   }) => {
     const ids = await getE2eGoldenIds();
@@ -153,13 +153,13 @@ test.describe('TEST-07 & PAY-10: Checkout wallet rail, RPC failure, mismatch sto
     await txInput.fill(failedTx);
     await checkBtn.click();
     await expect(resultBox).toHaveAttribute('data-tx-status', 'failed');
-    await expect(resultBox).toContainText("didn't leave your wallet");
+    await expect(resultBox).toContainText('it moved no money');
 
-    // 3. Wrong-address tx
+    // 3. Tx that pays another address
     await txInput.fill(wrongAddrTx);
     await checkBtn.click();
-    await expect(resultBox).toHaveAttribute('data-tx-status', 'wrong_address');
-    await expect(resultBox).toContainText("zkpay can't move it");
+    await expect(resultBox).toHaveAttribute('data-tx-status', 'not_seen');
+    await expect(resultBox).toContainText(`no money in it going to the payment address ${ids.evmBaseUsdc.deposit.address}`);
 
     // 4. One-click recovery link to /x/<id>
     await page.getByRole('link', { name: 'Open read-only record (/x)' }).click();

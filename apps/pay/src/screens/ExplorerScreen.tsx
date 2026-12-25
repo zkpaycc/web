@@ -30,6 +30,7 @@ import {
   RouteBadge,
   StopScreen,
   TextField,
+  useAnnounce,
   useUiStrings,
   type ForwardSplitLine,
 } from '@zkpay/ui';
@@ -51,7 +52,7 @@ import {
 } from '@zkpay/wallets';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { Address, Hex } from 'viem';
-import { TxLookupBanner } from '../components/TxLookupBanner.tsx';
+import { TxLookupReport } from '../components/TxLookupReport.tsx';
 import {
   isExplorerHistoryEnabled,
   setExplorerHistoryEnabled,
@@ -68,6 +69,7 @@ import {
   formatQuoteExpirySafe,
   getRecoverRpcUrl,
 } from '../rpc.ts';
+import { classifyTxHash } from '../tx-lookup.ts';
 import { useTxLookup } from '../use-tx-lookup.ts';
 import {
   exportWatchCsv,
@@ -96,6 +98,11 @@ function bytesToHex(bytes: Uint8Array): string {
   return out;
 }
 
+/** A Sui digest and a Solana address look the same. One that no network knows is taken for the address. */
+function isRatherAnAddress(hash: string): boolean {
+  return classifyTxHash(hash) === 'sui';
+}
+
 export interface ExplorerHomeProps {
   readonly isMirrorFragment: boolean;
   readonly merchantMode: boolean;
@@ -111,6 +118,7 @@ export function ExplorerHomeScreen({
   fetchFn = globalThis.fetch,
   onNavigate,
 }: ExplorerHomeProps): ReactElement {
+  const announce = useAnnounce();
   const [input, setInput] = useState('');
   const [lookupMsg, setLookupMsg] = useState<string | null>(null);
   const [historyOptIn, setHistoryOptIn] = useState<boolean>(() => isExplorerHistoryEnabled());
@@ -139,10 +147,15 @@ export function ExplorerHomeScreen({
     clearLookup();
   };
 
+  const refuse = (message: string): void => {
+    setLookupMsg(message);
+    announce(message);
+  };
+
   const lookUpTxOrOpenAddress = async (hash: string, href: string | null): Promise<void> => {
     setAddressHref(href);
     const result = await txLookup.lookUp(hash);
-    if (result?.status === 'not_found' && href !== null) onNavigate(href);
+    if (result?.status === 'not_found' && href !== null && isRatherAnAddress(hash)) onNavigate(href);
   };
 
   const handleLookup = (rawInput: string): void => {
@@ -151,9 +164,7 @@ export function ExplorerHomeScreen({
     clearLookup();
 
     if (isOrderLink(trimmed)) {
-      setLookupMsg(
-        'Order links are no longer supported. Paste one zkpay1... payment id at a time.',
-      );
+      refuse('Order links are no longer supported. Paste one zkpay1... payment id at a time.');
       return;
     }
     const parsed = parse(trimmed);
@@ -173,7 +184,7 @@ export function ExplorerHomeScreen({
               isMirrorFragment,
             );
       const txCand = parsed.items.find((c) => c.kind === 'txHash');
-      if (txCand !== undefined) {
+      if (txCand !== undefined && (href === null || classifyTxHash(txCand.hash) !== null)) {
         void lookUpTxOrOpenAddress(txCand.hash, href);
         return;
       }
@@ -183,33 +194,25 @@ export function ExplorerHomeScreen({
       }
       const reqCand = parsed.items.find((c) => c.kind === 'chainRequest');
       if (reqCand !== undefined) {
-        setLookupMsg(
-          `This is a chain-native payment request for ${reqCand.address}, not a zkpay payment id.`,
-        );
+        refuse(`This is a chain-native payment request for ${reqCand.address}, not a zkpay payment id.`);
         return;
       }
       if (parsed.items.some((c) => c.kind === 'paymentRef' || c.kind === 'digest')) {
-        setLookupMsg(
-          'A payment ref cannot be turned back into a payment. Paste the full zkpay1... payment id instead.',
-        );
+        refuse('A payment ref cannot be turned back into a payment. Paste the full zkpay1... payment id instead.');
         return;
       }
     }
     if (parsed.kind === 'error') {
       if (parsed.error.code === 'ID_TEXT_CASE') {
-        setLookupMsg(
-          'This payment id has mixed uppercase and lowercase characters. Copy it again from the source.',
-        );
+        refuse('This payment id has mixed uppercase and lowercase characters. Copy it again from the source.');
         return;
       }
       if (parsed.error.code === 'PARSE_INPUT_TOO_LONG') {
-        setLookupMsg('Input is too long to inspect. Paste a single payment id, checkout link, address or transaction hash.');
+        refuse('Input is too long to inspect. Paste a single payment id, checkout link, address or transaction hash.');
         return;
       }
     }
-    setLookupMsg(
-      'This id is damaged: a character was changed or lost. Copy it again from the source. Nothing was sent.',
-    );
+    refuse('This id is damaged: a character was changed or lost. Copy it again from the source. Nothing was sent.');
   };
 
   const toggleHistoryOptIn = (next: boolean): void => {
@@ -219,9 +222,9 @@ export function ExplorerHomeScreen({
 
   const handleImport = async (fmt: 'json' | 'csv' | 'jsonl'): Promise<void> => {
     const report = await importWatchFile(importText, fmt, fmt === 'jsonl' ? 'kit' : 'import');
-    setImportReport(
-      `Imported ${String(report.added)} record(s), skipped ${String(report.duplicates)} duplicate(s), ${String(report.errors.length)} error(s).`,
-    );
+    const summary = `Imported ${String(report.added)} record(s), skipped ${String(report.duplicates)} duplicate(s), ${String(report.errors.length)} error(s).`;
+    setImportReport(summary);
+    announce(summary);
     reloadWatch();
   };
 
@@ -277,13 +280,7 @@ export function ExplorerHomeScreen({
             : "Your RPC provider sees which addresses you look up. zkpay doesn't."}
         </p>
 
-        {txLookup.isLooking ? (
-          <p className="zk-field__hint" role="status">
-            Looking for this transaction on public networks...
-          </p>
-        ) : null}
-
-        {txLookup.result !== null ? <TxLookupBanner result={txLookup.result} /> : null}
+        <TxLookupReport lookup={txLookup} />
 
         {addressHref !== null && txLookup.result?.foundNetworkCaip2 === undefined ? (
           <p className="zk-field__hint">

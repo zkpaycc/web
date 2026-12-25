@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PAY_REGISTRY } from './rpc.ts';
-import { classifyTxHash, lookupTransaction, type TxLookupExpectedContext, type TxLookupOptions, type TxLookupResult } from './tx-lookup.ts';
+import { classifyTxHash, lookupTransaction, type TxLookupOptions, type TxLookupResult } from './tx-lookup.ts';
+import type { TxLookupExpectedContext } from './tx-verdict.ts';
 
 const EVM_HASH = `0x${'ab'.repeat(32)}`;
 const SOLANA_SIGNATURE = '5'.repeat(88);
@@ -11,6 +12,9 @@ const SOMEBODY_ELSE = '0x1234567890123456789012345678901234567890';
 const CONTRACT = '0x40a2accbd92bca938b02010e17a5b8929b49130d';
 const BASE_USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
 const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+const APPROVAL_TOPIC = '0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925';
+/** Networks with EIP-7708 log every transfer of the native coin in the name of this address. */
+const EIP7708_SYSTEM_ADDRESS = '0xfffffffffffffffffffffffffffffffffffffffe';
 const TRANSFER_BLOCK = 100;
 
 const NODE = 'https://node.test';
@@ -49,24 +53,22 @@ interface EvmScene {
   readonly tx?: Readonly<Record<string, unknown>>;
   readonly receipt?: Readonly<Record<string, unknown>> | null;
   readonly blocks?: Readonly<Record<string, number>>;
-  /** What the payment address holds after a block. Other blocks can't be read. */
-  readonly balances?: Readonly<Record<number, bigint>>;
 }
 
-function evmNode({ tx, receipt, blocks = { safe: TRANSFER_BLOCK }, balances = {} }: EvmScene = {}): Nodes {
+function evmNode({ tx, receipt, blocks = { safe: TRANSFER_BLOCK } }: EvmScene = {}): Nodes {
   return (_url, { method, params }) => {
-    if (method === 'eth_getBalance') {
-      const balance = balances[Number(params[1])];
-      return balance === undefined ? Response.json({ error: { message: 'missing trie node' } }) : result(`0x${balance.toString(16)}`);
+    switch (method) {
+      case 'eth_getTransactionByHash':
+        return result({ to: DEPOSIT, value: '0x1', blockNumber: hex(TRANSFER_BLOCK), ...tx });
+      case 'eth_getTransactionReceipt':
+        return result(receipt === null ? null : { status: '0x1', logs: [], ...receipt });
+      case 'eth_getBlockByNumber': {
+        const height = blocks[params[0] as string];
+        return result(height === undefined ? null : { number: hex(height) });
+      }
+      default:
+        return Response.json({ error: { message: `the method ${method} does not exist` } });
     }
-    if (method === 'eth_getBlockByNumber') {
-      const height = { latest: 10_000, ...blocks }[params[0] as string];
-      return result(height === undefined ? null : { number: hex(height) });
-    }
-    if (method === 'eth_getTransactionByHash') {
-      return result({ to: DEPOSIT, value: '0x1', input: '0x', blockNumber: hex(TRANSFER_BLOCK), ...tx });
-    }
-    return result(receipt === null ? null : { status: '0x1', blockNumber: hex(TRANSFER_BLOCK), logs: [], ...receipt });
   };
 }
 
@@ -74,19 +76,28 @@ function word(value: string): string {
   return `0x${value.padStart(64, '0')}`;
 }
 
-function tokenTransfer(to: string, token = BASE_USDC, data = word('5')): Readonly<Record<string, unknown>> {
-  return { address: token, topics: [TRANSFER_TOPIC, word('0'), word(to.slice(2))], data };
+interface Log {
+  readonly address?: string;
+  readonly event?: string;
+  readonly to?: string;
+  readonly data?: string;
+}
+
+function log({ address = BASE_USDC, event = TRANSFER_TOPIC, to = DEPOSIT, data = word('5') }: Log = {}): unknown {
+  return { address, topics: [event, word(SOMEBODY_ELSE.slice(2)), word(to.slice(2))], data };
+}
+
+function contractCall(...logs: readonly unknown[]): EvmScene {
+  return { tx: { to: CONTRACT, value: '0x0' }, receipt: { logs } };
 }
 
 function payment(over: Partial<TxLookupExpectedContext> = {}): TxLookupExpectedContext {
   return {
-    id: 'zkpay1test',
     family: 'eip155',
     caip2: 'eip155:8453',
     networkName: 'Base',
     testnet: false,
     depositAddress: DEPOSIT,
-    destinationAddress: '0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc',
     expectedSymbol: 'ETH',
     ...over,
   };
@@ -111,6 +122,11 @@ function lookUp(
 /** The network of the payment has two nodes, asked in this order. */
 function twoNodes(caip2: string): TxLookupOptions {
   return { rpcOverrideUrls: { [caip2]: [NODE, SECOND_NODE] } };
+}
+
+function onlyOnEthereum(scene: EvmScene = {}): Nodes {
+  const ethereum = evmNode({ blocks: { finalized: TRANSFER_BLOCK }, ...scene });
+  return (url, ...rest) => (/eth/.test(new URL(url).hostname) ? ethereum(url, ...rest) : unknownTx());
 }
 
 afterEach(() => {
@@ -143,10 +159,10 @@ describe.each([
   const expected = payment({ caip2, networkName });
 
   it(`is pending until the "${tag}" block has reached it, as zkpay counts it`, async () => {
-    expect(await lookUp(EVM_HASH, expected, evmNode({ blocks: { [tag]: TRANSFER_BLOCK - 1 } }))).toMatchObject({
+    expect(await lookUp(EVM_HASH, expected, evmNode({ blocks: { [tag]: TRANSFER_BLOCK - 1, latest: 10_000 } }))).toMatchObject({
       status: 'pending',
       headline: `Pending on ${networkName}`,
-      explanation: `Pending on ${networkName}, confirming.`,
+      explanation: `We see your ETH going to the payment address on ${networkName}, but no confirmation yet. Check again in a few minutes.`,
     });
   });
 
@@ -154,7 +170,7 @@ describe.each([
     expect(await lookUp(EVM_HASH, expected, evmNode({ blocks: { [tag]: TRANSFER_BLOCK } }))).toMatchObject({
       status: 'matched',
       headline: `Confirmed on ${networkName}`,
-      explanation: `Your ETH transfer reached the payment address on ${networkName} and can only move to the recipient.`,
+      explanation: `Your ETH reached the payment address on ${networkName}. It can only go to the recipient.`,
     });
   });
 
@@ -164,142 +180,130 @@ describe.each([
 });
 
 describe('an EVM transaction', () => {
-  it('is pending while no block holds it', async () => {
-    const nodes = evmNode({ tx: { blockNumber: null }, receipt: null });
-
-    expect((await lookUp(EVM_HASH, payment(), nodes)).status).toBe('pending');
-  });
-
   it.each([
-    ['the payment', payment(), 'check whether it paid 0x9f3a...c3f0.'],
-    ['the explorer', undefined, 'check what it did.'],
-  ])('is unclear to %s when every node has dropped its receipt', async (_place, expected, advice) => {
-    const found = await lookUp(EVM_HASH, expected, evmNode({ receipt: null }));
-
-    expect(found).toMatchObject({ status: 'unclear', headline: "We can't tell where this one went" });
-    expect(found.explanation).toContain(advice);
-  });
-
-  it('failed, so the money is still in the wallet', async () => {
-    const found = await lookUp(EVM_HASH, payment(), evmNode({ receipt: { status: '0x0' } }));
-
-    expect(found.status).toBe('failed');
-    expect(found.explanation).toContain("Your money didn't leave your wallet");
-  });
-
-  it('paid the token that the payment asks for', async () => {
-    const nodes = evmNode({ tx: { to: BASE_USDC, value: '0x0', input: '0xa9059cbb' }, receipt: { logs: [tokenTransfer(DEPOSIT)] } });
-
-    expect((await lookUp(EVM_HASH, USDC_PAYMENT, nodes)).status).toBe('matched');
-  });
-
-  it.each([
-    ['ETH', evmNode()],
-    ['another coin (0x40a2...130d)', evmNode({ tx: { to: CONTRACT, value: '0x0', input: '0xa9059cbb' }, receipt: { logs: [tokenTransfer(DEPOSIT, CONTRACT)] } })],
-  ])('paid %s instead of USDC', async (coin, nodes) => {
-    const found = await lookUp(EVM_HASH, USDC_PAYMENT, nodes);
-
-    expect(found.status).toBe('wrong_asset');
-    expect(found.explanation).toContain(`We found ${coin} instead of USDC on Base.`);
-  });
-
-  it.each([
-    ['a transfer of zero, as spam sends it', word('0')],
-    ['an NFT, whose transfer has no amount', '0x'],
-  ])('did not pay when it only holds %s', async (_case, data) => {
-    const logs = [tokenTransfer(DEPOSIT, BASE_USDC, data), tokenTransfer(SOMEBODY_ELSE)];
-    const nodes = evmNode({ tx: { to: CONTRACT, value: '0x0', input: '0x12' }, receipt: { logs } });
-
-    expect((await lookUp(EVM_HASH, USDC_PAYMENT, nodes)).status).toBe('wrong_address');
-  });
-
-  it('went to another address', async () => {
-    expect(await lookUp(EVM_HASH, payment(), evmNode({ tx: { to: SOMEBODY_ELSE } }))).toMatchObject({
-      status: 'wrong_address',
-      explanation: "This went to 0x1234...7890, not the payment address. zkpay can't move it.",
+    ['no block holds it', { tx: { blockNumber: null }, receipt: null }],
+    ['its block is so new that no node has the receipt', { receipt: null, blocks: { safe: TRANSFER_BLOCK - 1 } }],
+  ])('is pending while %s', async (_case, scene) => {
+    expect(await lookUp(EVM_HASH, payment(), evmNode(scene))).toMatchObject({
+      status: 'pending',
+      explanation: 'We see no confirmation yet. Check again in a few minutes.',
     });
   });
 
-  it('paid several other addresses, so none of them is named', async () => {
-    const logs = [tokenTransfer(SOMEBODY_ELSE), tokenTransfer(CONTRACT)];
-    const nodes = evmNode({ tx: { to: CONTRACT, value: '0x0', input: '0x12' }, receipt: { logs } });
-
-    expect(await lookUp(EVM_HASH, USDC_PAYMENT, nodes)).toMatchObject({
-      status: 'wrong_address',
-      explanation: "None of it went to the payment address. zkpay can't move it.",
-    });
-  });
-
-  it('paid the payment address on another network', async () => {
-    const onEthereum = evmNode({ blocks: { finalized: TRANSFER_BLOCK } });
-    const nodes: Nodes = (url, ...rest) => (/eth/.test(new URL(url).hostname) ? onEthereum(url, ...rest) : unknownTx());
-
-    const found = await lookUp(EVM_HASH, payment(), nodes);
-
-    expect(found).toMatchObject({ status: 'wrong_network', foundNetworkCaip2: 'eip155:1', headline: 'Sent on Ethereum instead of Base' });
-    expect(found.explanation.toLowerCase()).not.toContain('safe');
-  });
-});
-
-describe('ETH that a contract sends, such as a Safe or the batch of an exchange', () => {
-  const throughContract = { to: CONTRACT, value: '0x5', input: '0x6a761202' };
-  const before = TRANSFER_BLOCK - 1;
-
-  it('reached the payment address when its balance grew in that block', async () => {
-    const nodes = evmNode({ tx: throughContract, balances: { [before]: 0n, [TRANSFER_BLOCK]: 5n } });
-
-    expect((await lookUp(EVM_HASH, payment(), nodes)).status).toBe('matched');
-  });
-
-  it('is the wrong coin for a USDC payment, and not called lost', async () => {
-    const nodes = evmNode({ tx: throughContract, balances: { [before]: 0n, [TRANSFER_BLOCK]: 5n } });
-
-    expect((await lookUp(EVM_HASH, USDC_PAYMENT, nodes)).status).toBe('wrong_asset');
-  });
-
-  it('went elsewhere when that balance stayed the same, and the contract is not named as the recipient', async () => {
-    const nodes = evmNode({ tx: throughContract, balances: { [before]: 5n, [TRANSFER_BLOCK]: 5n } });
-
-    expect(await lookUp(EVM_HASH, payment(), nodes)).toMatchObject({
-      status: 'wrong_address',
-      explanation: "None of it went to the payment address. zkpay can't move it.",
-    });
-  });
-
-  it('asks the next node for the balance when the first one no longer has that block', async () => {
-    const pruned = evmNode({ tx: throughContract });
-    const archive = evmNode({ tx: throughContract, balances: { [before]: 0n, [TRANSFER_BLOCK]: 5n } });
-    const nodes: Nodes = (url, ...rest) => (url.startsWith(NODE) ? pruned : archive)(url, ...rest);
-
-    expect((await lookUp(EVM_HASH, payment(), nodes, twoNodes('eip155:8453'))).status).toBe('matched');
-  });
-
-  it.each([
-    ['ETH', payment()],
-    ['USDC', USDC_PAYMENT],
-  ])('can be anywhere when no node has that block, so a payer of %s is sent to the block explorer', async (_coin, expected) => {
-    expect(await lookUp(EVM_HASH, expected, evmNode({ tx: throughContract }))).toMatchObject({
-      status: 'unclear',
-      headline: "We can't tell where this one went",
-      explanation:
-        "We found it on Base, but we can't see every transfer inside it. Open it in the block explorer to check whether it paid 0x9f3a...c3f0.",
+  it('is left to the block explorer when every node has dropped its receipt', async () => {
+    expect(await lookUp(EVM_HASH, payment(), evmNode({ receipt: null }))).toMatchObject({
+      status: 'not_seen',
+      headline: 'Found on Base',
+      explanation: "The network sources we asked don't show what this transaction did, so check it in the block explorer.",
       explorerTxUrl: `https://basescan.org/tx/${EVM_HASH}`,
     });
   });
 
-  it('can have arrived when that balance shrank, because a forward in the same block hides it', async () => {
-    const nodes = evmNode({ tx: throughContract, balances: { [before]: 5n, [TRANSFER_BLOCK]: 0n } });
-
-    expect((await lookUp(EVM_HASH, payment(), nodes)).status).toBe('unclear');
+  it('failed, so it moved no money', async () => {
+    expect(await lookUp(EVM_HASH, payment(), evmNode({ receipt: { status: '0x0' } }))).toMatchObject({
+      status: 'failed',
+      headline: 'Failed on Base',
+      explanation: 'This transaction failed, so it moved no money, apart from the network fee.',
+    });
   });
 
-  it('does not make a USDC transfer to somebody else unclear', async () => {
-    const nodes = evmNode({ tx: { to: BASE_USDC, value: '0x0', input: '0xa9059cbb' }, receipt: { logs: [tokenTransfer(SOMEBODY_ELSE)] } });
+  it('failed in a block that can still change, so the payer waits before paying again', async () => {
+    const nodes = evmNode({ receipt: { status: '0x0' }, blocks: { safe: TRANSFER_BLOCK - 1 } });
 
+    expect((await lookUp(EVM_HASH, payment(), nodes)).explanation).toBe(
+      "This transaction failed, so it moved no money, apart from the network fee. Base hasn't confirmed that yet, so check again in a few minutes before you pay again.",
+    );
+  });
+
+  it('paid the token that the payment asks for', async () => {
+    expect((await lookUp(EVM_HASH, USDC_PAYMENT, evmNode(contractCall(log())))).status).toBe('matched');
+  });
+
+  it.each([
+    ['ETH', evmNode()],
+    [`a coin we don't know (${CONTRACT})`, evmNode(contractCall(log({ address: CONTRACT })))],
+    [`ETH and a coin we don't know (${CONTRACT})`, evmNode({ receipt: { logs: [log({ address: CONTRACT })] } })],
+  ])('paid %s, and the payment asks for USDC', async (coins, nodes) => {
     expect(await lookUp(EVM_HASH, USDC_PAYMENT, nodes)).toMatchObject({
-      status: 'wrong_address',
-      explanation: "This went to 0x1234...7890, not the payment address. zkpay can't move it.",
+      status: 'wrong_asset',
+      headline: 'Different asset received',
+      explanation: `We found ${coins} at the payment address on Base, but this payment asks for USDC. It can only go to the recipient, who decides how to credit it. Contact the seller.`,
     });
+  });
+
+  it.each([
+    ['a transfer to somebody else', contractCall(log({ to: SOMEBODY_ELSE }))],
+    ['a transfer of zero, as spam sends it', contractCall(log({ data: word('0') }))],
+    ['an NFT, whose transfer has no amount', contractCall(log({ data: '0x' }))],
+    ['a permission to spend USDC', contractCall(log({ event: APPROVAL_TOPIC }))],
+    ['a call of the payment address without money', { tx: { value: '0x0' } }],
+  ])('is not called a payment for %s', async (_case, scene) => {
+    expect(await lookUp(EVM_HASH, USDC_PAYMENT, evmNode(scene))).toMatchObject({
+      status: 'not_seen',
+      headline: "We don't see your payment in this transaction",
+      explanation: `We see no money in it going to the payment address ${DEPOSIT}. Open it in the block explorer to see where the money went. If it went to another address, zkpay can't move it.`,
+      explorerTxUrl: `https://basescan.org/tx/${EVM_HASH}`,
+    });
+  });
+});
+
+describe('ETH that a contract sends, such as a Safe or the batch of an exchange', () => {
+  it('leaves no trace that we can read, and the page says that this can be the reason', async () => {
+    expect(await lookUp(EVM_HASH, payment(), evmNode({ tx: { to: CONTRACT, value: '0x5' } }))).toMatchObject({
+      status: 'not_seen',
+      explanation: `We see no money in it going to the payment address ${DEPOSIT}. ETH sent through a contract, as a Safe and some exchanges do it, doesn't always show here. Open it in the block explorer to see where the money went. If it went to another address, zkpay can't move it.`,
+    });
+  });
+
+  it('is found on a network that logs it', async () => {
+    const nodes = evmNode(contractCall(log({ address: EIP7708_SYSTEM_ADDRESS })));
+
+    expect((await lookUp(EVM_HASH, payment(), nodes)).status).toBe('matched');
+    expect((await lookUp(EVM_HASH, USDC_PAYMENT, nodes)).explanation).toMatch(/^We found ETH at the payment address/);
+  });
+});
+
+describe('a transaction on another network than the payment', () => {
+  it('paid the payment address there, and the seller may still collect it', async () => {
+    const onEthereum = await lookUp(EVM_HASH, payment(), onlyOnEthereum());
+
+    expect(onEthereum).toMatchObject({
+      status: 'wrong_network',
+      foundNetworkCaip2: 'eip155:1',
+      headline: 'Sent on Ethereum instead of Base',
+      explanation:
+        "We found ETH at the payment address on Ethereum. There it can only go to the recipient's address, and zkpay doesn't send it on. Contact the seller: they can send it on themselves if they control that address on Ethereum.",
+    });
+    expect(onEthereum.explanation.toLowerCase()).not.toContain('safe');
+  });
+
+  it('promises nothing where the seller may have no way to collect it', async () => {
+    const devnet = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
+    const expected = payment({ family: 'solana', caip2: devnet, networkName: 'Solana Devnet', testnet: true, depositAddress: 'Deposit', expectedSymbol: 'SOL' });
+    const transfer = { meta: { preBalances: [0], postBalances: [5] }, transaction: { message: { accountKeys: ['Deposit'] } } };
+    const nodes: Nodes = (url, { method }) => {
+      if (url.startsWith(NODE)) return result(method === 'getTransaction' ? null : { value: [null] });
+      return result(method === 'getTransaction' ? transfer : { value: [null] });
+    };
+
+    expect(await lookUp(SOLANA_SIGNATURE, expected, nodes)).toMatchObject({
+      status: 'wrong_network',
+      headline: 'Sent on Solana instead of Solana Devnet',
+      explanation:
+        "We found SOL at the payment address on Solana. zkpay can't move it there, and the recipient may not be able to either. Contact the seller.",
+    });
+  });
+
+  it.each([
+    ['failed', { receipt: { status: '0x0' } }],
+    ['pending', { tx: { blockNumber: null }, receipt: null }],
+    ['not_seen', { tx: { to: SOMEBODY_ELSE } }],
+    ['not_seen', { receipt: null }],
+  ])('is named first when the transaction is %s there', async (status, scene) => {
+    const found = await lookUp(EVM_HASH, payment(), onlyOnEthereum(scene));
+
+    expect(found.status).toBe(status);
+    expect(found.explanation).toMatch(/^This transaction is on Ethereum, but the payment is on Base\. \w/);
   });
 });
 
@@ -312,8 +316,9 @@ describe('a Solana signature', () => {
     meta: { preBalances: [10, 0], postBalances: [4, 5] },
     transaction: { message: { accountKeys: [{ pubkey: 'Payer' }, { pubkey: 'Deposit' }] } },
   };
+  const usdcBalance = { accountIndex: 0, mint, owner: 'Deposit', uiTokenAmount: { amount: '5' } };
   const usdcTransfer = {
-    meta: { postTokenBalances: [{ accountIndex: 0, mint, owner: 'Deposit', uiTokenAmount: { amount: '5' } }] },
+    meta: { postTokenBalances: [usdcBalance] },
     transaction: { message: { accountKeys: ['DepositTokenAccount'] } },
   };
   const status = (confirmationStatus: string, err: unknown = null): unknown => ({ value: [{ err, confirmationStatus }] });
@@ -344,23 +349,26 @@ describe('a Solana signature', () => {
   it('is pending until Solana calls it finalized', async () => {
     expect(await lookUp(SOLANA_SIGNATURE, sol, solanaNode(null, status('confirmed')))).toMatchObject({
       status: 'pending',
-      explanation: 'Pending on Solana, confirming.',
+      explanation: 'We see no confirmation yet. Check again in a few minutes.',
     });
   });
 
-  it('failed', async () => {
+  it('failed, for good or until Solana calls it finalized', async () => {
     const err = { InstructionError: [] };
     const failedTransfer = { ...solTransfer, meta: { ...solTransfer.meta, err } };
+    const forGood = await lookUp(SOLANA_SIGNATURE, sol, solanaNode(failedTransfer));
+    const notYetFinal = await lookUp(SOLANA_SIGNATURE, sol, solanaNode(null, status('confirmed', err)));
 
-    expect((await lookUp(SOLANA_SIGNATURE, sol, solanaNode(failedTransfer))).status).toBe('failed');
-    expect((await lookUp(SOLANA_SIGNATURE, sol, solanaNode(null, status('confirmed', err)))).status).toBe('failed');
+    expect([forGood.status, notYetFinal.status]).toEqual(['failed', 'failed']);
+    expect(forGood.explanation).not.toContain("hasn't confirmed");
+    expect(notYetFinal.explanation).toContain("Solana hasn't confirmed that yet");
   });
 
-  it('paid SOL instead of USDC', async () => {
+  it('paid SOL, and the payment asks for USDC', async () => {
     const found = await lookUp(SOLANA_SIGNATURE, usdc, solanaNode(solTransfer));
 
     expect(found.status).toBe('wrong_asset');
-    expect(found.explanation).toContain('We found SOL instead of USDC on Solana.');
+    expect(found.explanation).toMatch(/^We found SOL at the payment address on Solana, but this payment asks for USDC\./);
   });
 
   it('is not called a payment when the USDC is in another token account of the payment address', async () => {
@@ -370,14 +378,15 @@ describe('a Solana signature', () => {
       status: 'wrong_account',
       headline: 'Sent to another token account',
       explanation:
-        "This USDC is in another token account of the payment address, and zkpay only counts the main one. It can still only go to the recipient. Contact the seller, who can collect it.",
+        'This USDC is in another token account of the payment address, and zkpay only counts the main one. It can only go to the recipient. Contact the seller, who can collect it.',
     });
   });
 
-  it('went to another address', async () => {
-    const found = await lookUp(SOLANA_SIGNATURE, { ...usdc, depositAddress: 'Other', depositAta: 'OtherTokenAccount' }, solanaNode(usdcTransfer));
-
-    expect(found).toMatchObject({ status: 'wrong_address', explanation: "This went to Deposit, not the payment address. zkpay can't move it." });
+  it.each([
+    ['USDC', usdc, { ...usdcTransfer, meta: { preTokenBalances: [usdcBalance], postTokenBalances: [usdcBalance] } }],
+    ['SOL', sol, { ...solTransfer, meta: { preBalances: [10, 5], postBalances: [10, 5] } }],
+  ])('is not called a payment for the %s that the payment address held before', async (_coin, expected, tx) => {
+    expect((await lookUp(SOLANA_SIGNATURE, expected, solanaNode(tx))).status).toBe('not_seen');
   });
 
   describe('that the first node knows but cannot show', () => {
@@ -387,7 +396,7 @@ describe('a Solana signature', () => {
 
     it.each([
       ['refuses', refusesToShow],
-      ['has no balances for it', solanaNode({ ...usdcTransfer, meta: null })],
+      ['has no balances for it', solanaNode({ ...usdcTransfer, meta: null }, { value: [null] })],
     ])('is asked of the next one when it %s', async (_case, first) => {
       const nodes: Nodes = (url, ...rest) => (url.startsWith(NODE) ? first : solanaNode(usdcTransfer))(url, ...rest);
 
@@ -398,10 +407,9 @@ describe('a Solana signature', () => {
       const nodes: Nodes = (url, ...rest) => (url.startsWith(NODE) ? refusesToShow : knowsNothing)(url, ...rest);
 
       expect(await lookUp(SOLANA_SIGNATURE, usdc, nodes, twoNodes(caip2))).toMatchObject({
-        status: 'unclear',
+        status: 'not_seen',
+        headline: 'Found on Solana',
         foundNetworkCaip2: caip2,
-        explanation:
-          "We found it on Solana, but we can't see every transfer inside it. Open it in the block explorer to check whether it paid Deposit.",
       });
     });
   });
@@ -425,28 +433,48 @@ describe('a Sui digest', () => {
     expectedAssetContract: coin,
     expectedSymbol: 'USDC',
   });
-  const paid = (coinType: string, address = deposit) => ({ owner: { address }, coinType: { repr: coinType }, amount: '25000000' });
-  const transaction = (nodes: readonly unknown[], over = {}, hasNextPage = false) => ({
-    effects: { status: 'SUCCESS', checkpoint: { sequenceNumber: 42 }, balanceChanges: { nodes, pageInfo: { hasNextPage } }, ...over },
+  const change = (over = {}) => ({ address: deposit, coinType: coin, amount: '25000000', ...over });
+  const transaction = (balanceChangesJson: readonly unknown[] | null, over = {}) => ({
+    effects: { status: 'SUCCESS', checkpoint: { sequenceNumber: 42 }, balanceChangesJson, ...over },
   });
+  const SUI_FIELDS = new Set(['transaction', 'digest', 'effects', 'status', 'checkpoint', 'sequenceNumber', 'balanceChangesJson']);
   /** Sui's nodes answer 200 with `data: null` when a query names a field that they don't have. */
   const suiNode =
     (found: unknown): Nodes =>
-    (_url, { query = '' }) =>
-      Response.json(/\btransaction\(digest: \$digest\)/.test(query) ? { data: { transaction: found } } : { data: null, errors: [{}] });
+    (_url, { query = '' }) => {
+      const selection = query.slice(query.indexOf('{'));
+      const unknownField = (selection.match(/\w+/g) ?? []).find((field) => !SUI_FIELDS.has(field));
+      return Response.json(
+        unknownField === undefined
+          ? { data: { transaction: found } }
+          : { data: null, errors: [{ message: `Unknown field "${unknownField}"` }] },
+      );
+    };
 
   it.each([
     ['USDC', usdc, coin],
     ['SUI', payment({ ...usdc, expectedAssetContract: '0x2::sui::SUI', expectedSymbol: 'SUI' }), `0x${'0'.repeat(63)}2::sui::SUI`],
   ])('paid %s', async (_symbol, expected, coinType) => {
-    expect(await lookUp(SUI_DIGEST, expected, suiNode(transaction([paid(coinType)])))).toMatchObject({
+    expect(await lookUp(SUI_DIGEST, expected, suiNode(transaction([change({ coinType })])))).toMatchObject({
       status: 'matched',
       headline: 'Confirmed on Sui',
     });
   });
 
+  it('paid the payment address among the many others of a batch', async () => {
+    const others = Array.from({ length: 200 }, (_other, index) => change({ address: `0x${(index + 0x100).toString(16)}` }));
+
+    expect((await lookUp(SUI_DIGEST, usdc, suiNode(transaction([...others, change()])))).status).toBe('matched');
+  });
+
+  it('is not called a payment for what left the payment address', async () => {
+    const spent = change({ amount: '-25000000' });
+
+    expect((await lookUp(SUI_DIGEST, usdc, suiNode(transaction([spent, change({ address: '0x99' })])))).status).toBe('not_seen');
+  });
+
   it('is pending until a checkpoint holds it', async () => {
-    const executed = transaction([paid(coin)], { checkpoint: null });
+    const executed = transaction([change()], { checkpoint: null });
 
     expect((await lookUp(SUI_DIGEST, usdc, suiNode(executed))).status).toBe('pending');
   });
@@ -455,28 +483,29 @@ describe('a Sui digest', () => {
     expect((await lookUp(SUI_DIGEST, usdc, suiNode(transaction([], { status: 'FAILURE' })))).status).toBe('failed');
   });
 
-  it.each([
-    ['SUI', '0x2::sui::SUI'],
-    ['USDC', coin],
-  ])('that sent %s to somebody else is only unclear when it holds more transfers than one answer lists', async (_symbol, coinType) => {
-    const toSomebodyElse = [paid(coinType, '0x99')];
-
-    expect((await lookUp(SUI_DIGEST, usdc, suiNode(transaction(toSomebodyElse)))).status).toBe('wrong_address');
-    expect((await lookUp(SUI_DIGEST, usdc, suiNode(transaction(toSomebodyElse, {}, true)))).status).toBe('unclear');
+  it('is left to the block explorer when the nodes have dropped what it did', async () => {
+    expect(await lookUp(SUI_DIGEST, usdc, suiNode(transaction(null)))).toMatchObject({
+      status: 'not_seen',
+      headline: 'Found on Sui',
+    });
   });
 
   it('is not found when no network knows it', async () => {
     expect((await lookUp(SUI_DIGEST, usdc, suiNode(null))).status).toBe('not_found');
   });
 
-  it('is not called unknown when the nodes reject the question', async () => {
-    const nodes: Nodes = () => Response.json({ data: null, errors: [{ message: 'Unknown field' }] });
-
-    expect((await lookUp(SUI_DIGEST, usdc, nodes)).status).toBe('rpc_error');
+  it.each([
+    ['reject the question', { data: null, errors: [{ message: 'Unknown field' }] }],
+    ['report an error beside an empty answer', { data: { transaction: null }, errors: [{ message: 'Timed out' }] }],
+  ])('is not called unknown when the nodes %s', async (_case, answer) => {
+    expect((await lookUp(SUI_DIGEST, usdc, () => Response.json(answer))).status).toBe('rpc_error');
   });
 });
 
 describe('which nodes are asked', () => {
+  const evmNetworks = PAY_REGISTRY.listNetworks().filter(({ family }) => family === 'eip155');
+  const mainnets = evmNetworks.filter(({ testnet }) => !testnet);
+
   it('only those of the payment when they know the transaction', async () => {
     const { nodes, asked } = recorded(evmNode());
 
@@ -485,18 +514,22 @@ describe('which nodes are asked', () => {
     expect(new Set(asked)).toEqual(new Set([NODE]));
   });
 
-  it('the other networks all at once when those do not know it', async () => {
-    const others = PAY_REGISTRY.listNetworks().filter(({ family, caip2 }) => family === 'eip155' && caip2 !== 'eip155:8453');
+  it.each([
+    ['the other mainnets', 'a mainnet payment', payment(), mainnets],
+    ['every other network', 'a testnet payment', payment({ caip2: 'eip155:84532', networkName: 'Base Sepolia', testnet: true }), evmNetworks],
+  ])('%s, all at once, when those of %s do not know it', async (_others, _payment, expected, askedNetworks) => {
     const answers = Promise.withResolvers<undefined>();
     const { nodes, asked } = recorded((url) => (url.startsWith(NODE) ? unknownTx() : answers.promise.then(unknownTx)));
 
-    const lookup = lookUp(EVM_HASH, payment(), nodes);
+    const lookup = lookUp(EVM_HASH, expected, nodes);
     await vi.waitFor(() => {
-      expect(asked).toHaveLength(1 + others.length);
+      expect(asked).toHaveLength(askedNetworks.length);
     });
     answers.resolve(undefined);
+    const { status, headline, explanation } = await lookup;
 
-    expect(await lookup).toMatchObject({ status: 'not_found', headline: 'Transaction not found yet' });
+    expect({ status, headline }).toEqual({ status: 'not_found', headline: 'Transaction not found' });
+    for (const { name } of askedNetworks) expect(explanation).toContain(name);
   });
 
   it('the next one of a network when the first has not seen the transaction yet', async () => {
@@ -508,7 +541,11 @@ describe('which nodes are asked', () => {
   it('none of a silent network any longer once another network has found it', async () => {
     const nodes: Nodes = (url, ...rest) => (/base/.test(url) ? evmNode()(url, ...rest) : new Promise<Response>(() => undefined));
 
-    expect((await lookUp(EVM_HASH, undefined, nodes)).headline).toMatch(/^Confirmed on Base/);
+    expect(await lookUp(EVM_HASH, undefined, nodes)).toMatchObject({
+      status: 'matched',
+      headline: expect.stringMatching(/^Confirmed on Base/) as string,
+      explanation: 'Open it in the block explorer to see what it did.',
+    });
   });
 
   it('not zkpay, unless the reader allows it', async () => {
@@ -522,6 +559,15 @@ describe('which nodes are asked', () => {
 
     const allowed = await lookUp(EVM_HASH, payment(), nodes, { apiBaseUrl: API });
     expect(allowed.apiEnrichment).toEqual({ paymentRef: '7W301-Z651K', status: 'paid' });
+  });
+
+  it('and zkpay answers for this payment when the transaction paid several', async () => {
+    const data = ['AAAAA-AAAAA', '7W301-Z651K'].map((ref) => ({ payment: { ref, status: 'paid' } }));
+    const nodes: Nodes = (url, ...rest) => (url.startsWith(API) ? Response.json({ data }) : evmNode()(url, ...rest));
+
+    const found = await lookUp(EVM_HASH, payment(), nodes, { apiBaseUrl: API, paymentRef: '7W301-Z651K' });
+
+    expect(found.apiEnrichment?.paymentRef).toBe('7W301-Z651K');
   });
 
   it.each([
@@ -571,21 +617,13 @@ describe('when a node does not answer', () => {
     expect(new Set(timeout.mock.calls.flat())).toEqual(new Set([4_000]));
   });
 
-  it('its network is named, instead of saying that nobody knows the transaction', async () => {
-    const nodes: Nodes = (url) => (url.startsWith(NODE) ? tooManyRequests() : unknownTx());
+  it.each([
+    ['first', NODE],
+    ['last', SECOND_NODE],
+  ])('the word of the other one counts, whether the silent one is asked %s or not', async (_order, silent) => {
+    const nodes: Nodes = (url) => (url.startsWith(silent) ? tooManyRequests() : unknownTx());
 
-    expect(await lookUp(EVM_HASH, payment(), nodes)).toMatchObject({
-      status: 'rpc_error',
-      headline: "Base didn't answer",
-      explanation: 'No other network knows this transaction. Try again in a moment, or choose another network source.',
-    });
-  });
-
-  it('and neither does any other, no network can be reached', async () => {
-    expect(await lookUp(EVM_HASH, payment(), tooManyRequests)).toMatchObject({
-      status: 'rpc_error',
-      headline: "Can't reach network RPCs right now",
-    });
+    expect((await lookUp(EVM_HASH, payment(), nodes, twoNodes('eip155:8453'))).status).toBe('not_found');
   });
 
   it('or its answer makes no sense, the next one is asked', async () => {
@@ -593,15 +631,59 @@ describe('when a node does not answer', () => {
 
     expect((await lookUp(EVM_HASH, payment(), nodes, twoNodes('eip155:8453'))).status).toBe('matched');
   });
+
+  it.each([
+    ['only the network of the payment', (url: string) => (url.startsWith(NODE) ? tooManyRequests() : unknownTx())],
+    ['any network', tooManyRequests],
+  ])('and it was the last one of %s, the payer can choose another source', async (_silent, nodes) => {
+    expect(await lookUp(EVM_HASH, payment(), nodes)).toMatchObject({
+      status: 'rpc_error',
+      headline: "Can't reach Base right now",
+      explanation: "We can't tell whether it knows this transaction. Try again in a moment, or choose another network source.",
+    });
+  });
+
+  it('and it was the last one of another network, that network is named', async () => {
+    const nodes: Nodes = (url) => (/bsc|bnb/.test(url) ? tooManyRequests() : unknownTx());
+
+    expect(await lookUp(EVM_HASH, payment(), nodes)).toMatchObject({
+      status: 'not_found',
+      explanation:
+        "Base and Ethereum don't know this transaction, and BNB Smart Chain didn't answer. If your wallet or exchange hasn't sent it yet, wait a few minutes and check again.",
+    });
+  });
+
+  it('and neither does any other in the explorer, which has no other source to offer', async () => {
+    expect(await lookUp(EVM_HASH, undefined, tooManyRequests)).toMatchObject({
+      status: 'rpc_error',
+      headline: "Can't reach the networks right now",
+      explanation: 'None of them answered. Check your connection and try again in a moment.',
+    });
+  });
 });
 
-it('tells a payer that a Solana transaction cannot be found or moved when the payment is on Base', async () => {
-  const { nodes, asked } = recorded(unknownTx);
+describe('a text that cannot be a transaction of the payment', () => {
+  const onSolana = payment({ family: 'solana', caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', networkName: 'Solana' });
 
-  expect(await lookUp(SOLANA_SIGNATURE, payment(), nodes)).toMatchObject({
-    status: 'wrong_network',
-    headline: 'Sent on another kind of network',
-    explanation: "This looks like a Solana transaction, but the payment is on Base. zkpay can't find or move money sent on another kind of network.",
+  it.each([
+    ['a Solana signature', SOLANA_SIGNATURE, payment(), 'Base', 'a Solana transaction'],
+    ['a Sui digest', SUI_DIGEST, onSolana, 'Solana', 'a Sui transaction or a Solana address'],
+    ['an EVM hash', EVM_HASH, onSolana, 'Solana', 'a transaction on an EVM network, such as Ethereum, or a Sui address'],
+  ])('is named for what it looks like when it is %s, without saying that money was sent', async (_text, hash, expected, network, looksLike) => {
+    const { nodes, asked } = recorded(unknownTx);
+
+    expect(await lookUp(hash, expected, nodes)).toMatchObject({
+      status: 'invalid_hash',
+      headline: `Not a transaction on ${network}`,
+      explanation: `It looks like ${looksLike}. If you sent money on another kind of network, zkpay can't find or move it.`,
+    });
+    expect(asked).toEqual([]);
   });
-  expect(asked).toEqual([]);
+
+  it('is refused when it has no such shape at all', async () => {
+    expect(await lookUp('not-a-hash', payment(), unknownTx)).toMatchObject({
+      status: 'invalid_hash',
+      headline: 'Not a recognised transaction hash',
+    });
+  });
 });
