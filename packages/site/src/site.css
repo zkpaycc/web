@@ -74,6 +74,7 @@
   --site-copy-gap: 8px;
   --site-copy-height: 28px;
   position: relative;
+  direction: ltr;
 }
 
 .site-code pre {

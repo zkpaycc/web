@@ -35,6 +35,15 @@ test('a reader can copy a sample', async ({ page, context }) => {
   );
 });
 
+test('a sample still reads from left to right when a browser translates the page into Arabic', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    document.documentElement.dir = 'rtl';
+  });
+
+  await expect(page.locator('.site-code code').first()).toHaveCSS('direction', 'ltr');
+});
+
 test('the API reference on a phone is drawn from the document that the API serves', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.route('https://api.zkpay.cc/v2/openapi.json', (route) =>
