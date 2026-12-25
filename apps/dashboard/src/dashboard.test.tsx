@@ -381,7 +381,12 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
   ])('links to the terms, privacy and support pages %s', (_when, initialPath, signedIn) => {
     render(<DashboardApp initialPath={initialPath} {...signedIn} fetchFn={stubApi({})} />);
 
-    expect(within(screen.getByRole('contentinfo')).getAllByRole('link')).toHaveLength(3);
+    const links = within(screen.getByRole('contentinfo')).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://zkpay.cc/terms',
+      'https://zkpay.cc/privacy',
+      'https://zkpay.cc/support',
+    ]);
   });
 
   describe('onboarding', () => {

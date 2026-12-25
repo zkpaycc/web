@@ -11,11 +11,19 @@ vi.mock(import('./buildMode.ts'), async (importOriginal) => ({
 
 afterEach(cleanup);
 
-it('ends every page on pay.zkpay.cc with the terms, privacy and support links', () => {
-  render(<PayApp initialPathname="/new" apiBaseUrl={null} />);
+it.each(['/', '/new', '/x', '/x/zkpay1abc', '/p/zkpay1abc', '/o'])(
+  'ends %s on pay.zkpay.cc with the terms, privacy and support links',
+  (pathname) => {
+    render(<PayApp initialPathname={pathname} apiBaseUrl={null} />);
 
-  expect(within(screen.getByRole('contentinfo')).getAllByRole('link')).toHaveLength(3);
-});
+    const links = within(screen.getByRole('contentinfo')).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://zkpay.cc/terms',
+      'https://zkpay.cc/privacy',
+      'https://zkpay.cc/support',
+    ]);
+  },
+);
 
 it('leaves them out on a mirror, which zkpay does not run', () => {
   vi.mocked(isHosted).mockReturnValue(false);

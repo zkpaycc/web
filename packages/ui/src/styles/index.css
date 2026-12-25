@@ -1475,6 +1475,16 @@ a.zk-brand::after {
   max-width: 720px;
 }
 
+.zk-policy-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--zk-space-2) var(--zk-space-5);
+  margin-block-start: auto;
+  padding: var(--zk-space-5) var(--zk-space-4);
+  font-size: var(--zk-text-xs);
+}
+
 /* Checkout Architecture */
 .zk-checkout-shell {
   display: flex;
@@ -1837,16 +1847,6 @@ a.zk-brand::after {
 }
 
 /* Merchant Dashboard App Shell */
-.zk-policy-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--zk-space-2) var(--zk-space-5);
-  margin-block-start: auto;
-  padding: var(--zk-space-5) var(--zk-space-4);
-  font-size: var(--zk-text-xs);
-}
-
 .zk-dash-shell {
   min-height: 100dvh;
   display: flex;
