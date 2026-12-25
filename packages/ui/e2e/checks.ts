@@ -31,8 +31,18 @@ export const FOCUS_RING = 'solid 2px 2px';
 /** Base UI makes its focus guards buttons for VoiceOver only, whose cursor they send back into the dialog. */
 const FOCUS_GUARDS = '[data-base-ui-focus-guard]';
 
+/** A dialog that is still fading in is paler than it ends up. Spinners and scrolling never come to an end. */
+async function waitForFades(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const isFading = ({ timeline, playState, effect }: Animation): boolean =>
+      timeline === document.timeline && playState === 'running' && effect?.getComputedTiming().endTime !== Infinity;
+    return document.querySelector('[data-starting-style]') === null && !document.getAnimations().some(isFading);
+  });
+}
+
 /** Checks the size of targets too, which axe leaves out unless it is asked. */
 export async function expectAccessible(page: Page): Promise<void> {
+  await waitForFades(page);
   const { violations } = await new AxeBuilder({ page })
     .exclude(FOCUS_GUARDS)
     .options({ rules: { 'target-size': { enabled: true } } })

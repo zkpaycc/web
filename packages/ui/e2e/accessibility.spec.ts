@@ -33,7 +33,6 @@ for (const { name, colorScheme, contrast } of THEMES) {
       test(`what "${opener}" shows is accessible`, async ({ page }) => {
         await page.goto('/');
         await page.getByRole('button', { name: opener, exact: true }).click();
-        await page.waitForTimeout(300);
 
         await expectAccessible(page);
       });
