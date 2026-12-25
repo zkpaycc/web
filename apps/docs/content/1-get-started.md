@@ -4,6 +4,8 @@ zkpay gives every payment its own deposit address. Your customer sends a plain t
 
 > Only testnets are open today: Ethereum Sepolia, Base Sepolia, BNB Smart Chain Testnet, Solana Devnet and Sui Testnet. Mainnets open after the contract audits.
 
+Working with a coding agent? [Give it this prompt](/agents).
+
 ## 1. Create a payment
 
 You need no account for this. Say which network, which coin, how much, and which wallet should get the money. With curl:

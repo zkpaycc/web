@@ -1,5 +1,7 @@
 # Words we use
 
+The words you meet in the guides, the API and the dashboard, and what each one means.
+
 | Word | What it means |
 | --- | --- |
 | Payment | One request for money: a network, a coin, your wallet and, if you want, an amount. It is the only thing you create in zkpay |

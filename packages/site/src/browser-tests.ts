@@ -1,0 +1,56 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const SCREENS = [
+  { name: 'phone', width: 360, height: 740 },
+  { name: 'desktop', width: 1280, height: 800 },
+];
+
+export async function expectAccessible(page: Page): Promise<void> {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html ?? ''}`)).toEqual([]);
+}
+
+/** What every page of a static site has to pass, in both themes and on a phone and a desktop. */
+export function testPages(paths: readonly string[]): void {
+  for (const pagePath of paths) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      for (const { name, ...viewport } of SCREENS) {
+        test.describe(`${pagePath} in ${colorScheme} on a ${name}`, () => {
+          test.use({ colorScheme, viewport });
+
+          test('is accessible, fits the screen and loads nothing from elsewhere', async ({ page, baseURL }) => {
+            const problems: string[] = [];
+            page.on('console', (message) => {
+              if (['error', 'warning'].includes(message.type())) problems.push(message.text());
+            });
+            page.on('pageerror', (error) => problems.push(error.message));
+            page.on('request', (request) => {
+              if (!request.url().startsWith(`${baseURL ?? ''}/`)) problems.push(request.url());
+            });
+
+            await page.goto(pagePath);
+            const overflow = await page.evaluate(
+              () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            );
+
+            await expectAccessible(page);
+            expect(overflow).toBe(0);
+            expect(problems).toEqual([]);
+          });
+        });
+      }
+    }
+
+    test.describe(`${pagePath} without JavaScript`, () => {
+      test.use({ javaScriptEnabled: false });
+
+      test('shows its text and no copy button', async ({ page }) => {
+        await page.goto(pagePath);
+
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Copy' })).toHaveCount(0);
+      });
+    });
+  }
+}

@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+import { expectAccessible, testPages } from '@zkpay/site/browser-tests';
+import { readGuides } from '../src/guides.ts';
+
+testPages(readGuides().map((guide) => guide.path));
+
+test.describe('on a phone without JavaScript', () => {
+  test.use({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
+
+  test('the menu stays out of the way until it is opened', async ({ page }) => {
+    await page.goto('/webhooks');
+    const link = page.getByRole('link', { name: 'Amounts and networks' });
+    await expect(link).toBeHidden();
+
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await link.click();
+
+    await expect(page).toHaveURL('/amounts');
+  });
+});
+
+test('a reader can copy a sample', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Copy' }).first().click();
+
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+    /^curl https:\/\/api\.zkpay\.cc\/v2\/payments [\s\S]*\}'$/,
+  );
+});
+
+test('the API reference is drawn from the document that the API serves', async ({ page }) => {
+  await page.route('https://api.zkpay.cc/v2/openapi.json', (route) =>
+    route.fulfill({
+      json: {
+        openapi: '3.1.0',
+        info: { title: 'zkpay API' },
+        paths: {
+          '/v2/payments': {
+            get: {
+              summary: 'List payments',
+              tags: ['Payments'],
+              parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer' } }],
+              responses: {
+                '200': { content: { 'application/json': { schema: { type: 'object' } } } },
+              },
+            },
+          },
+        },
+      },
+    }),
+  );
+  await page.goto('/api');
+
+  await page.getByText('List payments').click();
+  await expect(page.getByRole('cell', { name: 'limit' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expectAccessible(page);
+});

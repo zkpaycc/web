@@ -9,19 +9,20 @@
   },
   "dependencies": {
     "@zkpay/sdk": "2.2.0",
+    "@zkpay/site": "workspace:*",
     "@zkpay/ui": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@types/express": "5.0.6",
-    "@zkpay/registry": "2.0.1",
-    "marked": "18.4.4"
+    "@zkpay/registry": "2.0.1"
   },
   "scripts": {
     "dev": "vite --port 5175",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   }
 }

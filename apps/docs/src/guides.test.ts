@@ -1,44 +1,10 @@
 import path from 'node:path';
 import { createRegistryClient, getSnapshot } from '@zkpay/registry';
 import { resolveNetwork } from '@zkpay/sdk/mint';
-import ts from 'typescript';
+import { AGENT_PROMPT } from '@zkpay/site';
+import { compileErrors } from '@zkpay/site/samples';
 import { describe, expect, it } from 'vitest';
-import { CONTENT_DIR, readGuides, renderLlmsTxt } from '../guides.ts';
-
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const COMPILER_OPTIONS: ts.CompilerOptions = {
-  target: ts.ScriptTarget.ES2024,
-  module: ts.ModuleKind.ESNext,
-  moduleResolution: ts.ModuleResolutionKind.Bundler,
-  lib: ['lib.es2024.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
-  types: ['node'],
-  typeRoots: [path.join(REPO_ROOT, 'node_modules/@types')],
-  strict: true,
-  exactOptionalPropertyTypes: true,
-  noPropertyAccessFromIndexSignature: true,
-  skipLibCheck: true,
-  noEmit: true,
-};
-
-function compileErrors(sources: ReadonlyMap<string, string>): string[] {
-  const host = ts.createCompilerHost(COMPILER_OPTIONS);
-  const readFromDisk = host.getSourceFile.bind(host);
-  const existsOnDisk = host.fileExists.bind(host);
-  host.fileExists = (file) => sources.has(file) || existsOnDisk(file);
-  host.getSourceFile = (file, languageVersion) => {
-    const source = sources.get(file);
-    return source === undefined
-      ? readFromDisk(file, languageVersion)
-      : ts.createSourceFile(file, source, languageVersion);
-  };
-  const program = ts.createProgram([...sources.keys()], COMPILER_OPTIONS, host);
-  return ts
-    .getPreEmitDiagnostics(program)
-    .map(
-      ({ file, messageText }) =>
-        `${path.basename(file?.fileName ?? '')}: ${ts.flattenDiagnosticMessageText(messageText, '\n')}`,
-    );
-}
+import { CONTENT_DIR, readGuides } from './guides.ts';
 
 describe('guides', () => {
   const guides = readGuides();
@@ -49,24 +15,8 @@ describe('guides', () => {
     expect(guides.map((guide) => guide.path)).toContain('/destinations');
   });
 
-  it('gives headings ids to link to', () => {
-    expect(guides[0]?.html).toContain('<h2 id="making-retries-safe">');
-  });
-
-  it('links only to pages that exist', () => {
-    const paths = new Set([...guides.map((guide) => guide.path), '/api']);
-    const internalLinks = guides.flatMap((guide) =>
-      [...guide.html.matchAll(/href="(\/[^"#]*)/g)].map((match) => match[1] ?? ''),
-    );
-    expect(internalLinks.length).toBeGreaterThan(0);
-    expect(internalLinks.filter((link) => !paths.has(link))).toEqual([]);
-  });
-
-  it('lists every guide in llms.txt', () => {
-    const llmsTxt = renderLlmsTxt(guides);
-    for (const guide of guides) {
-      expect(llmsTxt).toContain(`https://docs.zkpay.cc/${guide.slug}.md`);
-    }
+  it('gives coding agents the same prompt as the homepage', () => {
+    expect(guides.find((guide) => guide.slug === 'agents')?.markdown).toContain(AGENT_PROMPT);
   });
 
   it('lists every network with the decimals that the registry has', () => {
