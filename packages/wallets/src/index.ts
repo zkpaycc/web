@@ -1,22 +1,44 @@
-export const WALLETS_PACKAGE_NAME = '@zkpay/wallets' as const;
-
-export * from './evm/network.ts';
-export * from './evm/sign-in.ts';
-export * from './evm/transfer.ts';
-export * from './evm/types.ts';
-export * from './evm/wallets.ts';
-export * from './sign-in-text.ts';
-export * from './solana/base58.ts';
-export * from './solana/instructions.ts';
-export * from './solana/nodes.ts';
-export * from './solana/send.ts';
-export * from './solana/sign-in.ts';
-export * from './solana/signed-transaction.ts';
-export * from './solana/transaction.ts';
-export * from './solana/types.ts';
-export * from './solana/wallets.ts';
-export * from './standard/types.ts';
-export * from './standard/wallets.ts';
-export * from './sui/transfer.ts';
-export * from './sui/types.ts';
-export * from './sui/wallets.ts';
+export {
+  EvmNetworkMismatchError,
+  switchOrAddEvmChain,
+  type EvmAddChainParams,
+} from './evm/network.ts';
+export { buildEvmSiweMessage, signEvmPersonalMessage } from './evm/sign-in.ts';
+export {
+  buildEvmPayerTransferTx,
+  sendEvmPayerTransfer,
+  sendEvmSweepTx,
+  type EvmPayerTransferRequest,
+} from './evm/transfer.ts';
+export type { DetectedEvmWallet, Eip1193Provider } from './evm/types.ts';
+export {
+  connectEvmWallet,
+  discoverEip6963Wallets,
+  getConnectedEvmWallet,
+  subscribeEip6963Wallets,
+  watchEvmWalletEvents,
+} from './evm/wallets.ts';
+export { buildCaip122Message } from './sign-in-text.ts';
+export { decodeBase58, encodeBase58 } from './solana/base58.ts';
+export {
+  buildCreateAtaIdempotentInstruction,
+  kitInstructionToWire,
+  type KitLikeInstruction,
+  type SolanaWireInstruction,
+} from './solana/instructions.ts';
+export {
+  CLASSIC_SPL_ATA_SIZE,
+  TOKEN_2022_MIN_ATA_SIZE,
+  fetchSolanaAccountExists,
+  fetchSolanaMinimumRent,
+  fetchSolanaMintInfo,
+} from './solana/nodes.ts';
+export { sendSolanaOperatorInstructions, sendSolanaPayerTransfer } from './solana/send.ts';
+export { signSolanaCaip122 } from './solana/sign-in.ts';
+export { decodeSolanaTransaction } from './solana/transaction.ts';
+export type { SolanaWalletAdapter } from './solana/types.ts';
+export { discoverSolanaWallets } from './solana/wallets.ts';
+export type { WalletStandardAccount, WalletStandardWallet } from './standard/types.ts';
+export { sendSuiPayerTransfer, sendSuiSweepTx } from './sui/transfer.ts';
+export type { SuiWalletAdapter } from './sui/types.ts';
+export { discoverSuiWallets } from './sui/wallets.ts';

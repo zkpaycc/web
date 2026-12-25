@@ -20,8 +20,6 @@ const ERC20_TRANSFER_ONLY_ABI = [
   },
 ] as const;
 
-export const ERC20_TRANSFER_SELECTOR = '0xa9059cbb' as const;
-
 export interface EvmPayerTransferRequest {
   readonly chainId: number;
   readonly from: Address;
