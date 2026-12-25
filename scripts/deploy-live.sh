@@ -79,20 +79,16 @@ if [ "$TARGET" = "realtime" ] || [ "$TARGET" = "all" ]; then
   echo "The realtime Worker will accept pushes from ${PUSH_ACCOUNT_EMAIL}"
 fi
 
-DEPLOYED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-DATE_STAMP="$(date -u +%Y%m%d)"
-BASE_VERSION="v2.0.${DATE_STAMP}-${COMMIT_SHA:0:12}"
-VERSION="$BASE_VERSION"
-TAG_PREFIX="deploy"
-if [ "$TARGET" != "all" ]; then
-  TAG_PREFIX="deploy/${TARGET}"
-fi
-SEQ=1
-while git rev-parse -q --verify "refs/tags/${TAG_PREFIX}/${VERSION}" >/dev/null; do
-  SEQ=$((SEQ + 1))
-  VERSION="${BASE_VERSION}-${SEQ}"
-done
-GIT_DEPLOY_TAG="${TAG_PREFIX}/${VERSION}"
+BASE_VERSION="v2.0.$(date -u +%Y%m%d)-${COMMIT_SHA:0:12}"
+
+next_version() {
+  local version="$BASE_VERSION" seq=1
+  while git rev-parse -q --verify "refs/tags/deploy/$1/${version}" >/dev/null; do
+    seq=$((seq + 1))
+    version="${BASE_VERSION}-${seq}"
+  done
+  printf '%s' "$version"
+}
 
 verify_live_version() {
   local url="$1"
@@ -111,10 +107,21 @@ verify_live_version() {
   exit 1
 }
 
+verify_live_headers() {
+  local url="$1" headers name
+  headers="$(curl --fail --silent --show-error --max-time 15 --retry 5 --retry-all-errors -I "$url")"
+  for name in strict-transport-security content-security-policy; do
+    if ! grep -i "^${name}:" <<<"$headers"; then
+      echo "ERROR: ${url} is live, but answers without a ${name} header" >&2
+      exit 1
+    fi
+  done
+}
+
 deploy_realtime() {
   echo "=== Verifying & deploying zkpay-realtime (${REALTIME_URL}, ${VERSION}) ==="
   (cd "$WEB_ROOT" && pnpm --filter @zkpay/realtime typecheck)
-  (cd "$WEB_ROOT" && pnpm test -- apps/realtime/src/index.test.ts)
+  (cd "$WEB_ROOT" && pnpm exec vitest run apps/realtime/src/index.test.ts)
   (
     cd "${WEB_ROOT}/apps/realtime"
     WRANGLER_HIDE_BANNER=true npx --yes "$WRANGLER_PKG" deploy \
@@ -137,7 +144,7 @@ deploy_pages_app() {
       pnpm --filter "@zkpay/${app_name}" build
   )
   printf '{"app":"%s","version":"%s","commit":"%s","deployedAt":"%s"}\n' \
-    "$app_name" "$VERSION" "${COMMIT_SHA:0:12}" "$DEPLOYED_AT" \
+    "$app_name" "$VERSION" "${COMMIT_SHA:0:12}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     > "${WEB_ROOT}/apps/${app_name}/dist/version.json"
   (
     cd "${WEB_ROOT}/apps/${app_name}"
@@ -146,56 +153,51 @@ deploy_pages_app() {
       --branch=main \
       --profile "$WRANGLER_PROFILE"
   )
-  curl --fail --silent --show-error --max-time 15 -I "$live_url" | grep -iE '^(HTTP/|strict-transport-security:|content-security-policy:)'
   verify_live_version "${live_url}/version.json" "$VERSION"
 }
 
 record_git_and_github_deploy() {
-  local env_url="$PAY_URL"
-  case "$TARGET" in
-    dashboard) env_url="$DASHBOARD_URL" ;;
-    docs) env_url="$DOCS_URL" ;;
-    realtime) env_url="$REALTIME_URL" ;;
-  esac
+  local target="$1" env_url="$2"
+  local tag="deploy/${target}/${VERSION}"
 
-  git tag -s "$GIT_DEPLOY_TAG" "$COMMIT_SHA" -m "Deploy web (${TARGET}) ${VERSION} to ${env_url}"
-  git push origin "refs/tags/${GIT_DEPLOY_TAG}"
-  echo "Signed and pushed git tag: ${GIT_DEPLOY_TAG}"
+  git tag -s "$tag" "$COMMIT_SHA" -m "Deploy web (${target}) ${VERSION} to ${env_url}"
+  git push origin "refs/tags/${tag}"
+  echo "Signed and pushed git tag: ${tag}"
 
   local deploy_id
   deploy_id="$(
     printf '{"ref":"%s","environment":"production","auto_merge":false,"required_contexts":[],"description":"Deploy web (%s) %s"}' \
-      "$COMMIT_SHA" "$TARGET" "$VERSION" \
+      "$COMMIT_SHA" "$target" "$VERSION" \
     | gh api "repos/${REPO}/deployments" --method POST --input - --jq '.id'
   )"
   printf '{"state":"success","environment_url":"%s","description":"Live (%s): %s"}' \
-    "$env_url" "$TARGET" "$VERSION" \
+    "$env_url" "$target" "$VERSION" \
   | gh api "repos/${REPO}/deployments/${deploy_id}/statuses" --method POST --input - >/dev/null
   echo "Recorded GitHub production deployment #${deploy_id} (${VERSION})"
 }
 
+deploy_and_record() {
+  local target="$1" live_url
+  VERSION="$(next_version "$target")"
+  case "$target" in
+    realtime) live_url="$REALTIME_URL"; deploy_realtime ;;
+    pay) live_url="$PAY_URL"; deploy_pages_app pay zkpay-pay "$live_url" ;;
+    dashboard) live_url="$DASHBOARD_URL"; deploy_pages_app dashboard zkpay-dashboard "$live_url" ;;
+    docs) live_url="$DOCS_URL"; deploy_pages_app docs zkpay-docs "$live_url" ;;
+  esac
+  record_git_and_github_deploy "$target" "$live_url"
+  if [ "$target" != "realtime" ]; then
+    verify_live_headers "$live_url"
+  fi
+  echo "OK: Deployed and verified web (${target}) ${VERSION}"
+}
+
 (cd "$WEB_ROOT" && pnpm check:security)
 
-case "$TARGET" in
-  realtime)
-    deploy_realtime
-    ;;
-  pay)
-    deploy_pages_app pay zkpay-pay "$PAY_URL"
-    ;;
-  dashboard)
-    deploy_pages_app dashboard zkpay-dashboard "$DASHBOARD_URL"
-    ;;
-  docs)
-    deploy_pages_app docs zkpay-docs "$DOCS_URL"
-    ;;
-  all)
-    deploy_realtime
-    deploy_pages_app pay zkpay-pay "$PAY_URL"
-    deploy_pages_app dashboard zkpay-dashboard "$DASHBOARD_URL"
-    deploy_pages_app docs zkpay-docs "$DOCS_URL"
-    ;;
-esac
-
-record_git_and_github_deploy
-echo "OK: Deployed and verified web (${TARGET}) ${VERSION}"
+if [ "$TARGET" = "all" ]; then
+  for target in realtime pay dashboard docs; do
+    deploy_and_record "$target"
+  done
+else
+  deploy_and_record "$TARGET"
+fi
