@@ -1,7 +1,14 @@
-import { DESTINATION_REFUSAL_CODES } from '@zkpay/core';
-import { formatExactDecimal, parseExactDecimal } from '@zkpay/i18n';
-import type { Asset, Network, Snapshot } from '@zkpay/registry';
-import { mintId, type AssetInput, type MintedId } from '@zkpay/sdk/mint';
+import { DESTINATION_REFUSAL_CODES, type Eip155Reader } from '@zkpay/core';
+import { parseExactDecimal } from '@zkpay/i18n';
+import {
+  NETWORKS,
+  createRegistryClient,
+  type Asset,
+  type Network,
+  type RegistryClient,
+  type Snapshot,
+} from '@zkpay/registry';
+import { mintId, type MintedId } from '@zkpay/sdk/mint';
 import {
   AddressBlock,
   Banner,
@@ -15,6 +22,7 @@ import {
 } from '@zkpay/ui';
 import { useState, type ReactElement } from 'react';
 import { hexToBytes, type Hex } from 'viem';
+import type { PipelineOptions } from '../pipeline.ts';
 import { formatPayHref } from '../router.ts';
 import {
   PAY_ADAPTERS,
@@ -25,52 +33,50 @@ import {
 import { RegisterLink } from './RegisterLink.tsx';
 
 const CUSTOM_ASSET = 'custom';
-const LAUNCH_FAMILIES = ['eip155', 'solana', 'sui'];
-const PREFERRED_NETWORKS = ['eip155:8453', 'eip155:84532'];
+const PREFERRED_NETWORKS = [NETWORKS.BASE, NETWORKS.BASE_SEPOLIA];
 
 export interface CreateScreenProps {
   readonly apiBaseUrl: string | null;
   readonly isMirrorFragment: boolean;
+  readonly pipelineOptions?: PipelineOptions;
   readonly onNavigate: (href: string) => void;
-  readonly fetchFn?: typeof fetch;
-  readonly readerOverride?: unknown;
-  readonly rpcOverrideUrls?: readonly string[];
   readonly snapshotOverride?: Snapshot;
 }
 
 interface CreatedLink {
   readonly minted: MintedId;
   readonly network: Network;
-  /** Undefined for a token that is not in the registry. */
-  readonly asset: Asset | undefined;
+  readonly registryAsset: Asset | undefined;
 }
 
-function launchNetworks({ networks, schemeDeployments }: Snapshot): {
+function supportedNetworks(registry: RegistryClient): {
   readonly open: readonly Network[];
   readonly closed: readonly Network[];
 } {
-  const active = new Set(
-    schemeDeployments.filter(({ status }) => status === 'active').map(({ caip2 }) => caip2),
-  );
-  const launch = networks.filter(({ family }) => LAUNCH_FAMILIES.includes(family));
+  const supported = registry.listNetworks().filter(({ family }) => PAY_ADAPTERS.has(family));
+  const active = registry.listNetworks({ status: 'active' });
   return {
-    open: launch.filter(({ caip2 }) => active.has(caip2)),
-    closed: launch.filter(({ caip2 }) => !active.has(caip2)),
+    open: supported.filter((network) => active.includes(network)),
+    closed: supported.filter((network) => !active.includes(network)),
   };
 }
 
-function firstNetwork(snapshot: Snapshot): string {
-  const open = launchNetworks(snapshot).open.map(({ caip2 }) => caip2);
-  return PREFERRED_NETWORKS.find((caip2) => open.includes(caip2)) ?? open[0] ?? '';
+function defaultNetworkId(open: readonly Network[]): string {
+  const ids = open.map(({ caip2 }) => caip2);
+  return PREFERRED_NETWORKS.find((caip2) => ids.includes(caip2)) ?? ids[0] ?? '';
 }
 
-function firstAsset({ assets }: Snapshot, network: string): string {
+function defaultAssetId({ assets }: Snapshot, network: string): string {
   const onNetwork = assets.filter((asset) => asset.network === network);
   return (onNetwork.find(({ symbol }) => symbol === 'USDC') ?? onNetwork[0])?.id ?? CUSTOM_ASSET;
 }
 
-function formatMinimum({ sweepThreshold, decimals, symbol }: Asset): string {
-  return `${formatExactDecimal(BigInt(sweepThreshold), decimals, 2)} ${symbol}`;
+function parseTokenDecimals(typed: string): number {
+  const decimals = Number.parseInt(typed, 10);
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
+    throw new Error('Enter valid token decimals (0 to 18)');
+  }
+  return decimals;
 }
 
 function formatDestinationRefusal(code: string, family: string): string {
@@ -92,11 +98,19 @@ function formatDestinationRefusal(code: string, family: string): string {
   return `Destination refused on ${family} (${code}).`;
 }
 
+function readerFor(
+  { caip2, family }: Network,
+  { readerOverride, rpcOverrideUrls }: PipelineOptions,
+): unknown {
+  const [rpcUrl] = getRpcUrlsForNetwork(caip2, rpcOverrideUrls);
+  return readerOverride ?? (rpcUrl !== undefined ? createReaderForFamily(family, rpcUrl) : undefined);
+}
+
 /** Resolves to a warning about the address, or to null. Throws when the address cannot be used. */
 async function checkDestination(
   network: Network,
   typed: string,
-  readerFor: (network: Network) => unknown,
+  reader: unknown,
 ): Promise<string | null> {
   const adapter = PAY_ADAPTERS.getByFamily(network.family);
   if (adapter === undefined) {
@@ -117,13 +131,7 @@ async function checkDestination(
       { cause: err },
     );
   }
-  if (address.every((byte) => byte === 0)) {
-    throw new Error(
-      'Destination refused (destination_zero_address): nobody controls the zero address, so the money would be lost.',
-    );
-  }
 
-  const reader = readerFor(network);
   if (reader === undefined) {
     throw new Error(
       `Destination could not be verified on ${network.name} (no RPC configured). No link was created.`,
@@ -147,10 +155,8 @@ async function checkDestination(
 
 /** Only decides whether to show a warning, so a failed read counts as no code. */
 async function hasCode(reader: unknown, address: string): Promise<boolean> {
-  const { getCode } = reader as { getCode?: (address: string) => Promise<Uint8Array> };
-  if (typeof getCode !== 'function') return false;
   try {
-    return (await getCode.call(reader, address)).length > 0;
+    return (await (reader as Eip155Reader).getCode(address)).length > 0;
   } catch {
     return false;
   }
@@ -159,17 +165,17 @@ async function hasCode(reader: unknown, address: string): Promise<boolean> {
 export function CreateScreen({
   apiBaseUrl,
   isMirrorFragment,
+  pipelineOptions = {},
   onNavigate,
-  fetchFn = globalThis.fetch,
-  readerOverride,
-  rpcOverrideUrls,
   snapshotOverride,
 }: CreateScreenProps): ReactElement {
-  const snapshot = snapshotOverride ?? PAY_REGISTRY.getSnapshot();
-  const { open, closed } = launchNetworks(snapshot);
+  const registry =
+    snapshotOverride === undefined ? PAY_REGISTRY : createRegistryClient(snapshotOverride);
+  const snapshot = registry.getSnapshot();
+  const { open, closed } = supportedNetworks(registry);
 
-  const [caip2, setCaip2] = useState(() => firstNetwork(snapshot));
-  const [assetId, setAssetId] = useState(() => firstAsset(snapshot, caip2));
+  const [caip2, setCaip2] = useState(() => defaultNetworkId(open));
+  const [assetId, setAssetId] = useState(() => defaultAssetId(snapshot, caip2));
   const [destination, setDestination] = useState('');
   const [customTokenAddress, setCustomTokenAddress] = useState('');
   const [customTokenDecimals, setCustomTokenDecimals] = useState('6');
@@ -181,36 +187,23 @@ export function CreateScreen({
 
   const network = open.find((candidate) => candidate.caip2 === caip2);
   const assets = snapshot.assets.filter((candidate) => candidate.network === caip2);
-  const asset = assets.find(({ id }) => id === assetId);
-
-  const readerFor = ({ caip2: id, family }: Network): unknown => {
-    const [rpcUrl] = getRpcUrlsForNetwork(id, rpcOverrideUrls);
-    return readerOverride ?? (rpcUrl !== undefined ? createReaderForFamily(family, rpcUrl) : undefined);
-  };
-
-  const chooseAsset = (): { readonly input: AssetInput; readonly decimals: number } => {
-    if (asset !== undefined) return { input: asset.id, decimals: asset.decimals };
-    const decimals = Number.parseInt(customTokenDecimals, 10);
-    if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
-      throw new Error('Enter valid token decimals (0 to 18)');
-    }
-    return { input: { address: customTokenAddress.trim(), decimals }, decimals };
-  };
+  const registryAsset = assets.find(({ id }) => id === assetId);
 
   const createLink = async (): Promise<CreatedLink> => {
     if (network === undefined) throw new Error(`Unknown network ${caip2}`);
-    setWarning(await checkDestination(network, destination.trim(), readerFor));
-    const { input, decimals } = chooseAsset();
+    const address = destination.trim();
+    setWarning(await checkDestination(network, address, readerFor(network, pipelineOptions)));
+    const decimals = registryAsset?.decimals ?? parseTokenDecimals(customTokenDecimals);
     const typedAmount = amount.trim();
     const minted = await mintId(
       {
         network: caip2,
-        asset: input,
+        asset: registryAsset?.id ?? { address: customTokenAddress.trim(), decimals },
         ...(typedAmount.length > 0 ? { amount: parseExactDecimal(typedAmount, decimals) } : {}),
       },
-      { destination: destination.trim(), snapshot },
+      { destination: address, snapshot },
     );
-    return { minted, network, asset };
+    return { minted, network, registryAsset };
   };
 
   const handleCreate = async (): Promise<void> => {
@@ -248,7 +241,7 @@ export function CreateScreen({
               value={caip2}
               onChange={(e) => {
                 setCaip2(e.target.value);
-                setAssetId(firstAsset(snapshot, e.target.value));
+                setAssetId(defaultAssetId(snapshot, e.target.value));
               }}
             >
               {open.map((n) => (
@@ -290,7 +283,7 @@ export function CreateScreen({
           </div>
         </div>
 
-        {asset === undefined ? (
+        {registryAsset === undefined ? (
           <div className="zk-grid-2">
             <TextField
               label="Token address (contract, mint or coin type)"
@@ -333,7 +326,7 @@ export function CreateScreen({
           hint="The contract pays zkpay a 0.5% fee when it forwards the money, rounded up to the token's smallest unit. The rest goes straight to your address."
         />
 
-        {network?.family === 'eip155' && asset?.standard === 'native' ? (
+        {network?.family === 'eip155' && registryAsset?.standard === 'native' ? (
           <p className="zk-field__hint">
             A few services send native coin with too little gas. If a payer&apos;s exchange
             withdrawal fails, the money stays with their exchange.
@@ -359,7 +352,7 @@ export function CreateScreen({
         <CreatedLinkCard
           link={created}
           apiBaseUrl={apiBaseUrl}
-          fetchFn={fetchFn}
+          fetchFn={pipelineOptions.fetchFn ?? globalThis.fetch}
           isMirrorFragment={isMirrorFragment}
           onNavigate={onNavigate}
         />
@@ -369,7 +362,7 @@ export function CreateScreen({
 }
 
 function CreatedLinkCard({
-  link: { minted, network, asset },
+  link: { minted, network, registryAsset },
   apiBaseUrl,
   fetchFn,
   isMirrorFragment,
@@ -422,10 +415,10 @@ function CreatedLinkCard({
         </Link>
       </div>
 
-      {apiBaseUrl !== null && asset !== undefined ? (
+      {apiBaseUrl !== null && registryAsset !== undefined ? (
         <RegisterLink
           minted={minted}
-          minimum={formatMinimum(asset)}
+          asset={registryAsset}
           apiBaseUrl={apiBaseUrl}
           fetchFn={fetchFn}
         />
@@ -437,7 +430,7 @@ function CreatedLinkCard({
       )}
 
       <PaymentQR
-        request={`HTTPS://PAY.ZKPAY.CC/P/${minted.id.toUpperCase()}`}
+        request={minted.checkoutUrl.toUpperCase()}
         kind="uri"
         fallbackAddress={minted.deposit.address}
         caption="The checkout link as a QR code, to show or to print"

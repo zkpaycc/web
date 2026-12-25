@@ -1392,7 +1392,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
           apiBaseUrl={null}
           isMirrorFragment={false}
           onNavigate={onNavigate}
-          readerOverride={createStubEip155Reader()}
+          pipelineOptions={{ readerOverride: createStubEip155Reader() }}
           snapshotOverride={ACTIVE_SNAPSHOT}
         />
       </UiProvider>,
@@ -1442,7 +1442,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
           apiBaseUrl={null}
           isMirrorFragment={false}
           onNavigate={vi.fn()}
-          readerOverride={solCreateReader}
+          pipelineOptions={{ readerOverride: solCreateReader }}
           snapshotOverride={ACTIVE_SNAPSHOT}
         />
       </UiProvider>,
@@ -1476,7 +1476,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
           apiBaseUrl={null}
           isMirrorFragment={false}
           onNavigate={vi.fn()}
-          readerOverride={suiCreateReader}
+          pipelineOptions={{ readerOverride: suiCreateReader }}
           snapshotOverride={ACTIVE_SNAPSHOT}
         />
       </UiProvider>,

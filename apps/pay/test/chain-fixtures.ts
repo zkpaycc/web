@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { SolanaAccountInfo, SolanaReader, SuiReader } from '@zkpay/core';
+import type { Eip155Reader, SolanaAccountInfo, SolanaReader, SuiReader } from '@zkpay/core';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
 import {
   BPF_LOADER_UPGRADEABLE_ID,
@@ -46,6 +46,14 @@ export function buildActiveSnapshot(): Snapshot {
     ...MAINNET_ANCHORS.map((a) => ({ ...a, status: 'active' as const, deployTx: '0x0', deployBlock: 1 })),
   ];
   return snapshot;
+}
+
+export function createEip155FixtureReader(): Eip155Reader {
+  return {
+    getCode: () => Promise.resolve(new Uint8Array(0)),
+    getBalance: () => Promise.resolve(0n),
+    call: () => Promise.resolve(Uint8Array.of(1)),
+  };
 }
 
 export function withLastByteChanged(bytes: Uint8Array): Uint8Array {

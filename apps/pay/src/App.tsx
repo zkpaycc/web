@@ -326,15 +326,7 @@ export function PayApp({
             <CreateScreen
               apiBaseUrl={apiBaseUrl}
               isMirrorFragment={isMirrorRouting}
-              {...(mergedPipelineOptions.fetchFn !== undefined
-                ? { fetchFn: mergedPipelineOptions.fetchFn }
-                : {})}
-              {...(mergedPipelineOptions.readerOverride !== undefined
-                ? { readerOverride: mergedPipelineOptions.readerOverride }
-                : {})}
-              {...(mergedPipelineOptions.rpcOverrideUrls !== undefined
-                ? { rpcOverrideUrls: mergedPipelineOptions.rpcOverrideUrls }
-                : {})}
+              pipelineOptions={mergedPipelineOptions}
               onNavigate={navigate}
             />
           ) : route.kind === 'unsupported_order' ? (

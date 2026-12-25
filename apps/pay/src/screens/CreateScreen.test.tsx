@@ -1,26 +1,24 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { decodeId, type Eip155Reader } from '@zkpay/core';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { decodeId } from '@zkpay/core';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { createUiStrings } from '@zkpay/i18n';
 import { UiProvider } from '@zkpay/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildActiveSnapshot } from '../../test/chain-fixtures.ts';
+import { buildActiveSnapshot, createEip155FixtureReader } from '../../test/chain-fixtures.ts';
 import { CreateScreen, type CreateScreenProps } from './CreateScreen.tsx';
 
 const MERCHANT = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
 const TOKEN = '0x9999999999999999999999999999999999999999';
 
-const reader: Eip155Reader = {
-  getCode: () => Promise.resolve(new Uint8Array(0)),
-  getBalance: () => Promise.resolve(0n),
-  call: () => Promise.resolve(Uint8Array.of(1)),
-};
+const fetchFn = vi.fn<typeof fetch>();
 
 function beforeMainnet(): Snapshot {
   const snapshot = structuredClone(getSnapshot());
   const testnets = new Set(snapshot.networks.filter((n) => n.testnet).map((n) => n.caip2));
-  snapshot.schemeDeployments = snapshot.schemeDeployments.filter((d) => testnets.has(d.caip2));
+  for (const deployment of snapshot.schemeDeployments) {
+    if (!testnets.has(deployment.caip2)) deployment.status = 'planned';
+  }
   return snapshot;
 }
 
@@ -30,8 +28,8 @@ function renderCreate(props: Partial<CreateScreenProps> = {}): void {
       <CreateScreen
         apiBaseUrl="https://api.zkpay.cc"
         isMirrorFragment={false}
+        pipelineOptions={{ readerOverride: createEip155FixtureReader(), fetchFn }}
         onNavigate={vi.fn()}
-        readerOverride={reader}
         snapshotOverride={beforeMainnet()}
         {...props}
       />
@@ -98,7 +96,6 @@ describe('the create tool', () => {
 });
 
 describe('registering a link', () => {
-  const fetchFn = vi.fn<typeof fetch>();
   const register = (): void => {
     fireEvent.click(screen.getByRole('button', { name: 'Register this link' }));
   };
@@ -108,7 +105,7 @@ describe('registering a link', () => {
   });
 
   it('tells zkpay about a link only when the merchant asks for it', async () => {
-    renderCreate({ fetchFn });
+    renderCreate();
     await createLink();
     expect(screen.getByText(/Our bot doesn't know about this link/)).toBeDefined();
     expect(fetchFn).not.toHaveBeenCalled();
@@ -147,7 +144,7 @@ describe('registering a link', () => {
     ],
   ])('says %s, and lets the merchant try again', async (_what, answer, message) => {
     fetchFn.mockImplementationOnce(answer);
-    renderCreate({ fetchFn });
+    renderCreate();
     await createLink();
 
     register();
@@ -159,20 +156,18 @@ describe('registering a link', () => {
   });
 
   it('forgets the last registration when a new link is made', async () => {
-    renderCreate({ fetchFn });
+    renderCreate();
     await createLink();
     register();
     await screen.findByText(/^Registered\./);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
+    await createLink();
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Register this link' })).toBeDefined();
-    });
+    expect(screen.getByRole('button', { name: 'Register this link' })).toBeDefined();
   });
 
   it('is not offered on a mirror, which never calls zkpay', async () => {
-    renderCreate({ apiBaseUrl: null, fetchFn });
+    renderCreate({ apiBaseUrl: null });
     await createLink();
 
     expect(screen.queryByRole('button', { name: 'Register this link' })).toBeNull();
@@ -180,7 +175,7 @@ describe('registering a link', () => {
   });
 
   it('is not offered for a coin that our bot does not forward', async () => {
-    renderCreate({ fetchFn });
+    renderCreate();
     fireEvent.change(screen.getByLabelText('Asset'), { target: { value: 'custom' } });
     fireEvent.change(screen.getByLabelText(/^Token address/), { target: { value: TOKEN } });
     await createLink();
