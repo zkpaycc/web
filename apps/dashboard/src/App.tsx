@@ -1,4 +1,4 @@
-import { createUiStrings } from '@zkpay/i18n';
+import { createUiStrings, formatLocalTime } from '@zkpay/i18n';
 import type { Snapshot } from '@zkpay/registry';
 import {
   Banner,
@@ -28,6 +28,7 @@ import {
   type DestinationRecord,
   type MerchantProfile,
 } from './api-client.ts';
+import { changedAddresses, familyName, shortAccount } from './format.ts';
 import { dashboardHref, parseDashboardLocation } from './router.ts';
 import { LinksScreen } from './screens/LinksScreen.tsx';
 import {
@@ -56,6 +57,12 @@ const DEFAULT_PAY_HOST =
     : 'pay.zkpay.cc';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+const CHANGE_VERBS: Readonly<Record<DestinationChangeRow['action'], string>> = {
+  add: 'was added',
+  change: 'was changed',
+  retire: 'was retired',
+};
 const THEME_STORAGE_KEY = 'zkpay.theme';
 
 function readSavedTheme(): 'system' | 'light' | 'dark' {
@@ -66,11 +73,6 @@ function readSavedTheme(): 'system' | 'light' | 'dark' {
   } catch {
     return 'system';
   }
-}
-
-function shortAccount(account: string): string {
-  const addr = account.split(':').slice(2).join(':') || account;
-  return addr.length > 14 ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr;
 }
 
 export interface DashboardAppProps {
@@ -330,7 +332,7 @@ export function DashboardApp({
         <SkipLink />
         {testMode ? (
           <div className="zk-dash-test-ribbon">
-            TEST MODE — Testnet data only. Switch to Live when accepting real payments.
+            Test mode: testnet data only. Switch to Live when accepting real payments.
           </div>
         ) : null}
 
@@ -406,7 +408,7 @@ export function DashboardApp({
                 <div className="zk-stack zk-stack--xs">
                   <strong className="zk-text-sm">{merchant.display_name ?? 'Merchant'}</strong>
                   <bdi dir="ltr" translate="no" className="zk-mono zk-field__hint">
-                    {shortAccount(session.account)} · {merchant.role}
+                    {shortAccount(session.account)} ({merchant.role})
                   </bdi>
                 </div>
                 <IconButton
@@ -433,13 +435,16 @@ export function DashboardApp({
           <main id="main-content" className="zk-dash-main zk-stack zk-stack--lg">
             {recentDestChange !== null ? (
               <Banner tone="warning" icon="alert" surface="trust">
-                Payout address for {recentDestChange.family} ({recentDestChange.action}):{' '}
+                Your address for {familyName(recentDestChange.family)}{' '}
+                {CHANGE_VERBS[recentDestChange.action]}:{' '}
                 <bdi dir="ltr" className="zk-mono">
-                  {recentDestChange.old ?? 'none'} -&gt; {recentDestChange.new ?? 'retired'}
-                </bdi>{' '}
-                signed by {recentDestChange.signed_by} on {recentDestChange.applied_at}. Not you?
-                Your owner wallet is no longer safe — stop sharing links from this account and open
-                a new account with a new wallet.
+                  {changedAddresses(recentDestChange)}
+                </bdi>
+                , signed by the owner wallet on{' '}
+                {formatLocalTime(new Date(recentDestChange.applied_at), 'en')}. Links you already
+                shared still pay the address they were created with. Not you? Your owner wallet is no
+                longer safe. Stop sharing links from this account and open a new account with a new
+                wallet.
               </Banner>
             ) : null}
 

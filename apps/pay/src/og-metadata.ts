@@ -14,7 +14,7 @@ export interface PaymentOgMetadata {
 export const DEFAULT_PAY_OG_METADATA: PaymentOgMetadata = {
   title: 'zkpay - Payment Checkout & Explorer',
   description:
-    'Self-verifying non-custodial crypto payment checkout and read-only explorer. Verify the payment address locally in your browser.',
+    'zkpay is software for taking crypto payments. Your customer pays a contract that can only pay you, and zkpay never holds or controls the money.',
   siteName: 'zkpay',
   type: 'website',
   twitterCard: 'summary',
@@ -41,7 +41,7 @@ function normalizePrintedId(raw: string): string {
 
 /**
  * Decodes a v2 payment ID locally and builds generic, privacy-preserving Open Graph / Twitter
- * Card metadata (amount, asset, network only — never merchant name/logo or third-party origins).
+ * Card metadata (amount, asset, network only, never merchant name/logo or third-party origins).
  */
 export function buildPaymentOgMetadata(rawId: string): PaymentOgMetadata {
   const normalized = normalizePrintedId(rawId);
@@ -83,7 +83,7 @@ export function buildPaymentOgMetadata(rawId: string): PaymentOgMetadata {
 
   const testnetTag = network?.testnet === true ? ' (Testnet)' : '';
   const title = `Pay ${amountPart} on ${networkName}${testnetTag} - zkpay`;
-  const description = `Send ${amountPart} on ${networkName}${testnetTag} via an immutable zkpay payment contract. Verify the payment address locally in your browser.`;
+  const description = `Send ${amountPart} on ${networkName}${testnetTag}. The money can only go to the recipient.`;
 
   return {
     title,

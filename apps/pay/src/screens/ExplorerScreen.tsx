@@ -199,7 +199,7 @@ export function ExplorerHomeScreen({
       }
     }
     setLookupMsg(
-      'This id is damaged — a character was changed or lost. Copy it again from the source. Nothing was sent.',
+      'This id is damaged: a character was changed or lost. Copy it again from the source. Nothing was sent.',
     );
   };
 
@@ -220,10 +220,10 @@ export function ExplorerHomeScreen({
     <div className="zk-stack">
       <section className="zk-card zk-card--elevated zk-stack">
         <div className="zk-stack zk-stack--xs">
-          <h1>{merchantMode ? 'Explorer — Merchant Mode (Offline Recovery)' : 'zkpay Explorer'}</h1>
+          <h1>{merchantMode ? 'Explorer: merchant mode (offline recovery)' : 'zkpay Explorer'}</h1>
           <p className="zk-field__hint">
             Paste any v2 payment link, payment id, transaction hash, or address.
-            Everything verifies locally in your browser against public RPCs — works even with zkpay
+            Your browser checks everything against public RPCs, so this works even when zkpay is
             offline.
           </p>
         </div>
@@ -374,7 +374,7 @@ export function ExplorerHomeScreen({
                     <td>
                       <PaymentRefText paymentRef={refStr} />
                     </td>
-                    <td>{entry.label ?? '—'}</td>
+                    <td>{entry.label ?? '-'}</td>
                     <td>{entry.source}</td>
                     <td className="zk-row">
                       <Button
@@ -659,7 +659,7 @@ export function ExplorerRecordScreen({
                   ? strings.stops.anchorFailed.heading
                   : strings.stops.unsupported.heading}
             </strong>{' '}
-            — {stop.reason}. Payment controls are disabled; showing decoded read-only record anatomy.
+            ({stop.reason}). Payment controls are disabled. The record below is read-only.
           </Banner>
           <section className="zk-card zk-stack">
             <h1>Payment Record (Read-Only Anatomy)</h1>
@@ -802,7 +802,7 @@ export function ExplorerRecordScreen({
     2,
   );
 
-  // Separate Export Record view (`EXP-01`: the ONLY explorer view with an ID QR — uppercase alphanumeric per SPEC.md §6)
+  // Separate Export Record view (`EXP-01`: the ONLY explorer view with an ID QR, uppercase alphanumeric per SPEC.md §6)
   if (isExportView) {
     return (
       <section className="zk-card zk-stack">
@@ -810,7 +810,7 @@ export function ExplorerRecordScreen({
         <PaymentQR
           request={result.id.toUpperCase()}
           kind="uri"
-          caption="zkpay v2 payment record QR (backup only — never scan as a wallet send request)"
+          caption="zkpay v2 payment record QR (backup only, never scan it to send money)"
           networkName={result.display.networkName}
         />
         <IdText id={result.id} collapsible={false} />
@@ -1064,7 +1064,7 @@ export function ExplorerRecordScreen({
       <div className="zk-stack">
         <div data-testid="explorer-forward-header" data-source="local">
           <Banner tone="info" icon="info" surface="trust">
-            <strong>Merchant &amp; Recovery Forward Tool</strong> — Anyone may forward confirmed funds
+            <strong>Merchant &amp; Recovery Forward Tool.</strong> Anyone may forward confirmed funds
             from this payment address. The immutable contract sends 99.5% strictly to the bound
             recipient address and 0.5% to the zkpay treasury. Payers never need to use this screen.
           </Banner>
@@ -1209,7 +1209,7 @@ export function ExplorerRecordScreen({
             <AddressBlock
               address={result.destinationFormatted}
               networkName={result.display.networkName}
-              label="Final destination — do not send directly here"
+              label={strings.recipientAddressLabel}
               caseSensitive={result.destinationCaseSensitive}
               variant="checked"
               showCopyButton={false}
@@ -1244,7 +1244,7 @@ export function ExplorerRecordScreen({
 
       <section className="zk-card zk-stack" data-testid="explorer-record-balances" data-source="local">
         <div className="zk-page-header">
-          <h2>Balances &amp; Payouts</h2>
+          <h2>Balances</h2>
           <span className="zk-field__hint">
             Source: {result.activeRpcUrl ?? 'Offline (no RPC configured)'}
           </span>
@@ -1285,7 +1285,7 @@ export function ExplorerRecordScreen({
                           ? expectedAtomic !== undefined
                             ? `${formatExactDecimal(expectedAtomic, result.display.decimals, 2)} ${symbol}`
                             : 'Reusable / open'
-                          : '—'}
+                          : '-'}
                       </td>
                     </tr>
                   );
@@ -1369,7 +1369,7 @@ export function ExplorerRecordScreen({
               <div className="zk-stack">
                 {apiKnownTransfers.length > 0 ? (
                   <div className="zk-stack">
-                    <h3>Transfers (from zkpay)</h3>
+                    <h3>Transfers, as recorded by zkpay</h3>
                     <table className="zk-table">
                       <thead>
                         <tr>
@@ -1397,12 +1397,12 @@ export function ExplorerRecordScreen({
 
                 {apiSettlements.length > 0 ? (
                   <div className="zk-stack">
-                    <h3>Settlements (from zkpay)</h3>
+                    <h3>Forwards, as recorded by zkpay</h3>
                     <table className="zk-table">
                       <thead>
                         <tr>
-                          <th>Kind</th>
-                          <th>To recipient</th>
+                          <th>Result</th>
+                          <th>Amount</th>
                           <th>Fee</th>
                           <th>Tx</th>
                           <th>Source</th>
@@ -1411,7 +1411,11 @@ export function ExplorerRecordScreen({
                       <tbody>
                         {apiSettlements.map((s, idx) => (
                           <tr key={`${s.tx_hash}-${String(idx)}`} data-source="api">
-                            <td>{s.kind}</td>
+                            <td>
+                              {s.kind === 'deferred'
+                                ? 'Refused by the recipient, still at the payment address'
+                                : 'Sent to the recipient'}
+                            </td>
                             <td className="zk-mono">{s.merchant_amount}</td>
                             <td className="zk-mono">{s.fee_amount}</td>
                             <td className="zk-mono">{s.tx_hash.slice(0, 12)}...</td>
@@ -1515,10 +1519,10 @@ export function ExplorerRecordScreen({
         >
           <div className="zk-stack">
             <p className="zk-field__hint">
-              Format: 0x{result.decoded.format.toString(16).padStart(2, '0')} · Scheme:{' '}
-              {result.decoded.familyName}/{String(result.decoded.fields.scheme)} · Payable:{' '}
-              {String(result.decoded.payable)} · Anchor source: {result.anchor.source} · Registry
-              spec commit: <bdi dir="ltr" className="zk-mono">{SPEC_REF.commit.slice(0, 12)}</bdi>
+              Format: 0x{result.decoded.format.toString(16).padStart(2, '0')}, scheme:{' '}
+              {result.decoded.familyName}/{String(result.decoded.fields.scheme)}, payable:{' '}
+              {String(result.decoded.payable)}, anchor source: {result.anchor.source}, registry spec
+              commit: <bdi dir="ltr" className="zk-mono">{SPEC_REF.commit.slice(0, 12)}</bdi>
             </p>
             <div>
               <strong>Digest</strong>:{' '}
@@ -1578,11 +1582,11 @@ export function ExplorerRecordScreen({
                     <bdi dir="ltr" className="zk-mono">
                       solana program show {result.anchor.constants['programId']}
                     </bdi>
-                    {' · '}
+                    {', '}
                     <bdi dir="ltr" className="zk-mono">
                       solana-verify get-program-hash {result.anchor.constants['programId']}
                     </bdi>
-                    {' · '}
+                    {', '}
                     <bdi dir="ltr" className="zk-mono">
                       solana genesis-hash
                     </bdi>

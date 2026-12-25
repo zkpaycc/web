@@ -16,6 +16,7 @@ import {
   type StaffWalletRow,
   type WebhookEndpointRow,
 } from '../api-client.ts';
+import { familyName } from '../format.ts';
 import { buildRecoveryKit, type RecoveryKitBundle } from '../verification.ts';
 
 // ---------------------------------------------------------------------------
@@ -317,7 +318,7 @@ export function ApiKeysScreen({
       {createdSecret !== null ? (
         <Banner tone="success" icon="check">
           <div className="zk-stack zk-stack--xs">
-            <strong>Copy this key now — it will never be shown again:</strong>
+            <strong>Copy this key now. It will never be shown again:</strong>
             <bdi dir="ltr" className="zk-mono">{createdSecret}</bdi>
             <div>
               <CopyButton value={createdSecret} label="Copy API key" />
@@ -431,9 +432,9 @@ export function DestinationsScreen({
               {changes.map((c) => (
                 <tr key={c.id}>
                   <td>{c.action}</td>
-                  <td>{c.family}</td>
-                  <td className="zk-mono">{c.old ?? '—'}</td>
-                  <td className="zk-mono">{c.new ?? '—'}</td>
+                  <td>{familyName(c.family)}</td>
+                  <td className="zk-mono">{c.old ?? '-'}</td>
+                  <td className="zk-mono">{c.new ?? '-'}</td>
                   <td className="zk-mono">{c.signed_by}</td>
                   <td>{c.applied_at}</td>
                 </tr>
@@ -470,7 +471,14 @@ export function DestinationsScreen({
         action_signature: signature,
       });
       setNewAddress('');
-      setStatusMsg(`Payout destination for ${family} updated immediately (D-171).`);
+      const hasOldAddress = destinations.some((d) => d.family === family && d.status === 'active');
+      setStatusMsg(
+        `Your new ${familyName(family)} address is saved. Links you create here use it from now on.${
+          hasOldAddress
+            ? ' Retire the old one if you no longer use it. While both are active, a payment created through the API has to name one of them.'
+            : ''
+        }`,
+      );
       onChanged();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to update destination');
@@ -499,10 +507,10 @@ export function DestinationsScreen({
 
   return (
     <section className="zk-card zk-stack">
-      <h1>Payout Destinations</h1>
+      <h1>Destinations</h1>
       <p className="zk-field__hint">
-        Destination changes require a fresh owner signature and apply immediately (D-171). Links you
-        already shared keep paying the destination baked into their immutable payment ID.
+        A change needs a fresh signature from the owner wallet and applies immediately. Links you
+        already shared always pay the address they were created with.
       </p>
 
       {isOwner ? (
@@ -526,7 +534,7 @@ export function DestinationsScreen({
             </select>
           </div>
           <TextField
-            label="New payout destination address"
+            label="New destination address"
             kind="address"
             value={newAddress}
             onChange={setNewAddress}
@@ -558,7 +566,7 @@ export function DestinationsScreen({
         <tbody>
           {destinations.map((d) => (
             <tr key={d.id}>
-              <td>{d.family}</td>
+              <td>{familyName(d.family)}</td>
               <td className="zk-mono">{d.destination}</td>
               <td>{d.status}</td>
               <td>
@@ -669,7 +677,7 @@ export function TeamAndSettingsScreen({
         ) : (
           <div className="zk-stack">
             <TextField
-              label="Underpayment tolerance (bps, 0–1000; 100 = 1%)"
+              label="Underpayment tolerance (bps, 0 to 1000; 100 = 1%)"
               kind="amount"
               value={String(settings.tolerance_bps)}
               onChange={(v) => {
@@ -730,9 +738,9 @@ export function TeamAndSettingsScreen({
     <section className="zk-card zk-stack">
       <h1>Team Operational Wallets</h1>
       <Banner tone="info" icon="info">
-        There is no recovery wallet and no owner replacement (D-127): if the owner wallet is lost,
-        create a new merchant account with a new wallet. Existing payment links keep forwarding to
-        their bound payout destinations automatically.
+        There is no recovery wallet and no owner replacement: if the owner wallet is lost, create a
+        new merchant account with a new wallet. Existing payment links keep paying the address they
+        were created with.
       </Banner>
 
       {isOwner ? (

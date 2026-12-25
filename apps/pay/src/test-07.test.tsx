@@ -414,7 +414,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     );
 
     // 1. EVM zero address
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: '0x0000000000000000000000000000000000000000' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -427,7 +427,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     fireEvent.change(screen.getByLabelText('Network'), {
       target: { value: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' },
     });
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SYSTEM_PROGRAM_ID },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -440,7 +440,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     fireEvent.change(screen.getByLabelText('Network'), {
       target: { value: 'sui:mainnet' },
     });
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: '0x0000000000000000000000000000000000000000000000000000000000000000' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));

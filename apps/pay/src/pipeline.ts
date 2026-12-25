@@ -99,7 +99,7 @@ export interface PipelineOptions {
    * - `'explorer'`: allows read-only inspection & forward recovery even when unknown must-understand terms are present (Receive QR stays suppressed).
    */
   readonly mode?: 'checkout' | 'explorer';
-  /** Base API URL (omit or pass `null` for offline/mirror mode — ZERO zkpay calls made, `TEST-04`). */
+  /** Base API URL (omit or pass `null` for offline/mirror mode: ZERO zkpay calls made, `TEST-04`). */
   readonly apiBaseUrl?: string | null;
   /** Override RPC URLs (used in tests and custom RPC picker). */
   readonly rpcOverrideUrls?: readonly string[];

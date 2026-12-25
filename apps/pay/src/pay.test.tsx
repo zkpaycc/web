@@ -673,7 +673,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       });
 
       await waitFor(() => {
-        expect(screen.getByText('The full payment amount has confirmed on chain.')).toBeDefined();
+        expect(screen.getByText('The full amount is confirmed on the network.')).toBeDefined();
       });
 
       // LiveRegion announces status transition without moving focus (`PAY-08`)
@@ -744,7 +744,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       );
 
       await waitFor(() => {
-        expect(screen.getByText('The full payment amount has confirmed on chain.')).toBeDefined();
+        expect(screen.getByText('The full amount is confirmed on the network.')).toBeDefined();
       });
 
       const returnLink = screen.queryByRole('link', { name: /Return to /i });
@@ -909,6 +909,16 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
               swept_by: null,
               block_time: '2026-12-20T00:02:00Z',
             },
+            {
+              tx_hash: '0x4444444444444444444444444444444444444444444444444444444444444444',
+              network: 'eip155:8453',
+              asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
+              kind: 'deferred',
+              merchant_amount: '5000000',
+              fee_amount: '0',
+              swept_by: null,
+              block_time: '2026-12-20T00:03:00Z',
+            },
           ],
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
@@ -928,12 +938,15 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Transfers (from zkpay)')).toBeDefined();
+      expect(screen.getByText('Transfers, as recorded by zkpay')).toBeDefined();
     });
     expect(historyFetch).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('explorer-record-api-history').getAttribute('data-source')).toBe('api');
-    expect(screen.getByText('Settlements (from zkpay)')).toBeDefined();
-    expect(screen.getByText('24875000')).toBeDefined();
+    expect(screen.getByText('Forwards, as recorded by zkpay')).toBeDefined();
+    expect(screen.getByText('24875000').closest('tr')?.textContent).toContain('Sent to the recipient');
+    expect(screen.getByText('5000000').closest('tr')?.textContent).toContain(
+      'Refused by the recipient, still at the payment address',
+    );
     const unknownTokens = screen.getByTestId('explorer-record-unknown-tokens');
     expect(unknownTokens.getAttribute('data-source')).toBe('api');
     expect(unknownTokens.textContent).toContain('Unknown token eip155:8453/erc20:0x9999999999999999999999999999999999999999');
@@ -1052,7 +1065,6 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     window.addEventListener('wallet-standard:app-ready', onAppReady);
 
     try {
-      // 2. Sui Checkout: bare address QR (no sui:pay in DOM) + Slush wallet coin transfer button
       const { container: checkoutContainer, unmount: unmountCheckout } = render(
         <PayApp
           initialPathname={`/p/${mintedSui.id}`}
@@ -1064,7 +1076,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         expect(screen.getByRole('button', { name: 'Pay 25.00 USDC with Slush' })).toBeDefined();
       });
 
-      // QR is always visible alongside wallet CTA — verify sui:pay stays completely hidden (ECC H bare address)
+      // QR is always visible alongside wallet CTA: verify sui:pay stays completely hidden (ECC H bare address)
       expect(checkoutContainer.textContent).not.toContain('sui:pay');
       expect(checkoutContainer.querySelector('.zk-qr-card')?.getAttribute('data-qr-ecc')).toBe('H');
 
@@ -1387,7 +1399,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     const usdc = ACTIVE_SNAPSHOT.assets.find((a) => a.network === 'eip155:8453' && a.symbol === 'USDC');
     fireEvent.change(screen.getByLabelText('Asset'), { target: { value: usdc?.id } });
     fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: typed } });
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: MERCHANT_DEST },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -1411,7 +1423,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         pipelineOptions={{ apiBaseUrl: null, readerOverride: rejectingEvmReader }}
       />,
     );
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: MERCHANT_DEST },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -1436,7 +1448,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     fireEvent.change(screen.getByLabelText('Network'), {
       target: { value: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' },
     });
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SOL_PROGRAM_ID },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -1445,7 +1457,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     });
     expect(screen.queryByText('Payment link ready')).toBeNull();
 
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SOL_DEST },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -1467,7 +1479,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       </UiProvider>,
     );
     fireEvent.change(screen.getByLabelText('Network'), { target: { value: 'sui:mainnet' } });
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SUI_REGISTRY_ID },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -1476,7 +1488,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     });
     expect(screen.queryByText('Payment link ready')).toBeNull();
 
-    fireEvent.change(screen.getByLabelText('Your payout destination address'), {
+    fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SUI_DEST },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
@@ -1549,7 +1561,6 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
       expect(screen.queryByRole('tab', { name: 'Exchange' })).toBeNull();
 
-      // First click switches chain ONLY — NEVER triggers eth_sendTransaction on Mainnet!
       fireEvent.click(screen.getByRole('button', { name: 'Switch MetaMask to Ethereum Sepolia' }));
       await waitFor(() => {
         expect(screen.getByText(/Switched MetaMask to Ethereum Sepolia/)).toBeDefined();

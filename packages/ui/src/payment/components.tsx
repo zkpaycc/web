@@ -640,7 +640,6 @@ export interface TimelineStep {
   readonly id: 'waiting' | 'seen' | 'received' | 'sent';
   readonly label: string;
   readonly state: 'done' | 'current' | 'upcoming';
-  readonly detail?: string;
 }
 
 export function StatusTimeline({ steps }: { readonly steps: readonly TimelineStep[] }): ReactElement {
@@ -663,9 +662,6 @@ export function StatusTimeline({ steps }: { readonly steps: readonly TimelineSte
           </span>
           <span className="zk-timeline__label">
             <span>{step.label}</span>
-            {step.detail !== undefined ? (
-              <span className="zk-field__hint"> — {step.detail}</span>
-            ) : null}
           </span>
         </li>
       ))}
@@ -765,7 +761,7 @@ export function ArrivalsList({
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="zk-mono">{r.amountText}</td>
-                <td className="zk-mono">{r.sender ?? '—'}</td>
+                <td className="zk-mono">{r.sender ?? '-'}</td>
                 <td>
                   {r.txUrl !== undefined ? (
                     <Link href={r.txUrl} external>

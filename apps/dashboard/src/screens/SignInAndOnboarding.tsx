@@ -1,3 +1,4 @@
+import { getSnapshot } from '@zkpay/registry';
 import {
   Banner,
   Button,
@@ -26,6 +27,26 @@ import {
 import { dashboardHref } from '../router.ts';
 import { DASH_ADAPTERS } from '../verification.ts';
 
+const EVM_NETWORK_NAMES = getSnapshot()
+  .networks.filter(({ family, testnet }) => family === 'eip155' && !testnet)
+  .map(({ name }) => name)
+  .join(', ');
+
+function OperationalWalletBanner({ account }: { readonly account?: string }): ReactElement {
+  return (
+    <Banner tone="info" icon="info">
+      This wallet{' '}
+      {account !== undefined ? (
+        <>
+          (<bdi dir="ltr" className="zk-mono">{account}</bdi>){' '}
+        </>
+      ) : null}
+      is your <strong>operational wallet</strong> for signing in and managing settings only. The
+      address that receives your money can, and should, be a separate cold wallet or multisig.
+    </Banner>
+  );
+}
+
 export interface SignInScreenProps {
   readonly api: DashboardApiClient;
   readonly onSignedIn: (session: DashboardSession, merchant: MerchantProfile | null) => void;
@@ -33,7 +54,7 @@ export interface SignInScreenProps {
 
 /**
  * Multi-family CAIP-122 Sign-In (`DASH-01`, `DASH-13`, `D-123`, `D-175`):
- * EVM (SIWE), Solana, and Sui operational wallets with explicit operational-vs-payout separation.
+ * EVM (SIWE), Solana, and Sui operational wallets kept apart from the wallets that receive money.
  */
 export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactElement {
   const [busy, setBusy] = useState(false);
@@ -200,12 +221,7 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
     return (
       <section className="zk-card zk-card--elevated zk-stack">
         <h1>Create merchant account</h1>
-        <Banner tone="info" icon="info">
-          This wallet (<bdi dir="ltr" className="zk-mono">{pendingSession.account}</bdi>) is your{' '}
-          <strong>operational wallet</strong> for signing in and managing settings only. Your payout
-          destination address can — and should — be a separate cold wallet or multisig that receives
-          funds.
-        </Banner>
+        <OperationalWalletBanner account={pendingSession.account} />
         <TextField
           label="Business or display name"
           value={merchantName}
@@ -232,15 +248,12 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
       <div className="zk-stack zk-stack--xs">
         <h1>Sign in to zkpay Dashboard</h1>
         <p className="zk-field__hint">
-          Authenticate with an operational wallet. No passwords, no custody.
+          Sign in with an operational wallet. There is no password, and zkpay never holds or controls
+          your money.
         </p>
       </div>
 
-      <Banner tone="info" icon="info">
-        This wallet is your <strong>operational wallet</strong> for signing in and managing settings
-        only. Your payout destination address can — and should — be a separate cold wallet or
-        multisig that receives funds.
-      </Banner>
+      <OperationalWalletBanner />
 
       <div className="zk-stack zk-stack--sm">
         <Button
@@ -280,8 +293,7 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
 
       <p className="zk-field__hint">
         Solana Ledger users: off-chain message signing may not be supported in all extensions; use a
-        dedicated hot operational wallet for sign-in and keep your cold wallet as your payout
-        destination.
+        dedicated hot operational wallet for sign-in and keep your cold wallet as your destination.
       </p>
 
       {error !== null ? <Banner tone="danger" icon="alert">{error}</Banner> : null}
@@ -299,7 +311,7 @@ export interface OnboardingScreenProps {
 
 /**
  * Streamlined 2-Step Onboarding (`DASH-02`, `D-172`, `D-175`):
- * Step 1: EVM / Solana / Sui payout destination setup + optional starter Test+Live API keys in
+ * Step 1: EVM / Solana / Sui destination setup + optional starter Test+Live API keys in
  *         ONE batched owner action signature (`onboarding.setup`).
  * Step 2: Instant Test Mode sandbox with 1-click "Pay yourself on testnet" & optional `.env` snippet.
  */
@@ -340,7 +352,7 @@ export function OnboardingScreen({
           return { family, destination: `${network}:${address}` };
         });
       if (destinations.length === 0) {
-        throw new Error('Enter at least one payout destination address (EVM, Solana, or Sui).');
+        throw new Error('Enter at least one address (EVM, Solana or Sui).');
       }
 
       const challenge = await api.issueActionChallenge('onboarding.setup', {
@@ -373,7 +385,7 @@ export function OnboardingScreen({
     const envSnippet =
       starterKeys !== null
         ? [
-            '# Keep in your backend .env — NEVER place your operational owner wallet private key on a server (D-175)',
+            '# Keep this in your backend .env. Never put the private key of your owner wallet on a server.',
             `ZKPAY_API_KEY=${starterKeys.test_key}`,
             `# Switch to live mode when ready:`,
             `# ZKPAY_API_KEY=${starterKeys.live_key}`,
@@ -384,7 +396,7 @@ export function OnboardingScreen({
       <section className="zk-card zk-stack">
         <h1>Step 2 of 2: Test Mode Sandbox</h1>
         <Banner tone="success" icon="check">
-          Your payout destinations are pinned and active immediately.
+          Your destinations are active now.
         </Banner>
 
         {envSnippet !== null ? (
@@ -422,15 +434,15 @@ export function OnboardingScreen({
 
   return (
     <section className="zk-card zk-stack">
-      <h1>Step 1 of 2: Set your payout destinations</h1>
+      <h1>Step 1 of 2: Set your destinations</h1>
       <Banner tone="warning" icon="alert" surface="trust">
         Your connected wallet is for <strong>dashboard operations only</strong>. For production
-        revenue, we recommend replacing the prefilled address with a separate payout wallet (such as
-        a cold wallet or multisig) that never connects to the dashboard.
+        revenue, we recommend replacing the prefilled address with a separate wallet (such as a cold
+        wallet or multisig) that never connects to the dashboard.
       </Banner>
 
       <TextField
-        label="EVM payout destination (Base, Ethereum, Arbitrum, Polygon...)"
+        label={`EVM address (${EVM_NETWORK_NAMES})`}
         kind="address"
         value={evmDest}
         onChange={setEvmDest}
@@ -438,7 +450,7 @@ export function OnboardingScreen({
         hint="Changing this later only affects new payment links. Links you already shared always pay the address they were created with."
       />
       <TextField
-        label="Solana payout destination (optional)"
+        label="Solana address (optional)"
         kind="address"
         value={solDest}
         onChange={setSolDest}
@@ -446,7 +458,7 @@ export function OnboardingScreen({
         hint="Changing this later only affects new payment links."
       />
       <TextField
-        label="Sui payout destination (optional)"
+        label="Sui address (optional)"
         kind="address"
         value={suiDest}
         onChange={setSuiDest}

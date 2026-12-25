@@ -108,7 +108,7 @@ describe('Payment IDs of the deployed testnet contracts', () => {
         />,
       );
 
-      expect(await screen.findByText(/code-mismatch\. Payment controls are disabled/)).toBeDefined();
+      expect(await screen.findByText(/\(code-mismatch\)\. Payment controls are disabled/)).toBeDefined();
       expect(container.textContent).not.toContain(deposit);
     },
   );

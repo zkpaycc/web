@@ -194,7 +194,7 @@ function CreateLink({
     const family = selectedNetwork?.family;
     const active = destinations.find((d) => d.family === family && d.status === 'active');
     if (active === undefined) {
-      throw new Error(`No active payout destination for ${networkName}. Configure one in Settings.`);
+      throw new Error(`You have no active destination for ${networkName}. Add one under Destinations.`);
     }
     const proof = await verifyDestinationOwnerProof(active, merchant.owner_wallet);
     if (!proof.ok) {
@@ -377,7 +377,7 @@ function CreateLink({
           kind="amount"
           value={amount}
           onChange={editing(setAmount)}
-          hint="zkpay takes 0.5% when funds are forwarded, rounded up to the token's smallest unit. The rest goes straight to your address."
+          hint="The contract pays zkpay a 0.5% fee when it forwards the money, rounded up to the token's smallest unit. The rest goes straight to your address."
         />
       ) : null}
 
