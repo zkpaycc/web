@@ -1475,14 +1475,27 @@ a.zk-brand::after {
   max-width: 720px;
 }
 
-.zk-policy-links {
+.zk-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: var(--zk-space-5);
+  margin-block-start: auto;
+  padding: var(--zk-space-2) var(--zk-space-4);
+  color: var(--zk-text-muted);
+  font-size: var(--zk-text-xs);
+}
+
+.zk-footer__links {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--zk-space-2) var(--zk-space-5);
-  margin-block-start: auto;
-  padding: var(--zk-space-5) var(--zk-space-4);
-  font-size: var(--zk-text-xs);
+  column-gap: var(--zk-space-5);
+}
+
+.zk-footer__links a {
+  min-height: var(--zk-target);
 }
 
 /* Checkout Architecture */

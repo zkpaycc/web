@@ -1,11 +1,11 @@
 import { createUiStrings, formatLocalTime } from '@zkpay/i18n';
 import type { Snapshot } from '@zkpay/registry';
 import {
+  AppFooter,
   Banner,
   Button,
   Icon,
   IconButton,
-  PolicyLinks,
   SkipLink,
   UiProvider,
   ZkpayLogo,
@@ -19,6 +19,7 @@ import {
 } from '@zkpay/wallets';
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import type { Address } from 'viem';
+import { AuthLayout } from './AuthLayout.tsx';
 import {
   DashboardApiClient,
   clearSessionStorage,
@@ -285,47 +286,43 @@ export function DashboardApp({
   if (!showShell) {
     return (
       <UiProvider strings={strings}>
-        <div className="zk-dash-shell">
-          <SkipLink />
-          <main id="main-content" className="zk-auth-shell">
-            <div className="zk-auth-card zk-stack">
-              <div className="zk-row zk-row--between">
-                <span className="zk-brand">
-                  <ZkpayLogo />
-                  <span className="zk-brand__tag">Dashboard</span>
-                </span>
-                <IconButton
-                  icon={isDarkActive ? 'sun' : 'moon'}
-                  label={isDarkActive ? 'Switch to light theme' : 'Switch to dark theme'}
-                  variant="quiet"
-                  className="zk-utility-btn"
-                  onClick={toggleTheme}
-                />
-              </div>
-
-              {session === null || screen.kind === 'signin' ? (
-                <SignInScreen
-                  api={api}
-                  onSignedIn={(nextSession, profile) => {
-                    saveSessionToStorage(nextSession);
-                    setSession(nextSession);
-                    setMerchant(profile);
-                    navigate(profile !== null ? dashboardHref('/', testMode) : '/onboarding');
-                  }}
-                />
-              ) : (
-                <OnboardingScreen
-                  api={api}
-                  session={session}
-                  payHost={payHost}
-                  onSignAction={signAction}
-                  onNavigate={navigate}
-                />
-              )}
+        <AuthLayout>
+          <div className="zk-auth-card zk-stack">
+            <div className="zk-row zk-row--between">
+              <span className="zk-brand">
+                <ZkpayLogo />
+                <span className="zk-brand__tag">Dashboard</span>
+              </span>
+              <IconButton
+                icon={isDarkActive ? 'sun' : 'moon'}
+                label={isDarkActive ? 'Switch to light theme' : 'Switch to dark theme'}
+                variant="quiet"
+                className="zk-utility-btn"
+                onClick={toggleTheme}
+              />
             </div>
-          </main>
-          <PolicyLinks />
-        </div>
+
+            {session === null || screen.kind === 'signin' ? (
+              <SignInScreen
+                api={api}
+                onSignedIn={(nextSession, profile) => {
+                  saveSessionToStorage(nextSession);
+                  setSession(nextSession);
+                  setMerchant(profile);
+                  navigate(profile !== null ? dashboardHref('/', testMode) : '/onboarding');
+                }}
+              />
+            ) : (
+              <OnboardingScreen
+                api={api}
+                session={session}
+                payHost={payHost}
+                onSignAction={signAction}
+                onNavigate={navigate}
+              />
+            )}
+          </div>
+        </AuthLayout>
       </UiProvider>
     );
   }
@@ -534,7 +531,7 @@ export function DashboardApp({
               />
             )}
           </main>
-          <PolicyLinks />
+          <AppFooter />
         </div>
       </div>
     </UiProvider>

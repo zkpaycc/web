@@ -700,19 +700,22 @@ export function SkipLink({ targetId = 'main-content' }: { readonly targetId?: st
   );
 }
 
-export function PolicyLinks(): ReactElement {
+export function AppFooter(): ReactElement {
   const strings = useUiStrings();
   return (
-    <footer className="zk-policy-links">
-      <Link external href="https://zkpay.cc/terms">
-        {strings.terms}
-      </Link>
-      <Link external href="https://zkpay.cc/privacy">
-        {strings.privacy}
-      </Link>
-      <Link external href="https://zkpay.cc/support">
-        {strings.support}
-      </Link>
+    <footer className="zk-footer">
+      <span>{strings.neverAsksForSeedPhrase}</span>
+      <div className="zk-footer__links">
+        <Link external href="https://zkpay.cc/terms">
+          {strings.terms}
+        </Link>
+        <Link external href="https://zkpay.cc/privacy">
+          {strings.privacy}
+        </Link>
+        <Link external href="https://zkpay.cc/support">
+          {strings.support}
+        </Link>
+      </div>
     </footer>
   );
 }

@@ -39,6 +39,7 @@ export interface UiStrings {
   readonly terms: string;
   readonly privacy: string;
   readonly support: string;
+  readonly neverAsksForSeedPhrase: string;
   readonly unknownStatus: {
     readonly heading: (status: string) => string;
     readonly happened: string;
@@ -246,6 +247,7 @@ export function createUiStrings(locale: SupportedLocale = 'en'): UiStrings {
       terms: 'الشروط',
       privacy: 'الخصوصية',
       support: 'الدعم',
+      neverAsksForSeedPhrase: 'لن تطلب منك zkpay أبدًا عبارة الاسترداد السرية.',
       unknownStatus: {
         heading: (status) => `الحالة: ${status}`,
         happened: 'أبلغ الخادم عن حالة لا يعرفها هذا الإصدار من الصفحة بعد.',
@@ -316,6 +318,7 @@ export function createUiStrings(locale: SupportedLocale = 'en'): UiStrings {
     terms: 'Terms',
     privacy: 'Privacy',
     support: 'Support',
+    neverAsksForSeedPhrase: 'zkpay never asks for your seed phrase.',
     unknownStatus: {
       heading: (status) => `Status: ${status}`,
       happened: 'The server returned a status this build of the page has not seen before.',

@@ -5,11 +5,11 @@ import {
   type SupportedLocale,
 } from '@zkpay/i18n';
 import {
+  AppFooter,
   Button,
   Dialog,
   Icon,
   IconButton,
-  PolicyLinks,
   RpcPicker,
   SkipLink,
   UiProvider,
@@ -346,7 +346,7 @@ export function PayApp({
             />
           )}
         </main>
-        {isHosted() ? <PolicyLinks /> : null}
+        {isHosted() ? <AppFooter /> : null}
 
         <Dialog
           open={rpcModal !== null}

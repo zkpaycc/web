@@ -4,13 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createUiStrings } from '../../i18n/src/messages.ts';
 import {
   AddressBlock,
+  AppFooter,
   AssetLine,
   Button,
   ForwardPreview,
   KNOWN_STATUSES,
   PaymentDetailsDrawer,
   PaymentQR,
-  PolicyLinks,
   RpcPicker,
   StateCard,
   StopScreen,
@@ -262,11 +262,11 @@ describe('@zkpay/ui (DS-01, DS-02, DS-04, D-73, D-172)', () => {
   });
 });
 
-describe('PolicyLinks', () => {
-  const renderPolicyLinks = (locale: 'en' | 'ar'): void => {
+describe('AppFooter', () => {
+  const renderAppFooter = (locale: 'en' | 'ar'): void => {
     render(
       <UiProvider strings={createUiStrings(locale)}>
-        <PolicyLinks />
+        <AppFooter />
       </UiProvider>,
     );
   };
@@ -275,7 +275,7 @@ describe('PolicyLinks', () => {
     ['en', ['Terms', 'Privacy', 'Support']],
     ['ar', ['الشروط', 'الخصوصية', 'الدعم']],
   ] as const)('leads to the terms, privacy and support pages in %s', (locale, names) => {
-    renderPolicyLinks(locale);
+    renderAppFooter(locale);
 
     const links = names.map((name) => screen.getByRole('link', { name: new RegExp(`^${name}`) }));
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
@@ -286,10 +286,19 @@ describe('PolicyLinks', () => {
   });
 
   it('opens them in a new tab, so that a payer keeps the checkout', () => {
-    renderPolicyLinks('en');
+    renderAppFooter('en');
 
     const links = screen.getAllByRole<HTMLAnchorElement>('link');
     expect(links.map(({ target }) => target)).toEqual(['_blank', '_blank', '_blank']);
+  });
+
+  it.each([
+    ['en', 'zkpay never asks for your seed phrase.'],
+    ['ar', 'لن تطلب منك zkpay أبدًا عبارة الاسترداد السرية.'],
+  ] as const)('warns in %s of whoever asks for a seed phrase', (locale, warning) => {
+    renderAppFooter(locale);
+
+    expect(screen.getByRole('contentinfo').textContent).toContain(warning);
   });
 });
 

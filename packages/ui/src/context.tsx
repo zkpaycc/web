@@ -46,6 +46,7 @@ export interface UiStringsContract {
   readonly terms: string;
   readonly privacy: string;
   readonly support: string;
+  readonly neverAsksForSeedPhrase: string;
   readonly unknownStatus: {
     readonly heading: (status: string) => string;
     readonly happened: string;
