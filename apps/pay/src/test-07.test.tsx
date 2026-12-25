@@ -27,6 +27,7 @@ import {
   createSolanaFixtureReader,
   createSuiFixtureReader,
 } from '../test/chain-fixtures.ts';
+import { asksSanctionsList } from '../test/sanctions-list.ts';
 import {
   CreateScreen,
   PayApp,
@@ -44,7 +45,6 @@ afterEach(() => {
 });
 
 const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
-const SCAM_LIST_API = 'https://api.gopluslabs.io/';
 const ACTIVE_SNAPSHOT = buildActiveSnapshot();
 
 function decodeQrIndependently(payload: string, ecc: 'M' | 'H'): {
@@ -259,7 +259,7 @@ describe('TEST-07: RPC-failure graceful degradation across EVM, Solana, and Sui'
   });
 });
 
-describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-address, lookalike & scam-check banner', () => {
+describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-address, lookalike & sanctions banner', () => {
   it('renders unlisted custom ERC-20 token as Unknown token with atomic units and inline contract address', async () => {
     const customToken = '0x1111111111111111111111111111111111111111';
     const minted = await mintId(
@@ -340,7 +340,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     expect(screen.getByText('Destination not checked (RPC unavailable).')).toBeDefined();
   });
 
-  it('never shows a scam warning when the scam list is down, and never asks it offline', async () => {
+  it('never shows a warning when the sanctions list is down, and never asks it offline', async () => {
     const minted = await mintId(
       { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
@@ -351,12 +351,9 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
       call: vi.fn().mockResolvedValue(Uint8Array.from([0x01])),
     };
 
-    const failingRiskFetch = vi.fn().mockImplementation((url: string) => {
-      if (url.startsWith(SCAM_LIST_API)) {
-        return Promise.resolve(new Response('Internal Error', { status: 500 }));
-      }
-      return Promise.resolve(new Response(null, { status: 404 }));
-    });
+    const failingFetch = vi.fn<typeof fetch>().mockImplementation((_input, init) =>
+      Promise.resolve(new Response(null, { status: asksSanctionsList(init) ? 500 : 404 })),
+    );
 
     const { unmount } = render(
       <PayApp
@@ -364,7 +361,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
         apiBaseUrl="https://api.zkpay.cc"
         pipelineOptions={{
           apiBaseUrl: 'https://api.zkpay.cc',
-          fetchFn: failingRiskFetch,
+          fetchFn: failingFetch,
           readerOverride: reader,
           crossCheckReaderOverride: reader,
         }}
@@ -377,10 +374,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     expect(screen.queryByText(/Warning: recipient address flagged/)).toBeNull();
     unmount();
 
-    expect(failingRiskFetch).toHaveBeenCalledWith(
-      expect.stringContaining(SCAM_LIST_API),
-      expect.anything(),
-    );
+    expect(failingFetch.mock.calls.some(([, init]) => asksSanctionsList(init))).toBe(true);
 
     const offlineFetch = vi.fn();
     render(
