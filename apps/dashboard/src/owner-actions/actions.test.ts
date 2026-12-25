@@ -123,6 +123,13 @@ describe('the text of an owner action', () => {
     ).toThrow('Nothing was signed');
   });
 
+  it.each(['', 'shop.example/hook', 'http://shop.example/hook', 'ftp://shop.example/hook'])(
+    'is not made for the webhook address "%s"',
+    (url) => {
+      expect(() => addWebhookEndpoint(url)).toThrow('It has to start with https://.');
+    },
+  );
+
   it('names an address that is mistyped before anything is asked', () => {
     expect(() => addDestination({ family: 'eip155', address: SOLANA_ADDRESS })).toThrow(
       "This isn't a valid EVM address",

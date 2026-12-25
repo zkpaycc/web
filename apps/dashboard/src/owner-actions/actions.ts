@@ -120,12 +120,16 @@ export function removeWallet({ id, family, address, role }: Pinned & { readonly 
 }
 
 /** An endpoint that gets events of every type. */
-export function addWebhookEndpoint(url: string) {
-  const params = { url: url.trim(), types: null };
+export function addWebhookEndpoint(typed: string) {
+  const url = typed.trim();
+  if (!URL.canParse(url) || new URL(url).protocol !== 'https:') {
+    throw new Error('Enter the whole address of your endpoint. It has to start with https://.');
+  }
+  const params = { url, types: null };
   return {
     action: 'webhook_endpoint.create',
     params,
     title: 'add a webhook endpoint',
-    lines: [`URL: ${params.url}`, 'Event types: all'],
+    lines: [`URL: ${url}`, 'Event types: all'],
   } as const satisfies OwnerAction;
 }

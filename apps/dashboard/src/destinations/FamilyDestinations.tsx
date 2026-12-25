@@ -56,7 +56,7 @@ export function FamilyDestinations({
         </div>
       ))}
       {isOwner ? (
-        <Disclosure label={active.length === 0 ? `Add an ${name} address` : `Add another ${name} address`}>
+        <Disclosure label={active.length === 0 ? `Add your ${name} address` : `Add another ${name} address`}>
           <AddressForm
             label={`New ${name} address`}
             submitLabel="Add it with one signature"

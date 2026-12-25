@@ -39,7 +39,7 @@ const FAMILIES: Readonly<Record<Family, FamilyFacts>> = {
 export const FAMILY_IDS = Object.keys(FAMILIES) as readonly Family[];
 
 export function isFamily(name: string): name is Family {
-  return name in FAMILIES;
+  return Object.hasOwn(FAMILIES, name);
 }
 
 /** Families can be added on the server, so an unknown one shows under its own name. */

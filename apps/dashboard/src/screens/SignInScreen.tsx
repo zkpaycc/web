@@ -12,10 +12,18 @@ import { signIn } from '../session/sign-in.ts';
 import { findWallets, type Wallet } from '../wallets.ts';
 import { OperationalWalletNote } from './OperationalWalletNote.tsx';
 
+/** Why somebody who was signed in has to sign in again. */
+export type SignInReason = keyof typeof REASONS;
+
 export interface SignInScreenProps {
-  readonly hasExpired: boolean;
+  readonly reason: SignInReason | undefined;
   readonly onSignedIn: (session: Session) => void;
 }
+
+const REASONS = {
+  expired: 'Your session has ended. Sign in again to go on.',
+  wallet_left: 'Your wallet left the account you signed in with. Sign in again to go on.',
+} as const;
 
 const MARKS: Readonly<Record<Family, string>> = {
   eip155: 'Ethereum',
@@ -23,7 +31,7 @@ const MARKS: Readonly<Record<Family, string>> = {
   sui: 'Sui',
 };
 
-export function SignInScreen({ hasExpired, onSignedIn }: SignInScreenProps): ReactElement {
+export function SignInScreen({ reason, onSignedIn }: SignInScreenProps): ReactElement {
   const { apiUrl, registry } = useConfig();
   const { name } = useLocation();
   const [choice, setChoice] = useState<readonly Wallet[]>([]);
@@ -48,11 +56,11 @@ export function SignInScreen({ hasExpired, onSignedIn }: SignInScreenProps): Rea
           your money.
         </p>
       </div>
-      {hasExpired ? (
+      {reason === undefined ? null : (
         <Banner tone="info" icon="clock">
-          Your session has ended. Sign in again to go on.
+          {REASONS[reason]}
         </Banner>
-      ) : null}
+      )}
       {name === 'acceptInvite' ? (
         <Banner tone="info" icon="users">
           You were invited to a team. Sign in with the wallet that was invited.

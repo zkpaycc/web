@@ -31,6 +31,7 @@ interface SigningWallet extends WalletAddress {
 }
 
 const ETHEREUM = 1;
+const NODE_TIMEOUT_MS = 5_000;
 
 /** Whether the owner's own signature stands behind an address that new payments will pay. */
 export async function checkOwnerProof(
@@ -139,9 +140,10 @@ async function isSignedByEvmWallet(
   if (!isHex(signature) || !isHex(address)) return false;
   const signer = await recoverMessageAddress({ message, signature }).catch(() => undefined);
   if (signer !== undefined && isSameAddress('eip155', signer, address)) return true;
-  const client = createClient({
-    transport: fallback(getPublicRpcs(`eip155:${String(chainId)}`).map((url) => http(url))),
-  });
+  const nodes = getPublicRpcs(`eip155:${String(chainId)}`).map((url) =>
+    http(url, { timeout: NODE_TIMEOUT_MS }),
+  );
+  const client = createClient({ transport: fallback(nodes, { retryCount: 0 }) });
   await assertReachable(client);
   return verifyMessage(client, { address, message, signature });
 }

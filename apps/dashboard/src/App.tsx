@@ -1,6 +1,13 @@
 import { createUiStrings } from '@zkpay/i18n';
 import { UiProvider } from '@zkpay/ui';
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 import { AccountContext, type Account } from './account/account.ts';
 import { loadAccount, type AccountState } from './account/load-account.ts';
 import { UnsavedKeysContext, useUnsavedKeysStore } from './account/unsaved-keys.tsx';
@@ -18,7 +25,7 @@ import { AcceptInviteScreen } from './screens/AcceptInviteScreen.tsx';
 import { CreateAccountScreen } from './screens/CreateAccountScreen.tsx';
 import { OnboardingScreen } from './screens/OnboardingScreen.tsx';
 import { Screen } from './screens/Screen.tsx';
-import { SignInScreen } from './screens/SignInScreen.tsx';
+import { SignInScreen, type SignInReason } from './screens/SignInScreen.tsx';
 import { readSession, storeSession, type Session } from './session/session.ts';
 import { watchWallet } from './wallets.ts';
 
@@ -40,36 +47,42 @@ export function DashboardApp({ config }: { readonly config: Config }): ReactElem
   );
 }
 
+interface SessionState {
+  readonly session?: Session;
+  /** The last session, when it ended by itself. The same account can go on where it was. */
+  readonly ended?: { readonly address: string; readonly reason: SignInReason };
+}
+
 function SignedInOrOut({ onAccountLeft }: { readonly onAccountLeft: () => void }): ReactElement {
-  const [session, setSession] = useState(readSession);
-  const [expired, setExpired] = useState<Session>();
+  const [{ session, ended }, setState] = useState<SessionState>(storedState);
+
+  useLayoutEffect(() => {
+    storeSession(session);
+  }, [session]);
 
   const start = (next: Session): void => {
-    if (expired !== undefined && expired.address !== next.address) onAccountLeft();
-    setExpired(undefined);
-    storeSession(next);
-    setSession(next);
+    if (ended !== undefined && ended.address !== next.address) onAccountLeft();
+    setState({ session: next });
   };
 
   if (session === undefined) {
     return (
       <EntryLayout>
-        <SignInScreen hasExpired={expired !== undefined} onSignedIn={start} />
+        <SignInScreen reason={ended?.reason} onSignedIn={start} />
       </EntryLayout>
     );
   }
   return (
     <SignedIn
-      key={session.token}
       session={session}
-      onExpired={() => {
-        storeSession(undefined);
-        setSession(undefined);
-        setExpired(session);
+      onEnded={(reason) => {
+        // The answer to an old request can come when the next session has begun.
+        setState((now) =>
+          now.session === session ? { ended: { address: session.address, reason } } : now,
+        );
       }}
       onSignedOut={() => {
-        storeSession(undefined);
-        setSession(undefined);
+        setState({});
         onAccountLeft();
         openHref(hrefOf({ to: 'signIn' }, false));
       }}
@@ -77,28 +90,47 @@ function SignedInOrOut({ onAccountLeft }: { readonly onAccountLeft: () => void }
   );
 }
 
+function storedState(): SessionState {
+  const session = readSession();
+  return session === undefined ? {} : { session };
+}
+
 interface SignedInProps {
   readonly session: Session;
-  readonly onExpired: () => void;
+  readonly onEnded: (reason: SignInReason) => void;
   readonly onSignedOut: () => void;
 }
 
-function SignedIn({ session, onExpired, onSignedOut }: SignedInProps): ReactElement {
+function SignedIn({ session, onEnded, onSignedOut }: SignedInProps): ReactElement {
   const { apiUrl } = useConfig();
   const { token, family, walletKey, address } = session;
   const [client] = useState(
-    () => new ApiClient({ baseUrl: apiUrl, token, onUnauthorized: onExpired }),
+    () =>
+      new ApiClient({
+        baseUrl: apiUrl,
+        token,
+        onUnauthorized: () => {
+          onEnded('expired');
+        },
+      }),
   );
   const loading = useLoad('account', (signal) => loadAccount(client, signal));
 
-  const signOut = useCallback(() => {
+  const signOut = (): void => {
     onSignedOut();
-    void revoke(new ApiClient({ baseUrl: apiUrl, token }));
-  }, [apiUrl, onSignedOut, token]);
+    void revoke(session, apiUrl);
+  };
+  const leaveWithWallet = useEffectEvent(() => {
+    onEnded('wallet_left');
+    void revoke(session, apiUrl);
+  });
 
   useEffect(
-    () => watchWallet({ family, key: walletKey }, address, signOut),
-    [family, walletKey, address, signOut],
+    () =>
+      watchWallet({ family, key: walletKey }, address, () => {
+        leaveWithWallet();
+      }),
+    [family, walletKey, address],
   );
 
   if (loading.state.status !== 'ready') {
@@ -120,9 +152,11 @@ function SignedIn({ session, onExpired, onSignedOut }: SignedInProps): ReactElem
   );
 }
 
-async function revoke(client: ApiClient): Promise<void> {
+async function revoke({ token }: Session, baseUrl: string): Promise<void> {
   try {
-    await client.delete('/v2/auth/session', { timeoutMs: REVOKE_TIMEOUT_MS });
+    await new ApiClient({ baseUrl, token }).delete('/v2/auth/session', {
+      timeoutMs: REVOKE_TIMEOUT_MS,
+    });
   } catch {
     // This browser has already forgotten the token, and it runs out by itself.
   }

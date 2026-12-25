@@ -1,6 +1,7 @@
 import { Disclosure, PaymentRefText, SelectField } from '@zkpay/ui';
 import type { ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
+import { addressOf, shortAddress } from '../accounts.ts';
 import type { Forward } from '../api/types.ts';
 import { AppLink } from '../components/AppLink.tsx';
 import { DownloadButton } from '../components/DownloadButton.tsx';
@@ -8,7 +9,7 @@ import { Loaded } from '../components/Loaded.tsx';
 import { Page } from '../components/Page.tsx';
 import { Pager } from '../components/Pager.tsx';
 import { Table } from '../components/Table.tsx';
-import { Amount, Time, TransactionLink } from '../components/values.tsx';
+import { Amount, Code, Time, TransactionLink } from '../components/values.tsx';
 import { useConfig } from '../config.ts';
 import { useLoad } from '../hooks/use-load.ts';
 import { EXPORT_TIMEOUT_MS, exportRange } from '../payments/export-range.ts';
@@ -68,6 +69,7 @@ export function ForwardsScreen(): ReactElement {
               columns={[
                 'Time',
                 'Network',
+                'Sent to',
                 'You got',
                 'Fee',
                 'Before the fee',
@@ -78,7 +80,10 @@ export function ForwardsScreen(): ReactElement {
               empty="Nothing was forwarded yet."
             >
               {data.map((forward) => (
-                <ForwardRow key={`${forward.tx_hash} ${forward.asset}`} forward={forward} />
+                <ForwardRow
+                  key={`${forward.tx_hash} ${forward.asset} ${forward.destination}`}
+                  forward={forward}
+                />
               ))}
             </Table>
             <Pager to="forwards" next={next} />
@@ -100,6 +105,9 @@ function ForwardRow({ forward }: { readonly forward: Forward }): ReactElement {
         <Network id={network} />
       </td>
       <td>
+        <Code>{shortAddress(addressOf(forward.destination))}</Code>
+      </td>
+      <td>
         <Amount asset={asset} amount={forward.net_amount} />
       </td>
       <td>
@@ -116,8 +124,9 @@ function ForwardRow({ forward }: { readonly forward: Forward }): ReactElement {
                 <AppLink to="payment" id={payment.id}>
                   <PaymentRefText paymentRef={payment.ref} />
                 </AppLink>{' '}
-                <Amount asset={asset} amount={payment.merchant_amount} />{' '}
-                {payment.reference_id}
+                <Amount asset={asset} amount={payment.merchant_amount} />, fee{' '}
+                <Amount asset={asset} amount={payment.fee_amount} />
+                {payment.reference_id === null ? null : `, ${payment.reference_id}`}
               </li>
             ))}
           </ul>

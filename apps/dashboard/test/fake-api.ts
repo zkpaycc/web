@@ -79,10 +79,15 @@ interface Caller {
 
 type Route = (call: Call, id: string) => Promise<Answer> | Answer;
 
-interface Fault {
+type Outcome = Answer | 'lost';
+
+/** Answers a call in place of the API. It can still ask for the API's own answer. */
+type Reply = (call: Call, answer: (call: Call) => Promise<Answer>) => Promise<Outcome> | Outcome;
+
+interface PlannedReply {
   readonly method: string;
   readonly path: string;
-  readonly answer: Answer | 'lost';
+  readonly reply: Reply;
 }
 
 class Refusal extends Error {
@@ -105,7 +110,7 @@ export class FakeApi {
   readonly #sessions = new Map<string, WalletId>();
   readonly #challenges = new Map<string, Challenge>();
   readonly #invites = new Map<string, Invite>();
-  readonly #faults: Fault[] = [];
+  readonly #planned: PlannedReply[] = [];
   #count = 0;
 
   constructor(origin: string) {
@@ -113,8 +118,12 @@ export class FakeApi {
   }
 
   /** The next call of this route gets this answer, or none at all. */
-  failNext(method: string, path: string, answer: Answer | 'lost' = { status: 500 }): void {
-    this.#faults.push({ method, path, answer });
+  failNext(method: string, path: string, answer: Outcome = { status: 500 }): void {
+    this.replyNext(method, path, () => answer);
+  }
+
+  replyNext(method: string, path: string, reply: Reply): void {
+    this.#planned.push({ method, path, reply });
   }
 
   callsTo(method: string, path: string): readonly Call[] {
@@ -162,12 +171,18 @@ export class FakeApi {
     return new Response(content ?? null, { status, headers: { 'Content-Type': type } });
   };
 
-  async answer(call: Call): Promise<Answer | 'lost'> {
+  async answer(call: Call): Promise<Outcome> {
     this.calls.push(call);
-    const fault = this.#faults.findIndex(
+    const index = this.#planned.findIndex(
       ({ method, path }) => method === call.method && path === call.path,
     );
-    if (fault >= 0) return this.#faults.splice(fault, 1)[0]?.answer ?? 'lost';
+    const [planned] = index < 0 ? [] : this.#planned.splice(index, 1);
+    return planned === undefined
+      ? this.#ownAnswer(call)
+      : planned.reply(call, (changed) => this.#ownAnswer(changed));
+  }
+
+  async #ownAnswer(call: Call): Promise<Answer> {
     try {
       return await this.#route(call);
     } catch (error) {

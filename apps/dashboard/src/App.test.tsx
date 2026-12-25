@@ -9,6 +9,7 @@ import {
   offerWallet,
   openApp,
   signedInOwner,
+  signedInStaff,
   startSession,
   type World,
 } from '../test/open-app.tsx';
@@ -25,6 +26,8 @@ import { EvmTestWallet } from '../test/wallets.ts';
 import { readSession } from './session/session.ts';
 
 const EXPIRED = 'Your session has ended. Sign in again to go on.';
+const WALLET_LEFT =
+  'Your wallet left the account you signed in with. Sign in again to go on.';
 
 afterEach(closeBrowser);
 
@@ -82,6 +85,14 @@ describe('a session', () => {
     expect(await screen.findByText('Step 1 of 2: Set your destinations')).toBeDefined();
   });
 
+  it('opens the account for staff before the owner has set an address', async () => {
+    const { api, merchant } = await signedInStaff();
+    merchant.destinations = [];
+    openApp(api, '/payments');
+
+    expect(await screen.findByRole('heading', { name: 'Payments' })).toBeDefined();
+  });
+
   it('opens the account of an owner who retired the last address', async () => {
     const { api, merchant } = await signedInOwner();
     merchant.destinations = merchant.destinations.map((row) => ({ ...row, status: 'retired' }));
@@ -106,22 +117,45 @@ describe('a session', () => {
     expect(window.location.pathname).toBe('/test/settings/payments');
   });
 
+  it('is not ended by a late answer to the one before', async () => {
+    const { api } = await signedInOwner();
+    openApp(api, '/settings/payments');
+    await screen.findByRole('button', { name: 'Save' });
+    let refuse: (answer: Answer) => void = () => undefined;
+    const lateAnswer = new Promise<Answer>((resolve) => {
+      refuse = resolve;
+    });
+    api.replyNext('PATCH', '/v2/merchant/settings', () => lateAnswer);
+    click('Save');
+    api.endSessions();
+    follow('Team');
+    await screen.findByText(EXPIRED);
+    click('Sign in with EVM wallet');
+    await screen.findByRole('heading', { name: 'Team' });
+
+    await act(async () => {
+      refuse(refusal(401, 'unauthorized'));
+      await lateAnswer;
+    });
+
+    expect(heading()).toBe('Team');
+    expect(readSession()).toBeDefined();
+  });
+
   it('ends at once on sign-out, also when zkpay does not answer', async () => {
     const { api } = await signedInOwner();
     openApp(api, '/payments');
     await screen.findByRole('heading', { name: 'Payments' });
-    const revoked: string[] = [];
-    vi.stubGlobal('fetch', (url: string, { method }: RequestInit) => {
-      revoked.push(`${method ?? 'GET'} ${new URL(url).pathname}`);
-      return new Promise(() => undefined);
-    });
+    api.replyNext('DELETE', '/v2/auth/session', () => new Promise(() => undefined));
 
     click('Sign out');
 
     expect(heading()).toBe('Sign in to zkpay Dashboard');
     expect(readSession()).toBeUndefined();
     expect(window.location.pathname).toBe('/signin');
-    expect(revoked).toEqual(['DELETE /v2/auth/session']);
+    await waitFor(() => {
+      expect(api.callsTo('DELETE', '/v2/auth/session')).toHaveLength(1);
+    });
   });
 
   it('ends when the wallet moves to another account', async () => {
@@ -133,7 +167,11 @@ describe('a session', () => {
       owner.emit('accountsChanged', ['0x90F79bf6EB2c4f870365E785982E1f101E93b906']);
     });
 
-    expect(heading()).toBe('Sign in to zkpay Dashboard');
+    expect(screen.getByText(WALLET_LEFT)).toBeDefined();
+    expect(readSession()).toBeUndefined();
+    await waitFor(() => {
+      expect(api.callsTo('DELETE', '/v2/auth/session')).toHaveLength(1);
+    });
   });
 
   it('notices the wallet too when it shows up after the page was loaded', async () => {
@@ -230,6 +268,36 @@ describe('new API keys', () => {
     await screen.findByText(EXPIRED);
 
     expect(screen.getByText(line)).toBeDefined();
+  });
+
+  it('are still there when the wallet moves to another account', async () => {
+    const line = await createKey();
+
+    act(() => {
+      world.owner.emit('accountsChanged', []);
+    });
+
+    expect(screen.getByText(WALLET_LEFT)).toBeDefined();
+    expect(screen.getByText(line)).toBeDefined();
+  });
+
+  it('are not shown to another account that signs in next', async () => {
+    const line = await createKey();
+    const other = new EvmTestWallet(`0x${'44'.repeat(32)}`);
+    world.api.addMerchant({
+      owner: { family: 'eip155', address: other.address },
+      destinations: world.merchant.destinations,
+    });
+    act(() => {
+      world.owner.emit('accountsChanged', []);
+    });
+
+    offerWallet(other, { name: 'Second Wallet', rdns: 'cc.zkpay.second' });
+    click('Sign in with EVM wallet');
+    await clickWhenReady('Second Wallet');
+
+    await screen.findByRole('navigation', { name: 'Dashboard' });
+    expect(screen.queryByText(line)).toBeNull();
   });
 
   it('are not lost by a sign-out without a question', async () => {
