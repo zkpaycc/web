@@ -25,7 +25,7 @@ The API has the same list, with token addresses, at [`/v2/registry`](https://api
 
 ## Any amount
 
-Leave `amount` out to take any amount, any number of times, at one address. That suits tips, donations and top-ups. It works for every coin on every network.
+Leave `amount` out to take any amount, any number of times, at one address. That suits tips, donations and top-ups. It works with each coin in the table above.
 
 ```sh
 curl https://api.zkpay.cc/v2/payments \
@@ -53,7 +53,7 @@ On Ethereum, Base and BNB Smart Chain, the address becomes a contract the first 
 
 ## Small amounts
 
-Moving money costs a network fee, so our bot only forwards a payment above a minimum for each coin. If yours is below it, the answer has a warning with the code `below_sweep_threshold`. The payment still works. The money waits at its address until more arrives or you [forward it yourself](/recovery).
+Our bot calls the contract for you and pays the network fee, so it only forwards a payment above a minimum for each coin. It can't change where the money goes, and anyone else can make the same call. If your payment is below the minimum, the answer has a warning with the code `below_sweep_threshold`. The payment still works. The money waits at its address until more arrives or you [forward it yourself](/recovery).
 
 ## Prices that expire
 

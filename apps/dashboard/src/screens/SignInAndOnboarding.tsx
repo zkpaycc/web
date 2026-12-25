@@ -1,3 +1,4 @@
+import { getSnapshot } from '@zkpay/registry';
 import {
   Banner,
   Button,
@@ -25,6 +26,26 @@ import {
 } from '../api-client.ts';
 import { dashboardHref } from '../router.ts';
 import { DASH_ADAPTERS } from '../verification.ts';
+
+const EVM_NETWORK_NAMES = getSnapshot()
+  .networks.filter(({ family, testnet }) => family === 'eip155' && !testnet)
+  .map(({ name }) => name)
+  .join(', ');
+
+function OperationalWalletBanner({ account }: { readonly account?: string }): ReactElement {
+  return (
+    <Banner tone="info" icon="info">
+      This wallet{' '}
+      {account !== undefined ? (
+        <>
+          (<bdi dir="ltr" className="zk-mono">{account}</bdi>){' '}
+        </>
+      ) : null}
+      is your <strong>operational wallet</strong> for signing in and managing settings only. The
+      address that receives your money can, and should, be a separate cold wallet or multisig.
+    </Banner>
+  );
+}
 
 export interface SignInScreenProps {
   readonly api: DashboardApiClient;
@@ -200,11 +221,7 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
     return (
       <section className="zk-card zk-card--elevated zk-stack">
         <h1>Create merchant account</h1>
-        <Banner tone="info" icon="info">
-          This wallet (<bdi dir="ltr" className="zk-mono">{pendingSession.account}</bdi>) is your{' '}
-          <strong>operational wallet</strong> for signing in and managing settings only. The address
-          that receives your money can, and should, be a separate cold wallet or multisig.
-        </Banner>
+        <OperationalWalletBanner account={pendingSession.account} />
         <TextField
           label="Business or display name"
           value={merchantName}
@@ -236,11 +253,7 @@ export function SignInScreen({ api, onSignedIn }: SignInScreenProps): ReactEleme
         </p>
       </div>
 
-      <Banner tone="info" icon="info">
-        This wallet is your <strong>operational wallet</strong> for signing in and managing settings
-        only. The address that receives your money can, and should, be a separate cold wallet or
-        multisig.
-      </Banner>
+      <OperationalWalletBanner />
 
       <div className="zk-stack zk-stack--sm">
         <Button
@@ -429,7 +442,7 @@ export function OnboardingScreen({
       </Banner>
 
       <TextField
-        label="EVM address (Ethereum, Base, BNB Smart Chain)"
+        label={`EVM address (${EVM_NETWORK_NAMES})`}
         kind="address"
         value={evmDest}
         onChange={setEvmDest}

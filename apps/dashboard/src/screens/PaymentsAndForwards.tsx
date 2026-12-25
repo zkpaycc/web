@@ -64,8 +64,8 @@ export function HomeScreen({
         <div className="zk-stack zk-stack--xs">
           <h1>{testMode ? 'Home (Test Mode Sandbox)' : 'Merchant Home'}</h1>
           <p className="zk-field__hint">
-            The money goes straight from each payment address to your own. zkpay never holds or
-            controls it.
+            The contract sends the money from each payment address straight to your address. zkpay
+            never holds or controls it.
           </p>
         </div>
         <div className="zk-row">
@@ -519,7 +519,7 @@ export function PaymentDetailScreen({
             <tr>
               <th>Kind</th>
               <th>Tx Hash</th>
-              <th>Amount / Merchant Net</th>
+              <th>Amount</th>
               <th>Fee</th>
             </tr>
           </thead>
@@ -534,7 +534,7 @@ export function PaymentDetailScreen({
             ))}
             {payment.settlements.map((s, i) => (
               <tr key={`s-${String(i)}`}>
-                <td>Forward ({s.kind})</td>
+                <td>{s.kind === 'deferred' ? 'Refused by your address, still at the payment address' : 'Forward'}</td>
                 <td className="zk-mono">{s.tx_hash}</td>
                 <td className="zk-mono">{s.merchant_amount}</td>
                 <td className="zk-mono">{s.fee_amount}</td>
@@ -609,10 +609,7 @@ export function PaymentDetailScreen({
   );
 }
 
-/**
- * Forwards ledger (`DASH-09`, `API-06`, `D-172`):
- * keyed by `sweep_tx_hash` with gross = fee + net landed, constituent payments drawer, and CSV export.
- */
+/** Forwards ledger (`DASH-09`, `API-06`, `D-172`). */
 export function ForwardsLedgerScreen({
   api,
   testMode,
@@ -666,12 +663,12 @@ export function ForwardsLedgerScreen({
         <table className="zk-table">
         <thead>
           <tr>
-            <th>Sweep Tx</th>
+            <th>Forward tx</th>
             <th>Network</th>
             <th>Asset</th>
             <th>Gross</th>
             <th>Fee (0.5%)</th>
-            <th>Net landed</th>
+            <th>Amount that arrived</th>
             <th>Payments</th>
           </tr>
         </thead>
@@ -748,8 +745,8 @@ export function ExceptionsScreen({
     <section className="zk-card zk-stack">
       <h1>Exceptions Queue</h1>
       <p className="zk-field__hint">
-        Our bot never touches money sent on the wrong network. If you control your address on that
-        network too, forward it with your own wallet in the explorer&apos;s Forward tool.
+        Our bot never touches money sent on the wrong network. It stays at the payment address there
+        and can only go to your address on that network, so check that you control it.
       </p>
       {items.length === 0 ? (
         <p className="zk-field__hint">No open exceptions.</p>

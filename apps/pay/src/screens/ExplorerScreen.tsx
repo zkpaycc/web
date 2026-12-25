@@ -659,7 +659,7 @@ export function ExplorerRecordScreen({
                   ? strings.stops.anchorFailed.heading
                   : strings.stops.unsupported.heading}
             </strong>{' '}
-            {stop.reason}. Payment controls are disabled. The record below is read-only.
+            ({stop.reason}). Payment controls are disabled. The record below is read-only.
           </Banner>
           <section className="zk-card zk-stack">
             <h1>Payment Record (Read-Only Anatomy)</h1>
@@ -1209,7 +1209,7 @@ export function ExplorerRecordScreen({
             <AddressBlock
               address={result.destinationFormatted}
               networkName={result.display.networkName}
-              label="Final destination"
+              label={strings.recipientAddressLabel}
               caseSensitive={result.destinationCaseSensitive}
               variant="checked"
               showCopyButton={false}
@@ -1397,12 +1397,12 @@ export function ExplorerRecordScreen({
 
                 {apiSettlements.length > 0 ? (
                   <div className="zk-stack">
-                    <h3>Sent to the recipient, as recorded by zkpay</h3>
+                    <h3>Forwards, as recorded by zkpay</h3>
                     <table className="zk-table">
                       <thead>
                         <tr>
-                          <th>Kind</th>
-                          <th>To recipient</th>
+                          <th>Result</th>
+                          <th>Amount</th>
                           <th>Fee</th>
                           <th>Tx</th>
                           <th>Source</th>
@@ -1411,7 +1411,11 @@ export function ExplorerRecordScreen({
                       <tbody>
                         {apiSettlements.map((s, idx) => (
                           <tr key={`${s.tx_hash}-${String(idx)}`} data-source="api">
-                            <td>{s.kind}</td>
+                            <td>
+                              {s.kind === 'deferred'
+                                ? 'Refused by the recipient, still at the payment address'
+                                : 'Sent to the recipient'}
+                            </td>
                             <td className="zk-mono">{s.merchant_amount}</td>
                             <td className="zk-mono">{s.fee_amount}</td>
                             <td className="zk-mono">{s.tx_hash.slice(0, 12)}...</td>
@@ -1515,10 +1519,10 @@ export function ExplorerRecordScreen({
         >
           <div className="zk-stack">
             <p className="zk-field__hint">
-              Format: 0x{result.decoded.format.toString(16).padStart(2, '0')} · Scheme:{' '}
-              {result.decoded.familyName}/{String(result.decoded.fields.scheme)} · Payable:{' '}
-              {String(result.decoded.payable)} · Anchor source: {result.anchor.source} · Registry
-              spec commit: <bdi dir="ltr" className="zk-mono">{SPEC_REF.commit.slice(0, 12)}</bdi>
+              Format: 0x{result.decoded.format.toString(16).padStart(2, '0')}, scheme:{' '}
+              {result.decoded.familyName}/{String(result.decoded.fields.scheme)}, payable:{' '}
+              {String(result.decoded.payable)}, anchor source: {result.anchor.source}, registry spec
+              commit: <bdi dir="ltr" className="zk-mono">{SPEC_REF.commit.slice(0, 12)}</bdi>
             </p>
             <div>
               <strong>Digest</strong>:{' '}
@@ -1578,11 +1582,11 @@ export function ExplorerRecordScreen({
                     <bdi dir="ltr" className="zk-mono">
                       solana program show {result.anchor.constants['programId']}
                     </bdi>
-                    {' · '}
+                    {', '}
                     <bdi dir="ltr" className="zk-mono">
                       solana-verify get-program-hash {result.anchor.constants['programId']}
                     </bdi>
-                    {' · '}
+                    {', '}
                     <bdi dir="ltr" className="zk-mono">
                       solana genesis-hash
                     </bdi>

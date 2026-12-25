@@ -574,7 +574,7 @@ export function CheckoutScreen({
       <section className="zk-skeleton-card zk-stack">
         <h1>Checking payment link...</h1>
         <p className="zk-field__hint">
-          Decoding payment terms and verifying the immutable contract anchor locally.
+          Your browser is checking that this link uses the real zkpay contract.
         </p>
       </section>
     );
@@ -899,8 +899,8 @@ export function CheckoutScreen({
 
   const qrCaption =
     formattedAmount !== null
-      ? `Scan with your wallet · ${formattedAmount.display} ${symbol} on ${result.display.networkName}`
-      : `Scan with your wallet · ${result.display.networkName}`;
+      ? `Scan with your wallet: ${formattedAmount.display} ${symbol} on ${result.display.networkName}`
+      : `Scan with your wallet: ${result.display.networkName}`;
 
   const addressBlockProps =
     result.crossCheck.kind === 'unchecked'
@@ -933,7 +933,6 @@ export function CheckoutScreen({
         <span className="zk-trust-bar__lead">
           <Icon name="shield-check" className="zk-icon--sm zk-icon--verified" />
           <strong>{strings.routeHeaderPrefix}</strong>
-          <span aria-hidden="true">·</span>
           <span>
             Forwards only to{' '}
             <bdi dir="ltr" translate="no" className="zk-mono">
@@ -1171,7 +1170,7 @@ export function CheckoutScreen({
                     <span className="zk-field__hint">
                       {evmConn.chainId === evmChainId
                         ? result.display.networkName
-                        : `Chain ${String(evmConn.chainId)}`}
+                        : `Another network (${String(evmConn.chainId)})`}
                     </span>
                   </div>
                 ) : null}
@@ -1423,7 +1422,7 @@ export function CheckoutScreen({
           : {})}
         destinationCheckNote={
           result.destinationCheck.status === 'accepted'
-            ? 'Destination check passed on chain.'
+            ? "The recipient's address can receive this payment."
             : result.destinationCheck.status === 'unchecked'
               ? 'Destination not checked (RPC unavailable).'
               : `Destination check flagged: ${result.destinationCheck.code}`

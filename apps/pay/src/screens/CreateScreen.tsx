@@ -50,7 +50,7 @@ function formatDestinationRefusal(code: string, family: string): string {
     return `Destination refused (${code}): use your Solana wallet owner address, not a token account (ATA).`;
   }
   if (code === DESTINATION_REFUSAL_CODES.solana.programOwned) {
-    return `Destination refused (${code}): a Solana address must be owned by the System Program to receive the money.`;
+    return `Destination refused (${code}): this address belongs to a program, not to a wallet. Enter your wallet address instead.`;
   }
   if (code === DESTINATION_REFUSAL_CODES.sui.isObject) {
     return `Destination refused (${code}): this Sui ID belongs to an existing on-chain object, not a wallet address.`;
@@ -217,8 +217,8 @@ export function CreateScreen({
         <div className="zk-stack zk-stack--xs">
           <h1>Create a payment link</h1>
           <p className="zk-field__hint">
-            Your browser creates the payment id, so you need no account. It works for official
-            coins and for any custom token.
+            Your browser creates the payment id, so you need no account. Our bot doesn&apos;t know
+            about a link made here, so you forward the money yourself in the explorer.
           </p>
         </div>
 

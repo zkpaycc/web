@@ -67,14 +67,14 @@ const EN_STATUSES: Readonly<Record<string, ThreeAnswers>> = {
   },
   paid: {
     heading: 'Paid',
-    happened: 'The full payment amount has confirmed on chain.',
-    safe: 'Funds are bound to the recipient and forwarded automatically.',
+    happened: 'The full amount is confirmed on the network.',
+    safe: 'This payment address can only pay the recipient.',
     now: 'No further action is needed. Save your receipt if you need it.',
   },
   paid_within_tolerance: {
     heading: 'Paid',
     happened: 'Your payment confirmed within the recipient tolerance window.',
-    safe: 'Funds are bound to the recipient and forwarded automatically.',
+    safe: 'This payment address can only pay the recipient.',
     now: 'No further action is needed.',
   },
   paid_late: {
@@ -143,13 +143,13 @@ const AR_STATUSES: Readonly<Record<string, ThreeAnswers>> = {
   paid: {
     heading: 'تم الدفع',
     happened: 'تم تأكيد كامل المبلغ على الشبكة.',
-    safe: 'الأموال مرتبطة بعنوان المستلم ويتم تحويلها تلقائيا.',
+    safe: 'عنوان الدفع هذا لا يرسل الأموال إلا إلى عنوان المستلم.',
     now: 'لا يلزم أي إجراء إضافي. يمكنك حفظ الإيصال عند الحاجة.',
   },
   paid_within_tolerance: {
     heading: 'تم الدفع',
     happened: 'تم تأكيد دفعتك ضمن هامش التسامح المسموح من المستلم.',
-    safe: 'الأموال مرتبطة بعنوان المستلم ويتم تحويلها تلقائيا.',
+    safe: 'عنوان الدفع هذا لا يرسل الأموال إلا إلى عنوان المستلم.',
     now: 'لا يلزم أي إجراء إضافي.',
   },
   paid_late: {
@@ -308,7 +308,7 @@ export function createUiStrings(locale: SupportedLocale = 'en'): UiStrings {
       heading: (status) => `Status: ${status}`,
       happened: 'The server returned a status this build of the page has not seen before.',
       safe: 'Any money sent to this address can still only move to the bound recipient.',
-      now: 'Check the on-chain record or open the latest version of this page.',
+      now: 'Check the payment record or open the latest version of this page.',
     },
     statuses: EN_STATUSES,
     stops: {

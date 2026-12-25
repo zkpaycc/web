@@ -130,7 +130,7 @@ export function assertRegistered(minted: MintedId, payment: Payment): void {
 
 /**
  * Local cryptographic verification of the owner wallet's signature on an active destination
- * before browser minting (`DASH-04`, `D-172`; replaces per-device `localStorage` tripwire).
+ * before browser minting (`DASH-04`, `D-172`).
  */
 export async function verifyDestinationOwnerProof(
   dest: DestinationRecord,

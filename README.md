@@ -1,6 +1,8 @@
 # zkpay web
 
-pnpm monorepo holding the zkpay v2 web applications and shared frontend packages.
+zkpay is software for taking crypto payments. Your customer pays a contract that can only pay you, and zkpay never holds or controls the money.
+
+This repo holds the web apps and the packages they share, as one pnpm workspace.
 
 ## Workspace layout
 

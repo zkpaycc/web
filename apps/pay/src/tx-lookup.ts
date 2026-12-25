@@ -175,7 +175,7 @@ function buildWrongNetworkCopy(
 ): { readonly headline: string; readonly explanation: string; readonly recoveryHint: string } {
   return {
     headline: `Sent on ${foundNetworkName} instead of ${expected.networkName}`,
-    explanation: `We found this payment on ${foundNetworkName} instead of ${expected.networkName}. It's held at the payment address and can only go to ${shortAddr(expected.destinationAddress)} on ${foundNetworkName}. zkpay doesn't send it on. Contact the seller: they can send it on themselves if they control that address on ${foundNetworkName}.`,
+    explanation: `We found this payment on ${foundNetworkName} instead of ${expected.networkName}. It's held at the payment address and can only go to ${shortAddr(expected.destinationAddress)} on ${foundNetworkName}. It isn't sent on automatically. Contact the seller: they can send it on themselves if they control that address on ${foundNetworkName}.`,
     recoveryHint:
       'Open the read-only record so the recipient can inspect balances and forward from the Recovery Forward Tool.',
   };
@@ -269,7 +269,7 @@ async function inspectEvmNetwork(
           foundNetworkCaip2: network.caip2,
           foundNetworkName: network.name,
           ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: 'Transaction failed on chain',
+          headline: 'Transaction failed on the network',
           explanation:
             "This transaction failed on the network. Your money didn't leave your wallet, apart from the network fee.",
           rpcReachable: true,
@@ -529,7 +529,7 @@ async function inspectSolanaNetwork(
           foundNetworkCaip2: network.caip2,
           foundNetworkName: network.name,
           ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: 'Transaction failed on chain',
+          headline: 'Transaction failed on the network',
           explanation:
             "This transaction failed on the network. Your money didn't leave your wallet, apart from the network fee.",
           rpcReachable: true,
@@ -845,7 +845,7 @@ async function inspectSuiNetwork(
           foundNetworkCaip2: network.caip2,
           foundNetworkName: network.name,
           ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: 'Transaction failed on chain',
+          headline: 'Transaction failed on the network',
           explanation:
             "This transaction failed on the network. Your money didn't leave your wallet, apart from the network fee.",
           rpcReachable: true,

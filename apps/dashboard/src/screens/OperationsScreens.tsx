@@ -16,6 +16,7 @@ import {
   type StaffWalletRow,
   type WebhookEndpointRow,
 } from '../api-client.ts';
+import { familyName } from '../format.ts';
 import { buildRecoveryKit, type RecoveryKitBundle } from '../verification.ts';
 
 // ---------------------------------------------------------------------------
@@ -431,7 +432,7 @@ export function DestinationsScreen({
               {changes.map((c) => (
                 <tr key={c.id}>
                   <td>{c.action}</td>
-                  <td>{c.family}</td>
+                  <td>{familyName(c.family)}</td>
                   <td className="zk-mono">{c.old ?? '-'}</td>
                   <td className="zk-mono">{c.new ?? '-'}</td>
                   <td className="zk-mono">{c.signed_by}</td>
@@ -470,7 +471,14 @@ export function DestinationsScreen({
         action_signature: signature,
       });
       setNewAddress('');
-      setStatusMsg(`Your ${family} destination is updated. New payment links use it from now on.`);
+      const hasOldAddress = destinations.some((d) => d.family === family && d.status === 'active');
+      setStatusMsg(
+        `Your new ${familyName(family)} address is saved. Links you create here use it from now on.${
+          hasOldAddress
+            ? ' Retire the old one if you no longer use it. While both are active, a payment created through the API has to name one of them.'
+            : ''
+        }`,
+      );
       onChanged();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to update destination');
@@ -558,7 +566,7 @@ export function DestinationsScreen({
         <tbody>
           {destinations.map((d) => (
             <tr key={d.id}>
-              <td>{d.family}</td>
+              <td>{familyName(d.family)}</td>
               <td className="zk-mono">{d.destination}</td>
               <td>{d.status}</td>
               <td>

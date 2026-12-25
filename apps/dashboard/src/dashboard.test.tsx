@@ -28,7 +28,8 @@ import {
   type WebhookEndpointRow,
 } from './index.ts';
 import { LinksScreen } from './screens/LinksScreen.tsx';
-import { WebhooksScreen } from './screens/OperationsScreens.tsx';
+import { DestinationsScreen, WebhooksScreen } from './screens/OperationsScreens.tsx';
+import { PaymentDetailScreen } from './screens/PaymentsAndForwards.tsx';
 import { OnboardingScreen } from './screens/SignInAndOnboarding.tsx';
 
 afterEach(() => {
@@ -38,7 +39,7 @@ afterEach(() => {
 const OWNER_ACCOUNT = privateKeyToAccount(
   '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
 );
-const PAYOUT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
+const MERCHANT_DEST = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
 const FOREIGN_DEST = '0x000000000000000000000000000000000000dEaD';
 
 function buildActiveSnapshot(): Snapshot {
@@ -68,6 +69,17 @@ const OWNER_MERCHANT: MerchantProfile = {
   owner_wallet: OWNER_CAIP10,
   role: 'owner',
   created_at: '2026-12-20T00:00:00Z',
+};
+
+const OLD_ADDRESS: DestinationRecord = {
+  id: 'dest-old',
+  family: 'eip155',
+  destination: `eip155:8453:${FOREIGN_DEST}`,
+  status: 'active',
+  signed_text: null,
+  owner_signature: '0x',
+  created_at: '2026-12-01T00:00:00Z',
+  updated_at: '2026-12-01T00:00:00Z',
 };
 
 type StubRoute = (init: RequestInit | undefined) => { readonly status?: number; readonly body: unknown };
@@ -103,7 +115,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
   });
 
   it('DASH-04 & D-172: verifies real EVM owner signature on active destination and asserts byte-for-byte registration', async () => {
-    const caip10 = `eip155:8453:${PAYOUT_DEST}`;
+    const caip10 = `eip155:8453:${MERCHANT_DEST}`;
     const actionMsg = `zkpay owner action: set destination ${caip10}`;
     const validSig = await OWNER_ACCOUNT.signMessage({ message: actionMsg });
 
@@ -134,7 +146,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     // Byte-for-byte assertRegistered passes on case variation, throws on 1-byte mismatch
     const minted = await mintId(
       { network: 'eip155:8453', asset: 'USDC', amount: 25_000_000n },
-      { destination: PAYOUT_DEST, snapshot: ACTIVE_SNAPSHOT },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
     const validApiPayment = {
@@ -143,7 +155,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       ref: minted.ref,
       network: 'eip155:8453',
       asset: 'eip155:8453/erc20:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
-      destination: `eip155:8453:${PAYOUT_DEST.toLowerCase()}`,
+      destination: `eip155:8453:${MERCHANT_DEST.toLowerCase()}`,
       deposit_address: minted.deposit.address.toLowerCase(),
     } as unknown as Payment;
     expect(() => {
@@ -232,7 +244,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
                   tx_hash: '0xabc1234567890000000000000000000000000000000000000000000000000001',
                   network: 'eip155:8453',
                   asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
-                  destination: `eip155:8453:${PAYOUT_DEST}`,
+                  destination: `eip155:8453:${MERCHANT_DEST}`,
                   gross_amount: '100000000',
                   fee_amount: '500000',
                   net_amount: '99500000',
@@ -309,7 +321,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
   it('DASH-08: builds offline Recovery Kit with ids.jsonl, recover.md, and SHA-256 MANIFEST.json', async () => {
     const minted = await mintId(
       { network: 'eip155:8453', asset: 'USDC', amount: 50_000_000n },
-      { destination: PAYOUT_DEST, snapshot: ACTIVE_SNAPSHOT },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
     const kit = await buildRecoveryKit('Acme Store', [
       {
@@ -319,7 +331,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
         network: 'eip155:8453',
         asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
         deposit_address: minted.deposit.address,
-        destination: `eip155:8453:${PAYOUT_DEST}`,
+        destination: `eip155:8453:${MERCHANT_DEST}`,
         owner: {
           reference_id: 'inv-42',
           deliveries_url: '/v2/events',
@@ -469,13 +481,13 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
   });
 
   describe('payment links', () => {
-    const destination = `eip155:8453:${PAYOUT_DEST}`;
+    const destination = `eip155:8453:${MERCHANT_DEST}`;
     const ownPayment = {
       id: 'zkpay1own',
       ref: 'AB12C-DE34F',
       kind: 'single',
       status: 'waiting',
-      deposit_address: PAYOUT_DEST,
+      deposit_address: MERCHANT_DEST,
       transfers: [],
     };
     let sent: Record<string, unknown>[];
@@ -687,7 +699,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     describe('per customer', () => {
       const customerPayment = async (
         params: Partial<Parameters<typeof mintId>[0]> = {},
-        payTo = PAYOUT_DEST,
+        payTo = MERCHANT_DEST,
         reference = 'customer:cust_1',
       ) => {
         const minted = await mintId(
@@ -737,7 +749,7 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       });
 
       it.each([
-        ['of another customer', () => customerPayment({}, PAYOUT_DEST, 'customer:cust_2')],
+        ['of another customer', () => customerPayment({}, MERCHANT_DEST, 'customer:cust_2')],
         ['for another asset', () => customerPayment({ asset: 'ETH' })],
         ['to a wallet that is not the active destination', () => customerPayment({}, FOREIGN_DEST)],
         ['of a fixed amount', () => customerPayment({ amount: 5_000_000n })],
@@ -766,6 +778,124 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
         expect(screen.queryByText('Copy checkout link')).toBeNull();
       });
     });
+  });
+
+  it('a payment shows which forwards arrived and which one the address refused', async () => {
+    const { id } = await mintId(
+      { network: 'eip155:8453', asset: 'USDC', amount: 30_000_000n },
+      { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
+    );
+    const forward = (kind: string, amount: string): Record<string, unknown> => ({
+      kind,
+      tx_hash: `0x${kind}`,
+      merchant_amount: amount,
+      fee_amount: '0',
+    });
+    const fetchFn = stubApi({
+      [`GET /v2/payments/${id}`]: () => ({
+        body: {
+          id,
+          ref: 'AB12C-DE34F',
+          status: 'paid',
+          scheme: 'eip155/1',
+          network: 'eip155:8453',
+          asset: 'eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
+          deposit_address: MERCHANT_DEST,
+          received: { confirmed: '30000000', pending: '0' },
+          transfers: [],
+          settlements: [forward('swept', '24875000'), forward('deferred', '5000000')],
+        },
+      }),
+    });
+    render(
+      <UiProvider strings={createUiStrings('en')}>
+        <PaymentDetailScreen
+          api={new DashboardApiClient({ baseUrl: 'https://api.zkpay.cc', token: 't', fetchFn })}
+          paymentId={id}
+          payHost="pay.zkpay.cc"
+          destinations={[]}
+        />
+      </UiProvider>,
+    );
+
+    const row = async (amount: string): Promise<string | null | undefined> =>
+      (await screen.findByText(amount)).closest('tr')?.textContent;
+    expect(await row('24875000')).toMatch(/^Forward0x/);
+    expect(await row('5000000')).toMatch(/^Refused by your address, still at the payment address0x/);
+  });
+
+  it.each([
+    [[], 'Your new EVM address is saved. Links you create here use it from now on.'],
+    [
+      [OLD_ADDRESS],
+      'Your new EVM address is saved. Links you create here use it from now on. Retire the old one if you no longer use it. While both are active, a payment created through the API has to name one of them.',
+    ],
+  ])('says what a new address changes, next to %j', async (destinations, message) => {
+    const onChanged = vi.fn();
+    const fetchFn = stubApi({
+      'POST /v2/auth/actions': () => ({ body: { nonce: 'n-1', text: 'zkpay: add a destination' } }),
+      'POST /v2/destinations': () => ({ status: 201, body: {} }),
+    });
+    render(
+      <UiProvider strings={createUiStrings('en')}>
+        <DestinationsScreen
+          api={new DashboardApiClient({ baseUrl: 'https://api.zkpay.cc', token: 't', fetchFn })}
+          isOwner
+          destinations={destinations}
+          historyMode={false}
+          onSignAction={() => Promise.resolve('0x01')}
+          onChanged={onChanged}
+        />
+      </UiProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText('New destination address'), { target: { value: MERCHANT_DEST } });
+    fireEvent.click(screen.getByRole('button', { name: /Save immediately/ }));
+
+    await screen.findByText(message);
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['add', null, `eip155:8453:${MERCHANT_DEST}`, 'Your address for EVM was added: 0x3C44...93BC,'],
+    [
+      'change',
+      `eip155:8453:${FOREIGN_DEST}`,
+      `eip155:8453:${MERCHANT_DEST}`,
+      'Your address for EVM was changed: 0x0000...dEaD -> 0x3C44...93BC,',
+    ],
+    ['retire', `eip155:8453:${MERCHANT_DEST}`, null, 'Your address for EVM was retired: 0x3C44...93BC,'],
+  ])('every page tells the team about a recent %s of an address', async (action, oldAddress, newAddress, notice) => {
+    const fetchFn = stubApi({
+      'GET /v2/destinations/changes': () => ({
+        body: {
+          data: [
+            {
+              id: 'c-1',
+              action,
+              family: 'eip155',
+              old: oldAddress,
+              new: newAddress,
+              signed_by: OWNER_CAIP10,
+              applied_at: new Date().toISOString(),
+            },
+          ],
+          next_cursor: null,
+        },
+      }),
+    });
+    render(
+      <DashboardApp
+        initialPath="/settings/payments"
+        initialSession={OWNER_SESSION}
+        initialMerchant={OWNER_MERCHANT}
+        fetchFn={fetchFn}
+      />,
+    );
+
+    const banner = await screen.findByText(/Links you already shared still pay the address they were created with/);
+    expect(banner.textContent).toContain(notice);
+    expect(banner.textContent).toContain('signed by the owner wallet on');
   });
 
   it('payment settings show and save only the tolerance', async () => {

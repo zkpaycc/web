@@ -233,7 +233,7 @@ describe('@zkpay/ui (DS-01, DS-02, DS-04, D-73, D-172)', () => {
       return (
         <Button
           onClick={() => {
-            announce('Paid. The full payment amount has confirmed on chain.');
+            announce('Paid. The full amount is confirmed on the network.');
           }}
         >
           Trigger update
@@ -254,7 +254,7 @@ describe('@zkpay/ui (DS-01, DS-02, DS-04, D-73, D-172)', () => {
     const liveRegion = screen.getByRole('status');
     expect(liveRegion.getAttribute('aria-live')).toBe('polite');
     await waitFor(() => {
-      expect(liveRegion.textContent).toContain('Paid. The full payment amount has confirmed on chain.');
+      expect(liveRegion.textContent).toContain('Paid. The full amount is confirmed on the network.');
     });
     expect(document.activeElement).toBe(btn);
   });
