@@ -1,0 +1,43 @@
+import { stringToHex } from 'viem';
+import { parseSiweMessage } from 'viem/siwe';
+import { describe, expect, it } from 'vitest';
+import { evmTestWallet } from '../../test/evm-wallet.ts';
+import { buildEvmSiweMessage, signEvmPersonalMessage } from './sign-in.ts';
+
+const ADDRESS = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
+
+describe('the text to sign in with an EVM wallet', () => {
+  it('says who signs in where', () => {
+    const issuedAt = new Date('2026-12-26T00:00:00.000Z');
+
+    const text = buildEvmSiweMessage({
+      domain: 'app.zkpay.cc',
+      address: ADDRESS,
+      uri: 'https://app.zkpay.cc/signin',
+      chainId: 8453,
+      nonce: 'abc123456789',
+      statement: 'Sign in to zkpay',
+      issuedAt,
+    });
+
+    expect(parseSiweMessage(text)).toEqual({
+      scheme: 'https',
+      domain: 'app.zkpay.cc',
+      address: ADDRESS,
+      statement: 'Sign in to zkpay',
+      uri: 'https://app.zkpay.cc/signin',
+      version: '1',
+      chainId: 8453,
+      nonce: 'abc123456789',
+      issuedAt,
+    });
+  });
+});
+
+describe('signing a text with an EVM wallet', () => {
+  it('hands the wallet the text and the account', async () => {
+    const wallet = evmTestWallet({ answers: { personal_sign: ([text, account]) => `${String(text)} by ${String(account)}` } });
+
+    expect(await signEvmPersonalMessage(wallet, ADDRESS, stringToHex('Hello'))).toBe(`0x48656c6c6f by ${ADDRESS}`);
+  });
+});
