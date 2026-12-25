@@ -3457,6 +3457,16 @@
             },
             "description": ""
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
+          },
           "default": {
             "content": {
               "application/json": {
@@ -3554,6 +3564,16 @@
               }
             },
             "description": "The payment is new"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
           },
           "default": {
             "content": {
@@ -3696,6 +3716,16 @@
               }
             },
             "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
           },
           "default": {
             "content": {
@@ -4542,6 +4572,16 @@
             },
             "description": "One entry for each transaction, asset and wallet. JSON comes in pages, and a CSV file has all of them"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
+          },
           "default": {
             "content": {
               "application/json": {
@@ -4645,6 +4685,16 @@
               }
             },
             "description": "Every payment that was created in this time. Of a payment with many transactions, the file names the newest 20 and adds up all of them"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
           },
           "default": {
             "content": {
@@ -4751,6 +4801,16 @@
             },
             "description": ""
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
+          },
           "default": {
             "content": {
               "application/json": {
@@ -4804,6 +4864,16 @@
             },
             "description": ""
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
+          },
           "default": {
             "content": {
               "application/json": {
@@ -4850,6 +4920,16 @@
               }
             },
             "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
           },
           "default": {
             "content": {
@@ -4903,6 +4983,16 @@
               }
             },
             "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
           },
           "default": {
             "content": {
@@ -4960,6 +5050,16 @@
               }
             },
             "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
           },
           "default": {
             "content": {
@@ -5024,6 +5124,16 @@
             },
             "description": ""
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
+          },
           "default": {
             "content": {
               "application/json": {
@@ -5077,6 +5187,16 @@
             },
             "description": ""
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
+          },
           "default": {
             "content": {
               "application/json": {
@@ -5123,6 +5243,16 @@
               }
             },
             "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
           },
           "default": {
             "content": {
@@ -5189,6 +5319,16 @@
             },
             "description": ""
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
+          },
           "default": {
             "content": {
               "application/json": {
@@ -5235,6 +5375,16 @@
               }
             },
             "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
           },
           "default": {
             "content": {
@@ -5289,6 +5439,16 @@
             },
             "description": ""
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
+          },
           "default": {
             "content": {
               "application/json": {
@@ -5339,6 +5499,16 @@
           "204": {
             "description": ""
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
+          },
           "default": {
             "content": {
               "application/json": {
@@ -5385,6 +5555,16 @@
               }
             },
             "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
           },
           "default": {
             "content": {
@@ -5438,6 +5618,16 @@
               }
             },
             "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
           },
           "default": {
             "content": {
@@ -5506,6 +5696,16 @@
         "responses": {
           "204": {
             "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
           },
           "default": {
             "content": {
@@ -5675,12 +5875,12 @@
             }
           },
           {
-            "description": "The https address of your site. Only read when the request has no Origin header",
+            "description": "The https address of your site. Send it when the request has no `Origin` header, which only browsers add",
             "in": "query",
             "name": "origin",
             "required": false,
             "schema": {
-              "description": "The https address of your site. Only read when the request has no Origin header",
+              "description": "The https address of your site. Send it when the request has no `Origin` header, which only browsers add",
               "example": "https://app.example.com",
               "type": "string"
             }
@@ -5842,6 +6042,16 @@
               }
             },
             "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelopeDto"
+                }
+              }
+            },
+            "description": "`no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this"
           },
           "default": {
             "content": {

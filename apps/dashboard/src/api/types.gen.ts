@@ -2035,6 +2035,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["ApiKeyListDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -2069,6 +2078,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["CreatedApiKeyDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -2098,6 +2116,15 @@ export interface operations {
                     readonly [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
@@ -2133,6 +2160,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["ActionChallengeDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -2153,7 +2189,7 @@ export interface operations {
                 readonly address?: string;
                 /** @description The kind of wallet: `eip155`, `solana` or `sui`. It is `eip155` when you leave it out */
                 readonly family?: string;
-                /** @description The https address of your site. Only read when the request has no Origin header */
+                /** @description The https address of your site. Send it when the request has no `Origin` header, which only browsers add */
                 readonly origin?: string;
             };
             readonly header?: never;
@@ -2265,6 +2301,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["DestinationListDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -2297,6 +2342,15 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["PinnedDestinationDto"];
+                };
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
                 };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
@@ -2335,6 +2389,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["RetiredDestinationDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -2363,6 +2426,15 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["DestinationChangeListDto"];
+                };
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
                 };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
@@ -2514,6 +2586,15 @@ export interface operations {
                     readonly "text/csv": string;
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -2564,6 +2645,15 @@ export interface operations {
                     readonly "text/csv": string;
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -2592,6 +2682,15 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["MerchantSettingsDto"];
+                };
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
                 };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
@@ -2626,6 +2725,15 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["MerchantSettingsDto"];
+                };
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
                 };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
@@ -2692,6 +2800,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["MerchantDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -2724,6 +2841,15 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["MerchantDto"];
+                };
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
                 };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
@@ -2760,6 +2886,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["OnboardingDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -2788,6 +2923,15 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["TeamWalletListDto"];
+                };
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
                 };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
@@ -2824,6 +2968,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["CreatedWalletInviteDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -2858,6 +3011,15 @@ export interface operations {
                     readonly [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
@@ -2943,6 +3105,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["PaymentListResponseDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -2990,6 +3161,15 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["PaymentResponseDto"];
+                };
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
                 };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
@@ -3068,6 +3248,15 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["PaymentResponseDto"];
+                };
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
                 };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */

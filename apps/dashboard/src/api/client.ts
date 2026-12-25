@@ -44,7 +44,6 @@ interface Limits {
 
 type InputOf<Op> = ParametersOf<Op> & BodyOf<Op> & Limits;
 
-/** The input can be left out where the route needs none. */
 type Input<M extends Method, Route extends RouteWith<M>> =
   object extends InputOf<Operation<M, Route>>
     ? [input?: InputOf<Operation<M, Route>>]
@@ -70,9 +69,7 @@ export class ApiError extends Error {
   /** 0 when no answer came. */
   readonly status: number;
   readonly code: string;
-  /** The field of the request that was refused. */
   readonly param: string | undefined;
-  /** What exactly is wrong, where one code stands for more than one thing. */
   readonly reason: string | undefined;
 
   constructor(
@@ -92,7 +89,6 @@ export class ApiError extends Error {
 export interface ApiClientOptions {
   readonly baseUrl: string;
   readonly token?: string;
-  /** The API no longer takes the token. */
   readonly onUnauthorized?: () => void;
 }
 
