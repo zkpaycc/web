@@ -103,7 +103,7 @@ export interface PipelineOptions {
   readonly apiBaseUrl?: string | null;
   /** Override RPC URLs (used in tests and custom RPC picker). */
   readonly rpcOverrideUrls?: readonly string[];
-  /** Custom `fetch` (for testing blocked endpoints, mismatches, and scam checks). */
+  /** Custom `fetch` (for testing blocked endpoints, mismatches, and sanctions checks). */
   readonly fetchFn?: typeof fetch;
   /** Optional injected reader override (for unit & local simulation tests). */
   readonly readerOverride?: unknown;
