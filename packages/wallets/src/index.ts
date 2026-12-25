@@ -1,7 +1,22 @@
 export const WALLETS_PACKAGE_NAME = '@zkpay/wallets' as const;
 
-export * from './evm.ts';
-export * from './solana-and-sui.ts';
-export * from './solana-tx.ts';
-export * from './sui-tx.ts';
-export * from './types.ts';
+export * from './evm/network.ts';
+export * from './evm/sign-in.ts';
+export * from './evm/transfer.ts';
+export * from './evm/types.ts';
+export * from './evm/wallets.ts';
+export * from './sign-in-text.ts';
+export * from './solana/base58.ts';
+export * from './solana/instructions.ts';
+export * from './solana/nodes.ts';
+export * from './solana/send.ts';
+export * from './solana/sign-in.ts';
+export * from './solana/signed-transaction.ts';
+export * from './solana/transaction.ts';
+export * from './solana/types.ts';
+export * from './solana/wallets.ts';
+export * from './standard/types.ts';
+export * from './standard/wallets.ts';
+export * from './sui/transfer.ts';
+export * from './sui/types.ts';
+export * from './sui/wallets.ts';
