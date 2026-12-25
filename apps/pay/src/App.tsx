@@ -324,7 +324,11 @@ export function PayApp({
             </section>
           ) : route.kind === 'create' ? (
             <CreateScreen
+              apiBaseUrl={apiBaseUrl}
               isMirrorFragment={isMirrorRouting}
+              {...(mergedPipelineOptions.fetchFn !== undefined
+                ? { fetchFn: mergedPipelineOptions.fetchFn }
+                : {})}
               {...(mergedPipelineOptions.readerOverride !== undefined
                 ? { readerOverride: mergedPipelineOptions.readerOverride }
                 : {})}

@@ -1389,6 +1389,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     render(
       <UiProvider strings={createUiStrings('en')}>
         <CreateScreen
+          apiBaseUrl={null}
           isMirrorFragment={false}
           onNavigate={onNavigate}
           readerOverride={createStubEip155Reader()}
@@ -1402,7 +1403,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: MERCHANT_DEST },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Open checkout preview' }));
     const href = onNavigate.mock.calls[0]?.[0] as string;
@@ -1426,7 +1427,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: MERCHANT_DEST },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
     await waitFor(() => {
       expect(screen.getByText(/destination_rejects_native/)).toBeDefined();
     });
@@ -1438,6 +1439,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     const { unmount: unmountSol } = render(
       <UiProvider strings={createUiStrings('en')}>
         <CreateScreen
+          apiBaseUrl={null}
           isMirrorFragment={false}
           onNavigate={vi.fn()}
           readerOverride={solCreateReader}
@@ -1451,7 +1453,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SOL_PROGRAM_ID },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
     await waitFor(() => {
       expect(screen.getByText(/destination_executable/)).toBeDefined();
     });
@@ -1460,7 +1462,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SOL_DEST },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
     await waitFor(() => {
       expect(screen.getByText('Payment link ready')).toBeDefined();
     });
@@ -1471,6 +1473,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     render(
       <UiProvider strings={createUiStrings('en')}>
         <CreateScreen
+          apiBaseUrl={null}
           isMirrorFragment={false}
           onNavigate={vi.fn()}
           readerOverride={suiCreateReader}
@@ -1482,7 +1485,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SUI_REGISTRY_ID },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
     await waitFor(() => {
       expect(screen.getByText(/destination_is_object/)).toBeDefined();
     });
@@ -1491,7 +1494,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SUI_DEST },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
     await waitFor(() => {
       expect(screen.getByText('Payment link ready')).toBeDefined();
     });

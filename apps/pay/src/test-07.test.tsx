@@ -405,6 +405,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     render(
       <UiProvider strings={createUiStrings('en')}>
         <CreateScreen
+          apiBaseUrl={null}
           isMirrorFragment={false}
           onNavigate={vi.fn()}
           readerOverride={reader}
@@ -417,7 +418,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: '0x0000000000000000000000000000000000000000' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
     await waitFor(() => {
       expect(screen.getByText(/Zero EVM address|destination_zero_address/i)).toBeDefined();
     });
@@ -430,7 +431,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: SYSTEM_PROGRAM_ID },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
     await waitFor(() => {
       expect(screen.getByText(/zero|destination_zero_address/i)).toBeDefined();
     });
@@ -443,7 +444,7 @@ describe('TEST-07: Recipient-trust, custom tokens, destination checks, zero-addr
     fireEvent.change(screen.getByLabelText('Your address'), {
       target: { value: '0x0000000000000000000000000000000000000000000000000000000000000000' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mint payment link locally' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
     await waitFor(() => {
       expect(screen.getByText(/zero|destination_zero_address/i)).toBeDefined();
     });
