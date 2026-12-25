@@ -66,6 +66,17 @@
   overflow-wrap: normal;
 }
 
+.site-prose .language-text {
+  white-space: pre-wrap;
+}
+
+/* Room for the copy button, which would cover the first line on a small screen. */
+@media (max-width: 899px) {
+  .site-prose pre {
+    padding-block-start: 44px;
+  }
+}
+
 .site-code {
   position: relative;
 }

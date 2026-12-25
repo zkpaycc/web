@@ -4,7 +4,7 @@ import path from 'node:path';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ICONS_DIR, brandIcons } from './brand-icons.ts';
-import { faviconSvg, homeScreenSvg } from './icon-drawings.ts';
+import { faviconSvg, homeScreenSvg, shareSvg } from './icon-drawings.ts';
 
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 
@@ -25,6 +25,7 @@ describe('committed icons', () => {
   it.each([
     ['favicon.svg', faviconSvg()],
     ['home-screen.svg', homeScreenSvg()],
+    ['share.svg', shareSvg()],
   ])('%s is the mark as it is drawn now (if not, run pnpm icons)', (file, drawing) => {
     expect(fs.readFileSync(path.join(ICONS_DIR, file), 'utf8')).toBe(drawing);
   });

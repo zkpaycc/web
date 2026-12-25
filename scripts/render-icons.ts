@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { ICONS_DIR } from './brand-icons.ts';
-import { faviconSvg, homeScreenSvg } from './icon-drawings.ts';
+import { SHARE_HEIGHT, SHARE_WIDTH, faviconSvg, homeScreenSvg, shareSvg } from './icon-drawings.ts';
 
 const FAVICON_SIZES = [16, 32, 48];
 const HOME_SCREEN_FILES = { 'apple-touch-icon.png': 180, 'icon-192.png': 192, 'icon-512.png': 512 };
@@ -39,24 +39,30 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
 
-  const toPng = async (svg: string, size: number): Promise<Png> => {
-    await page.setViewportSize({ width: size, height: size });
+  const toPng = async (svg: string, width: number, height = width): Promise<Buffer> => {
+    await page.setViewportSize({ width, height });
     await page.setContent(
       `<style>body{margin:0}svg{display:block;width:100vw;height:100vh}</style>${svg}`,
     );
-    return { size, data: await page.screenshot({ omitBackground: true }) };
+    return page.screenshot({ omitBackground: true });
   };
 
   fs.writeFileSync(path.join(ICONS_DIR, 'favicon.svg'), faviconSvg());
   fs.writeFileSync(path.join(ICONS_DIR, 'home-screen.svg'), homeScreenSvg());
+  fs.writeFileSync(path.join(ICONS_DIR, 'share.svg'), shareSvg());
 
   const faviconImages: Png[] = [];
-  for (const size of FAVICON_SIZES) faviconImages.push(await toPng(faviconSvg(), size));
+  for (const size of FAVICON_SIZES) {
+    faviconImages.push({ size, data: await toPng(faviconSvg(), size) });
+  }
   fs.writeFileSync(path.join(ICONS_DIR, 'favicon.ico'), toIco(faviconImages));
 
   for (const [file, size] of Object.entries(HOME_SCREEN_FILES)) {
-    fs.writeFileSync(path.join(ICONS_DIR, file), (await toPng(homeScreenSvg(), size)).data);
+    fs.writeFileSync(path.join(ICONS_DIR, file), await toPng(homeScreenSvg(), size));
   }
+
+  const share = await toPng(shareSvg(), SHARE_WIDTH, SHARE_HEIGHT);
+  fs.writeFileSync(path.join(ICONS_DIR, 'share.png'), share);
 } finally {
   await browser.close();
 }

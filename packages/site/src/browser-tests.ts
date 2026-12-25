@@ -11,8 +11,31 @@ export async function expectAccessible(page: Page): Promise<void> {
   expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html ?? ''}`)).toEqual([]);
 }
 
+function countCoveredSamples(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const isCovered = (button: Element): boolean => {
+      const cover = button.getBoundingClientRect();
+      const text = document.createRange();
+      text.selectNodeContents(button.parentElement?.querySelector('code') ?? button);
+      return [...text.getClientRects()].some(
+        (line) => line.right > cover.left && line.left < cover.right && line.top < cover.bottom && line.bottom > cover.top,
+      );
+    };
+    return [...document.querySelectorAll('.site-copy')].filter(isCovered).length;
+  });
+}
+
 /** What every page of a static site has to pass, in both themes and on a phone and a desktop. */
 export function testPages(paths: readonly string[]): void {
+  test('a link to the site has a picture to show in a chat', async ({ page, request }) => {
+    await page.goto(paths[0] ?? '/');
+    const url = await page.locator('meta[property="og:image"]').getAttribute('content');
+    const picture = await request.get(new URL(url ?? '').pathname);
+
+    expect(picture.status()).toBe(200);
+    expect(picture.headers()['content-type']).toBe('image/png');
+  });
+
   for (const pagePath of paths) {
     for (const colorScheme of ['light', 'dark'] as const) {
       for (const { name, ...viewport } of SCREENS) {
@@ -36,6 +59,7 @@ export function testPages(paths: readonly string[]): void {
 
             await expectAccessible(page);
             expect(overflow).toBe(0);
+            expect(await countCoveredSamples(page)).toBe(0);
             expect(problems).toEqual([]);
           });
         });

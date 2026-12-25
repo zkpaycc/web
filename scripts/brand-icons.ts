@@ -31,14 +31,20 @@ function manifest(name: string): string {
   });
 }
 
-export function brandIcons({ name }: { readonly name: string }): Plugin {
+interface BrandIconsOptions {
+  readonly name: string;
+  readonly shareImage?: boolean;
+}
+
+export function brandIcons({ name, shareImage = false }: BrandIconsOptions): Plugin {
+  const files = shareImage ? [...ICON_FILES, 'share.png'] : ICON_FILES;
   return {
     name: 'zkpay-brand-icons',
     apply: 'build',
     transformIndexHtml: () => HEAD_LINKS,
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'site.webmanifest', source: manifest(name) });
-      for (const fileName of ICON_FILES) {
+      for (const fileName of files) {
         const source = fs.readFileSync(path.join(ICONS_DIR, fileName));
         this.emitFile({ type: 'asset', fileName, source });
       }

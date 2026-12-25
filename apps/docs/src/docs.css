@@ -1,3 +1,6 @@
+@import '@zkpay/ui/styles.css';
+@import '@zkpay/site/styles.css';
+
 .docs-shell {
   min-height: 100dvh;
 }

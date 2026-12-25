@@ -1,6 +1,3 @@
-import '@zkpay/ui/styles.css';
-import '@zkpay/site/styles.css';
-import './docs.css';
 import { addCopyButtons } from '@zkpay/site/copy-buttons';
 
 addCopyButtons(document);

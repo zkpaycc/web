@@ -8,9 +8,10 @@ This repo holds the web apps and the packages they share, as one pnpm workspace.
 
 - `apps/pay` (`@zkpay/pay`) - Local-first payer checkout, receipt, explorer, Forward tool, and create tool (`pay.zkpay.cc` and static mirrors).
 - `apps/dashboard` (`@zkpay/dashboard`) - Merchant dashboard (`app.zkpay.cc`).
-- `apps/docs` (`@zkpay/docs`) - Developer docs (`docs.zkpay.cc`): guides in `content/`, and an API reference that reads `https://api.zkpay.cc/v2/openapi.json` in the browser.
+- `apps/docs` (`@zkpay/docs`) - Developer docs (`docs.zkpay.cc`): plain HTML pages made from the guides in `content/`, and an API reference that reads `https://api.zkpay.cc/v2/openapi.json` in the browser.
 - `apps/pos` (`@zkpay/pos`) - Merchant point-of-sale PWA.
 - `packages/ui` (`@zkpay/ui`) - Design tokens and accessible base/payment UI components.
+- `packages/site` (`@zkpay/site`) - Turns pages into static HTML at build time, with a Markdown copy of each, `404.html`, `robots.txt`, `sitemap.xml` and `llms.txt`.
 - `packages/i18n` (`@zkpay/i18n`) - ICU message catalogues, locale loading, RTL support, and host normalisation.
 - `packages/wallets` (`@zkpay/wallets`) - Multi-family wallet connectors (EIP-6963, Wallet Standard, Sui dApp Kit, and later families).
 
