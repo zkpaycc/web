@@ -59,15 +59,24 @@ interface AnyInput extends Limits {
 
 type ErrorEnvelope = components['schemas']['ApiErrorEnvelopeDto'];
 
+interface ApiErrorFacts {
+  readonly status: number;
+  readonly code: string;
+  readonly param?: string | undefined;
+  readonly reason?: string | undefined;
+}
+
 export class ApiError extends Error {
   /** 0 when no answer came. */
   readonly status: number;
   readonly code: string;
   /** The field of the request that was refused. */
   readonly param: string | undefined;
+  /** What exactly is wrong, where one code stands for more than one thing. */
+  readonly reason: string | undefined;
 
   constructor(
-    { status, code, param }: { status: number; code: string; param?: string | undefined },
+    { status, code, param, reason }: ApiErrorFacts,
     message: string,
     options?: ErrorOptions,
   ) {
@@ -76,6 +85,7 @@ export class ApiError extends Error {
     this.status = status;
     this.code = code;
     this.param = param;
+    this.reason = reason;
   }
 }
 
@@ -193,8 +203,12 @@ async function readJson<Content>(answer: Response): Promise<Content> {
 async function refusalOf(answer: Response): Promise<ApiError> {
   const { status } = answer;
   try {
-    const { code, message, param } = ((await answer.json()) as ErrorEnvelope).error;
-    return new ApiError({ status, code, param }, message);
+    const { code, message, param, details } = ((await answer.json()) as ErrorEnvelope).error;
+    const reason = details?.['reason'];
+    return new ApiError(
+      { status, code, param, reason: typeof reason === 'string' ? reason : undefined },
+      message,
+    );
   } catch (cause) {
     return new ApiError(
       { status, code: 'unreadable_answer' },

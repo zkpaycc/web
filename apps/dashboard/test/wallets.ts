@@ -22,6 +22,8 @@ export class EvmTestWallet implements Eip1193Provider {
   readonly sent: SentTransaction[] = [];
   /** The next requests that open the wallet are declined. */
   isDeclining = false;
+  /** Transactions are sent, but the page never hears of it. */
+  isSilent = false;
   chainId = 8453;
   readonly #account: ReturnType<typeof privateKeyToAccount>;
   readonly #listeners = new Map<string, Set<(...args: unknown[]) => void>>();
@@ -53,10 +55,16 @@ export class EvmTestWallet implements Eip1193Provider {
       case 'eth_sendTransaction':
         this.#throwIfDeclining();
         this.sent.push(first as SentTransaction);
+        if (this.isSilent) return new Promise(() => undefined);
         return numberToHex(this.sent.length, { size: 32 });
       default:
         throw new Error(`The test wallet does not know ${method}`);
     }
+  }
+
+  /** Signs without the page, before a test begins. */
+  signInAdvance(message: string): Promise<Hex> {
+    return this.#account.signMessage({ message });
   }
 
   on(event: string, listener: (...args: unknown[]) => void): void {

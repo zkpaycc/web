@@ -1,6 +1,7 @@
+import { NETWORKS, type Snapshot } from '@zkpay/registry';
 import { buildEvmSiweMessage } from '@zkpay/wallets';
 import { getAddress } from 'viem';
-import type { ApiClient } from '../api/client.ts';
+import { ApiError, type ApiClient } from '../api/client.ts';
 import type { Family } from '../families.ts';
 import type { Wallet, WalletAccount } from '../wallets.ts';
 import type { Session } from './session.ts';
@@ -19,7 +20,27 @@ const PROOFS: Readonly<
   sui: proveSuiAccount,
 };
 
-export async function signIn(client: ApiClient, wallet: Wallet): Promise<Session> {
+const SIGN_IN_NETWORK = NETWORKS.BASE;
+
+export async function signIn(
+  client: ApiClient,
+  wallet: Wallet,
+  registry: Snapshot,
+): Promise<Session> {
+  try {
+    return await signInOnce(client, wallet);
+  } catch (error) {
+    if (!isUnsupportedNetwork(error) || wallet.switchNetwork === undefined) throw error;
+    await wallet.switchNetwork(SIGN_IN_NETWORK, registry);
+    return signInOnce(client, wallet);
+  }
+}
+
+function isUnsupportedNetwork(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'siwe_chain_unsupported';
+}
+
+async function signInOnce(client: ApiClient, wallet: Wallet): Promise<Session> {
   const { family, key: walletKey } = wallet;
   const account = await wallet.connect();
   const proof = await PROOFS[family](client, account);

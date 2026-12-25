@@ -1,78 +1,103 @@
-/**
- * URL-first router for `apps/dashboard` (`DASH-01`..`DASH-13`).
- * Every screen supports the `/test` prefix for strict Test Mode (`livemode: false`, `D-175`).
- */
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
-export type DashboardScreen =
-  | { readonly kind: 'signin' }
-  | { readonly kind: 'onboarding' }
-  | { readonly kind: 'home' }
-  | { readonly kind: 'payments'; readonly searchParams: URLSearchParams }
-  | { readonly kind: 'payment_detail'; readonly paymentId: string }
-  | { readonly kind: 'forwards'; readonly searchParams: URLSearchParams }
-  | { readonly kind: 'exceptions'; readonly searchParams: URLSearchParams }
-  | { readonly kind: 'links'; readonly searchParams: URLSearchParams }
-  | { readonly kind: 'links_new'; readonly searchParams: URLSearchParams }
-  | { readonly kind: 'webhooks'; readonly endpointId?: string }
-  | { readonly kind: 'api_keys' }
-  | { readonly kind: 'destinations' }
-  | { readonly kind: 'destinations_history' }
-  | { readonly kind: 'team' }
-  | { readonly kind: 'settings_payments' }
-  | { readonly kind: 'recovery_kit' };
+const ROUTES = {
+  signIn: '/signin',
+  onboarding: '/onboarding',
+  home: '/',
+  payments: '/payments',
+  payment: '/payments/:id',
+  forwards: '/forwards',
+  exceptions: '/exceptions',
+  links: '/links',
+  newLink: '/links/new',
+  webhooks: '/webhooks',
+  webhook: '/webhooks/:id',
+  apiKeys: '/developers/keys',
+  destinations: '/settings/destinations',
+  destinationHistory: '/settings/destinations/history',
+  team: '/settings/team',
+  acceptInvite: '/settings/team/accept',
+  paymentSettings: '/settings/payments',
+  recoveryKit: '/settings/recovery-kit',
+} as const;
 
-export interface ParsedDashboardRoute {
+export type RouteName = keyof typeof ROUTES;
+
+export interface Location {
+  readonly name: RouteName | 'notFound';
+  /** Names one payment or one endpoint. Empty on the other pages. */
+  readonly id: string;
+  readonly query: URLSearchParams;
   readonly testMode: boolean;
-  readonly screen: DashboardScreen;
 }
 
-export function parseDashboardLocation(pathname: string, search: string): ParsedDashboardRoute {
-  const sp = new URLSearchParams(search);
-  let testMode = false;
-  let path = pathname || '/';
-
-  if (path === '/test' || path.startsWith('/test/')) {
-    testMode = true;
-    path = path.slice('/test'.length) || '/';
-  }
-
-  if (path === '/signin') return { testMode, screen: { kind: 'signin' } };
-  if (path === '/onboarding') return { testMode, screen: { kind: 'onboarding' } };
-  if (path === '/payments') return { testMode, screen: { kind: 'payments', searchParams: sp } };
-  if (path.startsWith('/payments/')) {
-    return {
-      testMode,
-      screen: { kind: 'payment_detail', paymentId: decodeURIComponent(path.slice('/payments/'.length)) },
-    };
-  }
-  if (path === '/forwards') return { testMode, screen: { kind: 'forwards', searchParams: sp } };
-  if (path === '/exceptions') return { testMode, screen: { kind: 'exceptions', searchParams: sp } };
-  if (path === '/links') return { testMode, screen: { kind: 'links', searchParams: sp } };
-  if (path === '/links/new') return { testMode, screen: { kind: 'links_new', searchParams: sp } };
-  if (path === '/webhooks') return { testMode, screen: { kind: 'webhooks' } };
-  if (path.startsWith('/webhooks/')) {
-    return {
-      testMode,
-      screen: {
-        kind: 'webhooks',
-        endpointId: decodeURIComponent(path.slice('/webhooks/'.length)),
-      },
-    };
-  }
-  if (path === '/developers/keys') return { testMode, screen: { kind: 'api_keys' } };
-  if (path === '/settings/destinations') return { testMode, screen: { kind: 'destinations' } };
-  if (path === '/settings/destinations/history') {
-    return { testMode, screen: { kind: 'destinations_history' } };
-  }
-  if (path === '/settings/team') return { testMode, screen: { kind: 'team' } };
-  if (path === '/settings/payments') return { testMode, screen: { kind: 'settings_payments' } };
-  if (path === '/settings/recovery-kit') return { testMode, screen: { kind: 'recovery_kit' } };
-
-  return { testMode, screen: { kind: 'home' } };
+export interface Target {
+  readonly to: RouteName;
+  readonly id?: string;
+  readonly query?: Readonly<Record<string, string | undefined>>;
 }
 
-export function dashboardHref(path: string, testMode: boolean): string {
-  const normalized = path.startsWith('/') ? path : `/${path}`;
-  if (!testMode) return normalized;
-  return normalized === '/' ? '/test' : `/test${normalized}`;
+const TEST_PREFIX = /^\/test(?=\/|$)/;
+
+export function parseLocation(pathname: string, search: string): Location {
+  const query = new URLSearchParams(search);
+  const testMode = TEST_PREFIX.test(pathname);
+  const path = pathname.replace(TEST_PREFIX, '').replace(/\/$/, '') || '/';
+  for (const [name, pattern] of Object.entries(ROUTES)) {
+    const id = matchedId(pattern, path);
+    if (id !== undefined) return { name: name as RouteName, id, query, testMode };
+  }
+  return { name: 'notFound', id: '', query, testMode };
+}
+
+function matchedId(pattern: string, path: string): string | undefined {
+  if (pattern === path) return '';
+  const [parent] = pattern.split(':id');
+  if (parent === undefined || parent === pattern || !path.startsWith(parent)) return undefined;
+  const id = path.slice(parent.length);
+  if (id.includes('/')) return undefined;
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return undefined;
+  }
+}
+
+export function hrefOf({ to, id = '', query = {} }: Target, testMode: boolean): string {
+  const path = ROUTES[to].replace(':id', encodeURIComponent(id));
+  const filled = Object.entries(query).filter(
+    (entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== '',
+  );
+  const search = filled.length === 0 ? '' : `?${new URLSearchParams(filled).toString()}`;
+  return `${testMode ? '/test' : ''}${testMode && path === '/' ? '' : path}${search}`;
+}
+
+export function openHref(href: string, { replace = false } = {}): void {
+  if (replace) window.history.replaceState(null, '', href);
+  else window.history.pushState(null, '', href);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+function onLocationChange(changed: () => void): () => void {
+  window.addEventListener('popstate', changed);
+  return () => {
+    window.removeEventListener('popstate', changed);
+  };
+}
+
+export function useLocation(): Location {
+  const pathname = useSyncExternalStore(onLocationChange, () => window.location.pathname);
+  const search = useSyncExternalStore(onLocationChange, () => window.location.search);
+  return useMemo(() => parseLocation(pathname, search), [pathname, search]);
+}
+
+/** Opens a page of the app in the mode, live or test, that is on. */
+export function useNavigate(): (target: Target, options?: { readonly replace?: boolean }) => void {
+  const { testMode } = useLocation();
+  return useCallback(
+    (target, options) => {
+      openHref(hrefOf(target, testMode), options);
+    },
+    [testMode],
+  );
 }
