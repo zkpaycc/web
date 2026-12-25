@@ -28,6 +28,7 @@ import {
   type WebhookEndpointRow,
 } from './index.ts';
 import { LinksScreen } from './screens/LinksScreen.tsx';
+import { WebhooksScreen } from './screens/OperationsScreens.tsx';
 import { OnboardingScreen } from './screens/SignInAndOnboarding.tsx';
 
 afterEach(() => {
@@ -439,6 +440,25 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
         },
       });
       expect(signAction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('webhooks', () => {
+    it('shows the account id that the receiver needs, and puts it in the sample', () => {
+      render(
+        <UiProvider strings={createUiStrings('en')}>
+          <WebhooksScreen
+            api={new DashboardApiClient({ baseUrl: 'https://api.zkpay.cc', token: 't', fetchFn: stubApi({}) })}
+            merchantId="m-1"
+            isOwner
+            onSignAction={() => Promise.resolve('0x')}
+          />
+        </UiProvider>,
+      );
+      expect(screen.getByText('m-1')).toBeDefined();
+      const sample = screen.getByText(/verifyWebhook\(/).textContent;
+      expect(sample).toContain('expectedMerchantId: "m-1"');
+      expect(sample).toContain("event.type === 'payment.confirmed' && payment !== undefined && isPaid(payment)");
     });
   });
 

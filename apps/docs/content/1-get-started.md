@@ -69,7 +69,7 @@ export async function canShip(paymentId: string): Promise<boolean> {
 }
 ```
 
-`isPaid` is true once the full amount is confirmed on the network, also when it came late or was more than you asked. Without the SDK, check that `amount_status` is `paid`, `paid_within_tolerance`, `paid_late` or `overpaid`.
+`isPaid` is true once the payment is confirmed on the network, also when it came late, was more than you asked, or was short by no more than the tolerance in your settings. It is always false for a payment that can be paid many times. Without the SDK, check that `amount_status` is `paid`, `paid_within_tolerance`, `paid_late` or `overpaid`.
 
 ## curl or the SDK
 

@@ -37,12 +37,31 @@ function EndpointHealthNotice({ endpoint }: { readonly endpoint: WebhookEndpoint
   );
 }
 
+function webhookSnippet(merchantId: string): string {
+  return `import { createZkpay, isPaid } from '@zkpay/sdk';
+
+const zkpay = createZkpay({
+  destinations: { evm: 'YOUR_WALLET' },
+});
+
+const { event } = await zkpay.verifyWebhook(rawBody, headers, {
+  isMyPayment: (id) => payments.has(id),
+  expectedMerchantId: ${JSON.stringify(merchantId)},
+});
+const { payment } = event.data;
+if (event.type === 'payment.confirmed' && payment !== undefined && isPaid(payment)) {
+  await shipOnce(payment.id);
+}`;
+}
+
 export function WebhooksScreen({
   api,
+  merchantId,
   isOwner,
   onSignAction,
 }: {
   readonly api: DashboardApiClient;
+  readonly merchantId: string;
   readonly isOwner: boolean;
   readonly onSignAction: (message: string) => Promise<string>;
 }): ReactElement {
@@ -86,18 +105,20 @@ export function WebhooksScreen({
     }
   };
 
-  const verifySnippet = [
-    "import { verifyWebhook } from '@zkpay/sdk/webhooks';",
-    '',
-    'const verified = await verifyWebhook(rawBody, req.headers, {',
-    '  isMyPayment: (id) => payments.has(id),',
-    '});',
-  ].join('\n');
+  const verifySnippet = webhookSnippet(merchantId);
 
   return (
     <div className="zk-stack">
       <section className="zk-card zk-stack">
         <h1>Webhooks</h1>
+        <p>
+          Your account id is <bdi dir="ltr" className="zk-mono">{merchantId}</bdi>. Pass it to
+          verifyWebhook as expectedMerchantId before you add an endpoint. Without it your server
+          refuses the test ping, and the endpoint is not saved.
+        </p>
+        <div>
+          <CopyButton value={merchantId} label="Copy account id" />
+        </div>
         {isOwner ? (
           <div className="zk-inline-form">
             <TextField

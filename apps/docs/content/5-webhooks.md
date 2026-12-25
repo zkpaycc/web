@@ -4,7 +4,9 @@ zkpay posts a signed event to your server when something happens to a payment. R
 
 ## Handle an event
 
-Anyone can create a payment to your wallet, and zkpay signs the webhooks for that one too. A valid signature is not enough, so `isMyPayment` has to say whether you saved that payment id when you created the payment.
+Anyone can create a payment to your wallet, and zkpay signs the webhooks for that one too. A valid signature is not enough, so `isMyPayment` has to say whether you saved that payment id when you created the payment. It must return exactly `true`. Anything else is refused, so return `rows.length > 0` and not `rows`.
+
+`expectedMerchantId` is your account id. Copy it from Webhooks in the dashboard into `ZKPAY_MERCHANT_ID` before you add the endpoint. zkpay sends a `webhook.ping` when you add one, and if the id is missing or empty, verification throws `merchant_mismatch`, your server does not answer 2xx, and the endpoint is not saved. `destination.changed` needs it too. Leave the option out if you only use `webhookUrl` without an account.
 
 This works in Next.js, Hono, Cloudflare Workers and anything else with a standard `Request`:
 
@@ -13,7 +15,8 @@ import { WebhookVerificationError, createZkpay, isPaid } from '@zkpay/sdk';
 
 interface Payments {
   has(paymentId: string): Promise<boolean>;
-  markPaid(paymentId: string, webhookId: string): Promise<void>;
+  /** Ships the order of this payment, and does nothing if it was shipped before. */
+  shipOnce(paymentId: string): Promise<void>;
 }
 
 const zkpay = createZkpay({
@@ -22,13 +25,13 @@ const zkpay = createZkpay({
 
 export async function handleWebhook(request: Request, payments: Payments): Promise<Response> {
   try {
-    const { event, webhookId } = await zkpay.verifyWebhook(await request.text(), request.headers, {
+    const { event } = await zkpay.verifyWebhook(await request.text(), request.headers, {
       isMyPayment: (id) => payments.has(id),
       expectedMerchantId: process.env['ZKPAY_MERCHANT_ID'] ?? '',
     });
     const { payment } = event.data;
-    if (payment !== undefined && isPaid(payment)) {
-      await payments.markPaid(payment.id, webhookId);
+    if (event.type === 'payment.confirmed' && payment !== undefined && isPaid(payment)) {
+      await payments.shipOnce(payment.id);
     }
     return new Response(null, { status: 204 });
   } catch (error) {
@@ -57,7 +60,7 @@ app.post('/webhooks/zkpay', express.raw({ type: 'application/json' }), async (re
       expectedMerchantId: process.env['ZKPAY_MERCHANT_ID'] ?? '',
     });
     const { payment } = event.data;
-    if (payment !== undefined && isPaid(payment)) {
+    if (event.type === 'payment.confirmed' && payment !== undefined && isPaid(payment)) {
       myPayments.set(payment.id, 'paid');
     }
     res.sendStatus(204);
@@ -68,22 +71,21 @@ app.post('/webhooks/zkpay', express.raw({ type: 'application/json' }), async (re
 });
 ```
 
-The `Map` stands in for your database.
+The `Map` stands in for your database. Setting `paid` twice changes nothing, and shipping must work the same way: once for each payment id.
 
 - Pass the raw body. Parsing it and turning it back into text changes the bytes and breaks the signature.
 - `webhookId` stays the same when an event is sent again. Store it and skip the ones you have seen.
 - Events can arrive out of order. `payment.sequence` goes up with each change, so ignore one that is lower than the last you applied.
 - Answer 2xx only after your database has committed.
-- `expectedMerchantId` is for `destination.changed` and `webhook.ping`, which have no payment.
-- `isPaid` can be true for several events of one payment, so shipping twice must do nothing.
-- For a payment without an amount, `isPaid` is always false. Add up `event.data.transfer` on each `payment.confirmed` instead.
+- Check the event type as well as `isPaid`. `payment.seen` and `payment.partial` are signed too, and other events about a paid payment, such as `payment.forwarded`, come later.
+- For a payment that can be paid many times (no amount, or kind `reusable` or `per_customer`), `isPaid` is always false. Add up `event.data.transfer` on each `payment.confirmed` instead, once for each `webhookId`.
 
 ## Events
 
 | Type | When |
 | --- | --- |
 | `payment.seen` | A transfer was detected but is not final. Good for a status message, never for shipping |
-| `payment.confirmed` | A transfer is final and the payment is paid. Without an amount, every final transfer |
+| `payment.confirmed` | The payment is paid and final. If it can be paid many times, every final transfer |
 | `payment.partial` | A final transfer left the payment short |
 | `payment.overpaid` | More than the asked amount arrived |
 | `payment.forwarded` | The money reached your destination |
