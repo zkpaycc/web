@@ -60,7 +60,7 @@ import {
 } from '../pipeline.ts';
 import { formatPayHref } from '../router.ts';
 import { buildEvmAddChainParams, formatQuoteExpirySafe } from '../rpc.ts';
-import { SCAM_LIST_SOURCE, findScamReports, isScamCheckAvailable } from '../scam-check.ts';
+import { hasSanctionsList, isSanctioned } from '../sanctions-check.ts';
 
 const DEFAULT_SOLANA_EMPTY_RENT_LAMPORTS = 329_600n;
 const DEFAULT_SOLANA_CLASSIC_ATA_RENT_LAMPORTS = 754_000n;
@@ -150,7 +150,7 @@ export function CheckoutScreen({
   const prevStatusRef = useRef<string | null>(null);
   const [result, setResult] = useState<PaymentPipelineResult | null>(null);
   const [livePayment, setLivePayment] = useState<Payment | null>(null);
-  const [scamReports, setScamReports] = useState<readonly string[]>([]);
+  const [destinationSanctioned, setDestinationSanctioned] = useState(false);
   const pipelineApiBaseUrl =
     pipelineOptions?.apiBaseUrl !== undefined ? pipelineOptions.apiBaseUrl : apiBaseUrl;
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -255,21 +255,21 @@ export function CheckoutScreen({
   const verified = result?.ok === true ? result : null;
   const caip2 = verified?.display.caip2 ?? '';
   const destination = verified?.destinationFormatted ?? '';
-  const scamCheckEnabled =
-    pipelineApiBaseUrl !== null && pipelineApiBaseUrl.length > 0 && isScamCheckAvailable(caip2);
-  const scamCheckFetch = pipelineOptions?.fetchFn ?? globalThis.fetch;
+  const sanctionsCheckEnabled =
+    pipelineApiBaseUrl !== null && pipelineApiBaseUrl.length > 0 && hasSanctionsList(caip2);
+  const sanctionsFetch = pipelineOptions?.fetchFn ?? globalThis.fetch;
 
   useEffect(() => {
-    setScamReports([]);
-    if (!scamCheckEnabled) return;
+    setDestinationSanctioned(false);
+    if (!sanctionsCheckEnabled) return;
     let cancelled = false;
-    void findScamReports(caip2, destination, scamCheckFetch).then((reports) => {
-      if (!cancelled) setScamReports(reports);
+    void isSanctioned(destination, sanctionsFetch).then((sanctioned) => {
+      if (!cancelled) setDestinationSanctioned(sanctioned);
     });
     return () => {
       cancelled = true;
     };
-  }, [scamCheckEnabled, caip2, destination, scamCheckFetch]);
+  }, [sanctionsCheckEnabled, destination, sanctionsFetch]);
 
   const liveId = result?.ok === true ? result.id : null;
   const terminalReached =
@@ -953,12 +953,11 @@ export function CheckoutScreen({
         </Button>
       </div>
 
-      {scamReports.length > 0 ? (
+      {destinationSanctioned ? (
         <WarningBanner
           kind="flagged_destination"
           destination={result.destinationFormatted}
-          body={`Public scam lists name this address for: ${scamReports.join(', ')}. Check with the recipient before you send.`}
-          source={SCAM_LIST_SOURCE}
+          body="This address is on a sanctions list (source: RedStone). Paying it may be against the law. Check with the recipient before you send."
         />
       ) : null}
 
@@ -1429,7 +1428,6 @@ export function CheckoutScreen({
               ? 'Destination not checked (RPC unavailable).'
               : `Destination check flagged: ${result.destinationCheck.code}`
         }
-        {...(scamCheckEnabled ? { scamListSource: SCAM_LIST_SOURCE } : {})}
         routeVerified={true}
         explorerHref={explorerRecordHref}
       />

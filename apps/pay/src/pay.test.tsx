@@ -27,7 +27,7 @@ import {
   createSolanaFixtureReader,
   createSuiFixtureReader,
 } from '../test/chain-fixtures.ts';
-import { GOPLUS_SANCTIONED_THIEF } from '../test/goplus-answers.ts';
+import { asksSanctionsList } from '../test/sanctions-list.ts';
 import {
   CreateScreen,
   EXPLORER_HISTORY_STORAGE_KEY,
@@ -253,7 +253,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     expect(screen.getByText(/A payment ref cannot be turned back into a payment/)).toBeDefined();
   });
 
-  it('D-160 & D-145: warns about a destination on a scam list and leaves payment address & controls working', async () => {
+  it('D-160 & D-145: warns about a sanctioned destination and leaves payment address & controls working', async () => {
     const minted = await mintId(
       {
         network: 'eip155:8453',
@@ -263,12 +263,13 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
 
-    const mockFetch = vi.fn().mockImplementation((url: string) => {
-      if (url.startsWith('https://api.gopluslabs.io/')) {
-        return Promise.resolve(Response.json(GOPLUS_SANCTIONED_THIEF));
-      }
-      return Promise.resolve(new Response(null, { status: 404 }));
-    });
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation((_input, init) =>
+      Promise.resolve(
+        asksSanctionsList(init)
+          ? Response.json({ jsonrpc: '2.0', id: 1, result: `0x${'1'.padStart(64, '0')}` })
+          : new Response(null, { status: 404 }),
+      ),
+    );
 
     const reader = createStubEip155Reader();
     render(
@@ -287,21 +288,18 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     await waitFor(() => {
       expect(screen.getByText(/Warning: recipient address flagged/)).toBeDefined();
     });
-    expect(screen.getByText(/name this address for: sanctions, stolen funds/)).toBeDefined();
-    expect(
-      screen.getByRole('link', { name: /Powered by GoPlus Security/ }).getAttribute('href'),
-    ).toBe('https://gopluslabs.io');
+    expect(screen.getByText(/This address is on a sanctions list/)).toBeDefined();
     // Pay controls remain active (`D-145`)
     expect(screen.getByText(/Send 10.00 USDC/)).toBeDefined();
   });
 
-  it('D-145: shows the pay controls while the scam list has not answered', async () => {
+  it('D-145: shows the pay controls while the sanctions list has not answered', async () => {
     const minted = await mintId(
       { network: 'eip155:8453', asset: 'USDC', amount: '10.00' },
       { destination: MERCHANT_DEST, snapshot: ACTIVE_SNAPSHOT },
     );
-    const mockFetch = vi.fn<typeof fetch>().mockImplementation((input) =>
-      (input as string).startsWith('https://api.gopluslabs.io/')
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation((_input, init) =>
+      asksSanctionsList(init)
         ? new Promise<Response>(() => {})
         : Promise.resolve(new Response(null, { status: 404 })),
     );
@@ -319,9 +317,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     );
 
     await waitFor(() => {
-      expect(mockFetch.mock.calls.map(([url]) => url)).toContainEqual(
-        expect.stringMatching(/^https:\/\/api\.gopluslabs\.io\//),
-      );
+      expect(mockFetch.mock.calls.some(([, init]) => asksSanctionsList(init))).toBe(true);
     });
     expect(screen.getByText(/Send 10.00 USDC/)).toBeDefined();
     expect(container.querySelector('[data-pay-control]')).not.toBeNull();
