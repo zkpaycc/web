@@ -59,6 +59,33 @@ function isReadFromTheLeft(amount: Locator): Promise<boolean> {
   });
 }
 
+/** A long value fills several lines, and each of them has to start on the left, like in a wallet or a terminal. */
+function findCrookedValues(page: Page): Promise<readonly string[]> {
+  return page.evaluate(() => {
+    const startsOfLines = (value: Element): readonly number[] => {
+      const letters = document.createTreeWalker(value, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const starts: number[] = [];
+      let bottom = -Infinity;
+      while (letters.nextNode() !== null) {
+        range.selectNodeContents(letters.currentNode);
+        for (const box of range.getClientRects()) {
+          if (box.width === 0 || (box.top + box.bottom) / 2 < bottom) continue;
+          starts.push(box.left);
+          ({ bottom } = box);
+        }
+      }
+      return starts;
+    };
+    return [...document.querySelectorAll('[data-slot="copy-value"]')]
+      .filter((value) => {
+        const starts = startsOfLines(value);
+        return Math.max(...starts) - Math.min(...starts) > 2;
+      })
+      .map(({ textContent }) => textContent);
+  });
+}
+
 test.describe('in Arabic', () => {
   test.use({ locale: 'ar', viewport: NARROW_PHONE });
 
@@ -69,6 +96,7 @@ test.describe('in Arabic', () => {
       await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
       await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
       expect(await findEnglish(page)).toEqual([]);
+      expect(await findCrookedValues(page)).toEqual([]);
     });
   }
 

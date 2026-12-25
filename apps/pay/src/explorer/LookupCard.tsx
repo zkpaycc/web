@@ -22,7 +22,7 @@ function useRefusal(target: LookupTarget | undefined): ReactNode {
   if (target?.kind !== 'wallet_request') return undefined;
   return (
     <>
-      {text.walletRequest} <CopyValue className="break-all">{target.address}</CopyValue>
+      {text.walletRequest} <CopyValue long>{target.address}</CopyValue>
     </>
   );
 }

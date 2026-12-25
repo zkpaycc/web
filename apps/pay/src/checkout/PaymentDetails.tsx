@@ -56,7 +56,7 @@ export function PaymentDetails({ payment }: { readonly payment: VerifiedPayment 
           <FactList>
             {display.contractAddress === undefined ? null : (
               <Fact name={text.tokenAddress}>
-                <CopyValue className="break-all">{display.contractAddress}</CopyValue>
+                <CopyValue long>{display.contractAddress}</CopyValue>
               </Fact>
             )}
             <Fact name={text.ref}>

@@ -4,20 +4,20 @@ import { cn } from 'cn';
 import { Spinner } from '@zkpay/ui/components/spinner';
 
 const buttonVariants = cva(
-  "relative inline-flex max-w-full shrink-0 items-center justify-center gap-2 rounded-lg border bg-clip-padding text-center font-medium transition-colors select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-70 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[1rem]",
+  "relative inline-flex max-w-full shrink-0 items-center justify-center gap-2 rounded-lg border bg-clip-padding font-medium transition-colors select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-70 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[1rem]",
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-primary text-primary-foreground hover:bg-primary-hover',
+        default: 'border-transparent bg-primary text-center text-primary-foreground hover:bg-primary-hover',
         outline:
-          'border-border bg-card text-card-foreground shadow-xs hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent',
+          'border-border bg-card text-center text-card-foreground shadow-xs hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent',
         secondary:
-          'border-transparent bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground',
+          'border-transparent bg-secondary text-center text-secondary-foreground hover:bg-accent hover:text-accent-foreground',
         ghost:
-          'border-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground',
+          'border-transparent text-start text-muted-foreground hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground',
         destructive:
-          'border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/85',
-        link: 'border-transparent text-primary underline decoration-1 underline-offset-4 hover:decoration-2',
+          'border-transparent bg-destructive text-center text-destructive-foreground hover:bg-destructive/85',
+        link: 'border-transparent text-center text-primary underline decoration-1 underline-offset-4 hover:decoration-2',
       },
       size: {
         default: 'min-h-11 px-4 py-2 text-sm',

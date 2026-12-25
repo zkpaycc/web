@@ -18,7 +18,7 @@ function Facts({ values }: { readonly values: readonly NamedValue[] }) {
   return values.map(([name, value]) =>
     value === undefined ? null : (
       <Fact key={name} name={name}>
-        <CopyValue className="break-all">{value}</CopyValue>
+        <CopyValue long>{value}</CopyValue>
       </Fact>
     ),
   );

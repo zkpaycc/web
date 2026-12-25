@@ -22,6 +22,22 @@ for (const { name, show } of SCREENS) {
   });
 }
 
+test.describe('no more than one button stands out', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'It is the same in every engine');
+
+  for (const { name, show } of SCREENS) {
+    test(`on this screen: ${name}`, async ({ page }) => {
+      await show(page, englishMessages);
+
+      const dialog = page.getByRole('dialog');
+      const layer = (await dialog.count()) > 0 ? dialog : page.getByRole('main');
+      const mainButtons = await layer.locator('.bg-primary:is(button, a):visible').allTextContents();
+
+      expect(mainButtons.length, mainButtons.join(', ')).toBeLessThanOrEqual(1);
+    });
+  }
+});
+
 test.describe('while a screen loads, what is there already stays in its place', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium measures it');
 

@@ -86,7 +86,7 @@ function Source({ terms: { display }, checked }: Pick<RecordSummaryProps, 'terms
       <Button
         variant="link"
         size="sm"
-        className="-my-2 px-0"
+        className="-my-2 px-0 text-start"
         busy={checked?.retry.isRunning === true}
         onClick={() => {
           changeSource(display.caip2);

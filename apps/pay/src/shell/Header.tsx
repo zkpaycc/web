@@ -15,7 +15,7 @@ function Navigation({ route }: { readonly route: PayRoute['kind'] }) {
   const { pages: text } = useText();
   const { href } = usePayEnvironment();
   return (
-    <nav aria-label={text.navigation} className="ms-2 flex flex-wrap items-center sm:ms-6">
+    <nav aria-label={text.navigation} className="-ms-2 flex flex-wrap items-center sm:-ms-3">
       <Link href={href('/x')} aria-current={route === 'create' ? undefined : 'page'} className={TAB_CLASSES}>
         {text.explorer}
       </Link>
@@ -37,7 +37,7 @@ export function Header({ route }: { readonly route: PayRoute['kind'] }) {
           <ZkpayLogo />
         ) : (
           <>
-            <Link href={href('/x')} className="inline-flex min-h-11 items-center rounded-md">
+            <Link href={href('/x')} className="me-4 inline-flex min-h-11 items-center rounded-md sm:me-9">
               <ZkpayLogo />
             </Link>
             <Navigation route={route} />

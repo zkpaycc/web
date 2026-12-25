@@ -27,7 +27,7 @@ export function AddressScreen({ family, address }: AddressScreenProps) {
             <p className="max-w-2xl text-pretty text-muted-foreground">{text.addressNext}</p>
           </div>
           <div className="flex flex-col items-start gap-3 rounded-xl border bg-muted p-4">
-            <CopyValue className="break-all">{address}</CopyValue>
+            <CopyValue long>{address}</CopyValue>
             <CopyButton value={address} label={text.copyAddress} />
           </div>
           {networks.length === 0 ? null : (

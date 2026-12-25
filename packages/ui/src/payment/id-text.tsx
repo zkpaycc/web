@@ -25,7 +25,7 @@ function IdText({ id, className }: IdTextProps) {
   return (
     <div data-slot="id-text" className={cn('flex min-w-0 flex-col gap-2', className)}>
       {isWhole ? (
-        <CopyValue className="text-sm/loose break-all">
+        <CopyValue long className="text-sm/loose">
           {groups.map((group, index) => (
             <span key={index} className="me-1.5 inline-block rounded-xs px-0.5 even:bg-secondary">
               {group}

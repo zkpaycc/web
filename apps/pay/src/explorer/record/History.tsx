@@ -51,7 +51,7 @@ function UnknownTokenEvent({ transfer }: { readonly transfer: Transfer }) {
       title={<Money amount={BigInt(amount)} coin={UNKNOWN_COIN} />}
       details={
         <>
-          {text.unknownToken} <CopyValue className="break-all">{asset.split(':').at(-1)}</CopyValue>
+          {text.unknownToken} <CopyValue long>{asset.split(':').at(-1)}</CopyValue>
         </>
       }
       time={status === 'confirmed' ? time : undefined}

@@ -3,6 +3,7 @@ import { mockNetworks } from './network.ts';
 import { PAYMENTS } from './screens.ts';
 
 const { usdc } = PAYMENTS;
+const ARABIC = /\/assets\/messages\.ar-[^/]+\.js$/;
 const LATE_PARTS = /\/assets\/(?:CheckoutFooter|Settings|SourcePicker)-[^/]+\.js$/;
 
 const payCard = (page: Page) => page.locator('[data-pay-control]');
@@ -26,6 +27,25 @@ test('the payment is there before the dialogs have loaded', async ({ page }) => 
 
   await expect(settings(page)).toBeVisible();
   await expect(solver(page)).toBeVisible();
+});
+
+test('a language that does not load leaves the page in the one it has, and can be chosen again', async ({ page }) => {
+  const arabic = page.getByRole('radio', { name: 'العربية' });
+  await page.route(ARABIC, (route) => route.abort());
+  await page.goto(`/p/${usdc.id}`);
+  await settings(page).click();
+
+  await arabic.click();
+
+  await expect(page.getByRole('alert')).toHaveText("This language didn't load. Check your connection and try again.");
+  await expect(arabic).not.toBeChecked();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+  await page.unroute(ARABIC);
+  await arabic.click();
+
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('dialogs that do not load leave the payment on the page, with a way to try again', async ({ page }) => {

@@ -70,7 +70,7 @@ export function AmountToPay({ terms, due, isRemainder, isPageHeading }: AmountTo
         <div className="flex flex-col gap-1 text-sm text-pretty">
           <p className="text-warning">{text.unlistedToken}</p>
           <p className="text-muted-foreground">
-            {text.tokenAddress} <CopyValue className="break-all text-foreground">{display.contractAddress}</CopyValue>
+            {text.tokenAddress} <CopyValue long className="text-foreground">{display.contractAddress}</CopyValue>
           </p>
         </div>
       ) : null}

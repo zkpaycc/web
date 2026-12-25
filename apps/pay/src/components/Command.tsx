@@ -10,7 +10,7 @@ interface CommandProps {
 /** Each argument stays in one piece where it fits, because "--" and "json" on two lines read like two of them. */
 export function Command({ className, children }: CommandProps) {
   return (
-    <code className={cn('block', className)}>
+    <code dir="ltr" className={cn('block', className)}>
       <CopyValue>
         {children.split(' ').map((argument, index) => (
           <Fragment key={index}>

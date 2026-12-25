@@ -1,6 +1,6 @@
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { StopScreen } from '@zkpay/ui/components/stop-screen';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { usePageTitle, useText } from '../language.tsx';
 import type { VerificationStop } from '../pipeline.ts';
 import { networkOf } from '../registry.ts';
@@ -47,7 +47,13 @@ export function PaymentStop({ stop, children }: PaymentStopProps) {
     <StopScreen heading={heading} body={body}>
       {hosts.length === 0 ? null : (
         <p className="text-sm text-muted-foreground">
-          {text.sources}: <CopyValue className="wrap-anywhere">{hosts.join(', ')}</CopyValue>
+          {text.sources}:{' '}
+          {hosts.map((host, index) => (
+            <Fragment key={host}>
+              {index === 0 ? null : ', '}
+              <CopyValue long>{host}</CopyValue>
+            </Fragment>
+          ))}
         </p>
       )}
       {children}

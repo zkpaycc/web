@@ -48,7 +48,7 @@ function SourceForm({ networkName, urls, onChoose }: SourceFormProps) {
         label={text.label(networkName)}
         value={chosen}
         choices={[
-          ...urls.map((url) => ({ value: url, label: <CopyValue className="break-all">{url}</CopyValue> })),
+          ...urls.map((url) => ({ value: url, label: <CopyValue long>{url}</CopyValue> })),
           { value: OTHER, label: text.other },
         ]}
         onValueChange={setChosen}

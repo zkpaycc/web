@@ -42,7 +42,7 @@ export function ExportRecord({ terms, address }: ExportRecordProps) {
                 <CopyValue>{ref}</CopyValue>
               </Fact>
               <Fact name={text.digest}>
-                <CopyValue className="break-all">{digest}</CopyValue>
+                <CopyValue long>{digest}</CopyValue>
               </Fact>
               <Fact name={text.id}>
                 <IdText id={id} />

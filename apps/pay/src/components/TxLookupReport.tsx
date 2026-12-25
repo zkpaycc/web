@@ -37,7 +37,7 @@ function Answer({ result }: { readonly result: TxLookupResult }) {
         <p>{explain(result, language)}</p>
         {paymentAddress === undefined ? null : (
           <p>
-            {text.paymentAddress}: <CopyValue className="break-all">{paymentAddress}</CopyValue>
+            {text.paymentAddress}: <CopyValue long>{paymentAddress}</CopyValue>
           </p>
         )}
         {apiEnrichment === undefined ? null : (

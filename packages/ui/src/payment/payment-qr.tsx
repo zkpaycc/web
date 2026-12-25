@@ -37,7 +37,7 @@ function PaymentQr({ address, requestUri, caption, className }: PaymentQrProps) 
         </div>
       ) : null}
       <Disclosure title={strings.qrContents} className="w-full border-t">
-        <CopyValue className="text-xs break-all">{payload}</CopyValue>
+        <CopyValue long className="text-xs">{payload}</CopyValue>
       </Disclosure>
     </div>
   );
