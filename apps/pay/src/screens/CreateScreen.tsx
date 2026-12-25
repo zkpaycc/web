@@ -94,7 +94,7 @@ export function CreateScreen({
     if (assetChoice === 'custom') {
       const decimals = Number.parseInt(customTokenDecimals, 10);
       if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
-        throw new Error('Enter valid token decimals (0–18)');
+        throw new Error('Enter valid token decimals (0 to 18)');
       }
       return { asset: { address: customTokenAddress.trim(), decimals }, decimals };
     }
@@ -217,8 +217,8 @@ export function CreateScreen({
         <div className="zk-stack zk-stack--xs">
           <h1>Create a payment link</h1>
           <p className="zk-field__hint">
-            Minted locally in your browser using the immutable zkpay protocol — no account
-            required. Works for official assets and any custom token permissionlessly.
+            Your browser creates the payment id, so you need no account. It works for official
+            coins and for any custom token.
           </p>
         </div>
 

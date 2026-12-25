@@ -330,7 +330,7 @@ export function DashboardApp({
         <SkipLink />
         {testMode ? (
           <div className="zk-dash-test-ribbon">
-            TEST MODE — Testnet data only. Switch to Live when accepting real payments.
+            Test mode: testnet data only. Switch to Live when accepting real payments.
           </div>
         ) : null}
 

@@ -1064,7 +1064,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
         expect(screen.getByRole('button', { name: 'Pay 25.00 USDC with Slush' })).toBeDefined();
       });
 
-      // QR is always visible alongside wallet CTA — verify sui:pay stays completely hidden (ECC H bare address)
+      // QR is always visible alongside wallet CTA: verify sui:pay stays completely hidden (ECC H bare address)
       expect(checkoutContainer.textContent).not.toContain('sui:pay');
       expect(checkoutContainer.querySelector('.zk-qr-card')?.getAttribute('data-qr-ecc')).toBe('H');
 
@@ -1549,7 +1549,7 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
       expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
       expect(screen.queryByRole('tab', { name: 'Exchange' })).toBeNull();
 
-      // First click switches chain ONLY — NEVER triggers eth_sendTransaction on Mainnet!
+      // First click switches chain ONLY, NEVER triggers eth_sendTransaction on Mainnet!
       fireEvent.click(screen.getByRole('button', { name: 'Switch MetaMask to Ethereum Sepolia' }));
       await waitFor(() => {
         expect(screen.getByText(/Switched MetaMask to Ethereum Sepolia/)).toBeDefined();

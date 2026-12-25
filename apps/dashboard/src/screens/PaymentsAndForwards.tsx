@@ -476,7 +476,7 @@ export function PaymentDetailScreen({
         </h1>
         {pinState === 'unpinned' ? (
           <Banner tone="danger" icon="alert" surface="trust">
-            Not your address — this payment ID binds a destination outside your active and retired
+            Not your address: this payment ID binds a destination outside your active and retired
             destinations list.
           </Banner>
         ) : pinState === 'unknown' ? (
@@ -529,7 +529,7 @@ export function PaymentDetailScreen({
                 <td>Transfer ({t.status})</td>
                 <td className="zk-mono">{t.tx_hash}</td>
                 <td className="zk-mono">{t.amount}</td>
-                <td>—</td>
+                <td>-</td>
               </tr>
             ))}
             {payment.settlements.map((s, i) => (

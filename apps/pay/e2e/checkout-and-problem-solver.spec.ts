@@ -73,7 +73,7 @@ test.describe('TEST-07 & PAY-10: Checkout wallet rail, RPC failure, mismatch sto
       ids.evmBaseUsdc.deposit.address.slice(2).toLowerCase(),
     );
 
-    // QR card is always visible on desktop alongside wallet pay — verify ECC M -> H address-only fallback toggle
+    // QR card is always visible on desktop alongside wallet pay: verify ECC M -> H address-only fallback toggle
     const qrCard = page.locator('.zk-qr-card');
     await expect(qrCard).toHaveAttribute('data-qr-ecc', 'M');
     await page.getByRole('button', { name: /Show address-only QR/ }).click();

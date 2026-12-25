@@ -23,6 +23,8 @@ describe('wording check', () => {
     'our contracts are formally verified',
     'We support all tokens on every network',
     'Our contracts are audited.',
+    'Copy this key now \u2014 it will never be shown again',
+    'Enter decimals (0\u201318)',
   ])('refuses "%s"', (text) => {
     expect(findWording(text)).toHaveLength(1);
   });

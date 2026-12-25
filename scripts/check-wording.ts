@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const IGNORED_DIRS = new Set(['dist', 'dist-ipfs', 'dist-mirror', 'node_modules']);
 
 const FORBIDDEN_PATTERNS: ReadonlyArray<{ readonly hint: string; readonly re: RegExp }> = [
+  { hint: 'write a comma, a new sentence or a hyphen', re: /[\u2013\u2014]/ },
   {
     hint: 'say that the contract moves the money',
     re: /\bzkpay (?:only )?(?:takes|charges|collects|forwards|sweeps|processes|settles)\b/i,
@@ -62,5 +63,5 @@ if (entryArg !== undefined && path.resolve(entryArg) === fileURLToPath(import.me
     console.error(`FAIL ${file}:${String(line)} ${found}`);
   }
   if (violations.length > 0) process.exitCode = 1;
-  else console.log('OK: the apps, the packages and the README say what zkpay is (D-200)');
+  else console.log('OK: the apps, the packages and the README follow the wording rules (D-200)');
 }

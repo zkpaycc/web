@@ -317,7 +317,7 @@ export function ApiKeysScreen({
       {createdSecret !== null ? (
         <Banner tone="success" icon="check">
           <div className="zk-stack zk-stack--xs">
-            <strong>Copy this key now — it will never be shown again:</strong>
+            <strong>Copy this key now. It will never be shown again:</strong>
             <bdi dir="ltr" className="zk-mono">{createdSecret}</bdi>
             <div>
               <CopyButton value={createdSecret} label="Copy API key" />
@@ -432,8 +432,8 @@ export function DestinationsScreen({
                 <tr key={c.id}>
                   <td>{c.action}</td>
                   <td>{c.family}</td>
-                  <td className="zk-mono">{c.old ?? '—'}</td>
-                  <td className="zk-mono">{c.new ?? '—'}</td>
+                  <td className="zk-mono">{c.old ?? '-'}</td>
+                  <td className="zk-mono">{c.new ?? '-'}</td>
                   <td className="zk-mono">{c.signed_by}</td>
                   <td>{c.applied_at}</td>
                 </tr>
@@ -669,7 +669,7 @@ export function TeamAndSettingsScreen({
         ) : (
           <div className="zk-stack">
             <TextField
-              label="Underpayment tolerance (bps, 0–1000; 100 = 1%)"
+              label="Underpayment tolerance (bps, 0 to 1000; 100 = 1%)"
               kind="amount"
               value={String(settings.tolerance_bps)}
               onChange={(v) => {

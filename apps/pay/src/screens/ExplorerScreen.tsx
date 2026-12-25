@@ -199,7 +199,7 @@ export function ExplorerHomeScreen({
       }
     }
     setLookupMsg(
-      'This id is damaged — a character was changed or lost. Copy it again from the source. Nothing was sent.',
+      'This id is damaged: a character was changed or lost. Copy it again from the source. Nothing was sent.',
     );
   };
 
@@ -220,10 +220,10 @@ export function ExplorerHomeScreen({
     <div className="zk-stack">
       <section className="zk-card zk-card--elevated zk-stack">
         <div className="zk-stack zk-stack--xs">
-          <h1>{merchantMode ? 'Explorer — Merchant Mode (Offline Recovery)' : 'zkpay Explorer'}</h1>
+          <h1>{merchantMode ? 'Explorer: merchant mode (offline recovery)' : 'zkpay Explorer'}</h1>
           <p className="zk-field__hint">
             Paste any v2 payment link, payment id, transaction hash, or address.
-            Everything verifies locally in your browser against public RPCs — works even with zkpay
+            Your browser checks everything against public RPCs, so this works even when zkpay is
             offline.
           </p>
         </div>
@@ -374,7 +374,7 @@ export function ExplorerHomeScreen({
                     <td>
                       <PaymentRefText paymentRef={refStr} />
                     </td>
-                    <td>{entry.label ?? '—'}</td>
+                    <td>{entry.label ?? '-'}</td>
                     <td>{entry.source}</td>
                     <td className="zk-row">
                       <Button
@@ -659,7 +659,7 @@ export function ExplorerRecordScreen({
                   ? strings.stops.anchorFailed.heading
                   : strings.stops.unsupported.heading}
             </strong>{' '}
-            — {stop.reason}. Payment controls are disabled; showing decoded read-only record anatomy.
+            {stop.reason}. Payment controls are disabled. The record below is read-only.
           </Banner>
           <section className="zk-card zk-stack">
             <h1>Payment Record (Read-Only Anatomy)</h1>
@@ -802,7 +802,7 @@ export function ExplorerRecordScreen({
     2,
   );
 
-  // Separate Export Record view (`EXP-01`: the ONLY explorer view with an ID QR — uppercase alphanumeric per SPEC.md §6)
+  // Separate Export Record view (`EXP-01`: the ONLY explorer view with an ID QR, uppercase alphanumeric per SPEC.md §6)
   if (isExportView) {
     return (
       <section className="zk-card zk-stack">
@@ -810,7 +810,7 @@ export function ExplorerRecordScreen({
         <PaymentQR
           request={result.id.toUpperCase()}
           kind="uri"
-          caption="zkpay v2 payment record QR (backup only — never scan as a wallet send request)"
+          caption="zkpay v2 payment record QR (backup only, never scan it to send money)"
           networkName={result.display.networkName}
         />
         <IdText id={result.id} collapsible={false} />
@@ -1064,7 +1064,7 @@ export function ExplorerRecordScreen({
       <div className="zk-stack">
         <div data-testid="explorer-forward-header" data-source="local">
           <Banner tone="info" icon="info" surface="trust">
-            <strong>Merchant &amp; Recovery Forward Tool</strong> — Anyone may forward confirmed funds
+            <strong>Merchant &amp; Recovery Forward Tool.</strong> Anyone may forward confirmed funds
             from this payment address. The immutable contract sends 99.5% strictly to the bound
             recipient address and 0.5% to the zkpay treasury. Payers never need to use this screen.
           </Banner>
@@ -1209,7 +1209,7 @@ export function ExplorerRecordScreen({
             <AddressBlock
               address={result.destinationFormatted}
               networkName={result.display.networkName}
-              label="Final destination — do not send directly here"
+              label="Final destination"
               caseSensitive={result.destinationCaseSensitive}
               variant="checked"
               showCopyButton={false}
@@ -1285,7 +1285,7 @@ export function ExplorerRecordScreen({
                           ? expectedAtomic !== undefined
                             ? `${formatExactDecimal(expectedAtomic, result.display.decimals, 2)} ${symbol}`
                             : 'Reusable / open'
-                          : '—'}
+                          : '-'}
                       </td>
                     </tr>
                   );

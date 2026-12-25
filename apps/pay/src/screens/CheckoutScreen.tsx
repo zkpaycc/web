@@ -1038,7 +1038,7 @@ export function CheckoutScreen({
             {quoteExpiryInfo !== null ? (
               <span className="zk-field__hint">
                 {quoteExpiryInfo.expired
-                  ? `Advisory price hold ended (${quoteExpiryInfo.iso ?? `${quoteExpiryInfo.seconds}s`}). Confirm with the seller if needed — the payment address stays permanently valid.`
+                  ? `Advisory price hold ended (${quoteExpiryInfo.iso ?? `${quoteExpiryInfo.seconds}s`}). Confirm with the seller if needed. The payment address stays permanently valid.`
                   : `Advisory price hold until ${quoteExpiryInfo.iso ?? `${quoteExpiryInfo.seconds}s`}.`}
               </span>
             ) : null}
@@ -1090,7 +1090,7 @@ export function CheckoutScreen({
               ) : (
                 <>
                   <span>
-                    Every payment gets a fresh address — a first-time send notice in your wallet is
+                    Every payment gets a fresh address, so a first-time send notice in your wallet is
                     normal.
                   </span>
                   <span>
@@ -1280,7 +1280,7 @@ export function CheckoutScreen({
                 ) : null}
 
                 <p className="zk-field__hint">
-                  Plain transfer only — never requests approvals or off-chain signatures.
+                  This is a plain transfer. It never asks for an approval or an off-chain signature.
                 </p>
 
                 <div className="zk-divider">

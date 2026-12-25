@@ -41,7 +41,7 @@ function normalizePrintedId(raw: string): string {
 
 /**
  * Decodes a v2 payment ID locally and builds generic, privacy-preserving Open Graph / Twitter
- * Card metadata (amount, asset, network only — never merchant name/logo or third-party origins).
+ * Card metadata (amount, asset, network only, never merchant name/logo or third-party origins).
  */
 export function buildPaymentOgMetadata(rawId: string): PaymentOgMetadata {
   const normalized = normalizePrintedId(rawId);
