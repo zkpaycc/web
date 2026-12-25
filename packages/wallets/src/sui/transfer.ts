@@ -1,14 +1,15 @@
+import type { Transaction } from '@mysten/sui/transactions';
 import { NotSentError, beforeSending } from '../errors.ts';
+import type { RpcNodes } from '../rpc-nodes.ts';
+import { coinClient, suiNodesOf } from './coins.ts';
 import type { SuiWalletAdapter } from './types.ts';
 
-/** The type of SUI, with or without the zeros that fill up its address. */
 const NATIVE_COIN_TYPE = /^0x0*2::sui::SUI$/;
 
 export interface SuiPayerTransferRequest {
   readonly sender: string;
   readonly depositAddress: string;
   readonly amountAtomic: bigint;
-  /** The full Move type of a token, or nothing for SUI. */
   readonly coinType?: string;
 }
 
@@ -18,7 +19,7 @@ export async function buildSuiPayerTransferTx({
   depositAddress,
   amountAtomic,
   coinType,
-}: SuiPayerTransferRequest): Promise<unknown> {
+}: SuiPayerTransferRequest): Promise<Transaction> {
   if (amountAtomic <= 0n) {
     throw new RangeError('Sui transfer amount must be positive');
   }
@@ -36,18 +37,34 @@ export async function buildSuiPayerTransferTx({
 export async function sendSuiPayerTransfer({
   wallet,
   chain,
-  ...payment
-}: Omit<SuiPayerTransferRequest, 'sender'> & {
-  readonly wallet: SuiWalletAdapter;
-  readonly chain: string;
-}): Promise<string> {
-  const request = await beforeSending(async () => {
+  depositAddress,
+  amountAtomic,
+  coinType,
+  ...nodes
+}: Omit<SuiPayerTransferRequest, 'sender'> &
+  Partial<RpcNodes> & {
+    readonly wallet: SuiWalletAdapter;
+    readonly chain: string;
+  }): Promise<string> {
+  const { address, transaction } = await beforeSending(async () => {
     const [account] = await wallet.connect();
     if (account === undefined) throw new NotSentError('no-account', `${wallet.name} opened no account.`);
-    const { address } = account;
-    return { address, transaction: await buildSuiPayerTransferTx({ sender: address, ...payment }) };
+    const payment = { depositAddress, amountAtomic, ...(coinType !== undefined && { coinType }) };
+    const sender = account.address;
+    return { address: sender, transaction: await buildSuiPayerTransferTx({ sender, ...payment }) };
   });
-  return sendSuiSweepTx({ wallet, chain, ...request });
+
+  const findCoins = async (): Promise<string> =>
+    transaction.toJSON({ client: coinClient(suiNodesOf(chain, nodes)) });
+  let json: Promise<string> | undefined;
+  const readable = { toJSON: () => (json ??= findCoins()) };
+  try {
+    return await sendSuiSweepTx({ wallet, chain, address, transaction: readable });
+  } catch (error: unknown) {
+    // A wallet that got nothing to read has sent nothing, whatever it says itself.
+    await beforeSending(() => json);
+    throw error;
+  }
 }
 
 export async function sendSuiSweepTx({
