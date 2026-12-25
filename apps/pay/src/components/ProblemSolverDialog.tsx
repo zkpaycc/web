@@ -13,9 +13,9 @@ import { useState, type ReactElement } from 'react';
 import {
   lookupTransaction,
   type TxLookupExpectedContext,
-  type TxLookupOptions,
   type TxLookupResult,
 } from '../tx-lookup.ts';
+import type { RpcOverrides } from '../rpc.ts';
 
 export interface ProblemSolverDialogProps {
   readonly open: boolean;
@@ -24,7 +24,7 @@ export interface ProblemSolverDialogProps {
   readonly paymentRef: string;
   readonly explorerRecordHref: string;
   readonly apiBaseUrl: string | null;
-  readonly rpcOverrideUrls?: TxLookupOptions['rpcOverrideUrls'];
+  readonly rpcOverrideUrls?: RpcOverrides;
   readonly fetchFn?: typeof fetch;
   readonly onNavigate?: (href: string) => void;
   readonly onOpenRpcPicker?: () => void;

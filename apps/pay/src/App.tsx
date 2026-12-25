@@ -18,7 +18,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactElement } from 're
 import { isHosted } from './buildMode.ts';
 import type { PipelineOptions } from './pipeline.ts';
 import { formatPayHref, parsePayLocation } from './router.ts';
-import { getRpcUrlsForNetwork, saveCustomRpcUrl } from './rpc.ts';
+import { getRpcUrlsForNetwork, saveCustomRpcUrl, type RpcOverrides } from './rpc.ts';
 import { CheckoutScreen } from './screens/CheckoutScreen.tsx';
 import { CreateScreen } from './screens/CreateScreen.tsx';
 import { ExplorerHomeScreen, ExplorerRecordScreen } from './screens/ExplorerScreen.tsx';
@@ -105,7 +105,7 @@ export function PayApp({
   const [rpcModal, setRpcModal] = useState<{ readonly caip2: string; readonly name: string } | null>(
     null,
   );
-  const [rpcOverrideMap, setRpcOverrideMap] = useState<Readonly<Record<string, string>>>({});
+  const [chosenRpcs, setChosenRpcs] = useState<RpcOverrides>({});
 
   const parsed = useMemo(() => parsePayLocation(loc.pathname, loc.hash), [loc.pathname, loc.hash]);
   const isMirrorRouting = !isHosted() || parsed.isMirrorFragment;
@@ -156,15 +156,16 @@ export function PayApp({
     };
   }, [initialPathname]);
 
-  const mergedPipelineOptions = useMemo((): PipelineOptions => {
-    const selectedCustom = Object.values(rpcOverrideMap);
-    return {
-      ...pipelineOptions,
-      ...(selectedCustom.length > 0 && pipelineOptions?.rpcOverrideUrls === undefined
-        ? { rpcOverrideUrls: selectedCustom }
-        : {}),
-    };
-  }, [pipelineOptions, rpcOverrideMap]);
+  const mergedPipelineOptions = useMemo(
+    (): PipelineOptions => ({ rpcOverrideUrls: chosenRpcs, ...pipelineOptions }),
+    [pipelineOptions, chosenRpcs],
+  );
+
+  const chooseRpc = (caip2: string, url: string): void => {
+    saveCustomRpcUrl(caip2, url);
+    setChosenRpcs((chosen) => ({ ...chosen, [caip2]: [url] }));
+    setRpcModal(null);
+  };
 
   const { route } = parsed;
   const isCheckoutRoute = route.kind === 'pay' || route.kind === 'unsupported_order';
@@ -356,18 +357,12 @@ export function PayApp({
             <RpcPicker
               networkName={rpcModal.name}
               urls={getRpcUrlsForNetwork(rpcModal.caip2)}
-              selectedUrl={
-                rpcOverrideMap[rpcModal.caip2] ?? getRpcUrlsForNetwork(rpcModal.caip2)[0] ?? ''
-              }
+              selectedUrl={getRpcUrlsForNetwork(rpcModal.caip2, chosenRpcs)[0] ?? ''}
               onChange={(url) => {
-                saveCustomRpcUrl(rpcModal.caip2, url);
-                setRpcOverrideMap((prev) => ({ ...prev, [rpcModal.caip2]: url }));
-                setRpcModal(null);
+                chooseRpc(rpcModal.caip2, url);
               }}
               onAddCustom={(url) => {
-                saveCustomRpcUrl(rpcModal.caip2, url);
-                setRpcOverrideMap((prev) => ({ ...prev, [rpcModal.caip2]: url }));
-                setRpcModal(null);
+                chooseRpc(rpcModal.caip2, url);
               }}
             />
           ) : null}

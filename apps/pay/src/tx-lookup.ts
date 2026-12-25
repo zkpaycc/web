@@ -1,6 +1,6 @@
 import { SUI_NATIVE_COIN_TYPE } from '@zkpay/sdk/sui';
 import type { Network } from '@zkpay/registry';
-import { PAY_REGISTRY, getRpcUrlsForNetwork } from './rpc.ts';
+import { PAY_REGISTRY, getRpcUrlsForNetwork, type RpcOverrides } from './rpc.ts';
 
 export type TxLookupFamily = 'eip155' | 'solana' | 'sui';
 
@@ -54,7 +54,7 @@ export interface TxLookupResult {
 export interface TxLookupOptions {
   readonly expected?: TxLookupExpectedContext;
   readonly apiBaseUrl?: string | null;
-  readonly rpcOverrideUrls?: readonly string[] | Readonly<Record<string, readonly string[]>>;
+  readonly rpcOverrideUrls?: RpcOverrides;
   readonly fetchFn?: typeof fetch;
 }
 
@@ -78,23 +78,6 @@ function shortAddr(addr: string): string {
 function explorerTxUrlFor(network: Network, txHash: string): string | undefined {
   const first = network.explorers[0];
   return `${first.base}${first.tx.replace('{hash}', txHash)}`;
-}
-
-function resolveNetworkRpcs(
-  caip2: string,
-  expectedCaip2: string | undefined,
-  override: TxLookupOptions['rpcOverrideUrls'],
-): string[] {
-  if (override !== undefined) {
-    if (Array.isArray(override)) {
-      const list = override as readonly string[];
-      if (caip2 === expectedCaip2) return [...list];
-    } else {
-      const byNet = (override as Readonly<Record<string, readonly string[]>>)[caip2];
-      if (byNet !== undefined && byNet.length > 0) return [...byNet];
-    }
-  }
-  return getRpcUrlsForNetwork(caip2);
 }
 
 function orderedNetworksForFamily(
@@ -1005,7 +988,7 @@ export async function lookupTransaction(
   let found: TxLookupResult | undefined;
 
   for (const net of networks) {
-    const rpcUrls = resolveNetworkRpcs(net.caip2, expected?.caip2, options.rpcOverrideUrls);
+    const rpcUrls = getRpcUrlsForNetwork(net.caip2, options.rpcOverrideUrls);
     if (rpcUrls.length === 0) continue;
 
     const inspected =

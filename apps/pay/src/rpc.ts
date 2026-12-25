@@ -56,14 +56,16 @@ export function saveCustomRpcUrl(caip2: string, url: string): void {
   }
 }
 
+/** RPC URLs by CAIP-2 network. */
+export type RpcOverrides = Readonly<Record<string, readonly string[]>>;
+
 /**
- * Returns user-saved custom RPC URLs first, followed by keyless public fallback URLs from
- * `@zkpay/registry/public-rpcs` (`D-170`), plus optional test/env override URL.
+ * The overrides of that network alone if it has any. Otherwise the saved custom URLs, then the
+ * keyless public ones from `@zkpay/registry/public-rpcs` (`D-170`).
  */
-export function getRpcUrlsForNetwork(caip2: string, overrideUrls?: readonly string[]): string[] {
-  if (overrideUrls !== undefined && overrideUrls.length > 0) {
-    return [...new Set(overrideUrls)];
-  }
+export function getRpcUrlsForNetwork(caip2: string, overrides: RpcOverrides = {}): string[] {
+  const overrideUrls = overrides[caip2] ?? [];
+  if (overrideUrls.length > 0) return [...new Set(overrideUrls)];
   const custom = readCustomRpcMap()[caip2] ?? [];
   const suiFullnodes = getPublicSuiFullnodes(caip2);
   return [...new Set([...custom, ...getPublicRpcs(caip2)])].filter(
@@ -209,11 +211,11 @@ export function resolvePaymentDisplay(decoded: DecodedId): ResolvedPaymentAssetD
 
 export function buildEvmAddChainParams(
   caip2: string,
-  overrideUrls?: readonly string[],
+  overrides?: RpcOverrides,
 ): EvmAddChainParams | undefined {
   const network = PAY_REGISTRY.getNetwork(caip2);
   if (network === undefined || network.family !== 'eip155') return undefined;
-  const rpcUrls = getRpcUrlsForNetwork(caip2, overrideUrls).filter((u) =>
+  const rpcUrls = getRpcUrlsForNetwork(caip2, overrides).filter((u) =>
     /^https?:\/\//i.test(u),
   );
   if (rpcUrls.length === 0) return undefined;

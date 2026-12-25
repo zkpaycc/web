@@ -147,7 +147,9 @@ describe('TEST-07: RPC-failure graceful degradation across EVM, Solana, and Sui'
         apiBaseUrl={null}
         pipelineOptions={{
           apiBaseUrl: null,
-          rpcOverrideUrls: ['https://rpc-primary.example.test', 'https://rpc-lying.example.test'],
+          rpcOverrideUrls: {
+            'eip155:8453': ['https://rpc-primary.example.test', 'https://rpc-lying.example.test'],
+          },
           readerOverride: goodReader,
           crossCheckReaderOverride: lyingFactoryReader,
         }}
@@ -197,7 +199,12 @@ describe('TEST-07: RPC-failure graceful degradation across EVM, Solana, and Sui'
     // Disagreeing second Solana RPC (primary immutable, secondary reports upgradeable authority)
     const resDisagree = await runPaymentPipeline(minted.id, {
       apiBaseUrl: null,
-      rpcOverrideUrls: ['https://sol-a.example.test', 'https://sol-b.example.test'],
+      rpcOverrideUrls: {
+        'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp': [
+          'https://sol-a.example.test',
+          'https://sol-b.example.test',
+        ],
+      },
       readerOverride: createSolanaFixtureReader(),
       crossCheckReaderOverride: createSolanaFixtureReader({ upgradeable: true }),
     });
