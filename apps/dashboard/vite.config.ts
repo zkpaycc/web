@@ -11,7 +11,7 @@ const headers = localHeaders(
 export default defineConfig({
   plugins: [react(), brandIcons({ name: 'zkpay dashboard' })],
   server: { port: 5174, headers },
-  preview: { port: 4174, headers },
+  preview: { port: 4177, headers },
   build: {
     target: 'es2024',
     sourcemap: false,
