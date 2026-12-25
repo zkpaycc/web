@@ -19,6 +19,7 @@ export interface UiStringsContract {
   readonly copied: string;
   readonly copyFallback: string;
   readonly paste: string;
+  readonly pasteFallback: string;
   readonly showAll: string;
   readonly showLess: string;
   readonly revealAddress: string;

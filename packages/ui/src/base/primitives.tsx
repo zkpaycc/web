@@ -278,18 +278,29 @@ export interface PasteButtonProps {
 
 export function PasteButton({ onPasteText, label }: PasteButtonProps): ReactElement {
   const strings = useUiStrings();
-  const handleClick = (): void => {
-    const clip = typeof navigator !== 'undefined' ? (navigator.clipboard as Clipboard | undefined) : undefined;
-    if (clip !== undefined) {
-      void clip.readText().then((txt) => {
-        if (txt.length > 0) onPasteText(txt);
-      });
+  const announce = useAnnounce();
+  const [isRefused, setIsRefused] = useState(false);
+
+  const handlePaste = async (): Promise<void> => {
+    let text: string;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      setIsRefused(true);
+      announce(strings.pasteFallback);
+      return;
     }
+    setIsRefused(false);
+    if (text.length > 0) onPasteText(text);
   };
+
   return (
-    <Button variant="secondary" onClick={handleClick}>
-      {label ?? strings.paste}
-    </Button>
+    <>
+      <Button variant="secondary" onClick={() => void handlePaste()}>
+        {label ?? strings.paste}
+      </Button>
+      {isRefused ? <span className="zk-field__hint">{strings.pasteFallback}</span> : null}
+    </>
   );
 }
 
@@ -301,6 +312,47 @@ export interface CopyButtonProps {
   readonly className?: string;
 }
 
+function CopyByHand({ value, label }: Pick<CopyButtonProps, 'value' | 'label'>): ReactElement {
+  const strings = useUiStrings();
+  const id = useId();
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+
+  return (
+    <div className="zk-field">
+      <label className="zk-field__label" htmlFor={id}>
+        {label}
+      </label>
+      <textarea
+        ref={field}
+        id={id}
+        aria-describedby={`${id}-hint`}
+        className="zk-field__input zk-field__input--copy"
+        dir="ltr"
+        translate="no"
+        spellCheck={false}
+        autoComplete="off"
+        readOnly
+        value={value}
+      />
+      <span className="zk-field__hint" id={`${id}-hint`}>
+        {strings.copyFallback}
+      </span>
+    </div>
+  );
+}
+
+interface CopyPress {
+  readonly presses: number;
+  readonly result: 'none' | 'copied' | 'refused';
+}
+
+const CONFIRMATION_MS = 2200;
+
 export function CopyButton({
   value,
   label,
@@ -310,53 +362,42 @@ export function CopyButton({
 }: CopyButtonProps): ReactElement {
   const strings = useUiStrings();
   const announce = useAnnounce();
-  const [status, setStatus] = useState<'idle' | 'copied' | 'fallback'>('idle');
-  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [{ presses, result }, setLastPress] = useState<CopyPress>({ presses: 0, result: 'none' });
+  const isCopied = result === 'copied';
 
   useEffect(() => {
+    if (!isCopied) return undefined;
+    const reset = setTimeout(() => {
+      setLastPress((last) => ({ ...last, result: 'none' }));
+    }, CONFIRMATION_MS);
     return () => {
-      if (resetTimerRef.current !== undefined) {
-        clearTimeout(resetTimerRef.current);
-      }
+      clearTimeout(reset);
     };
-  }, []);
+  }, [presses, isCopied]);
 
-  const handleCopy = (): void => {
-    const clip = typeof navigator !== 'undefined' ? (navigator.clipboard as Clipboard | undefined) : undefined;
-    if (clip !== undefined) {
-      void clip
-        .writeText(value)
-        .then(() => {
-          setStatus('copied');
-          announce(announceAfter ?? `${strings.copied}: ${label}`);
-          if (resetTimerRef.current !== undefined) clearTimeout(resetTimerRef.current);
-          resetTimerRef.current = setTimeout(() => {
-            setStatus('idle');
-          }, 2200);
-        })
-        .catch(() => {
-          setStatus('fallback');
-          announce(strings.copyFallback);
-        });
-    } else {
-      setStatus('fallback');
-      announce(strings.copyFallback);
+  const handleCopy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      setLastPress((last) => ({ presses: last.presses + 1, result: 'refused' }));
+      return;
     }
+    setLastPress((last) => ({ presses: last.presses + 1, result: 'copied' }));
+    announce(announceAfter ?? `${strings.copied}: ${label}`);
   };
 
   return (
-    <Button
-      variant={variant}
-      onClick={handleCopy}
-      className={[status === 'copied' ? 'zk-btn--copied' : '', className ?? '']
-        .filter(Boolean)
-        .join(' ')}
-    >
-      <Icon name={status === 'copied' ? 'check' : 'copy'} className="zk-icon--sm" />
-      <span>
-        {status === 'copied' ? strings.copied : status === 'fallback' ? strings.copyFallback : label}
-      </span>
-    </Button>
+    <>
+      {result === 'refused' ? <CopyByHand key={presses} value={value} label={label} /> : null}
+      <Button
+        variant={variant}
+        onClick={() => void handleCopy()}
+        className={[isCopied ? 'zk-btn--copied' : '', className ?? ''].filter(Boolean).join(' ')}
+      >
+        <Icon name={isCopied ? 'check' : 'copy'} className="zk-icon--sm" />
+        <span>{isCopied ? strings.copied : label}</span>
+      </Button>
+    </>
   );
 }
 
