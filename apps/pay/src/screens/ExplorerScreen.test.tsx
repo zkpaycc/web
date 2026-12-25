@@ -74,7 +74,7 @@ describe('ExplorerHomeScreen, for a text that can be a transaction hash or an ad
     inspect(HASH_OR_SUI_ADDRESS);
 
     expect(await screen.findByText(/^Confirmed on /, BESIDE_THE_ANNOUNCEMENT)).toBeDefined();
-    expect(screen.getByRole('link', { name: /^View transaction on block explorer/ })).toBeDefined();
+    expect(screen.getByRole('link', { name: /^Open in the block explorer/ })).toBeDefined();
     expect(screen.queryByText(LOOKING, BESIDE_THE_ANNOUNCEMENT)).toBeNull();
     expect(onNavigate).not.toHaveBeenCalled();
   });

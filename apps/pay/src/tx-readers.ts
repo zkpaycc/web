@@ -9,7 +9,7 @@ export type NodeAnswer<T> = T | null | undefined;
 export interface Credit {
   readonly to: string;
   /** Where a Solana wallet keeps this token. */
-  readonly tokenAccount?: string;
+  readonly tokenAccount?: string | undefined;
   /** Contract, mint or coin type. Undefined for the native coin of the network. */
   readonly asset: string | undefined;
 }
@@ -116,8 +116,8 @@ const readEvmTx: ReadTx = async (node, question) => {
     newestConfirmedBlock(node, question),
   ]);
   const isConfirmed = newestConfirmed !== undefined && Number(tx.blockNumber) <= newestConfirmed;
-  if (receipt === null || receipt === undefined) return { outcome: 'unknown', isConfirmed };
-  if (receipt.status === '0x0') return { outcome: 'failed', isConfirmed };
+  if (receipt?.status === '0x0') return { outcome: 'failed', isConfirmed };
+  if (receipt?.status !== '0x1') return { outcome: 'unknown', isConfirmed };
   return { outcome: 'succeeded', isConfirmed, credits: [...nativeCredits(tx), ...loggedCredits(receipt.logs)] };
 };
 
@@ -128,7 +128,7 @@ interface SolanaStatuses {
 interface SolanaTokenBalance {
   readonly accountIndex: number;
   readonly mint: string;
-  readonly owner?: string;
+  readonly owner: string;
   readonly uiTokenAmount: { readonly amount: string };
 }
 
@@ -143,12 +143,12 @@ interface SolanaTxMeta {
 interface SolanaTx {
   readonly meta: SolanaTxMeta | null;
   readonly transaction: {
-    readonly message: { readonly accountKeys: ReadonlyArray<string | { readonly pubkey: string }> };
+    readonly message: { readonly accountKeys: ReadonlyArray<{ readonly pubkey: string }> };
   };
 }
 
 function solanaCredits(meta: SolanaTxMeta, { message }: SolanaTx['transaction']): Credit[] {
-  const accounts = message.accountKeys.map((key) => (typeof key === 'string' ? key : key.pubkey));
+  const accounts = message.accountKeys.map(({ pubkey }) => pubkey);
   const { preBalances = [], postBalances = [], preTokenBalances = [], postTokenBalances = [] } = meta;
   const heldBefore = ({ accountIndex, mint }: SolanaTokenBalance): bigint =>
     BigInt(
@@ -161,10 +161,7 @@ function solanaCredits(meta: SolanaTxMeta, { message }: SolanaTx['transaction'])
     .map((to) => ({ to, asset: undefined }));
   const tokens = postTokenBalances
     .filter((balance) => BigInt(balance.uiTokenAmount.amount) > heldBefore(balance))
-    .map(({ accountIndex, mint, owner }) => {
-      const tokenAccount = accounts[accountIndex] ?? '';
-      return { to: owner ?? tokenAccount, tokenAccount, asset: mint };
-    });
+    .map(({ accountIndex, mint, owner }) => ({ to: owner, tokenAccount: accounts[accountIndex], asset: mint }));
   return [...tokens, ...native];
 }
 
@@ -243,7 +240,7 @@ const readSuiTx: ReadTx = async (node, { hash, fetchFn }) => {
   const { status, checkpoint, balanceChangesJson } = tx.effects;
   const isConfirmed = checkpoint !== null;
   if (status === 'FAILURE') return { outcome: 'failed', isConfirmed };
-  if (balanceChangesJson === null) return { outcome: 'unknown', isConfirmed };
+  if (status !== 'SUCCESS' || balanceChangesJson === null) return { outcome: 'unknown', isConfirmed };
   return { outcome: 'succeeded', isConfirmed, credits: suiCredits(balanceChangesJson) };
 };
 

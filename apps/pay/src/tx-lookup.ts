@@ -1,4 +1,5 @@
 import type { Network } from '@zkpay/registry';
+import { decodeBase58 } from '@zkpay/wallets';
 import { PAY_REGISTRY, getRpcUrlsForNetwork, type RpcOverrides } from './rpc.ts';
 import { fetchJson, readTx, type NodeAnswer, type TxFacts, type TxLookupFamily } from './tx-readers.ts';
 import {
@@ -24,7 +25,7 @@ export interface TxLookupResult extends Verdict {
 
 export interface TxLookupOptions {
   readonly expected?: TxLookupExpectedContext;
-  /** The payment to show when zkpay knows several in one transaction. */
+  /** The only payment to show of those that zkpay knows in the transaction. Any, when undefined. */
   readonly paymentRef?: string;
   readonly apiBaseUrl?: string | null;
   readonly rpcOverrideUrls?: RpcOverrides;
@@ -32,14 +33,16 @@ export interface TxLookupOptions {
 }
 
 const EVM_TX_RE = /^0x[0-9a-fA-F]{64}$/;
-const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]+$/;
+/** 32 bytes take at most 44 characters in base58, and 64 bytes at most 88. */
+const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,88}$/;
 
 export function classifyTxHash(raw: string): TxLookupFamily | null {
   const trimmed = raw.trim();
   if (EVM_TX_RE.test(trimmed)) return 'eip155';
-  if (BASE58_RE.test(trimmed) && trimmed.length >= 86 && trimmed.length <= 90) return 'solana';
-  if (BASE58_RE.test(trimmed) && trimmed.length >= 43 && trimmed.length <= 44) return 'sui';
-  return null;
+  if (!BASE58_RE.test(trimmed)) return null;
+  const { length } = decodeBase58(trimmed);
+  if (length === 64) return 'solana';
+  return length === 32 ? 'sui' : null;
 }
 
 function explorerTxUrl({ explorers: [explorer] }: Network, txHash: string): string {
@@ -73,7 +76,7 @@ async function askZkpay(
     readonly data?: ReadonlyArray<{ readonly payment: { readonly ref: string; readonly status: string } | null }>;
   }>(`${apiBaseUrl.replace(/\/+$/, '')}/v2/transfers?${new URLSearchParams(query).toString()}`, fetchFn);
   const payments = answer?.data?.flatMap(({ payment }) => payment ?? []) ?? [];
-  const payment = payments.find(({ ref }) => ref === paymentRef) ?? payments[0];
+  const payment = payments.find(({ ref }) => paymentRef === undefined || ref === paymentRef);
   return payment && { paymentRef: payment.ref, status: payment.status };
 }
 
@@ -103,20 +106,17 @@ export async function lookupTransaction(
   const namesOf = (answer: null | undefined): string[] =>
     [...own, ...others].filter((network) => answers.get(network) === answer).map(({ name }) => name);
 
-  const caip2 = found?.network.caip2 ?? expected?.caip2;
+  const likelyNetwork = found?.network ?? own[0];
   const apiEnrichment =
-    apiBaseUrl && caip2 !== undefined
-      ? await askZkpay(apiBaseUrl, { network: caip2, tx_hash: txHash }, paymentRef, fetchFn).catch(() => undefined)
+    apiBaseUrl && likelyNetwork !== undefined
+      ? await askZkpay(apiBaseUrl, { network: likelyNetwork.caip2, tx_hash: txHash }, paymentRef, fetchFn).catch(() => undefined)
       : undefined;
   return {
     txHash,
     ...(found === undefined
       ? judgeFruitlessSearch({ unaware: namesOf(null), silent: namesOf(undefined) }, expected)
-      : {
-          ...judge(found.facts, found.network, expected),
-          foundNetworkCaip2: found.network.caip2,
-          explorerTxUrl: explorerTxUrl(found.network, txHash),
-        }),
+      : { ...judge(found.facts, found.network, expected), foundNetworkCaip2: found.network.caip2 }),
+    ...(likelyNetwork === undefined ? {} : { explorerTxUrl: explorerTxUrl(likelyNetwork, txHash) }),
     ...(apiEnrichment === undefined ? {} : { apiEnrichment }),
   };
 }

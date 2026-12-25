@@ -29,7 +29,7 @@ function Answer({ result }: { readonly result: TxLookupResult }): ReactElement {
           ) : null}
           {explorerTxUrl !== undefined ? (
             <Link href={explorerTxUrl} external>
-              View transaction on block explorer
+              Open in the block explorer
             </Link>
           ) : null}
         </div>

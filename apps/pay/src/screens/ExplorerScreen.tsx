@@ -136,15 +136,11 @@ export function ExplorerHomeScreen({
     reloadWatch();
   }, []);
 
-  const clearLookup = (): void => {
+  const changeInput = (next: string): void => {
+    setInput(next);
     setLookupMsg(null);
     setAddressHref(null);
     txLookup.clear();
-  };
-
-  const changeInput = (next: string): void => {
-    setInput(next);
-    clearLookup();
   };
 
   const refuse = (message: string): void => {
@@ -161,7 +157,6 @@ export function ExplorerHomeScreen({
   const handleLookup = (rawInput: string): void => {
     const trimmed = rawInput.trim();
     if (trimmed.length === 0) return;
-    clearLookup();
 
     if (isOrderLink(trimmed)) {
       refuse('Order links are no longer supported. Paste one zkpay1... payment id at a time.');

@@ -40,8 +40,8 @@ const LOOKS_LIKE: Readonly<Record<TxLookupFamily, string>> = {
   sui: 'a Sui transaction or a Solana address',
 };
 
-function list(names: Iterable<string>): string {
-  return new Intl.ListFormat('en-GB').format(names);
+function list(names: Iterable<string>, type: 'conjunction' | 'disjunction' = 'conjunction'): string {
+  return new Intl.ListFormat('en-GB', { type }).format(names);
 }
 
 function confirmed({ name }: Network, explanation: string): Verdict {
@@ -66,27 +66,29 @@ function unreadable({ name }: Network): Verdict {
   };
 }
 
-function notSeen({ family, depositAddress, expectedAssetContract, expectedSymbol }: TxLookupExpectedContext): Verdict {
+/** Never says what a node calls a coin that the registry doesn't list, because a node can put any text there. */
+function coinName(asset: Credit['asset'], { caip2, family }: Network): string {
+  const { assets } = PAY_REGISTRY.getSnapshot();
+  const listed = assets.find(
+    ({ network, contract }) => network === caip2 && normalizeAsset(family as TxLookupFamily, contract ?? undefined) === asset,
+  );
+  return listed?.symbol ?? "a coin we don't know";
+}
+
+function coinNames(credits: readonly Credit[], network: Network): string {
+  return list(new Set(credits.map(({ asset }) => coinName(asset, network))));
+}
+
+function notSeen(network: Network, { depositAddress }: TxLookupExpectedContext): Verdict {
   const seen = `We see no money in it going to the payment address ${depositAddress}.`;
-  const blindSpot = `${expectedSymbol} sent through a contract, as a Safe and some exchanges do it, doesn't always show here.`;
+  const blindSpot = `${coinName(undefined, network)} sent through a contract, as a Safe and some exchanges do it, doesn't show here.`;
   const advice = "Open it in the block explorer to see where the money went. If it went to another address, zkpay can't move it.";
-  const isNativeEvmCoin = family === 'eip155' && expectedAssetContract === undefined;
+  const hidesTransfers = network.family === 'eip155' && !network.capabilities.eip7708Logs;
   return {
     status: 'not_seen',
     headline: "We don't see your payment in this transaction",
-    explanation: isNativeEvmCoin ? `${seen} ${blindSpot} ${advice}` : `${seen} ${advice}`,
+    explanation: hidesTransfers ? `${seen} ${blindSpot} ${advice}` : `${seen} ${advice}`,
   };
-}
-
-function coinNames(credits: readonly Credit[], { caip2, family }: Network): string {
-  const { assets } = PAY_REGISTRY.getSnapshot();
-  const names = credits.map(({ asset }) => {
-    const listed = assets.find(
-      ({ network, contract }) => network === caip2 && normalizeAsset(family as TxLookupFamily, contract ?? undefined) === asset,
-    );
-    return listed?.symbol ?? `a coin we don't know (${asset ?? ''})`;
-  });
-  return list(new Set(names));
 }
 
 function contractOn(network: string): string | undefined {
@@ -127,11 +129,17 @@ function wrongTokenAccount({ expectedSymbol }: TxLookupExpectedContext): Verdict
   };
 }
 
-function creditsOf({ family, depositAddress, depositAta }: TxLookupExpectedContext, credits: readonly Credit[]): Credit[] {
+function problemWith(credits: readonly Credit[], network: Network, expected: TxLookupExpectedContext): Verdict | undefined {
+  const { family, caip2, depositAddress, depositAta, expectedAssetContract } = expected;
   const deposit = normalizeAddress(family, depositAddress);
-  return credits.filter(
-    ({ to, tokenAccount }) => to === deposit || (tokenAccount !== undefined && tokenAccount === depositAta),
-  );
+  const arrived = credits.filter(({ to }) => to === deposit);
+  if (arrived.length === 0) return notSeen(network, expected);
+  if (network.caip2 !== caip2) return wrongNetwork(network, arrived, expected);
+  const asset = normalizeAsset(family, expectedAssetContract);
+  const payments = arrived.filter((credit) => credit.asset === asset);
+  if (payments.length === 0) return wrongAsset(network, arrived, expected);
+  const isCounted = depositAta === undefined || payments.some(({ tokenAccount }) => tokenAccount === depositAta);
+  return isCounted ? undefined : wrongTokenAccount(expected);
 }
 
 function judgeFacts(facts: TxFacts, network: Network, expected: TxLookupExpectedContext | undefined): Verdict {
@@ -144,16 +152,12 @@ function judgeFacts(facts: TxFacts, network: Network, expected: TxLookupExpected
       : pending(network, 'We see no confirmation yet.');
   }
 
-  const arrived = creditsOf(expected, facts.credits);
-  if (arrived.length === 0) return notSeen(expected);
-  if (network.caip2 !== expected.caip2) return wrongNetwork(network, arrived, expected);
-  const { depositAta, expectedSymbol } = expected;
-  const asset = normalizeAsset(expected.family, expected.expectedAssetContract);
-  const payments = arrived.filter((credit) => credit.asset === asset);
-  if (payments.length === 0) return wrongAsset(network, arrived, expected);
-  if (depositAta !== undefined && !payments.some(({ tokenAccount }) => tokenAccount === depositAta)) {
-    return wrongTokenAccount(expected);
+  const problem = problemWith(facts.credits, network, expected);
+  if (problem !== undefined) {
+    const caution = isConfirmed ? '' : ` ${network.name} hasn't confirmed this transaction yet.`;
+    return { ...problem, explanation: `${problem.explanation}${caution}` };
   }
+  const { expectedSymbol } = expected;
   return isConfirmed
     ? confirmed(network, `Your ${expectedSymbol} reached the payment address on ${network.name}. It can only go to the recipient.`)
     : pending(network, `We see your ${expectedSymbol} going to the payment address on ${network.name}, but no confirmation yet.`);
@@ -187,12 +191,12 @@ export function judgeFruitlessSearch({ unaware, silent }: FruitlessSearch, expec
       explanation: 'None of them answered. Check your connection and try again in a moment.',
     };
   }
-  const known = `${list(unaware)} ${unaware.length === 1 ? "doesn't" : "don't"} know this transaction`;
   const missing = silent.length === 0 ? '' : `, and ${list(silent)} didn't answer`;
+  const sources = "An old one may only be in a block explorer, because our network sources don't keep them all.";
   return {
     status: silent.length === 0 ? 'not_found' : 'search_incomplete',
     headline: 'Transaction not found',
-    explanation: `${known}${missing}. If your wallet or exchange hasn't sent it yet, wait a few minutes and check again.`,
+    explanation: `We can't find this transaction on ${list(unaware, 'disjunction')}${missing}. If your wallet or exchange hasn't sent it yet, wait a few minutes and check again. ${sources}`,
   };
 }
 

@@ -15,5 +15,4 @@ export * from './screens/CreateScreen.tsx';
 export * from './screens/ExplorerScreen.tsx';
 export * from './screens/UnsupportedOrderScreen.tsx';
 export * from './tx-lookup.ts';
-export * from './tx-verdict.ts';
 export * from './watch-store.ts';

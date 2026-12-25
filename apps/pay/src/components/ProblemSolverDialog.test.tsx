@@ -68,7 +68,10 @@ beforeEach(() => {
   );
   openTxCheck();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(navigator, 'clipboard');
+});
 
 it('shows the answer for the hash in the field, not a late one for the hash before it', async () => {
   const firstAnswer = Promise.withResolvers<undefined>();
@@ -95,8 +98,16 @@ it('reads the answer out from within the dialog, the only part that a screen rea
   check(FIRST_HASH);
 
   await waitFor(() => {
-    expect(liveRegion.textContent).toMatch(/^Transaction not found\. .+ know this transaction\./);
+    expect(liveRegion.textContent).toMatch(/^Transaction not found\. We can't find this transaction on Base, /);
   });
+});
+
+it('checks a hash as soon as it is pasted', async () => {
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: () => Promise.resolve(FIRST_HASH) } });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Paste' }));
+
+  expect(await screen.findByText('Transaction not found')).toBeDefined();
 });
 
 it('offers another network source when the network of the payment does not answer', async () => {

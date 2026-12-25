@@ -245,7 +245,7 @@ export async function installLocalFirstNetwork(
           body: JSON.stringify({
             jsonrpc: '2.0',
             id,
-            result: { to, value: mockSpec.kind === 'failed' ? '0x0' : '0x100', input: '0x', blockNumber },
+            result: { to, value: mockSpec.kind === 'failed' ? '0x0' : '0x100', blockNumber },
           }),
         });
         return;
