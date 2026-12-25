@@ -45,7 +45,8 @@ export const uiAr: UiMessages = {
     }),
   idLength: (characters) => `${String(characters)} حرفا`,
   qrContents: 'محتوى رمز QR هذا',
-  qrAddressOnly: 'لم تقرأه المحفظة؟ إظهار رمز QR للعنوان فقط',
+  qrTrouble: 'لم تقرأه المحفظة؟',
+  qrAddressOnly: 'إظهار رمز QR للعنوان فقط',
   qrFullRequest: 'إظهار طلب الدفع الكامل',
   qrTooLarge: 'هذه الدفعة أطول من أن يتسع لها رمز QR. انسخ العنوان بدلا من ذلك.',
 };

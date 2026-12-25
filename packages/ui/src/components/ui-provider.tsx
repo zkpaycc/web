@@ -1,7 +1,6 @@
 import { DirectionProvider } from '@base-ui/react/direction-provider';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-/** What the shared components say. The app passes them in its own language, so this package holds none. */
 export interface UiStrings {
   readonly close: string;
   readonly skipToContent: string;
@@ -41,6 +40,7 @@ export interface UiStrings {
   readonly spellAddress: (groups: readonly string[], markedIndex: number, caseSensitive: boolean) => string;
   readonly idLength: (characters: number) => string;
   readonly qrContents: string;
+  readonly qrTrouble: string;
   readonly qrAddressOnly: string;
   readonly qrFullRequest: string;
   readonly qrTooLarge: string;
@@ -76,7 +76,6 @@ function LiveRegion() {
 interface UiProviderProps {
   readonly strings: UiStrings;
   readonly direction?: 'ltr' | 'rtl';
-  /** Opens a page of this app without loading it again. Without it, links behave like any other link. */
   readonly navigate?: (href: string) => void;
   readonly children: ReactNode;
 }
@@ -110,4 +109,15 @@ const useUiStrings = (): UiStrings => useUi().strings;
 const useNavigate = (): Ui['navigate'] => useUi().navigate;
 const useAnnounce = (): Ui['announce'] => useUi().announce;
 
-export { LiveRegion, UiProvider, useAnnounce, useNavigate, useUiStrings };
+/**
+ * Says a message that the page shows, whenever it appears or changes. A message in a live region of its own would
+ * stay silent, because a screen reader only follows the regions that were there before their text.
+ */
+function useSpoken(message: string | undefined): void {
+  const announce = useAnnounce();
+  useEffect(() => {
+    if (message !== undefined) announce(message);
+  }, [message, announce]);
+}
+
+export { LiveRegion, UiProvider, useAnnounce, useNavigate, useSpoken, useUiStrings };

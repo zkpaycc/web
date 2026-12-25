@@ -10,5 +10,6 @@ export default defineConfig({
       'packages/*/src/**/*.test.tsx',
     ],
     exclude: ['**/node_modules/**', '**/dist/**'],
+    setupFiles: ['./scripts/offline-tests.ts'],
   },
 });

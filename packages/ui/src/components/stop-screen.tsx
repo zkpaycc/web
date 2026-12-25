@@ -7,7 +7,6 @@ interface StopScreenProps {
   readonly children?: ReactNode;
 }
 
-/** Takes the place of a page that would be dangerous to act on. */
 function StopScreen({ heading, body, children }: StopScreenProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 

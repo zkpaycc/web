@@ -16,6 +16,7 @@ export default defineConfig(
       '**/coverage/**',
       '**/dist/**',
       '**/dist-mirror/**',
+      '**/dist-with-zkpay/**',
       '**/dist-ipfs/**',
       '**/node_modules/**',
       '**/.wrangler/**',

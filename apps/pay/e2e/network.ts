@@ -1,0 +1,183 @@
+import { Buffer } from 'node:buffer';
+import type { Page, Request, WebSocketRoute } from '@playwright/test';
+import type { Payment } from '@zkpay/sdk';
+import { deriveEip155DepositRaw, schemeConstants } from '@zkpay/sdk/evm';
+import { bytesToBigInt, decodeFunctionData, hexToBytes, parseAbi, type Hex } from 'viem';
+import { SANCTIONS_CONTRACT } from '../src/sanctions-check.ts';
+import {
+  SOL_MAINNET_GENESIS,
+  publishedSolanaElf,
+  publishedSuiModule,
+  solanaProgramAccounts,
+  suiGraphqlData,
+  withLastByteChanged,
+} from '../test/chain-fixtures.ts';
+import { isZkpayHost } from './zkpay-hosts.ts';
+
+export const ZKPAY_API = 'https://api.zkpay.invalid';
+export const ZKPAY_REALTIME = 'https://rt.zkpay.invalid';
+
+export const NEWEST_BLOCK = 37;
+
+export interface MockedTransaction {
+  readonly source: string;
+  readonly to: string;
+  readonly hasFailed?: boolean;
+  readonly block?: number;
+}
+
+export interface NetworkOptions {
+  readonly mode?: 'healthy' | 'silent' | 'disagreeing' | 'replaced-contracts';
+  readonly healthyHost?: string;
+  readonly balance?: bigint;
+  readonly tokenAccount?: string;
+  readonly transactions?: Readonly<Record<string, MockedTransaction>>;
+  readonly registered?: Payment;
+  readonly isZkpayDown?: boolean;
+}
+
+export interface MockedNetworks {
+  readonly zkpayRequests: readonly string[];
+  readonly announce: (payment: Payment) => Promise<void>;
+}
+
+const word = (value: bigint): string => `0x${value.toString(16).padStart(64, '0')}`;
+const quantity = (value: bigint | number): string => `0x${value.toString(16)}`;
+
+const { factory, factoryBytes, implementationBytes } = schemeConstants();
+const FACTORY_ABI = parseAbi(['function depositAddress(address destination, bytes32 digest) view returns (address)']);
+
+function depositAddress(data: Hex): bigint {
+  const { args } = decodeFunctionData({ abi: FACTORY_ABI, data });
+  const [destination, digest] = args.map((arg) => hexToBytes(arg)) as [Uint8Array, Uint8Array];
+  return bytesToBigInt(deriveEip155DepositRaw(factoryBytes, implementationBytes, destination, digest));
+}
+
+interface RpcCall {
+  readonly id: number;
+  readonly method: string;
+  readonly params: readonly unknown[];
+}
+
+function evmAnswer({ method, params }: RpcCall, host: string, options: NetworkOptions): unknown {
+  const { mode, balance = 0n, transactions = {} } = options;
+  const isFactory = (address: unknown): boolean => String(address).toLowerCase() === factory.toLowerCase();
+  const known = transactions[String(params[0]).toLowerCase()];
+  const transaction = known !== undefined && host.includes(known.source) ? known : undefined;
+
+  switch (method) {
+    case 'eth_getCode':
+      return isFactory(params[0]) ? '0x6080' : '0x';
+    case 'eth_getBalance':
+      return quantity(balance);
+    case 'eth_call': {
+      const { to, data } = params[0] as { readonly to: string; readonly data: Hex };
+      const isRecipientTest = params.length > 2;
+      if (isRecipientTest) return '0x01';
+      if (to === SANCTIONS_CONTRACT) return word(0n);
+      if (!isFactory(to)) return word(balance);
+      const isWrong = mode === 'disagreeing' && host.includes('publicnode');
+      return word(isWrong ? 0xdeadn : depositAddress(data));
+    }
+    case 'eth_getTransactionByHash':
+      if (transaction === undefined) return null;
+      return { to: transaction.to, value: '0x100', blockNumber: quantity(transaction.block ?? 1) };
+    case 'eth_getTransactionReceipt':
+      if (transaction === undefined) return null;
+      return {
+        status: transaction.hasFailed === true ? '0x0' : '0x1',
+        blockNumber: quantity(transaction.block ?? 1),
+        logs: [],
+      };
+    case 'eth_getBlockByNumber':
+      return { number: quantity(NEWEST_BLOCK) };
+    default:
+      return '0x0';
+  }
+}
+
+const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+const RENT_PER_BYTE = 2_575;
+
+function tokenAccountWith(balance: bigint): object {
+  const data = Buffer.alloc(165);
+  data.writeBigUInt64LE(balance, 64);
+  data.writeUInt8(1, 108);
+  return { lamports: 2_039_280, owner: TOKEN_PROGRAM, executable: false, data: [data.toString('base64'), 'base64'] };
+}
+
+function solanaAnswer({ method, params }: RpcCall, { mode, balance = 0n, tokenAccount }: NetworkOptions): unknown {
+  switch (method) {
+    case 'getGenesisHash':
+      return SOL_MAINNET_GENESIS;
+    case 'getAccountInfo': {
+      if (params[0] === tokenAccount) return { value: tokenAccountWith(balance) };
+      const elf = publishedSolanaElf();
+      const accounts = solanaProgramAccounts({ elf: mode === 'replaced-contracts' ? withLastByteChanged(elf) : elf });
+      const account = accounts.get(String(params[0]));
+      if (account === undefined) return { value: null };
+      const data = [Buffer.from(account.data).toString('base64'), 'base64'];
+      return { value: { ...account, lamports: Number(account.lamports), data } };
+    }
+    case 'getTokenAccountBalance':
+      return { value: { amount: String(balance), decimals: 6 } };
+    case 'getMinimumBalanceForRentExemption':
+      return (128 + Number(params[0])) * RENT_PER_BYTE;
+    default:
+      return { value: Number(balance) };
+  }
+}
+
+function suiAnswer(query: string, { mode, balance = 0n }: NetworkOptions): unknown {
+  const module = publishedSuiModule();
+  return suiGraphqlData(query, { module: mode === 'replaced-contracts' ? withLastByteChanged(module) : module, balance });
+}
+
+function networkAnswer(request: Request, options: NetworkOptions): unknown {
+  const { hostname } = new URL(request.url());
+  const body = request.postData() ?? '{}';
+  if (hostname.includes('sui.io')) return { data: suiAnswer(body, options) };
+  const call = JSON.parse(body) as RpcCall;
+  const result = hostname.includes('solana') ? solanaAnswer(call, options) : evmAnswer(call, hostname, options);
+  return { jsonrpc: '2.0', id: call.id, result };
+}
+
+const isLocal = ({ protocol, hostname }: URL): boolean => protocol === 'file:' || hostname === '127.0.0.1';
+
+export async function mockNetworks(page: Page, options: NetworkOptions = {}): Promise<MockedNetworks> {
+  const zkpayRequests: string[] = [];
+  const socket = Promise.withResolvers<WebSocketRoute>();
+
+  await page.routeWebSocket('**/*', (opened) => {
+    if (isZkpayHost(new URL(opened.url()).hostname)) zkpayRequests.push(opened.url());
+    socket.resolve(opened);
+  });
+  await page.route(
+    (url) => !isLocal(url),
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (isZkpayHost(url.hostname)) {
+        zkpayRequests.push(request.url());
+        return route.abort('blockedbyclient');
+      }
+      if (url.origin === ZKPAY_API) {
+        if (options.isZkpayDown === true) return route.abort('connectionrefused');
+        return options.registered === undefined
+          ? route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'No such payment' } } })
+          : route.fulfill({ json: options.registered });
+      }
+      if (options.mode === 'silent' && url.hostname !== options.healthyHost) {
+        return route.fulfill({ status: 503, json: { error: 'down' } });
+      }
+      return route.fulfill({ json: networkAnswer(request, options) });
+    },
+  );
+
+  return {
+    zkpayRequests,
+    announce: async (payment) => {
+      (await socket.promise).send(JSON.stringify({ payment }));
+    },
+  };
+}

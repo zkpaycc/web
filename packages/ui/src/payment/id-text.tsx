@@ -17,7 +17,6 @@ interface IdTextProps {
   readonly className?: string;
 }
 
-/** A payment id, short until someone asks for all of it. It always copies whole. */
 function IdText({ id, className }: IdTextProps) {
   const strings = useUiStrings();
   const [isWhole, setIsWhole] = useState(false);
@@ -26,7 +25,7 @@ function IdText({ id, className }: IdTextProps) {
   return (
     <div data-slot="id-text" className={cn('flex min-w-0 flex-col gap-2', className)}>
       {isWhole ? (
-        <CopyValue className="text-sm/7 break-all">
+        <CopyValue className="text-sm/loose break-all">
           {groups.map((group, index) => (
             <span key={index} className="me-1.5 inline-block rounded-xs px-0.5 even:bg-secondary">
               {group}

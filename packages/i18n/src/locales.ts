@@ -62,18 +62,31 @@ export function formatExactDecimal(atomic: bigint, decimals: number, minFraction
 
 const PLAIN_DECIMAL_RE = /^\d+(?:\.\d+)?$/;
 
-/** The inverse of `formatExactDecimal`: typed text such as `25.00` to the asset's smallest unit. */
+export type AmountProblem = 'not_plain' | 'too_many_decimals' | 'zero';
+
+/** Its message is English. An app in more languages words the `problem` itself. */
+export class AmountError extends Error {
+  readonly problem: AmountProblem;
+
+  constructor(problem: AmountProblem, message: string) {
+    super(message);
+    this.name = 'AmountError';
+    this.problem = problem;
+  }
+}
+
+/** Throws an `AmountError`. */
 export function parseExactDecimal(text: string, decimals: number): bigint {
   if (!PLAIN_DECIMAL_RE.test(text)) {
-    throw new Error('Enter the amount as plain digits, for example 10.00.');
+    throw new AmountError('not_plain', 'Enter the amount as plain digits, for example 10.00.');
   }
   const [whole = '', fraction = ''] = text.split('.');
   if (fraction.length > decimals) {
-    throw new Error(`This asset has at most ${String(decimals)} decimals.`);
+    throw new AmountError('too_many_decimals', `This asset has at most ${String(decimals)} decimals.`);
   }
   const units = BigInt(whole + fraction.padEnd(decimals, '0'));
   if (units === 0n) {
-    throw new Error('Enter an amount greater than zero.');
+    throw new AmountError('zero', 'Enter an amount greater than zero.');
   }
   return units;
 }

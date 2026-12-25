@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { expectAccessible, findCutOff, findSmallTargets } from './checks.ts';
+import { expect, type Page } from '@playwright/test';
+import { expectAccessible, findCutOff, findSmallTargets, test } from './checks.ts';
 
 const THEMES = [
   { name: 'light', colorScheme: 'light', contrast: 'no-preference' },

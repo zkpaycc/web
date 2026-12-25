@@ -22,7 +22,6 @@ interface ChoiceFieldProps<Value> {
   readonly onValueChange: (value: Value) => void;
 }
 
-/** One choice of a few that need a word of explanation, each on its own card. */
 function ChoiceField<Value extends string>({ label, value, choices, onValueChange }: ChoiceFieldProps<Value>) {
   const id = useId();
   return (
@@ -45,7 +44,6 @@ function ChoiceField<Value extends string>({ label, value, choices, onValueChang
   );
 }
 
-/** One choice of two or three that a word each explains, side by side. */
 function SegmentedField<Value extends string | number>({
   label,
   value,

@@ -1,6 +1,5 @@
 import { spellAddress } from './locales.ts';
 
-/** What the components in `@zkpay/ui` say. */
 export const uiEn = {
   close: 'Close',
   skipToContent: 'Skip to main content',
@@ -42,7 +41,8 @@ export const uiEn = {
     spellAddress(groups, markedIndex, caseSensitive),
   idLength: (characters: number) => `${String(characters)} characters`,
   qrContents: 'What this QR code contains',
-  qrAddressOnly: "Wallet won't scan this? Show address-only QR",
+  qrTrouble: "Wallet won't scan this?",
+  qrAddressOnly: 'Show address-only QR',
   qrFullRequest: 'Show the full payment request',
   qrTooLarge: 'This payment is too long for a QR code. Copy the address instead.',
 };

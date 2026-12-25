@@ -73,6 +73,9 @@
     sans-serif;
   --font-mono:
     ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  /* On a phone the letters grow with the reader's font size, but not the space around them, which they need. */
+  --spacing: clamp(4px, 1.25vw, 0.25rem);
 }
 
 @theme inline {
@@ -306,7 +309,7 @@
     ::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      transition-property: none !important;
       scroll-behavior: auto !important;
     }
   }

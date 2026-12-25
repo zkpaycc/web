@@ -28,7 +28,6 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   );
 }
 
-/** Rises from the bottom on a phone and sits in the middle of anything wider. */
 function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.Props) {
   return (
     <DialogPrimitive.Portal>
@@ -98,7 +97,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('text-base/6 font-semibold text-balance', className)}
+      className={cn('text-base font-semibold text-balance outline-none', className)}
       {...props}
     />
   );

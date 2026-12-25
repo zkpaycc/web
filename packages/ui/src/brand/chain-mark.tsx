@@ -72,7 +72,6 @@ function Mark({ className, ...props }: MarkProps) {
   );
 }
 
-/** Sits next to the name of a network, which is what a screen reader reads. */
 function ChainMark({ network, ...props }: Omit<MarkProps, 'children'> & { readonly network: string }) {
   const mark = MARKS.find(([firstWords]) => network.startsWith(firstWords))?.[1] ?? UNKNOWN;
   return <Mark {...props}>{mark}</Mark>;

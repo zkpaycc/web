@@ -1,7 +1,7 @@
 import { SettingsIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@zkpay/ui/components/button';
-import { Checkbox } from '@zkpay/ui/components/checkbox';
+import { CheckboxField } from '@zkpay/ui/components/checkbox-field';
 import { SegmentedField } from '@zkpay/ui/components/choice-field';
 import {
   Dialog,
@@ -11,7 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@zkpay/ui/components/dialog';
-import { Field, FieldContent, FieldDescription, FieldLabel } from '@zkpay/ui/components/field';
+import { Field, FieldError } from '@zkpay/ui/components/field';
 import { useUiStrings } from '@zkpay/ui/components/ui-provider';
 import {
   TEXT_SIZES,
@@ -23,17 +23,16 @@ import {
 } from '@zkpay/ui/lib/display-settings';
 
 interface DisplaySettingsProps<Locale extends string> {
-  /** Left out by an app that speaks one language. */
   readonly language?: {
     readonly current: Locale;
     readonly choices: readonly { readonly value: Locale; readonly label: string }[];
     readonly onChange: (locale: Locale) => void;
+    readonly problem?: string | undefined;
   };
 }
 
 function DisplaySettings<Locale extends string>({ language }: DisplaySettingsProps<Locale>) {
   const { displaySettings: strings } = useUiStrings();
-  const contrastId = useId();
   const [settings, setSettings] = useState<Settings>(readDisplaySettings);
 
   const change = (changed: Partial<Settings>): void => {
@@ -54,12 +53,15 @@ function DisplaySettings<Locale extends string>({ language }: DisplaySettingsPro
         </DialogHeader>
         <DialogBody>
           {language !== undefined ? (
-            <SegmentedField
-              label={strings.language}
-              value={language.current}
-              choices={language.choices}
-              onValueChange={language.onChange}
-            />
+            <Field>
+              <SegmentedField
+                label={strings.language}
+                value={language.current}
+                choices={language.choices}
+                onValueChange={language.onChange}
+              />
+              {language.problem !== undefined ? <FieldError>{language.problem}</FieldError> : null}
+            </Field>
           ) : null}
           <SegmentedField
             label={strings.theme}
@@ -77,20 +79,14 @@ function DisplaySettings<Locale extends string>({ language }: DisplaySettingsPro
               change({ textSize });
             }}
           />
-          <Field orientation="horizontal">
-            <Checkbox
-              id={contrastId}
-              aria-describedby={`${contrastId}-hint`}
-              checked={settings.moreContrast}
-              onCheckedChange={(moreContrast) => {
-                change({ moreContrast });
-              }}
-            />
-            <FieldContent>
-              <FieldLabel htmlFor={contrastId}>{strings.moreContrast}</FieldLabel>
-              <FieldDescription id={`${contrastId}-hint`}>{strings.moreContrastHint}</FieldDescription>
-            </FieldContent>
-          </Field>
+          <CheckboxField
+            label={strings.moreContrast}
+            hint={strings.moreContrastHint}
+            checked={settings.moreContrast}
+            onCheckedChange={(moreContrast) => {
+              change({ moreContrast });
+            }}
+          />
         </DialogBody>
       </DialogContent>
     </Dialog>

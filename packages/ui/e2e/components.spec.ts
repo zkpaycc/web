@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { pressTab, test } from './checks.ts';
 
 /** Stands in for the clipboard, which no browser lets a test read back without a prompt. */
 async function watchClipboard(page: Page, { refuses = false, holds = '' } = {}): Promise<() => Promise<string[]>> {
@@ -52,16 +53,15 @@ test.describe('Button', () => {
 });
 
 test.describe('Dialog', () => {
-  test('keeps the focus inside, closes on Escape and gives the focus back', async ({ page, browserName }) => {
+  test('keeps the focus inside, closes on Escape and gives the focus back', async ({ page }) => {
     await page.goto('/');
     const opener = page.getByRole('button', { name: 'Open the dialog' });
     await opener.click();
     const dialog = page.getByRole('dialog', { name: 'Payment details' });
 
     await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
-    const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
     for (let presses = 0; presses < 6; presses += 1) {
-      await page.keyboard.press(tab);
+      await pressTab(page);
       await expect(dialog.locator(':focus')).toHaveCount(1);
     }
 
@@ -204,6 +204,33 @@ test.describe('TextField', () => {
   });
 });
 
+test.describe('Disclosure', () => {
+  test('turns its arrow when it opens, and not that of another one inside it', async ({ page }) => {
+    await page.goto('/');
+    const outer = page.locator('summary', { hasText: 'Wallet showed a warning?' });
+    const inner = page.locator('summary', { hasText: 'What this warning says' });
+
+    await outer.click();
+    await expect(outer.locator('svg')).toHaveCSS('rotate', '180deg');
+    await expect(inner.locator('svg')).toHaveCSS('rotate', 'none');
+
+    await inner.click();
+    await expect(inner.locator('svg')).toHaveCSS('rotate', '180deg');
+  });
+});
+
+test.describe('CheckboxField', () => {
+  test('is ticked through its label and described by its hint', async ({ page }) => {
+    await page.goto('/');
+    const box = page.getByRole('checkbox', { name: 'Test networks only' });
+    await expect(box).toBeChecked();
+    await expect(box).toHaveAccessibleDescription('Nothing here moves real money.');
+
+    await page.getByText('Test networks only').click();
+    await expect(box).not.toBeChecked();
+  });
+});
+
 test.describe('Link', () => {
   test('opens a page of this app without loading it again', async ({ page }) => {
     await page.goto('/');
@@ -254,10 +281,10 @@ test('StopScreen interrupts the screen reader and puts it at the heading', async
   await expect(stop).toContainText("This link doesn't use the zkpay contract.");
 });
 
-test('SkipLink moves the focus to the content and leaves the address of the page alone', async ({ page, browserName }) => {
+test('SkipLink moves the focus to the content and leaves the address of the page alone', async ({ page }) => {
   await page.goto('/#screen');
 
-  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await pressTab(page);
   const link = page.getByRole('link', { name: 'Skip to main content' });
   await expect(link).toBeInViewport();
   await page.keyboard.press('Enter');

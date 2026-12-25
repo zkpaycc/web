@@ -3,7 +3,7 @@ import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 
 const alertVariants = cva(
-  "group/alert relative grid w-full gap-1 rounded-lg border px-4 py-3 text-start text-sm text-foreground has-[>svg]:grid-cols-[auto_minmax(0,1fr)] has-[>svg]:gap-x-3 [&>svg]:row-span-3 [&>svg]:translate-y-0.5 [&>svg:not([class*='size-'])]:size-4",
+  "group/alert relative grid w-full rounded-lg border px-4 py-3 text-start text-sm text-foreground has-[>svg]:grid-cols-[auto_minmax(0,1fr)] has-[>svg]:gap-x-3 [&>svg]:row-span-3 [&>svg]:translate-y-0.5 [&>svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -23,14 +23,21 @@ const alertVariants = cva(
 type AlertVariant = NonNullable<VariantProps<typeof alertVariants>['variant']>;
 
 function Alert({ className, variant, ...props }: ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
-  return <div data-slot="alert" className={cn(alertVariants({ variant }), className)} {...props} />;
+  return (
+    <div
+      data-slot="alert"
+      data-variant={variant ?? 'default'}
+      className={cn(alertVariants({ variant }), className)}
+      {...props}
+    />
+  );
 }
 
 function AlertTitle({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="alert-title"
-      className={cn('font-medium group-has-[>svg]/alert:col-start-2', className)}
+      className={cn('font-medium not-last:mb-1 group-has-[>svg]/alert:col-start-2', className)}
       {...props}
     />
   );
@@ -53,7 +60,7 @@ function AlertActions({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="alert-actions"
-      className={cn('mt-2 flex flex-wrap gap-2 group-has-[>svg]/alert:col-start-2', className)}
+      className={cn('mt-3 flex flex-wrap gap-2 group-has-[>svg]/alert:col-start-2', className)}
       {...props}
     />
   );

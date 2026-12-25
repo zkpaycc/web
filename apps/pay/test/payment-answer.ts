@@ -1,0 +1,80 @@
+import type { Payment } from '@zkpay/sdk';
+import type { MintedId } from '@zkpay/sdk/mint';
+import { asksSanctionsList } from './sanctions-list.ts';
+
+const DESTINATION = 'eip155:8453:0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
+const USDC_ON_BASE = 'eip155:8453/erc20:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+
+export function paymentAnswer({ id, digest, ref, deposit }: MintedId, changes: Partial<Payment> = {}): Payment {
+  return {
+    id,
+    digest,
+    ref,
+    kind: 'single',
+    livemode: true,
+    network: 'eip155:8453',
+    asset: USDC_ON_BASE,
+    scheme: 'eip155/1',
+    anchor: '0x7226Ca9dFeAcB2dF9F0f7C1f2D6fD3E0F2DD3CA6',
+    amount: '25000000',
+    amount_status: changes.status ?? 'waiting',
+    status: 'waiting',
+    settlement_status: 'none',
+    tolerance_bps: 0,
+    checkout_url: `https://pay.zkpay.cc/p/${id}`,
+    created_at: '2026-12-01T10:00:00.000Z',
+    deposit_address: deposit.address,
+    destination: DESTINATION,
+    destination_retired_at: null,
+    exceptions: [],
+    metadata: {},
+    quote_expiry: null,
+    received: { confirmed: '0', pending: '0' },
+    redirect_url: null,
+    settlements: [],
+    transfers: [],
+    ...changes,
+  };
+}
+
+type Transfer = Payment['transfers'][number];
+
+export function transferAnswer(amount: string, changes: Partial<Transfer> = {}): Transfer {
+  return {
+    amount,
+    asset: USDC_ON_BASE,
+    block_number: '40211455',
+    block_time: '2026-12-01T10:05:00.000Z',
+    from: 'eip155:8453:0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+    match: 'expected',
+    network: 'eip155:8453',
+    source: 'log:12',
+    status: 'confirmed',
+    tx_hash: `0x${'5e'.repeat(32)}`,
+    ...changes,
+  };
+}
+
+type Settlement = Payment['settlements'][number];
+
+export function settlementAnswer(changes: Partial<Settlement> = {}): Settlement {
+  return {
+    asset: USDC_ON_BASE,
+    block_time: '2026-12-01T10:07:00.000Z',
+    fee_amount: '125000',
+    kind: 'swept',
+    merchant_amount: '24875000',
+    network: 'eip155:8453',
+    swept_by: null,
+    tx_hash: `0x${'7a'.repeat(32)}`,
+    ...changes,
+  };
+}
+
+export function zkpayKnowing(payment: Payment): typeof fetch {
+  return (url, init) => {
+    if (asksSanctionsList(init)) return Promise.resolve(Response.json({ result: `0x${'0'.repeat(64)}` }));
+    const isAskedFor = (url as string).includes(`/v2/payments/${payment.id}`);
+    return Promise.resolve(isAskedFor ? Response.json(payment) : new Response(null, { status: 404 }));
+  };
+}

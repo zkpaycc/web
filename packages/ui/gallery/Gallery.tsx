@@ -20,7 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@zkpay/ui/components/card';
-import { Checkbox } from '@zkpay/ui/components/checkbox';
+import { CheckboxField } from '@zkpay/ui/components/checkbox-field';
 import { ChoiceField } from '@zkpay/ui/components/choice-field';
 import { CopyButton } from '@zkpay/ui/components/copy-button';
 import {
@@ -36,7 +36,8 @@ import {
 import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { DisplaySettings } from '@zkpay/ui/components/display-settings';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@zkpay/ui/components/empty';
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from '@zkpay/ui/components/field';
+import { Fact, FactList } from '@zkpay/ui/components/fact-list';
+import { FieldGroup } from '@zkpay/ui/components/field';
 import { ExternalLink, Link } from '@zkpay/ui/components/link';
 import { PasteButton } from '@zkpay/ui/components/paste-button';
 import { SelectField } from '@zkpay/ui/components/select-field';
@@ -84,6 +85,7 @@ function Section({ title, children }: { readonly title: string; readonly childre
 }
 
 function Everything({ event, setEvent }: EverythingProps): ReactElement {
+  const [isTest, setIsTest] = useState(true);
   const [busy, setBusy] = useState(false);
   const [isStopped, setIsStopped] = useState(false);
   const [name, setName] = useState('');
@@ -232,13 +234,12 @@ function Everything({ event, setEvent }: EverythingProps): ReactElement {
                     { value: 'reusable', label: 'Reusable', hint: 'For a shop counter or a donation page.' },
                   ]}
                 />
-                <Field orientation="horizontal">
-                  <Checkbox id="test" defaultChecked />
-                  <FieldContent>
-                    <FieldLabel htmlFor="test">Test networks only</FieldLabel>
-                    <FieldDescription>Nothing here moves real money.</FieldDescription>
-                  </FieldContent>
-                </Field>
+                <CheckboxField
+                  label="Test networks only"
+                  hint="Nothing here moves real money."
+                  checked={isTest}
+                  onCheckedChange={setIsTest}
+                />
                 <div className="flex flex-wrap gap-2">
                   <Button type="submit">Send the form</Button>
                   <Button variant="outline">Leave it</Button>
@@ -283,7 +284,14 @@ function Everything({ event, setEvent }: EverythingProps): ReactElement {
         </div>
         <Disclosure title="Wallet showed a warning?" className="rounded-xl border px-4">
           <p>Your wallet may warn that you&apos;ve never sent to this address.</p>
+          <Disclosure title="What this warning says">
+            <p>First time sending to this address.</p>
+          </Disclosure>
         </Disclosure>
+        <FactList>
+          <Fact name="Network">Base</Fact>
+          <Fact name="Read from">mainnet.base.org</Fact>
+        </FactList>
       </Section>
       <Section title="Marks">
         <div className="flex flex-wrap items-center gap-4">

@@ -1,0 +1,86 @@
+import { decodeBase58, type Eip1193Provider, type WalletStandardWallet } from '@zkpay/wallets';
+import { onTestFinished } from 'vitest';
+import { SOL_DEST, SUI_DEST } from './chain-fixtures.ts';
+
+function answerUntilTheTestEnds(question: string, answer: (event: Event) => void): void {
+  window.addEventListener(question, answer);
+  onTestFinished(() => {
+    window.removeEventListener(question, answer);
+  });
+}
+
+export function installEvmWallet(name: string, provider: Eip1193Provider): void {
+  answerUntilTheTestEnds('eip6963:requestProvider', () => {
+    const info = { uuid: name, name, icon: '', rdns: 'test.wallet' };
+    window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: { info, provider } }));
+  });
+}
+
+export function installStandardWallet(wallet: WalletStandardWallet): void {
+  answerUntilTheTestEnds('wallet-standard:app-ready', (event) => {
+    (event as CustomEvent<{ readonly register: (wallet: WalletStandardWallet) => void }>).detail.register(wallet);
+  });
+}
+
+function standardWallet(
+  name: string,
+  { address, publicKey, chain }: { readonly address: string; readonly publicKey: Uint8Array; readonly chain: string },
+  feature: string,
+  methods: object,
+): WalletStandardWallet {
+  const accounts = [{ address, publicKey, chains: [chain], features: [feature] }];
+  return {
+    name,
+    chains: [chain],
+    accounts,
+    features: { 'standard:connect': { connect: () => Promise.resolve({ accounts }) }, [feature]: methods },
+  };
+}
+
+export function solanaWallet(
+  name: string,
+  signTransaction: (...inputs: readonly { readonly transaction: Uint8Array }[]) => Promise<unknown>,
+): WalletStandardWallet {
+  const account = { address: SOL_DEST, publicKey: decodeBase58(SOL_DEST), chain: 'solana:mainnet' };
+  return standardWallet(name, account, 'solana:signTransaction', {
+    supportedTransactionVersions: ['legacy', 0],
+    signTransaction,
+  });
+}
+
+export function suiWallet(
+  name: string,
+  signAndExecuteTransaction: (input: unknown) => Promise<unknown>,
+): WalletStandardWallet {
+  const account = { address: SUI_DEST, publicKey: new Uint8Array(32).fill(7), chain: 'sui:mainnet' };
+  return standardWallet(name, account, 'sui:signAndExecuteTransaction', { signAndExecuteTransaction });
+}
+
+export const EVM_ACCOUNT = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
+
+export interface EvmWalletStub extends Eip1193Provider {
+  readonly asked: readonly string[];
+}
+
+export function evmWallet(startsOn: number, sendTransaction: (transaction: unknown) => string): EvmWalletStub {
+  let chainId = startsOn;
+  const asked: string[] = [];
+  const answers: Readonly<Record<string, (params: readonly unknown[]) => unknown>> = {
+    eth_accounts: () => [EVM_ACCOUNT],
+    eth_requestAccounts: () => [EVM_ACCOUNT],
+    eth_chainId: () => `0x${chainId.toString(16)}`,
+    eth_sendTransaction: ([transaction]) => sendTransaction(transaction),
+    wallet_switchEthereumChain: ([wanted]) => {
+      chainId = Number((wanted as { readonly chainId: string }).chainId);
+      return null;
+    },
+  };
+  return {
+    asked,
+    // eslint-disable-next-line @typescript-eslint/require-await -- what an answer throws has to reject the promise
+    request: async ({ method, params }) => {
+      asked.push(method);
+      return answers[method]?.(params as readonly unknown[]) ?? null;
+    },
+  };
+}

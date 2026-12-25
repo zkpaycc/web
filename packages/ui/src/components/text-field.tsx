@@ -31,7 +31,6 @@ interface TextFieldProps
   readonly rows?: number;
   readonly hint?: ReactNode;
   readonly error?: ReactNode;
-  /** Sits at the end of the field, such as the coin of an amount. */
   readonly suffix?: ReactNode;
 }
 

@@ -48,7 +48,6 @@ function FieldContent({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-/** Becomes a card when it holds a whole `Field`, as in a group of choices. */
 function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
   return (
     <Label

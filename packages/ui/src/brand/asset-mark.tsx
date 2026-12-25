@@ -45,11 +45,9 @@ const MARKS: Readonly<Record<string, ReactNode>> = {
 };
 
 interface AssetMarkProps extends ComponentProps<'svg'> {
-  /** Undefined for a coin that the registry doesn't list. */
   readonly symbol: string | undefined;
 }
 
-/** Sits next to the symbol of a coin, which is what a screen reader reads. */
 function AssetMark({ symbol, ...props }: AssetMarkProps) {
   const mark = symbol !== undefined && Object.hasOwn(MARKS, symbol) ? MARKS[symbol] : UNKNOWN;
   return <Mark {...props}>{mark}</Mark>;

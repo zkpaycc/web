@@ -1,10 +1,37 @@
+import process from 'node:process';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { test as base, expect, type JSHandle, type Locator, type Page } from '@playwright/test';
+import jsQR from 'jsqr';
+
+/** How the server answers is up to the test, and not a fault of the page. */
+const FAILED_REQUEST = /^Failed to load resource/;
+/** For a screenshot, Playwright adds a style that the policy refuses. Only Safari's engine reports that one. */
+const REFUSED_STYLE = /^Refused to apply a stylesheet/;
+
+/** Also fails when the browser reports an error in the page, or something that the security policy refused. */
+export const test = base.extend<{ readonly browserReports: undefined }>({
+  browserReports: [
+    async ({ page, browserName }, use) => {
+      const reports: string[] = [];
+      page.on('pageerror', ({ message }) => reports.push(message));
+      page.on('console', (message) => {
+        const text = message.text();
+        const isExpected = FAILED_REQUEST.test(text) || (browserName === 'webkit' && REFUSED_STYLE.test(text));
+        if (message.type() === 'error' && !isExpected) reports.push(text);
+      });
+      await use(undefined);
+      expect(reports).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+export const FOCUS_RING = 'solid 2px 2px';
 
 /** Base UI makes its focus guards buttons for VoiceOver only, whose cursor they send back into the dialog. */
 const FOCUS_GUARDS = '[data-base-ui-focus-guard]';
 
-/** Every axe rule, and the size of targets, which axe leaves out unless it is asked. */
+/** Checks the size of targets too, which axe leaves out unless it is asked. */
 export async function expectAccessible(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page })
     .exclude(FOCUS_GUARDS)
@@ -16,53 +43,158 @@ export async function expectAccessible(page: Page): Promise<void> {
   expect(found).toEqual([]);
 }
 
-/** Names what reaches past the edge of the page, or past the edge of a box that hides the rest. */
 export function findCutOff(page: Page): Promise<readonly string[]> {
   return page.evaluate(() => {
-    const isOneScreenReaderText = (element: Element): boolean => element.clientWidth <= 1;
+    const root = document.documentElement;
+    const elements = [...document.querySelectorAll('body *')];
+    const nameOf = (element: Element): string =>
+      `${element.localName}.${element.getAttribute('data-slot') ?? ''} "${element.textContent.trim().slice(0, 60)}"`;
+
+    const isOutside = (element: Element): boolean => {
+      const { left, right, width } = element.getBoundingClientRect();
+      return width > 1 && (left < -0.5 || right > root.clientWidth + 0.5);
+    };
+    const outside = elements.filter((element) => isOutside(element) && ![...element.children].some(isOutside));
+
     const hidesTheRest = (element: Element): boolean =>
-      ['hidden', 'clip'].includes(getComputedStyle(element).overflowX) && !isOneScreenReaderText(element);
-    const boxes = [...document.querySelectorAll('body *')].filter(hidesTheRest);
-    return [document.documentElement, ...boxes]
-      .filter((box) => box.scrollWidth > box.clientWidth)
-      .map((box) => `${box.outerHTML.slice(0, 120)} by ${String(box.scrollWidth - box.clientWidth)}px`);
+      element.clientWidth > 1 &&
+      element.scrollWidth > element.clientWidth &&
+      !element.matches('input, textarea') &&
+      ['hidden', 'clip'].includes(getComputedStyle(element).overflowX);
+
+    return [
+      ...(root.scrollWidth > root.clientWidth ? outside.map((element) => `past the edge: ${nameOf(element)}`) : []),
+      ...elements.filter(hidesTheRest).map((element) => `cut off in ${nameOf(element)}`),
+    ];
   });
 }
+
+function findControls(page: Page): Promise<JSHandle<readonly HTMLElement[]>> {
+  return page.evaluateHandle(() => {
+    const CONTROLS = 'a[href], button, input, select, textarea, summary, [role="radio"], [role="checkbox"], [role="tab"]';
+    const canBeUsed = (control: HTMLElement): boolean =>
+      control.checkVisibility({ visibilityProperty: true }) &&
+      control.clientWidth + control.clientHeight > 2 &&
+      control.closest('[inert], [aria-hidden="true"], [data-slot="skip-link"]') === null &&
+      !control.matches(':disabled');
+    return [...document.querySelectorAll<HTMLElement>(CONTROLS)].filter(canBeUsed);
+  });
+}
+
+const namesOf = (controls: JSHandle<readonly HTMLElement[]>): Promise<readonly string[]> =>
+  controls.evaluate((found) =>
+    found.map((control) => `${control.localName}: ${control.getAttribute('aria-label') ?? control.textContent}`),
+  );
 
 /**
  * Names the controls that a finger can miss: those that don't answer 21px above, below, before and after their
  * middle. A link inside a sentence is as large as its line, which WCAG 2.5.8 allows.
  */
-export function findSmallTargets(page: Page): Promise<readonly string[]> {
-  return page.evaluate(() => {
+export async function findSmallTargets(page: Page): Promise<readonly string[]> {
+  const controls = await findControls(page);
+  const missed = await controls.evaluate((found) => {
     const REACH = 21;
-    const CONTROLS = 'a[href], button, input, select, textarea, summary, [role="radio"], [role="checkbox"], [role="tab"]';
-
-    const isInSentence = (control: Element): boolean => {
-      const inline = getComputedStyle(control).display === 'inline';
-      return inline && control.parentElement?.textContent.trim() !== control.textContent.trim();
-    };
-    const canBeUsed = (control: Element): boolean =>
-      control.checkVisibility({ visibilityProperty: true }) &&
-      control.clientWidth + control.clientHeight > 2 &&
-      control.closest('[inert], [aria-hidden="true"], [data-slot="skip-link"]') === null &&
-      !control.matches(':disabled');
+    const isInSentence = (control: Element): boolean =>
+      control.matches('a') &&
+      getComputedStyle(control).display === 'inline' &&
+      control.parentElement?.textContent.trim() !== control.textContent.trim();
     const answersAt = (control: Element, x: number, y: number): boolean => {
       const hit = document.elementFromPoint(x, y);
       if (hit === null) return false;
       const label = hit.closest('label');
       return control.contains(hit) || (label !== null && (label.contains(control) || label.htmlFor === control.id));
     };
-
-    return [...document.querySelectorAll(CONTROLS)]
-      .filter((control) => canBeUsed(control) && !isInSentence(control))
-      .filter((control) => {
-        control.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-        const { left, top, width, height } = control.getBoundingClientRect();
-        const [x, y] = [left + width / 2, top + height / 2];
-        const around = [[x, y - REACH], [x, y + REACH], [x - REACH, y], [x + REACH, y]] as const;
-        return !around.every(([atX, atY]) => answersAt(control, atX, atY));
-      })
-      .map((control) => control.outerHTML.slice(0, 160));
+    const canBeMissed = (control: Element): boolean => {
+      control.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+      const { left, top, width, height } = control.getBoundingClientRect();
+      const [x, y] = [left + width / 2, top + height / 2];
+      const around = [[x, y - REACH], [x, y + REACH], [x - REACH, y], [x + REACH, y]] as const;
+      return !around.every(([atX, atY]) => answersAt(control, atX, atY));
+    };
+    return found.map((control) => !isInSentence(control) && canBeMissed(control));
   });
+  return (await namesOf(controls)).filter((_name, index) => missed[index]);
+}
+
+/** The arrow keys move inside a group of radio buttons, so Tab has to reach only one of them. */
+export async function findKeyboardProblems(page: Page): Promise<readonly string[]> {
+  const controls = await findControls(page);
+  const names = await namesOf(controls);
+  const problems: string[] = [];
+  const reached = new Set<number>();
+
+  for (let presses = 0; presses < 2 * names.length; presses += 1) {
+    await pressTab(page);
+    const index = await controls.evaluate((found) => found.indexOf(document.activeElement as HTMLElement));
+    if (reached.has(index)) break;
+    if (index === -1) continue;
+    reached.add(index);
+
+    const isCovered = await controls.evaluate(async (found, at) => {
+      const control = found[at] as HTMLElement;
+      const isInView = (): boolean => {
+        const { left, top, width, height } = control.getBoundingClientRect();
+        return control.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+      };
+      // Safari's engine scrolls to a control only a moment after it got the focus.
+      const deadline = performance.now() + 500;
+      while (!isInView() && performance.now() < deadline) await new Promise(requestAnimationFrame);
+      return !isInView();
+    }, index);
+    const ring = await focusRing(page.locator(':focus'));
+    if (isCovered) problems.push(`covered: ${String(names[index])}`);
+    if (ring !== FOCUS_RING) problems.push(`with the outline "${ring}": ${String(names[index])}`);
+  }
+
+  const passed = await controls.evaluate(
+    (found, seen) => {
+      const groupOf = (control: HTMLElement | undefined): Element | null => control?.closest('[role="radiogroup"]') ?? null;
+      const groups = seen.map((index) => groupOf(found[index]));
+      return found.map((control, index) => !seen.includes(index) && !groups.some((group) => group?.contains(control) === true));
+    },
+    [...reached],
+  );
+  return [...problems, ...names.filter((_name, index) => passed[index]).map((name) => `passed over: ${name}`)];
+}
+
+const engineOf = (page: Page): string | undefined => page.context().browser()?.browserType().name();
+
+/** Safari on a Mac passes over links unless the Option key is held. */
+export async function pressTab(page: Page): Promise<void> {
+  const isSafariOnMac = engineOf(page) === 'webkit' && process.platform === 'darwin';
+  await page.keyboard.press(isSafariOnMac ? 'Alt+Tab' : 'Tab');
+}
+
+export function focusRing(element: Locator): Promise<string> {
+  return element.evaluate((node) => {
+    const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(node);
+    return `${outlineStyle} ${outlineWidth} ${outlineOffset}`;
+  });
+}
+
+/** What a reader does who sets letters twice as large in the browser. Breakpoints follow in Chromium only. */
+export async function doubleLetters(page: Page): Promise<void> {
+  if (engineOf(page) === 'chromium') {
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  } else {
+    await page.locator('html').evaluate((html) => {
+      html.style.fontSize = '32px';
+    });
+  }
+  await expect(page.locator('body')).toHaveCSS('font-size', '32px');
+}
+
+export async function scanQrCode(code: Locator): Promise<string | undefined> {
+  const photo = await code.screenshot();
+  const { pixels, width, height } = await code.page().evaluate(async (png) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    context?.drawImage(image, 0, 0);
+    const seen = context?.getImageData(0, 0, image.width, image.height).data ?? [];
+    return { pixels: [...seen], width: image.width, height: image.height };
+  }, photo.toString('base64'));
+  return jsQR(new Uint8ClampedArray(pixels), width, height)?.data;
 }

@@ -2,7 +2,6 @@ import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 import { HALF_PATH, HALF_TURN, LETTER_PATHS, LOGO_WIDTH, MARK_SIZE } from './mark.ts';
 
-/** Takes the colour of the text around it. */
 function ZkpayLogo({ className, ...props }: ComponentProps<'svg'>) {
   return (
     <svg

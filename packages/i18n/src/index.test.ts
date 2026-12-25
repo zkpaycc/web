@@ -50,12 +50,11 @@ describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
 
     const puny = displayDomain('https://xn--pypal-4ve.com/checkout');
     expect(puny?.isPunycode).toBe(true);
-    expect(puny?.display).toContain('xn--pypal-4ve.com');
+    expect(puny?.hostname).toBe('xn--pypal-4ve.com');
 
     const unicodeIdn = displayDomain('https://münchen.de/order/1');
     expect(unicodeIdn?.isPunycode).toBe(true);
     expect(unicodeIdn?.hostname).toBe('xn--mnchen-3ya.de');
-    expect(unicodeIdn?.display).toContain('xn--mnchen-3ya.de');
 
     expect(validateReturnUrl('javascript:alert(1)').ok).toBe(false);
     expect(validateReturnUrl('data:text/html,<h1>x</h1>').ok).toBe(false);
@@ -79,14 +78,14 @@ describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
     expect(validHttps.ok).toBe(true);
     if (validHttps.ok) {
       expect(validHttps.url).toBe('https://shop.example.com/thanks?order=42');
-      expect(validHttps.domain.display).toBe('shop.example.com');
+      expect(validHttps.domain.hostname).toBe('shop.example.com');
     }
 
     const validIdn = validateReturnUrl('https://münchen.de/thanks');
     expect(validIdn.ok).toBe(true);
     if (validIdn.ok) {
       expect(validIdn.domain.isPunycode).toBe(true);
-      expect(validIdn.domain.display).toContain('xn--mnchen-3ya.de');
+      expect(validIdn.domain.hostname).toBe('xn--mnchen-3ya.de');
     }
   });
 

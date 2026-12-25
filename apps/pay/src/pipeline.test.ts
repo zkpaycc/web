@@ -1,0 +1,374 @@
+import { CORE_TERM_TAGS, FAMILY_CODES, decodeId, encodeId, type IdFields } from '@zkpay/core';
+import type { MintedId } from '@zkpay/sdk/mint';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  SILENT_READER,
+  SOL_DEST,
+  SUI_DEST,
+  createEip155FixtureReader,
+  createSolanaFixtureReader,
+  createSuiFixtureReader,
+  publishedSuiModule,
+  suiGraphqlData,
+  withLastByteChanged,
+} from '../test/chain-fixtures.ts';
+import { paymentAnswer } from '../test/payment-answer.ts';
+import { BASE, MERCHANT, SOLANA, SUI, mint } from '../test/payments.ts';
+import { REPLACED_PAYMENTS, SOLANA_DEVNET_PAYMENT, SUI_TESTNET_PAYMENT } from '../test/testnet-payments.ts';
+import {
+  paymentRequestFor,
+  readPaymentTerms,
+  readReceivedBalance,
+  runPaymentPipeline,
+  sumOf,
+  type PaymentPipelineResult,
+  type PipelineOptions,
+  type VerifiedPayment,
+} from './pipeline.ts';
+
+const API = 'https://api.example.test';
+const SOMEBODY_ELSE = '0x000000000000000000000000000000000000dEaD';
+const FAR_AWAY = new Uint8Array(8).fill(0xff);
+
+const changed = ({ id }: MintedId, changes: Partial<IdFields>): string =>
+  encodeId({ ...decodeId(id).fields, ...changes });
+
+function verified(result: PaymentPipelineResult): VerifiedPayment {
+  if (!result.ok) throw new Error(`Stopped: ${result.stop.kind}`);
+  return result;
+}
+
+const onNetwork = ({ deposit }: MintedId, balance = 0n) =>
+  createEip155FixtureReader({ deposit: deposit.address, balance });
+const zkpayAnswers = (answer: () => Response): Pick<PipelineOptions, 'apiBaseUrl' | 'fetchFn'> => ({
+  apiBaseUrl: API,
+  fetchFn: () => Promise.resolve(answer()),
+});
+
+let onBase: MintedId;
+let onSolana: MintedId;
+let onSui: MintedId;
+beforeAll(async () => {
+  [onBase, onSolana, onSui] = await Promise.all([mint(), mint({ network: SOLANA }), mint({ network: SUI })]);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('readPaymentTerms, from the link alone', () => {
+  it('knows what a payment asks for, and by which names people know it', () => {
+    const reading = readPaymentTerms(` ${onBase.id.toUpperCase()} `);
+
+    if (!reading.ok) throw new Error(reading.stop.kind);
+    expect(reading.terms).toMatchObject({
+      id: onBase.id,
+      digestHex: onBase.digest,
+      paymentRef: onBase.ref,
+      coin: { symbol: 'USDC', decimals: 6, isNative: false },
+      destination: MERCHANT,
+      caseSensitive: false,
+      display: {
+        caip2: BASE,
+        networkName: 'Base',
+        testnet: false,
+        contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+      },
+    });
+  });
+
+  it.each([
+    [SOLANA, 'USDC', { symbol: 'USDC', decimals: 6 }, 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', SOL_DEST],
+    [SOLANA, 'SOL', { symbol: 'SOL', decimals: 9 }, undefined, SOL_DEST],
+    [
+      SUI,
+      'USDC',
+      { symbol: 'USDC', decimals: 6 },
+      '0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC',
+      SUI_DEST,
+    ],
+    [SUI, 'SUI', { symbol: 'SUI', decimals: 9 }, undefined, SUI_DEST],
+    ['eip155:56', 'BNB', { symbol: 'BNB', decimals: 18 }, undefined, MERCHANT],
+  ])('knows the coin of a payment on %s in %s', async (network, asset, coin, contractAddress, destination) => {
+    const { id } = await mint({ network, asset });
+    const reading = readPaymentTerms(id);
+
+    if (!reading.ok) throw new Error(reading.stop.kind);
+    expect(reading.terms.coin).toEqual({ ...coin, isNative: contractAddress === undefined });
+    expect(reading.terms.display.contractAddress).toBe(contractAddress);
+    expect(reading.terms.destination).toBe(destination);
+  });
+
+  it('gives a network and a token that the registry does not list no name', () => {
+    const token = new Uint8Array(20).fill(0x11);
+    const id = changed(onBase, {
+      networkRef: Uint8Array.of(0x89),
+      terms: [{ tag: CORE_TERM_TAGS.asset, value: token }],
+    });
+    const reading = readPaymentTerms(id);
+
+    if (!reading.ok) throw new Error(reading.stop.kind);
+    expect(reading.terms.display).toMatchObject({ caip2: 'eip155:137', networkName: 'eip155:137', testnet: false });
+    expect(reading.terms.coin).toEqual({ symbol: undefined, decimals: 0, isNative: false });
+    expect(reading.terms.display.contractAddress).toBe(`0x${'11'.repeat(20)}`);
+  });
+
+  it('stops only the checkout at a term that it must understand and does not', () => {
+    const { terms } = decodeId(onBase.id).fields;
+    const id = changed(onBase, { terms: [...terms, { tag: 0x80, value: Uint8Array.of(1) }] });
+
+    expect(readPaymentTerms(id)).toMatchObject({ ok: false, stop: { kind: 'unknown_term', tags: [0x80] } });
+    expect(readPaymentTerms(id, 'explorer').ok).toBe(true);
+  });
+
+  it('names the scheme of a payment whose address it cannot compute', () => {
+    const id = changed(onBase, {
+      family: FAMILY_CODES.near,
+      networkRef: new TextEncoder().encode('mainnet'),
+      anchor: new Uint8Array(32).fill(1),
+      destination: new TextEncoder().encode('shop.near'),
+      terms: [],
+    });
+
+    expect(readPaymentTerms(id)).toMatchObject({
+      ok: false,
+      stop: { kind: 'unsupported', reason: 'Unsupported scheme near/1' },
+    });
+  });
+
+  it.each([
+    ['damaged', (id: string) => id.slice(0, -1)],
+    ['damaged', () => 'hello'],
+    ['mixed_case', (id: string) => id.slice(0, -4) + id.slice(-4).toUpperCase()],
+  ])('stops at a text that is %s', (kind, spoil) => {
+    expect(readPaymentTerms(spoil(onBase.id))).toEqual({ ok: false, stop: { kind } });
+  });
+});
+
+describe('the payment address', () => {
+  it.each([SOLANA_DEVNET_PAYMENT, SUI_TESTNET_PAYMENT])(
+    'of a payment on $network is the one that its contract uses',
+    async ({ id, deposit, reader }) => {
+      expect(await runPaymentPipeline(id, { openReader: () => reader })).toMatchObject({
+        ok: true,
+        deposit: { address: deposit },
+        crossCheck: { kind: 'computed_here' },
+      });
+    },
+  );
+
+  it.each(REPLACED_PAYMENTS)(
+    'of a payment to the replaced contract on $network is not computed',
+    async ({ id, reader }) => {
+      expect(await runPaymentPipeline(id, { openReader: () => reader })).toMatchObject({
+        ok: false,
+        stop: { kind: 'anchor_failed', reason: 'code-mismatch' },
+      });
+    },
+  );
+
+  it.each([
+    ['a Solana program that somebody can still change', () => onSolana, createSolanaFixtureReader({ upgradeable: true }), 'upgradeable'],
+    ['a Sui package that somebody can still change', () => onSui, createSuiFixtureReader({ immutable: false }), 'not-immutable'],
+  ])('is not computed for %s', async (_contract, payment, reader, reason) => {
+    expect(await runPaymentPipeline(payment().id, { openReader: () => reader })).toMatchObject({
+      ok: false,
+      stop: { kind: 'anchor_failed', reason },
+    });
+  });
+
+  it('is confirmed by the contract on an EVM network, and by zkpay', async () => {
+    const openReader = () => onNetwork(onBase);
+    const alone = await runPaymentPipeline(onBase.id, { openReader });
+    const withZkpay = await runPaymentPipeline(onBase.id, {
+      openReader,
+      ...zkpayAnswers(() => Response.json(paymentAnswer(onBase))),
+    });
+
+    expect(alone).toMatchObject({ deposit: { address: onBase.deposit.address }, crossCheck: { kind: 'checked', sources: ['network'] } });
+    expect(withZkpay).toMatchObject({ crossCheck: { kind: 'checked', sources: ['network', 'zkpay'] }, apiDegraded: false });
+  });
+
+  it.each([
+    ['the network has no zkpay contract yet', createEip155FixtureReader(), 'not_deployed'],
+    ['the network gives no answer', SILENT_READER, 'unreachable'],
+  ])('is unchecked when %s', async (_case, reader, reason) => {
+    expect(await runPaymentPipeline(onBase.id, { openReader: () => reader })).toMatchObject({
+      ok: true,
+      crossCheck: { kind: 'unchecked', reason },
+    });
+  });
+
+  it('is vouched for by zkpay alone when the network gives no answer', async () => {
+    const zkpay = zkpayAnswers(() => Response.json(paymentAnswer(onBase)));
+
+    expect(await runPaymentPipeline(onBase.id, { openReader: () => SILENT_READER, ...zkpay })).toMatchObject({
+      crossCheck: { kind: 'checked', sources: ['zkpay'] },
+      rpcDegraded: true,
+    });
+  });
+
+  it.each([
+    ['names another address', { deposit_address: SOMEBODY_ELSE }],
+    ['names no address at all', { deposit_address: 'not-a-valid-address' }],
+    ['answers for another payment', { digest: 'ff'.repeat(32) }],
+  ])('stops the payer when zkpay %s', async (_case, changes) => {
+    const zkpay = zkpayAnswers(() => Response.json(paymentAnswer(onBase, changes)));
+
+    expect(await runPaymentPipeline(onBase.id, { openReader: () => onNetwork(onBase), ...zkpay })).toMatchObject({
+      ok: false,
+      stop: { kind: 'mismatch', source: 'zkpay', hosts: [] },
+    });
+  });
+
+  it.each([
+    ['does not know the payment', () => new Response(null, { status: 404 }), false],
+    ['fails', () => new Response(null, { status: 500 }), true],
+    ['answers something else', () => Response.json({ status: 'paid' }), true],
+  ])('does not depend on zkpay, which here %s', async (_case, answer, apiDegraded) => {
+    expect(
+      await runPaymentPipeline(onBase.id, { openReader: () => onNetwork(onBase), ...zkpayAnswers(answer) }),
+    ).toMatchObject({ ok: true, apiPayment: null, apiDegraded, crossCheck: { sources: ['network'] } });
+  });
+
+  describe('when the sources of the network differ', () => {
+    const FIRST = 'https://first.example.test/v1?key=secret';
+    const SECOND = 'https://second.example.test/v1?key=secret';
+    const THIRD = 'https://third.example.test';
+
+    const answering = (network: string, readers: Readonly<Record<string, unknown>>): PipelineOptions => ({
+      rpcOverrideUrls: { [network]: [FIRST, SECOND, THIRD] },
+      openReader: (_family, urls) => readers[typeof urls === 'string' ? urls : FIRST],
+    });
+    const wrong = createEip155FixtureReader({ deposit: SOMEBODY_ELSE });
+
+    it.each([
+      ['first', FIRST],
+      ['second', SECOND],
+      ['third', THIRD],
+    ])('takes the %s one for a witness when the others give no answer', async (_which, only) => {
+      const silent = { [FIRST]: SILENT_READER, [SECOND]: SILENT_READER, [THIRD]: SILENT_READER };
+      const readers = { ...silent, [only]: onNetwork(onBase) };
+
+      expect(await runPaymentPipeline(onBase.id, answering(BASE, readers))).toMatchObject({
+        ok: true,
+        crossCheck: { kind: 'checked', sources: ['network'] },
+      });
+    });
+
+    it('stops the payer, and names the one that disagrees without its key', async () => {
+      const readers = { [FIRST]: onNetwork(onBase), [SECOND]: wrong, [THIRD]: onNetwork(onBase) };
+
+      expect(await runPaymentPipeline(onBase.id, answering(BASE, readers))).toMatchObject({
+        ok: false,
+        stop: { kind: 'mismatch', source: 'network', hosts: ['second.example.test'] },
+      });
+    });
+
+    it('stops the payer on Solana, where two of them are compared through the contract', async () => {
+      const readers = { [FIRST]: createSolanaFixtureReader(), [SECOND]: createSolanaFixtureReader({ upgradeable: true }) };
+
+      expect(await runPaymentPipeline(onSolana.id, answering(SOLANA, readers))).toMatchObject({
+        ok: false,
+        stop: { kind: 'mismatch', source: 'network', hosts: ['first.example.test', 'second.example.test'] },
+      });
+    });
+  });
+});
+
+describe('a Sui payment read over GraphQL', () => {
+  const [FIRST, SECOND] = ['https://first.example.test/graphql', 'https://second.example.test/graphql'];
+  const answerWith = (optionsFor: (url: string) => Parameters<typeof suiGraphqlData>[1]): void => {
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+      Promise.resolve(Response.json({ data: suiGraphqlData(init.body as string, optionsFor(url)) })),
+    );
+  };
+
+  it('trusts the package that the publish transaction froze', async () => {
+    answerWith(() => ({}));
+    expect((await runPaymentPipeline(onSui.id)).ok).toBe(true);
+  });
+
+  it('stops the payer when the second source returns another package', async () => {
+    const another = { module: withLastByteChanged(publishedSuiModule()) };
+    answerWith((url) => (url === SECOND ? another : {}));
+
+    expect(await runPaymentPipeline(onSui.id, { rpcOverrideUrls: { [SUI]: [FIRST, SECOND] } })).toMatchObject({
+      ok: false,
+      stop: { kind: 'mismatch', hosts: ['first.example.test', 'second.example.test'] },
+    });
+  });
+
+  it('needs another source when this one has dropped the publish transaction', async () => {
+    answerWith(() => ({ publishTransactionPruned: true }));
+
+    expect(await runPaymentPipeline(onSui.id)).toMatchObject({ ok: false, stop: { kind: 'rpc_unreachable' } });
+  });
+});
+
+describe('what a wallet is asked for', () => {
+  const requestOf = async (payment: MintedId, reader: unknown, suiPayUriVerified = false): Promise<string> => {
+    const { paymentRequest } = verified(
+      await runPaymentPipeline(payment.id, { openReader: () => reader, suiPayUriVerified }),
+    );
+    return paymentRequest.kind === 'uri' ? paymentRequest.uri : paymentRequest.address;
+  };
+
+  it('is the token, the address and the amount on an EVM network', async () => {
+    expect(await requestOf(onBase, onNetwork(onBase))).toBe(
+      `ethereum:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913@8453/transfer?address=${onBase.deposit.address}&uint256=25000000`,
+    );
+  });
+
+  it('is the bare address on Solana, and on Sui until a real wallet has proven more', async () => {
+    expect(await requestOf(onSolana, createSolanaFixtureReader())).toBe(onSolana.deposit.address);
+    expect(await requestOf(onSui, createSuiFixtureReader())).toBe(onSui.deposit.address);
+  });
+
+  it('never names a Sui registry, which could keep the money away from the payment address', async () => {
+    const request = await requestOf(onSui, createSuiFixtureReader(), true);
+
+    expect(request).toMatch(/^sui:pay\?/);
+    expect(request).toContain(onSui.deposit.address);
+    expect(request).not.toMatch(/registry=/i);
+  });
+
+  it('is the amount that the payer still has to send, when that is another one', async () => {
+    const payment = verified(await runPaymentPipeline(onBase.id, { openReader: () => onNetwork(onBase) }));
+
+    expect(paymentRequestFor(payment, 5_000_000n)).toMatchObject({ uri: expect.stringMatching(/&uint256=5000000$/) as string });
+  });
+});
+
+describe('what the page knows of the network', () => {
+  it('is whether the recipient can take the money, even for a price hold that ends in ages', async () => {
+    const { terms } = decodeId(onBase.id).fields;
+    const id = changed(onBase, { terms: [...terms, { tag: CORE_TERM_TAGS.quoteExpiry, value: FAR_AWAY }] });
+
+    expect(await runPaymentPipeline(id, { openReader: () => createEip155FixtureReader() })).toMatchObject({
+      ok: true,
+      destinationCheck: { status: 'accepted' },
+      decoded: { terms: { quoteExpiry: 2n ** 64n - 1n } },
+    });
+  });
+
+  it('is the balance of the payment address, now and later', async () => {
+    let balance = 5_000_000n;
+    const reader = {
+      ...onNetwork(onBase),
+      call: (request: Parameters<ReturnType<typeof onNetwork>['call']>[0]) => onNetwork(onBase, balance).call(request),
+    };
+    const payment = verified(await runPaymentPipeline(onBase.id, { openReader: () => reader }));
+    expect(sumOf(payment.balances)).toBe(5_000_000n);
+
+    balance = 25_000_000n;
+    expect(await readReceivedBalance(payment)).toBe(25_000_000n);
+  });
+
+  it.each(['USDC', 'ETH'])('is no balance of %s when it gives no answer, instead of a zero', async (asset) => {
+    const { id } = await mint({ asset });
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 503 })));
+
+    expect(await runPaymentPipeline(id)).toMatchObject({ ok: true, balances: [], rpcDegraded: true });
+  });
+});

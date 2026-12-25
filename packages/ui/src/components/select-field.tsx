@@ -2,10 +2,16 @@ import { useId, type ReactNode } from 'react';
 import { Field, FieldDescription, FieldLabel } from '@zkpay/ui/components/field';
 import { NativeSelect } from '@zkpay/ui/components/native-select';
 
+interface SelectOption<Value extends string> {
+  readonly value: Value;
+  readonly label: string;
+  readonly disabled?: boolean;
+}
+
 interface SelectFieldProps<Value extends string> {
   readonly label: ReactNode;
   readonly value: Value;
-  readonly options: readonly { readonly value: Value; readonly label: string }[];
+  readonly options: readonly SelectOption<Value>[];
   readonly onValueChange: (value: Value) => void;
   readonly hint?: ReactNode;
   readonly disabled?: boolean;
@@ -36,7 +42,7 @@ function SelectField<Value extends string>({
         }}
       >
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={option.value} disabled={option.disabled}>
             {option.label}
           </option>
         ))}

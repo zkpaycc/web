@@ -1,6 +1,7 @@
 import { markedGroup } from '@zkpay/core';
 import { cn } from 'cn';
-import { useMemo, type ReactNode } from 'react';
+import { useId, useMemo, type ComponentProps } from 'react';
+import type { ButtonProps } from '@zkpay/ui/components/button';
 import { CopyButton } from '@zkpay/ui/components/copy-button';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { Skeleton } from '@zkpay/ui/components/skeleton';
@@ -12,18 +13,15 @@ const FRAME_CLASSES = 'flex flex-col gap-3 rounded-xl border bg-muted p-3 sm:p-4
 const GROUP_CLASSES = 'me-2 inline-block last:me-0';
 /** Padding and borders come out of the gaps, so that every address wraps like its placeholder. */
 const MARK_CLASSES =
-  'data-marked:-ms-1.25 data-marked:me-0.75 data-marked:rounded-sm data-marked:border-s data-marked:border-e data-marked:border-b-2 data-marked:border-mark-line data-marked:bg-mark data-marked:px-1 data-marked:leading-6 data-marked:font-semibold';
+  'data-marked:-ms-1.25 data-marked:me-0.75 data-marked:rounded-sm data-marked:border-s data-marked:border-e data-marked:border-b-2 data-marked:border-mark-line data-marked:bg-mark data-marked:px-1 data-marked:leading-normal data-marked:font-semibold';
 
-interface AddressBlockProps {
+interface AddressBlockProps extends ComponentProps<'div'> {
   readonly address: string;
   readonly network: string;
   readonly caseSensitive: boolean;
-  /** Names the address when it isn't the payment address on the network. */
   readonly label?: string;
-  /** False where a copy would be a mistake, as with the address of the recipient. */
   readonly copyable?: boolean;
-  readonly className?: string;
-  readonly children?: ReactNode;
+  readonly copyVariant?: ButtonProps['variant'];
 }
 
 function AddressBlock({
@@ -32,20 +30,31 @@ function AddressBlock({
   caseSensitive,
   label,
   copyable = true,
+  copyVariant = 'outline',
   className,
   children,
+  ...props
 }: AddressBlockProps) {
   const strings = useUiStrings();
+  const titleId = useId();
   const { groups, index: marked } = useMemo(() => markedGroup(address), [address]);
   const title = label ?? strings.addressLabel(network);
   const check = marked >= 0 ? strings.checkMarkedGroup(groups[marked] ?? '') : undefined;
   const spoken = marked >= 0 ? strings.spellAddress(groups, marked, caseSensitive) : address;
 
   return (
-    <div data-slot="address-block" className={cn(BLOCK_CLASSES, className)}>
-      <span className="text-sm font-medium">{title}</span>
+    <div
+      data-slot="address-block"
+      role="group"
+      aria-labelledby={titleId}
+      className={cn(BLOCK_CLASSES, className)}
+      {...props}
+    >
+      <span id={titleId} className="text-sm font-medium">
+        {title}
+      </span>
       <div className={FRAME_CLASSES}>
-        <CopyValue data-slot="address-groups" aria-hidden="true" className="text-base/8">
+        <CopyValue data-slot="address-groups" aria-hidden="true" className="text-base/loose">
           {groups.map((group, index) => (
             <span key={index} data-marked={index === marked || undefined} className={cn(GROUP_CLASSES, MARK_CLASSES)}>
               {group}
@@ -57,6 +66,7 @@ function AddressBlock({
           <CopyButton
             value={address}
             label={strings.copyAddress(network)}
+            variant={copyVariant}
             className="w-full"
             {...(check !== undefined ? { announcement: `${strings.copied}. ${check}` } : {})}
           />
@@ -72,7 +82,6 @@ function AddressBlock({
 
 interface AddressPlaceholderProps {
   readonly network: string;
-  /** How many characters an address has on this network. */
   readonly characters: number;
   readonly className?: string;
 }
@@ -85,9 +94,9 @@ function AddressPlaceholder({ network, characters, className }: AddressPlacehold
     <div data-slot="address-placeholder" aria-busy="true" className={cn(BLOCK_CLASSES, className)}>
       <span className="text-sm font-medium">{strings.addressLabel(network)}</span>
       <div className={FRAME_CLASSES}>
-        <div dir="ltr" aria-hidden="true" className="font-mono text-base/8">
+        <div dir="ltr" aria-hidden="true" className="font-mono text-base/loose">
           {groups.map((group, index) => (
-            <Skeleton key={index} className={cn(GROUP_CLASSES, 'rounded-sm bg-border leading-6')}>
+            <Skeleton key={index} className={cn(GROUP_CLASSES, 'rounded-sm bg-border leading-normal')}>
               <span className="invisible">{group}</span>
             </Skeleton>
           ))}

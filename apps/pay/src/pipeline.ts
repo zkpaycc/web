@@ -4,6 +4,7 @@ import {
   digest,
   digestHex,
   paymentRef,
+  type AnyFamilyAdapter,
   type Balance,
   type DecodedId,
   type Deposit,
@@ -13,7 +14,11 @@ import {
   type VerifiedAnchor,
 } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
-import { decodeFunctionResult, encodeFunctionData, type Address, type Hex } from 'viem';
+import { decodeFunctionResult, encodeFunctionData, hexToBytes, bytesToHex, type Address } from 'viem';
+import type { Coin } from './money.ts';
+import { PAY_ADAPTERS, resolvePaymentDisplay, type PaymentDisplay } from './registry.ts';
+import { createReaderForFamily, getRpcUrlsForNetwork, type RpcOverrides } from './rpc.ts';
+import { readPayment } from './zkpay-api.ts';
 
 const DEPOSIT_ADDRESS_VIEW_ABI = [
   {
@@ -27,50 +32,46 @@ const DEPOSIT_ADDRESS_VIEW_ABI = [
     outputs: [{ name: '', type: 'address' }],
   },
 ] as const;
-import {
-  PAY_ADAPTERS,
-  createReaderForFamily,
-  getRpcUrlsForNetwork,
-  resolvePaymentDisplay,
-  type ResolvedPaymentAssetDisplay,
-  type RpcOverrides,
-} from './rpc.ts';
 
-export type VerificationStop =
-  | { readonly kind: 'damaged'; readonly message: string; readonly code?: string; readonly rule?: string }
-  | { readonly kind: 'mixed_case' }
-  | { readonly kind: 'unsupported'; readonly decoded: DecodedId; readonly reason: string }
-  | { readonly kind: 'unknown_term'; readonly decoded: DecodedId; readonly tags: readonly number[] }
-  | { readonly kind: 'anchor_failed'; readonly decoded: DecodedId; readonly reason: string }
-  | {
-      readonly kind: 'rpc_unreachable';
-      readonly decoded: DecodedId;
-      readonly display: ResolvedPaymentAssetDisplay;
-      readonly reason: string;
-    }
-  | {
-      readonly kind: 'mismatch';
-      readonly decoded: DecodedId;
-      readonly source: string;
-      readonly derivedAddress: string;
-      readonly conflictingAddress: string;
-      readonly hosts?: readonly string[];
-    };
+/** `sui:pay` stays off until a test with a live wallet shows where it leaves the money. */
+export const SUI_PAY_URI_VERIFIED = false as const;
 
-export type CrossCheckState =
-  | { readonly kind: 'checked'; readonly sources: readonly string[] }
-  | { readonly kind: 'unchecked'; readonly reason: string }
-  | { readonly kind: 'computed_here' };
-
-export interface VerifiedPaymentPipelineResult {
-  readonly ok: true;
+export interface PaymentTerms {
   readonly id: string;
   readonly decoded: DecodedId;
   readonly digestHex: string;
   readonly paymentRef: string;
-  readonly display: ResolvedPaymentAssetDisplay;
-  readonly destinationFormatted: string;
-  readonly destinationCaseSensitive: boolean;
+  readonly display: PaymentDisplay;
+  readonly coin: Coin;
+  readonly destination: string;
+  readonly caseSensitive: boolean;
+}
+
+export type TermsStop =
+  | { readonly kind: 'damaged' }
+  | { readonly kind: 'mixed_case' }
+  | { readonly kind: 'unsupported'; readonly decoded: DecodedId; readonly reason: string }
+  | { readonly kind: 'unknown_term'; readonly decoded: DecodedId; readonly tags: readonly number[] };
+
+export type VerificationStop =
+  | TermsStop
+  | { readonly kind: 'anchor_failed'; readonly decoded: DecodedId; readonly reason: string }
+  | { readonly kind: 'rpc_unreachable'; readonly decoded: DecodedId; readonly reason: string }
+  | {
+      readonly kind: 'mismatch';
+      readonly decoded: DecodedId;
+      readonly source: 'zkpay' | 'network';
+      readonly hosts: readonly string[];
+    };
+
+export type CrossCheckState =
+  | { readonly kind: 'checked'; readonly sources: readonly ('network' | 'zkpay')[] }
+  | { readonly kind: 'unchecked'; readonly reason: 'unreachable' | 'not_deployed' }
+  /** Solana and Sui have no contract that could be asked for the address. */
+  | { readonly kind: 'computed_here' };
+
+export interface VerifiedPayment extends PaymentTerms {
+  readonly ok: true;
   readonly anchor: VerifiedAnchor;
   readonly deposit: Deposit;
   readonly paymentRequest: PaymentRequest;
@@ -80,447 +81,317 @@ export interface VerifiedPaymentPipelineResult {
   readonly apiDegraded: boolean;
   readonly rpcDegraded: boolean;
   readonly activeRpcUrl: string | undefined;
+  readonly reader: unknown;
   readonly balances: readonly Balance[];
 }
 
-export type PaymentPipelineResult =
-  | VerifiedPaymentPipelineResult
-  | { readonly ok: false; readonly stop: VerificationStop };
+interface Stopped<Stop extends VerificationStop> {
+  readonly ok: false;
+  readonly stop: Stop;
+}
 
-/**
- * Explicit gate for `sui:pay` payment request URIs (`PAY-13`, `EXP-07`, `WAL-07`):
- * remains `false` until live Sui wallet testing confirms where `sui:pay` lands funds.
- */
-export const SUI_PAY_URI_VERIFIED = false as const;
+export type TermsReading = { readonly ok: true; readonly terms: PaymentTerms } | Stopped<TermsStop>;
+export type PaymentPipelineResult = VerifiedPayment | Stopped<VerificationStop>;
 
 export interface PipelineOptions {
-  /**
-   * Pipeline mode (`SPEC.md` §3.1):
-   * - `'checkout'` (default): blocks payment controls when `!decoded.payable` (unknown must-understand terms `0x80..0xff`).
-   * - `'explorer'`: allows read-only inspection & forward recovery even when unknown must-understand terms are present (Receive QR stays suppressed).
-   */
+  /** The explorer also opens a payment with terms that this page must understand and doesn't (`SPEC.md` 3.1). */
   readonly mode?: 'checkout' | 'explorer';
-  /** Base API URL (omit or pass `null` for offline/mirror mode: ZERO zkpay calls made, `TEST-04`). */
   readonly apiBaseUrl?: string | null;
-  /** Override RPC URLs by network (used in tests and custom RPC picker). */
   readonly rpcOverrideUrls?: RpcOverrides;
-  /** Custom `fetch` (for testing blocked endpoints, mismatches, and sanctions checks). */
   readonly fetchFn?: typeof fetch;
-  /** Optional injected reader override (for unit & local simulation tests). */
-  readonly readerOverride?: unknown;
-  /** Optional second reader override for independent factory `depositAddress` cross-check. */
-  readonly crossCheckReaderOverride?: unknown;
-  /** Explicit override for the `sui:pay` URI gate (defaults to `SUI_PAY_URI_VERIFIED`). */
+  readonly openReader?: typeof createReaderForFamily;
   readonly suiPayUriVerified?: boolean;
 }
 
-function bytesToHex(bytes: Uint8Array): Hex {
-  let out = '0x';
-  for (const b of bytes) {
-    out += b.toString(16).padStart(2, '0');
-  }
-  return out as Hex;
-}
-
-function hexToBytes(hex: string): Uint8Array {
-  const clean = hex.replace(/^0x/i, '');
-  const out = new Uint8Array(clean.length / 2);
-  for (let i = 0; i < out.length; i += 1) {
-    out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-  }
-  return out;
+function stopWith<Stop extends VerificationStop>(stop: Stop): Stopped<Stop> {
+  return { ok: false, stop };
 }
 
 function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i += 1) {
-    if (a[i] !== b[i]) return false;
-  }
-  return true;
+  return a.length === b.length && a.every((byte, index) => byte === b[index]);
 }
 
-async function readFactoryDepositAddress(
-  reader: Eip155Reader,
-  factoryAddress: Address,
-  destinationAddress: Address,
-  digest32Hex: Hex,
-): Promise<
-  | { readonly kind: 'ok'; readonly bytes: Uint8Array }
-  | { readonly kind: 'not_deployed' }
-  | { readonly kind: 'rpc_error' }
-> {
-  try {
-    const code = await reader.getCode(factoryAddress);
-    if (code.length === 0) return { kind: 'not_deployed' };
+function supportingAdapter({ familyName, fields }: DecodedId): AnyFamilyAdapter | undefined {
+  const adapter = familyName === undefined ? undefined : PAY_ADAPTERS.getByFamily(familyName);
+  return adapter?.schemes.includes(fields.scheme) === true ? adapter : undefined;
+}
 
-    const calldata = encodeFunctionData({
-      abi: DEPOSIT_ADDRESS_VIEW_ABI,
-      functionName: 'depositAddress',
-      args: [destinationAddress, digest32Hex],
-    });
-    const raw = await reader.call({
-      to: factoryAddress,
-      data: hexToBytes(calldata),
-    });
-    const decodedAddr = decodeFunctionResult({
-      abi: DEPOSIT_ADDRESS_VIEW_ABI,
-      functionName: 'depositAddress',
-      data: bytesToHex(raw),
-    });
-    return { kind: 'ok', bytes: hexToBytes(decodedAddr) };
-  } catch {
-    return { kind: 'rpc_error' };
+function adapterOf({ decoded }: PaymentTerms): AnyFamilyAdapter {
+  const adapter = supportingAdapter(decoded);
+  if (adapter === undefined) throw new Error('These terms were read without an adapter');
+  return adapter;
+}
+
+function decodeOrStop(text: string): DecodedId | Stopped<TermsStop> {
+  try {
+    return decodeId(text);
+  } catch (error) {
+    const isMixedCase = error instanceof IdError && error.code === 'ID_TEXT_CASE';
+    return stopWith({ kind: isMixedCase ? 'mixed_case' : 'damaged' });
   }
 }
 
-/**
- * Runs the full local-first decode -> anchor check -> derive -> independent cross-check ->
- * non-blocking destination check pipeline (`PAY-02`, `PAY-03`, `PAY-05`, `PAY-15`).
- *
- * Works 100% offline from zkpay when `apiBaseUrl` is omitted or unreachable (`D-01`, `D-72`).
- */
-export async function runPaymentPipeline(
-  rawIdText: string,
-  options: PipelineOptions = {},
-): Promise<PaymentPipelineResult> {
-  const fetchFn = options.fetchFn ?? globalThis.fetch;
-  const mode = options.mode ?? 'checkout';
-  const trimmed = rawIdText.trim();
+export function readPaymentTerms(text: string, mode: PipelineOptions['mode'] = 'checkout'): TermsReading {
+  const decoded = decodeOrStop(text.trim());
+  if ('ok' in decoded) return decoded;
 
-  // 1. Local canonical decode (`SPEC.md` T1..T7 in exact spec order, <10 ms, zero network)
-  let decoded: DecodedId;
-  try {
-    decoded = decodeId(trimmed);
-  } catch (err: unknown) {
-    if (err instanceof IdError) {
-      if (err.code === 'ID_TEXT_CASE') {
-        return { ok: false, stop: { kind: 'mixed_case' } };
-      }
-      return {
-        ok: false,
-        stop: {
-          kind: 'damaged',
-          message: err.message,
-          code: err.code,
-          ...(err.rule !== undefined ? { rule: err.rule } : {}),
-        },
-      };
-    }
-    return {
-      ok: false,
-      stop: { kind: 'damaged', message: err instanceof Error ? err.message : String(err) },
-    };
+  const notUnderstood = decoded.unknownTerms.filter(({ mustUnderstand }) => mustUnderstand);
+  if (mode === 'checkout' && (!decoded.payable || notUnderstood.length > 0)) {
+    return stopWith({ kind: 'unknown_term', decoded, tags: notUnderstood.map(({ tag }) => tag) });
   }
 
-  // Must-understand unknown terms (`0x80..0xff`, `!decoded.payable`) block checkout payment
-  // controls, but NEVER block explorer inspection or recovery (`SPEC.md` §3.1).
-  const mustUnderstandUnknown = decoded.unknownTerms.filter((t) => t.mustUnderstand);
-  if (mode === 'checkout' && (!decoded.payable || mustUnderstandUnknown.length > 0)) {
-    return {
-      ok: false,
-      stop: {
-        kind: 'unknown_term',
-        decoded,
-        tags: mustUnderstandUnknown.map((t) => t.tag),
-      },
-    };
+  const adapter = supportingAdapter(decoded);
+  const { family, scheme, destination, networkRef } = decoded.fields;
+  if (adapter === undefined) {
+    const reason = `Unsupported scheme ${decoded.familyName ?? String(family)}/${String(scheme)}`;
+    return stopWith({ kind: 'unsupported', decoded, reason });
   }
 
-  // Unsupported family or scheme
-  const familyName = decoded.familyName;
-  const adapter = familyName !== undefined ? PAY_ADAPTERS.getByFamily(familyName) : undefined;
-  if (familyName === undefined || adapter === undefined || !adapter.schemes.includes(decoded.fields.scheme)) {
-    return {
-      ok: false,
-      stop: {
-        kind: 'unsupported',
-        decoded,
-        reason: `Unsupported scheme ${familyName ?? String(decoded.fields.family)}/${String(decoded.fields.scheme)}`,
-      },
-    };
-  }
-
-  const display = resolvePaymentDisplay(decoded);
-  const rpcUrls = getRpcUrlsForNetwork(display.caip2, options.rpcOverrideUrls);
-  const primaryRpcUrl = rpcUrls[0];
-  const secondaryRpcUrl = rpcUrls[1] ?? rpcUrls[0];
-  const hostLabel = (url: string | undefined): string => {
-    if (url === undefined) return display.networkName;
-    try {
-      return new URL(url).host;
-    } catch {
-      return url;
-    }
-  };
-
-  const primaryReader =
-    options.readerOverride ??
-    (rpcUrls.length > 0 ? createReaderForFamily(familyName, rpcUrls) : undefined);
-  const secondaryReader =
-    options.crossCheckReaderOverride ??
-    (options.readerOverride !== undefined
-      ? options.readerOverride
-      : secondaryRpcUrl !== undefined
-        ? createReaderForFamily(familyName, secondaryRpcUrl)
-        : primaryReader);
-
-  // 2. Anchor check (offline on eip155; chain read on solana/sui)
-  const anchorRes = await adapter.checkAnchor(
-    decoded,
-    primaryReader !== undefined ? { reader: primaryReader } : undefined,
-  );
-
-  if (anchorRes.status === 'unsupported') {
-    return {
-      ok: false,
-      stop: { kind: 'anchor_failed', decoded, reason: anchorRes.reason },
-    };
-  }
-  if (anchorRes.status === 'unchecked') {
-    return {
-      ok: false,
-      stop: {
-        kind: 'rpc_unreachable',
-        decoded,
-        display,
-        reason: anchorRes.reason,
-      },
-    };
-  }
-
-  // Independent second-RPC anchor disagreement check for chain-read families (solana/sui, `TEST-07`)
-  if (
-    decoded.familyName !== 'eip155' &&
-    (options.crossCheckReaderOverride !== undefined ||
-      (primaryRpcUrl !== undefined && secondaryRpcUrl !== undefined && secondaryRpcUrl !== primaryRpcUrl)) &&
-    secondaryReader !== undefined &&
-    secondaryReader !== primaryReader
-  ) {
-    const secondAnchor = await adapter.checkAnchor(decoded, { reader: secondaryReader });
-    if (secondAnchor.status === 'unsupported') {
-      const h1 = hostLabel(primaryRpcUrl);
-      const h2 = hostLabel(secondaryRpcUrl);
-      return {
-        ok: false,
-        stop: {
-          kind: 'mismatch',
-          decoded,
-          source: `${h1} and ${h2} (${display.networkName})`,
-          derivedAddress: 'verified',
-          conflictingAddress: secondAnchor.reason,
-          hosts: [h1, h2],
-        },
-      };
-    }
-  }
-
-  const verifiedAnchor = anchorRes.anchor;
-
-  // 3. Local deposit address derivation
-  const deposit = await adapter.deriveDeposit(decoded, verifiedAnchor);
-  const destinationFormatted = adapter.formatAddress(
-    decoded.fields.destination,
-    decoded.fields.networkRef,
-  );
-  const destinationCaseSensitive = familyName === 'solana';
-  const idDigestBytes = digest(decoded.payload);
-  const idDigestHex = digestHex(decoded.payload);
-  const ref = paymentRef(idDigestBytes);
-
-  // 4. Independent cross-check + optional API payment fetch + non-blocking destination check
-  const agreeingSources: string[] = [];
-
-  const factoryCrossCheckPromise: Promise<{
-    readonly ok: boolean;
-    readonly rpcFailed?: boolean;
-    readonly mismatch?: string;
-    readonly agreed?: boolean;
-  }> = (async () => {
-    if (decoded.familyName !== 'eip155') return { ok: true };
-    if (secondaryReader === undefined) return { ok: false, rpcFailed: true };
-    const factoryAddr = adapter.formatAddress(
-      verifiedAnchor.anchor,
-      decoded.fields.networkRef,
-    ) as Address;
-    const destAddr = destinationFormatted as Address;
-    const onChain = await readFactoryDepositAddress(
-      secondaryReader as Eip155Reader,
-      factoryAddr,
-      destAddr,
-      `0x${idDigestHex}`,
-    );
-    if (onChain.kind === 'rpc_error') return { ok: false, rpcFailed: true };
-    if (onChain.kind === 'not_deployed') return { ok: false, rpcFailed: false };
-    if (!bytesEqual(onChain.bytes, deposit.raw)) {
-      return {
-        ok: false,
-        mismatch: adapter.formatAddress(onChain.bytes, decoded.fields.networkRef),
-      };
-    }
-    return { ok: true, agreed: true };
-  })();
-
-  const apiReadPromise: Promise<{
-    readonly payment: Payment | null;
-    readonly degraded: boolean;
-    readonly mismatch?: string;
-    readonly agreed?: boolean;
-  }> = (async () => {
-    const base = options.apiBaseUrl;
-    if (base === undefined || base === null || base.length === 0) {
-      return { payment: null, degraded: false };
-    }
-    try {
-      const res = await fetchFn(`${base.replace(/\/$/, '')}/v2/payments/${encodeURIComponent(trimmed.toLowerCase())}`, {
-        headers: { accept: 'application/json' },
-      });
-      if (res.status === 404) {
-        return { payment: null, degraded: false };
-      }
-      if (!res.ok) {
-        return { payment: null, degraded: true };
-      }
-      const p = (await res.json()) as Payment;
-      if (typeof p.digest === 'string' && p.digest.toLowerCase() !== idDigestHex) {
-        return {
-          payment: p,
-          degraded: false,
-          mismatch: typeof p.deposit_address === 'string' ? p.deposit_address : '<digest mismatch>',
-        };
-      }
-      let apiAddrRaw: Uint8Array;
-      try {
-        apiAddrRaw = adapter.parseAddress(p.deposit_address);
-      } catch {
-        return {
-          payment: p,
-          degraded: false,
-          mismatch: typeof p.deposit_address === 'string' ? p.deposit_address : '<invalid address>',
-        };
-      }
-      if (!bytesEqual(apiAddrRaw, deposit.raw)) {
-        return { payment: p, degraded: false, mismatch: p.deposit_address };
-      }
-      return { payment: p, degraded: false, agreed: true };
-    } catch {
-      return { payment: null, degraded: true };
-    }
-  })();
-
-  const destCheckPromise: Promise<DestinationCheck> =
-    primaryReader !== undefined
-      ? adapter
-          .checkDestination(decoded.fields.destination, decoded.fields.networkRef, primaryReader)
-          .catch((): DestinationCheck => ({ status: 'unchecked', reason: 'reader-failed' }))
-      : Promise.resolve({ status: 'unchecked', reason: 'no-check-for-family' });
-
-  const balancesPromise: Promise<{ readonly balances: readonly Balance[]; readonly failed: boolean }> =
-    primaryReader !== undefined
-      ? adapter
-          .readBalances(deposit, [display.assetRef], primaryReader)
-          .then((balances: readonly Balance[]) => ({ balances, failed: false }))
-          .catch(() => ({ balances: [], failed: true }))
-      : Promise.resolve({ balances: [], failed: true });
-
-  const [factoryRes, apiRes, destinationCheck, balRes] = await Promise.all([
-    factoryCrossCheckPromise,
-    apiReadPromise,
-    destCheckPromise,
-    balancesPromise,
-  ]);
-
-  if (factoryRes.mismatch !== undefined) {
-    const h1 = hostLabel(primaryRpcUrl);
-    const h2 = hostLabel(secondaryRpcUrl);
-    const hosts = h1 === h2 ? [h1] : [h1, h2];
-    const sourceLabel =
-      secondaryRpcUrl !== undefined && primaryRpcUrl !== undefined && secondaryRpcUrl !== primaryRpcUrl
-        ? `the ${display.networkName} network (${h1} vs ${h2})`
-        : `the ${display.networkName} network (${h2})`;
-    return {
-      ok: false,
-      stop: {
-        kind: 'mismatch',
-        decoded,
-        source: sourceLabel,
-        derivedAddress: deposit.address,
-        conflictingAddress: factoryRes.mismatch,
-        hosts,
-      },
-    };
-  }
-
-  if (apiRes.mismatch !== undefined) {
-    return {
-      ok: false,
-      stop: {
-        kind: 'mismatch',
-        decoded,
-        source: 'zkpay',
-        derivedAddress: deposit.address,
-        conflictingAddress: apiRes.mismatch,
-      },
-    };
-  }
-
-  if (factoryRes.agreed === true) agreeingSources.push(display.networkName);
-  if (apiRes.agreed === true) agreeingSources.push('zkpay');
-  const apiPayment: Payment | null = apiRes.payment;
-  const apiDegraded = apiRes.degraded;
-  const rpcDegraded =
-    balRes.failed ||
-    (decoded.familyName === 'eip155' &&
-      factoryRes.rpcFailed === true &&
-      destinationCheck.status === 'unchecked' &&
-      destinationCheck.reason === 'reader-failed');
-
-  let crossCheck: CrossCheckState;
-  if (agreeingSources.length > 0) {
-    crossCheck = { kind: 'checked', sources: agreeingSources };
-  } else if (decoded.familyName === 'eip155') {
-    crossCheck = {
-      kind: 'unchecked',
-      reason: `Not cross-checked yet: computed on this device only, because the ${display.networkName} network and zkpay can't be reached. Show the address anyway?`,
-    };
-  } else {
-    crossCheck = { kind: 'computed_here' };
-  }
-
-  // 5. Build chain-native payment request and enforce per-family QR gates (`D-24`, `PAY-13`, `D-91`)
-  const rawPaymentRequest = adapter.paymentRequest(decoded, deposit);
-  let paymentRequest: PaymentRequest = rawPaymentRequest;
-  if (decoded.familyName === 'sui') {
-    const suiUriAllowed = options.suiPayUriVerified ?? SUI_PAY_URI_VERIFIED;
-    if (!suiUriAllowed) {
-      paymentRequest = { kind: 'address', address: deposit.address };
-    } else if (rawPaymentRequest.kind === 'uri') {
-      const hasForbiddenRegistryParam = /[?&]registry=/i.test(rawPaymentRequest.uri);
-      if (hasForbiddenRegistryParam || rawPaymentRequest.address !== deposit.address) {
-        paymentRequest = { kind: 'address', address: deposit.address };
-      }
-    }
-  } else if (rawPaymentRequest.address !== deposit.address) {
-    paymentRequest = { kind: 'address', address: deposit.address };
-  }
-
+  const display = resolvePaymentDisplay(decoded, adapter);
+  const { assetRef, registryAsset } = display;
   return {
     ok: true,
-    id: trimmed.toLowerCase(),
-    decoded,
-    digestHex: idDigestHex,
-    paymentRef: ref,
-    display,
-    destinationFormatted,
-    destinationCaseSensitive,
-    anchor: verifiedAnchor,
-    deposit,
-    paymentRequest,
-    crossCheck,
-    destinationCheck,
-    apiPayment,
-    apiDegraded,
-    rpcDegraded,
-    activeRpcUrl: primaryRpcUrl,
-    balances: balRes.balances,
+    terms: {
+      id: text.trim().toLowerCase(),
+      decoded,
+      digestHex: digestHex(decoded.payload),
+      paymentRef: paymentRef(digest(decoded.payload)),
+      display,
+      coin: { symbol: registryAsset?.symbol, decimals: assetRef.decimals, isNative: assetRef.raw === null },
+      destination: adapter.formatAddress(destination, networkRef),
+      caseSensitive: decoded.familyName === 'solana',
+    },
   };
+}
+
+interface Witness {
+  readonly host: string;
+  readonly reader: unknown;
+}
+
+interface NetworkSources {
+  readonly firstUrl: string | undefined;
+  readonly reader: unknown;
+  /** The second source leads, because `reader` already asks the first. */
+  readonly witnesses: readonly Witness[];
+}
+
+function hostOf(url: string): string {
+  return URL.canParse(url) ? new URL(url).host : url;
+}
+
+function openSources(
+  { decoded, display }: PaymentTerms,
+  { rpcOverrideUrls, openReader = createReaderForFamily }: PipelineOptions,
+): NetworkSources {
+  const family = decoded.familyName ?? '';
+  const urls = getRpcUrlsForNetwork(display.caip2, rpcOverrideUrls);
+  const [first, second, ...others] = urls;
+  const witnesses = [second, first, ...others].filter((url) => url !== undefined);
+  return {
+    firstUrl: first,
+    reader: first === undefined ? undefined : openReader(family, urls),
+    witnesses: witnesses.map((url) => ({ host: hostOf(url), reader: openReader(family, url) })),
+  };
+}
+
+async function verifyAnchor(
+  terms: PaymentTerms,
+  { reader, witnesses: [second, first] }: NetworkSources,
+): Promise<{ readonly ok: true; readonly anchor: VerifiedAnchor } | Stopped<VerificationStop>> {
+  const { decoded } = terms;
+  const adapter = adapterOf(terms);
+  const check = await adapter.checkAnchor(decoded, reader === undefined ? undefined : { reader });
+  if (check.status === 'unsupported') return stopWith({ kind: 'anchor_failed', decoded, reason: check.reason });
+  if (check.status === 'unchecked') return stopWith({ kind: 'rpc_unreachable', decoded, reason: check.reason });
+
+  const isReadFromNetwork = decoded.familyName !== 'eip155';
+  if (isReadFromNetwork && first !== undefined && second !== undefined) {
+    const secondCheck = await adapter.checkAnchor(decoded, { reader: second.reader });
+    if (secondCheck.status === 'unsupported') {
+      return stopWith({ kind: 'mismatch', decoded, source: 'network', hosts: [first.host, second.host] });
+    }
+  }
+  return { ok: true, anchor: check.anchor };
+}
+
+type SecondOpinion = 'agrees' | 'disagrees' | 'unreachable' | 'not_deployed' | 'none';
+
+async function askFactory(
+  { destination, digestHex: idDigest }: PaymentTerms,
+  factory: string,
+  deposit: Deposit,
+  reader: Eip155Reader,
+): Promise<SecondOpinion> {
+  try {
+    const code = await reader.getCode(factory);
+    if (code.length === 0) return 'not_deployed';
+    const call = { abi: DEPOSIT_ADDRESS_VIEW_ABI, functionName: 'depositAddress' } as const;
+    const args = [destination as Address, `0x${idDigest}`] as const;
+    const data = await reader.call({ to: factory, data: hexToBytes(encodeFunctionData({ ...call, args })) });
+    const answer = decodeFunctionResult({ ...call, data: bytesToHex(data) });
+    return bytesEqual(hexToBytes(answer), deposit.raw) ? 'agrees' : 'disagrees';
+  } catch {
+    return 'unreachable';
+  }
+}
+
+interface NetworkOpinion {
+  readonly opinion: SecondOpinion;
+  readonly hosts: readonly string[];
+}
+
+async function askNetwork(
+  terms: PaymentTerms,
+  factory: string,
+  deposit: Deposit,
+  witnesses: readonly Witness[],
+): Promise<NetworkOpinion> {
+  if (terms.decoded.familyName !== 'eip155') return { opinion: 'none', hosts: [] };
+  for (const { host, reader } of witnesses) {
+    const opinion = await askFactory(terms, factory, deposit, reader as Eip155Reader);
+    if (opinion !== 'unreachable') return { opinion, hosts: [host] };
+  }
+  return { opinion: 'unreachable', hosts: [] };
+}
+
+interface ZkpayOpinion {
+  readonly opinion: SecondOpinion;
+  readonly payment: Payment | null;
+}
+
+async function askZkpay(
+  terms: PaymentTerms,
+  deposit: Deposit,
+  { apiBaseUrl, fetchFn = globalThis.fetch }: PipelineOptions,
+): Promise<ZkpayOpinion> {
+  if (!apiBaseUrl) return { opinion: 'none', payment: null };
+  const answer = await readPayment(apiBaseUrl, terms.id, { fetchFn });
+  if (answer.kind === 'not_registered') return { opinion: 'none', payment: null };
+  if (answer.kind !== 'payment') return { opinion: 'unreachable', payment: null };
+
+  const { payment } = answer;
+  const isSameAddress = (): boolean => {
+    try {
+      return bytesEqual(adapterOf(terms).parseAddress(payment.deposit_address), deposit.raw);
+    } catch {
+      return false;
+    }
+  };
+  const agrees = payment.digest.toLowerCase() === terms.digestHex && isSameAddress();
+  return { opinion: agrees ? 'agrees' : 'disagrees', payment };
+}
+
+async function tryReadBalances(
+  terms: PaymentTerms,
+  deposit: Deposit,
+  reader: unknown,
+): Promise<readonly Balance[] | undefined> {
+  if (reader === undefined) return undefined;
+  return adapterOf(terms)
+    .readBalances(deposit, [terms.display.assetRef], reader)
+    .catch(() => undefined);
+}
+
+async function checkDestination(terms: PaymentTerms, reader: unknown): Promise<DestinationCheck> {
+  if (reader === undefined) return { status: 'unchecked', reason: 'no-check-for-family' };
+  const { destination, networkRef } = terms.decoded.fields;
+  return adapterOf(terms)
+    .checkDestination(destination, networkRef, reader)
+    .catch((): DestinationCheck => ({ status: 'unchecked', reason: 'reader-failed' }));
+}
+
+function crossCheckFrom(network: SecondOpinion, zkpay: SecondOpinion): CrossCheckState {
+  const sources = [
+    ...(network === 'agrees' ? (['network'] as const) : []),
+    ...(zkpay === 'agrees' ? (['zkpay'] as const) : []),
+  ];
+  if (sources.length > 0) return { kind: 'checked', sources };
+  if (network === 'none') return { kind: 'computed_here' };
+  return { kind: 'unchecked', reason: network === 'not_deployed' ? 'not_deployed' : 'unreachable' };
+}
+
+export function paymentRequestFor(
+  { decoded, deposit }: Pick<VerifiedPayment, 'decoded' | 'deposit'>,
+  amount: bigint | undefined,
+  isSuiPayVerified: boolean = SUI_PAY_URI_VERIFIED,
+): PaymentRequest {
+  const bareAddress: PaymentRequest = { kind: 'address', address: deposit.address };
+  if (decoded.familyName === 'sui' && !isSuiPayVerified) return bareAddress;
+
+  const terms = amount === undefined ? decoded.terms : { ...decoded.terms, amount };
+  const request = supportingAdapter(decoded)?.paymentRequest({ ...decoded, terms }, deposit) ?? bareAddress;
+  const namesRegistry = request.kind === 'uri' && /[?&]registry=/i.test(request.uri);
+  return request.address === deposit.address && !namesRegistry ? request : bareAddress;
+}
+
+export async function readReceivedBalance(payment: VerifiedPayment): Promise<bigint | undefined> {
+  const balances = await tryReadBalances(payment, payment.deposit, payment.reader);
+  return balances && sumOf(balances);
+}
+
+export function networkUrlOf({ activeRpcUrl, display }: VerifiedPayment): string {
+  if (activeRpcUrl === undefined) throw new Error(`This page has no source for ${display.networkName}`);
+  return activeRpcUrl;
+}
+
+export function sumOf(balances: readonly Balance[]): bigint {
+  return balances.reduce((sum, { amount }) => sum + amount, 0n);
+}
+
+export async function verifyPayment(
+  terms: PaymentTerms,
+  options: PipelineOptions = {},
+): Promise<PaymentPipelineResult> {
+  const { decoded } = terms;
+  const adapter = adapterOf(terms);
+  const sources = openSources(terms, options);
+  const anchored = await verifyAnchor(terms, sources);
+  if (!anchored.ok) return anchored;
+
+  const { anchor } = anchored;
+  const deposit = await adapter.deriveDeposit(decoded, anchor);
+  const factory = adapter.formatAddress(anchor.anchor, decoded.fields.networkRef);
+  const { reader, witnesses, firstUrl } = sources;
+  const [network, zkpay, destinationCheck, readBalances] = await Promise.all([
+    askNetwork(terms, factory, deposit, witnesses),
+    askZkpay(terms, deposit, options),
+    checkDestination(terms, reader),
+    tryReadBalances(terms, deposit, reader),
+  ]);
+
+  if (network.opinion === 'disagrees') {
+    return stopWith({ kind: 'mismatch', decoded, source: 'network', hosts: network.hosts });
+  }
+  if (zkpay.opinion === 'disagrees') return stopWith({ kind: 'mismatch', decoded, source: 'zkpay', hosts: [] });
+
+  const isNetworkSilent =
+    network.opinion === 'unreachable' &&
+    destinationCheck.status === 'unchecked' &&
+    destinationCheck.reason === 'reader-failed';
+  // The SDK takes a token balance on EVM for zero when the network gives no answer.
+  const balances = isNetworkSilent && sumOf(readBalances ?? []) === 0n ? undefined : readBalances;
+  return {
+    ...terms,
+    ok: true,
+    anchor,
+    deposit,
+    paymentRequest: paymentRequestFor({ decoded, deposit }, decoded.terms.amount, options.suiPayUriVerified),
+    crossCheck: crossCheckFrom(network.opinion, zkpay.opinion),
+    destinationCheck,
+    apiPayment: zkpay.payment,
+    apiDegraded: zkpay.opinion === 'unreachable',
+    rpcDegraded: balances === undefined || isNetworkSilent,
+    activeRpcUrl: firstUrl,
+    reader,
+    balances: balances ?? [],
+  };
+}
+
+export async function runPaymentPipeline(
+  text: string,
+  options: PipelineOptions = {},
+): Promise<PaymentPipelineResult> {
+  const reading = readPaymentTerms(text, options.mode);
+  return reading.ok ? verifyPayment(reading.terms, options) : reading;
 }

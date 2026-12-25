@@ -1,6 +1,7 @@
 import type { Network } from '@zkpay/registry';
 import { decodeBase58 } from '@zkpay/wallets';
-import { PAY_REGISTRY, getRpcUrlsForNetwork, type RpcOverrides } from './rpc.ts';
+import { PAY_REGISTRY, transactionUrl } from './registry.ts';
+import { getRpcUrlsForNetwork, type RpcOverrides } from './rpc.ts';
 import { fetchJson, readTx, type NodeAnswer, type TxFacts, type TxLookupFamily } from './tx-readers.ts';
 import {
   UNRECOGNISED_HASH,
@@ -43,10 +44,6 @@ export function classifyTxHash(raw: string): TxLookupFamily | null {
   const { length } = decodeBase58(trimmed);
   if (length === 64) return 'solana';
   return length === 32 ? 'sui' : null;
-}
-
-function explorerTxUrl({ explorers: [explorer] }: Network, txHash: string): string {
-  return `${explorer.base}${explorer.tx.replace('{hash}', txHash)}`;
 }
 
 interface Sighting {
@@ -106,17 +103,18 @@ export async function lookupTransaction(
   const namesOf = (answer: null | undefined): string[] =>
     [...own, ...others].filter((network) => answers.get(network) === answer).map(({ name }) => name);
 
-  const likelyNetwork = found?.network ?? own[0];
+  const likelyNetwork = (found?.network ?? own[0])?.caip2;
+  const explorerTxUrl = likelyNetwork && transactionUrl(likelyNetwork, txHash);
   const apiEnrichment =
     apiBaseUrl && likelyNetwork !== undefined
-      ? await askZkpay(apiBaseUrl, { network: likelyNetwork.caip2, tx_hash: txHash }, paymentRef, fetchFn).catch(() => undefined)
+      ? await askZkpay(apiBaseUrl, { network: likelyNetwork, tx_hash: txHash }, paymentRef, fetchFn).catch(() => undefined)
       : undefined;
   return {
     txHash,
     ...(found === undefined
       ? judgeFruitlessSearch({ unaware: namesOf(null), silent: namesOf(undefined) }, expected)
       : { ...judge(found.facts, found.network, expected), foundNetworkCaip2: found.network.caip2 }),
-    ...(likelyNetwork === undefined ? {} : { explorerTxUrl: explorerTxUrl(likelyNetwork, txHash) }),
+    ...(explorerTxUrl === undefined ? {} : { explorerTxUrl }),
     ...(apiEnrichment === undefined ? {} : { apiEnrichment }),
   };
 }

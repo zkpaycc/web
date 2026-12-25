@@ -9,7 +9,6 @@ interface PasteButtonProps {
   readonly className?: string;
 }
 
-/** Reads the clipboard only when it is pressed. */
 function PasteButton({ onPaste, className }: PasteButtonProps) {
   const strings = useUiStrings();
   const announce = useAnnounce();

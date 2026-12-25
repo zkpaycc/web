@@ -1,10 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './checks.ts';
 import { contrastRatio } from './contrast.ts';
 
 const SURFACES = ['background', 'card', 'popover', 'muted'];
 const TINTS = ['info-subtle', 'success-subtle', 'warning-subtle', 'destructive-subtle'];
 
-/** Text on what it is written on. */
 const TEXT_PAIRS: readonly (readonly [text: string, on: readonly string[]])[] = [
   ['foreground', [...SURFACES, ...TINTS, 'mark']],
   ['card-foreground', ['card']],
@@ -21,7 +21,6 @@ const TEXT_PAIRS: readonly (readonly [text: string, on: readonly string[]])[] = 
   ['info', ['card', 'info-subtle']],
 ];
 
-/** Lines that show where a control, the focus or the marked group is. */
 const LINE_PAIRS: readonly (readonly [line: string, on: readonly string[]])[] = [
   ['input', SURFACES],
   ['ring', SURFACES],

@@ -1,0 +1,4 @@
+@import '@zkpay/ui/globals.css';
+
+@source '.';
+@source not './**/*.test.tsx';

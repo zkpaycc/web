@@ -10,7 +10,6 @@ const CONFIRMATION_MS = 2200;
 interface CopyButtonProps extends Pick<ButtonProps, 'variant' | 'size' | 'className'> {
   readonly value: string;
   readonly label: string;
-  /** What a screen reader says after the copy, when "Copied" isn't enough. */
   readonly announcement?: string;
 }
 

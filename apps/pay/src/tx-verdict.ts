@@ -1,5 +1,8 @@
 import type { Network } from '@zkpay/registry';
-import { PAY_REGISTRY } from './rpc.ts';
+import type { Language } from './language.tsx';
+import { coinName, type Coin } from './money.ts';
+import type { VerifiedPayment } from './pipeline.ts';
+import { PAY_REGISTRY, sharesContract } from './registry.ts';
 import { normalizeAddress, normalizeAsset, type Credit, type TxFacts, type TxLookupFamily } from './tx-readers.ts';
 
 export type TxLookupStatus =
@@ -15,10 +18,13 @@ export type TxLookupStatus =
   | 'rpc_error'
   | 'invalid_hash';
 
+type Sentence = (language: Language) => string;
+
 export interface Verdict {
   readonly status: TxLookupStatus;
-  readonly headline: string;
-  readonly explanation: string;
+  readonly headline: Sentence;
+  readonly explanation: readonly Sentence[];
+  readonly paymentAddress?: string;
 }
 
 export interface TxLookupExpectedContext {
@@ -31,101 +37,116 @@ export interface TxLookupExpectedContext {
   readonly depositAta?: string;
   /** Undefined for the native coin of the network. */
   readonly expectedAssetContract?: string;
-  readonly expectedSymbol: string;
+  readonly coin: Coin;
 }
 
-const LOOKS_LIKE: Readonly<Record<TxLookupFamily, string>> = {
-  eip155: 'a transaction on an EVM network, such as Ethereum, or a Sui address',
-  solana: 'a Solana transaction',
-  sui: 'a Sui transaction or a Solana address',
-};
-
-function list(names: Iterable<string>, type: 'conjunction' | 'disjunction' = 'conjunction'): string {
-  return new Intl.ListFormat('en-GB', { type }).format(names);
+export function expectedOf({ decoded, display, deposit, coin }: VerifiedPayment): TxLookupExpectedContext {
+  const { depositAta } = deposit.extras;
+  return {
+    family: decoded.familyName as TxLookupFamily,
+    caip2: display.caip2,
+    networkName: display.networkName,
+    testnet: display.testnet,
+    depositAddress: deposit.address,
+    ...(typeof depositAta === 'string' ? { depositAta } : {}),
+    ...(display.contractAddress === undefined ? {} : { expectedAssetContract: display.contractAddress }),
+    coin,
+  };
 }
 
-function confirmed({ name }: Network, explanation: string): Verdict {
-  return { status: 'matched', headline: `Confirmed on ${name}`, explanation };
+/** British English, because it has no comma before the last "and". */
+function list(names: Iterable<string>, { locale }: Language, type: 'conjunction' | 'disjunction' = 'conjunction'): string {
+  return new Intl.ListFormat(locale === 'en' ? 'en-GB' : locale, { type }).format(names);
 }
 
-function pending({ name }: Network, seen: string): Verdict {
-  return { status: 'pending', headline: `Pending on ${name}`, explanation: `${seen} Check again in a few minutes.` };
+function confirmed({ name }: Network, explanation: Sentence): Verdict {
+  return { status: 'matched', headline: ({ text }) => text.lookup.confirmed(name), explanation: [explanation] };
+}
+
+function pending({ name }: Network, seen: Sentence): Verdict {
+  return {
+    status: 'pending',
+    headline: ({ text }) => text.lookup.pending(name),
+    explanation: [seen, ({ text }) => text.lookup.checkAgain],
+  };
 }
 
 function failed({ name }: Network, isConfirmed: boolean): Verdict {
-  const outcome = 'This transaction failed, so it moved no money, apart from the network fee.';
-  const caution = `${name} hasn't confirmed that yet, so check again in a few minutes before you pay again.`;
-  return { status: 'failed', headline: `Failed on ${name}`, explanation: isConfirmed ? outcome : `${outcome} ${caution}` };
+  const outcome: Sentence = ({ text }) => text.lookup.failedOutcome;
+  const caution: Sentence = ({ text }) => text.lookup.failedCaution(name);
+  return {
+    status: 'failed',
+    headline: ({ text }) => text.lookup.failed(name),
+    explanation: isConfirmed ? [outcome] : [outcome, caution],
+  };
 }
 
 function unreadable({ name }: Network): Verdict {
   return {
     status: 'not_seen',
-    headline: `Found on ${name}`,
-    explanation: "The network sources we asked don't show what this transaction did, so check it in the block explorer.",
+    headline: ({ text }) => text.lookup.found(name),
+    explanation: [({ text }) => text.lookup.foundOnly],
   };
 }
 
 /** Never says what a node calls a coin that the registry doesn't list, because a node can put any text there. */
-function coinName(asset: Credit['asset'], { caip2, family }: Network): string {
+function nameCoin(asset: Credit['asset'], { caip2, family }: Network, { text }: Language): string {
   const { assets } = PAY_REGISTRY.getSnapshot();
   const listed = assets.find(
     ({ network, contract }) => network === caip2 && normalizeAsset(family as TxLookupFamily, contract ?? undefined) === asset,
   );
-  return listed?.symbol ?? "a coin we don't know";
+  return listed?.symbol ?? text.lookup.unknownCoin;
 }
 
-function coinNames(credits: readonly Credit[], network: Network): string {
-  return list(new Set(credits.map(({ asset }) => coinName(asset, network))));
+function nameCoins(credits: readonly Credit[], network: Network, language: Language): string {
+  return list(new Set(credits.map(({ asset }) => nameCoin(asset, network, language))), language);
 }
 
 function notSeen(network: Network, { depositAddress }: TxLookupExpectedContext): Verdict {
-  const seen = `We see no money in it going to the payment address ${depositAddress}.`;
-  const blindSpot = `${coinName(undefined, network)} sent through a contract, as a Safe and some exchanges do it, doesn't show here.`;
-  const advice = "Open it in the block explorer to see where the money went. If it went to another address, zkpay can't move it.";
   const hidesTransfers = network.family === 'eip155' && !network.capabilities.eip7708Logs;
+  const blindSpot: Sentence = (language) =>
+    language.text.lookup.blindSpot(nameCoin(undefined, network, language));
   return {
     status: 'not_seen',
-    headline: "We don't see your payment in this transaction",
-    explanation: hidesTransfers ? `${seen} ${blindSpot} ${advice}` : `${seen} ${advice}`,
+    headline: ({ text }) => text.lookup.notSeen,
+    explanation: [
+      ({ text }) => text.lookup.noCredit,
+      ...(hidesTransfers ? [blindSpot] : []),
+      ({ text }) => text.lookup.whereDidItGo,
+    ],
+    paymentAddress: depositAddress,
   };
-}
-
-function contractOn(network: string): string | undefined {
-  const { schemeDeployments } = PAY_REGISTRY.getSnapshot();
-  return schemeDeployments.find(({ caip2, status }) => caip2 === network && status !== 'planned')?.anchor;
-}
-
-function canBeForwardedOn({ caip2 }: Network, payment: TxLookupExpectedContext): boolean {
-  const contract = contractOn(caip2);
-  return contract !== undefined && contract === contractOn(payment.caip2);
 }
 
 function wrongNetwork(network: Network, arrived: readonly Credit[], expected: TxLookupExpectedContext): Verdict {
-  const { name } = network;
-  const next = canBeForwardedOn(network, expected)
-    ? `There it can only go to the recipient's address, and zkpay doesn't send it on. Contact the seller: they can send it on themselves if they control that address on ${name}.`
-    : "zkpay can't move it there, and the recipient may not be able to either. Contact the seller.";
+  const { name, caip2 } = network;
+  const canMove = sharesContract(caip2, expected.caip2);
   return {
     status: 'wrong_network',
-    headline: `Sent on ${name} instead of ${expected.networkName}`,
-    explanation: `We found ${coinNames(arrived, network)} at the payment address on ${name}. ${next}`,
+    headline: ({ text }) => text.lookup.wrongNetwork(name, expected.networkName),
+    explanation: [
+      (language) => language.text.lookup.wrongNetworkFound(nameCoins(arrived, network, language), name),
+      ({ text }) => (canMove ? text.lookup.sellerCanMove(name) : text.lookup.nobodyMayMove),
+    ],
   };
 }
 
-function wrongAsset(network: Network, arrived: readonly Credit[], { expectedSymbol }: TxLookupExpectedContext): Verdict {
+function wrongAsset(network: Network, arrived: readonly Credit[], { coin }: TxLookupExpectedContext): Verdict {
   return {
     status: 'wrong_asset',
-    headline: 'Different asset received',
-    explanation: `We found ${coinNames(arrived, network)} at the payment address on ${network.name}, but this payment asks for ${expectedSymbol}. It can only go to the recipient, who decides how to credit it. Contact the seller.`,
+    headline: ({ text }) => text.lookup.wrongAsset,
+    explanation: [
+      (language) =>
+        language.text.lookup.wrongAssetFound(nameCoins(arrived, network, language), network.name, coinName(coin, language)),
+    ],
   };
 }
 
-function wrongTokenAccount({ expectedSymbol }: TxLookupExpectedContext): Verdict {
+function wrongTokenAccount({ coin }: TxLookupExpectedContext): Verdict {
   return {
     status: 'wrong_account',
-    headline: 'Sent to another token account',
-    explanation: `This ${expectedSymbol} is in another token account of the payment address, and zkpay only counts the main one. It can only go to the recipient. Contact the seller, who can collect it.`,
+    headline: ({ text }) => text.lookup.wrongAccount,
+    explanation: [(language) => language.text.lookup.wrongAccountFound(coinName(coin, language))],
   };
 }
 
@@ -144,31 +165,32 @@ function problemWith(credits: readonly Credit[], network: Network, expected: TxL
 
 function judgeFacts(facts: TxFacts, network: Network, expected: TxLookupExpectedContext | undefined): Verdict {
   const { isConfirmed } = facts;
+  const { name } = network;
   if (facts.outcome === 'failed') return failed(network, isConfirmed);
-  if (facts.outcome === 'unknown') return isConfirmed ? unreadable(network) : pending(network, 'We see no confirmation yet.');
-  if (expected === undefined) {
+  if (facts.outcome === 'unknown' && isConfirmed) return unreadable(network);
+  if (facts.outcome === 'unknown' || expected === undefined) {
     return isConfirmed
-      ? confirmed(network, 'Open it in the block explorer to see what it did.')
-      : pending(network, 'We see no confirmation yet.');
+      ? confirmed(network, ({ text }) => text.lookup.confirmedAny)
+      : pending(network, ({ text }) => text.lookup.pendingAny);
   }
 
   const problem = problemWith(facts.credits, network, expected);
   if (problem !== undefined) {
-    const caution = isConfirmed ? '' : ` ${network.name} hasn't confirmed this transaction yet.`;
-    return { ...problem, explanation: `${problem.explanation}${caution}` };
+    const caution: Sentence = ({ text }) => text.lookup.unconfirmed(name);
+    return isConfirmed ? problem : { ...problem, explanation: [...problem.explanation, caution] };
   }
-  const { expectedSymbol } = expected;
+  const { coin } = expected;
   return isConfirmed
-    ? confirmed(network, `Your ${expectedSymbol} reached the payment address on ${network.name}. It can only go to the recipient.`)
-    : pending(network, `We see your ${expectedSymbol} going to the payment address on ${network.name}, but no confirmation yet.`);
+    ? confirmed(network, (language) => language.text.lookup.confirmedCoin(coinName(coin, language), name))
+    : pending(network, (language) => language.text.lookup.pendingCoin(coinName(coin, language), name));
 }
 
 /** Says only what the nodes show, because a wrong guess about lost money is worse than a link to the block explorer. */
 export function judge(facts: TxFacts, network: Network, expected?: TxLookupExpectedContext): Verdict {
   const verdict = judgeFacts(facts, network, expected);
   if (expected === undefined || network.caip2 === expected.caip2 || verdict.status === 'wrong_network') return verdict;
-  const mismatch = `This transaction is on ${network.name}, but the payment is on ${expected.networkName}.`;
-  return { ...verdict, explanation: `${mismatch} ${verdict.explanation}` };
+  const mismatch: Sentence = ({ text }) => text.lookup.otherNetwork(network.name, expected.networkName);
+  return { ...verdict, explanation: [mismatch, ...verdict.explanation] };
 }
 
 export interface FruitlessSearch {
@@ -180,36 +202,39 @@ export function judgeFruitlessSearch({ unaware, silent }: FruitlessSearch, expec
   if (expected !== undefined && silent.includes(expected.networkName)) {
     return {
       status: 'rpc_error',
-      headline: `Can't reach ${expected.networkName} right now`,
-      explanation: "We can't tell whether it knows this transaction. Try again in a moment, or choose another network source.",
+      headline: ({ text }) => text.lookup.networkSilent(expected.networkName),
+      explanation: [({ text }) => text.lookup.networkSilentNext],
     };
   }
   if (unaware.length === 0) {
     return {
       status: 'rpc_error',
-      headline: "Can't reach the networks right now",
-      explanation: 'None of them answered. Check your connection and try again in a moment.',
+      headline: ({ text }) => text.lookup.allSilent,
+      explanation: [({ text }) => text.lookup.allSilentNext],
     };
   }
-  const missing = silent.length === 0 ? '' : `, and ${list(silent)} didn't answer`;
-  const sources = "An old one may only be in a block explorer, because our network sources don't keep them all.";
+  const missing: Sentence = (language) => {
+    const { lookup } = language.text;
+    const networks = list(unaware, language, 'disjunction');
+    return silent.length === 0 ? lookup.notFoundOn(networks) : lookup.notFoundSilent(networks, list(silent, language));
+  };
   return {
     status: silent.length === 0 ? 'not_found' : 'search_incomplete',
-    headline: 'Transaction not found',
-    explanation: `We can't find this transaction on ${list(unaware, 'disjunction')}${missing}. If your wallet or exchange hasn't sent it yet, wait a few minutes and check again. ${sources}`,
+    headline: ({ text }) => text.lookup.notFound,
+    explanation: [missing, ({ text }) => text.lookup.notFoundNext],
   };
 }
 
 export const UNRECOGNISED_HASH: Verdict = {
   status: 'invalid_hash',
-  headline: 'Not a recognised transaction hash',
-  explanation: 'Paste a valid EVM (0x + 64 hex), Solana (base58 signature), or Sui (base58 digest) transaction hash.',
+  headline: ({ text }) => text.lookup.notAHash,
+  explanation: [({ text }) => text.lookup.notAHashNext],
 };
 
 export function hashOfAnotherFamily(family: TxLookupFamily, { networkName }: TxLookupExpectedContext): Verdict {
   return {
     status: 'invalid_hash',
-    headline: `Not a transaction on ${networkName}`,
-    explanation: `It looks like ${LOOKS_LIKE[family]}. If you sent money on another kind of network, zkpay can't find or move it.`,
+    headline: ({ text }) => text.lookup.notOn(networkName),
+    explanation: [({ text }) => text.lookup.looksLike[family], ({ text }) => text.lookup.otherFamily],
   };
 }

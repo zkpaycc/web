@@ -19,7 +19,6 @@ const ADDRESS = '0x9F3a6c1e5B7D2048aAc41b2E6f0D9b83C75e1A24';
 
 const isFunction = (message: unknown): message is (...values: unknown[]) => string => typeof message === 'function';
 
-/** Puts everything an app passes in between brackets, so that what a component adds stands out. */
 function inBrackets(messages: unknown): unknown {
   if (typeof messages === 'string') return `[${messages}]`;
   if (isFunction(messages)) return (...values: unknown[]) => `[${messages(...values)}]`;
