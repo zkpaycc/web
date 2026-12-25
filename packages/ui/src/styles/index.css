@@ -294,6 +294,10 @@ pre {
   inset-block: var(--zk-space-3) auto;
 }
 
+main:focus {
+  outline: none;
+}
+
 .zk-mono {
   font-family: var(--zk-font-mono);
   font-variant-numeric: tabular-nums slashed-zero;
