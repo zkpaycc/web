@@ -1,5 +1,6 @@
 import { getAddress, type Address, type Hex } from 'viem';
 import { createSiweMessage } from 'viem/siwe';
+import { beforeSending } from '../errors.ts';
 import type { Eip1193Provider } from './types.ts';
 
 export function buildEvmSiweMessage(params: {
@@ -29,8 +30,8 @@ export async function signEvmPersonalMessage(
   address: Address,
   message: string,
 ): Promise<Hex> {
-  return (await provider.request({
-    method: 'personal_sign',
-    params: [message, getAddress(address)],
-  })) as Hex;
+  const signature = await beforeSending(() =>
+    provider.request({ method: 'personal_sign', params: [message, getAddress(address)] }),
+  );
+  return signature as Hex;
 }

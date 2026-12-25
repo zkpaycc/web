@@ -1,4 +1,5 @@
 import { encodeFunctionData, getAddress, toHex, type Address, type Hex } from 'viem';
+import { NotSentError, beforeSending, whileSending } from '../errors.ts';
 import {
   EvmNetworkMismatchError,
   readVerifiedEvmChainId,
@@ -6,6 +7,7 @@ import {
   type EvmAddChainParams,
 } from './network.ts';
 import type { Eip1193Provider } from './types.ts';
+import { readAccounts } from './wallets.ts';
 
 const ERC20_TRANSFER_ONLY_ABI = [
   {
@@ -35,86 +37,43 @@ export interface BuiltEvmTransferTx {
   readonly data: Hex;
 }
 
-export function buildEvmPayerTransferTx(req: EvmPayerTransferRequest): BuiltEvmTransferTx {
-  if (req.amountAtomic <= 0n) {
+export function buildEvmPayerTransferTx({
+  from,
+  depositAddress,
+  amountAtomic,
+  tokenAddress,
+}: EvmPayerTransferRequest): BuiltEvmTransferTx {
+  if (amountAtomic <= 0n) {
     throw new RangeError('Transfer amount must be positive');
   }
-  const from = getAddress(req.from);
-  const deposit = getAddress(req.depositAddress);
-
-  if (req.tokenAddress === null) {
-    return {
-      from,
-      to: deposit,
-      value: toHex(req.amountAtomic),
-      data: '0x',
-    };
+  const deposit = getAddress(depositAddress);
+  if (tokenAddress === null) {
+    return { from: getAddress(from), to: deposit, value: toHex(amountAtomic), data: '0x' };
   }
-
-  const token = getAddress(req.tokenAddress);
   const data = encodeFunctionData({
     abi: ERC20_TRANSFER_ONLY_ABI,
     functionName: 'transfer',
-    args: [deposit, req.amountAtomic],
+    args: [deposit, amountAtomic],
   });
-  return {
-    from,
-    to: token,
-    value: '0x0',
-    data,
-  };
+  return { from: getAddress(from), to: getAddress(tokenAddress), value: '0x0', data };
 }
 
-async function ensureAuthorizedSenderOnChain(
+export function sendEvmPayerTransfer(
   provider: Eip1193Provider,
-  expectedFrom: Address,
-  expectedChainId: number,
-): Promise<Address> {
-  const rawExisting = await provider.request({ method: 'eth_accounts' });
-  const existing: readonly string[] = Array.isArray(rawExisting)
-    ? rawExisting.filter((item): item is string => typeof item === 'string')
-    : [];
-  const normalizedTarget = expectedFrom.toLowerCase();
-  if (existing.some((a) => a.toLowerCase() === normalizedTarget)) {
-    return expectedFrom;
-  }
-
-  const requested = (await provider.request({ method: 'eth_requestAccounts' })) as readonly string[];
-  const authorized = requested[0];
-  if (authorized === undefined) {
-    throw new Error('Wallet returned no authorized accounts after switching networks');
-  }
-
-  const chainAfter = await readVerifiedEvmChainId(provider);
-  if (chainAfter !== expectedChainId) {
-    throw new EvmNetworkMismatchError(expectedChainId, chainAfter);
-  }
-  return getAddress(authorized);
-}
-
-export async function sendEvmPayerTransfer(
-  provider: Eip1193Provider,
-  req: EvmPayerTransferRequest,
+  request: EvmPayerTransferRequest,
   addChainParams?: EvmAddChainParams,
 ): Promise<Hex> {
-  await switchOrAddEvmChain(provider, req.chainId, addChainParams);
-
-  const verifiedChain = await readVerifiedEvmChainId(provider);
-  if (verifiedChain !== req.chainId) {
-    throw new EvmNetworkMismatchError(req.chainId, verifiedChain);
-  }
-
-  const sender = await ensureAuthorizedSenderOnChain(provider, req.from, req.chainId);
-  const tx = buildEvmPayerTransferTx({ ...req, from: sender });
-  return (await provider.request({
-    method: 'eth_sendTransaction',
-    params: [tx],
-  })) as Hex;
+  return send(provider, request.chainId, () => buildEvmPayerTransferTx(request), addChainParams);
 }
 
-export async function sendEvmSweepTx(
+export function sendEvmSweepTx(
   provider: Eip1193Provider,
-  params: {
+  {
+    chainId,
+    from,
+    to,
+    data,
+  }: {
     readonly chainId: number;
     readonly from: Address;
     readonly to: Address;
@@ -122,22 +81,38 @@ export async function sendEvmSweepTx(
   },
   addChainParams?: EvmAddChainParams,
 ): Promise<Hex> {
-  await switchOrAddEvmChain(provider, params.chainId, addChainParams);
-  const verifiedChain = await readVerifiedEvmChainId(provider);
-  if (verifiedChain !== params.chainId) {
-    throw new EvmNetworkMismatchError(params.chainId, verifiedChain);
-  }
+  const build = (): BuiltEvmTransferTx => ({
+    from: getAddress(from),
+    to: getAddress(to),
+    value: '0x0',
+    data,
+  });
+  return send(provider, chainId, build, addChainParams);
+}
 
-  const sender = await ensureAuthorizedSenderOnChain(provider, params.from, params.chainId);
-  return (await provider.request({
-    method: 'eth_sendTransaction',
-    params: [
-      {
-        from: sender,
-        to: getAddress(params.to),
-        value: '0x0',
-        data: params.data,
-      },
-    ],
-  })) as Hex;
+async function send(
+  provider: Eip1193Provider,
+  chainId: number,
+  build: () => BuiltEvmTransferTx,
+  addChainParams: EvmAddChainParams | undefined,
+): Promise<Hex> {
+  const transaction = await beforeSending(async () => {
+    const built = build();
+    await switchOrAddEvmChain(provider, chainId, addChainParams);
+    await requireAccount(provider, built.from);
+    const actual = await readVerifiedEvmChainId(provider);
+    if (actual !== chainId) throw new EvmNetworkMismatchError(chainId, actual);
+    return built;
+  });
+  const hash = await whileSending(() =>
+    provider.request({ method: 'eth_sendTransaction', params: [transaction] }),
+  );
+  return hash as Hex;
+}
+
+async function requireAccount(provider: Eip1193Provider, address: Address): Promise<void> {
+  for (const method of ['eth_accounts', 'eth_requestAccounts'] as const) {
+    if ((await readAccounts(provider, method)).includes(address)) return;
+  }
+  throw new NotSentError('no-account', `Your wallet has not opened the account ${address}.`);
 }

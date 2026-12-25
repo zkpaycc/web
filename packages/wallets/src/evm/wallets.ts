@@ -1,5 +1,6 @@
 import { getAddress, type Address } from 'viem';
-import { parseChainIdValue, readVerifiedEvmChainId } from './network.ts';
+import { NotSentError, beforeSending } from '../errors.ts';
+import { parseChainId, readVerifiedEvmChainId } from './network.ts';
 import type { DetectedEvmWallet, Eip1193Provider, Eip6963ProviderDetail } from './types.ts';
 
 function collectInjectedFallback(
@@ -82,46 +83,41 @@ export function subscribeEip6963Wallets(
   };
 }
 
+export async function readAccounts(
+  provider: Eip1193Provider,
+  method: 'eth_accounts' | 'eth_requestAccounts',
+): Promise<readonly Address[]> {
+  const accounts = await provider.request({ method });
+  return Array.isArray(accounts)
+    ? accounts.filter((account): account is string => typeof account === 'string').map((account) => getAddress(account))
+    : [];
+}
+
+/** Finds out without asking the user. */
 export async function getConnectedEvmWallet(provider: Eip1193Provider): Promise<{
   readonly address: Address;
   readonly chainId: number;
 } | null> {
   try {
-    const raw = await provider.request({ method: 'eth_accounts' });
-    const accounts: readonly string[] = Array.isArray(raw)
-      ? raw.filter((item): item is string => typeof item === 'string')
-      : [];
-    const first = accounts[0];
-    if (first === undefined) return null;
+    const [address] = await readAccounts(provider, 'eth_accounts');
     const chainId = await readVerifiedEvmChainId(provider);
-    if (chainId === null) return null;
-    return {
-      address: getAddress(first),
-      chainId,
-    };
+    return address === undefined || chainId === null ? null : { address, chainId };
   } catch {
     return null;
   }
 }
 
-export async function connectEvmWallet(provider: Eip1193Provider): Promise<{
+export function connectEvmWallet(provider: Eip1193Provider): Promise<{
   readonly address: Address;
   readonly chainId: number;
 }> {
-  const accounts = (await provider.request({ method: 'eth_requestAccounts' })) as readonly string[];
-  const first = accounts[0];
-  if (first === undefined) {
-    throw new Error('Wallet returned no accounts');
-  }
-  const chainIdHex = (await provider.request({ method: 'eth_chainId' })) as string;
-  const parsed = parseChainIdValue(chainIdHex);
-  if (parsed === null) {
-    throw new Error('Wallet returned an invalid chain ID');
-  }
-  return {
-    address: getAddress(first),
-    chainId: parsed,
-  };
+  return beforeSending(async () => {
+    const [address] = await readAccounts(provider, 'eth_requestAccounts');
+    if (address === undefined) throw new NotSentError('no-account', 'Your wallet opened no account.');
+    const chainId = parseChainId(await provider.request({ method: 'eth_chainId' }));
+    if (chainId === null) throw new Error('Your wallet does not say which network it is on.');
+    return { address, chainId };
+  });
 }
 
 export function watchEvmWalletEvents(
@@ -132,27 +128,21 @@ export function watchEvmWalletEvents(
     readonly onDisconnect: () => void;
   },
 ): () => void {
-  if (typeof provider.on !== 'function' || typeof provider.removeListener !== 'function') {
-    return () => {};
-  }
-  const onAcc = (raw: unknown): void => {
-    handlers.onAccountsChanged(Array.isArray(raw) ? raw.map(String) : []);
+  if (provider.on === undefined || provider.removeListener === undefined) return () => undefined;
+  const listeners = {
+    accountsChanged: (accounts: unknown): void => {
+      handlers.onAccountsChanged(Array.isArray(accounts) ? accounts.map(String) : []);
+    },
+    chainChanged: (value: unknown): void => {
+      const chainId = parseChainId(value);
+      if (chainId !== null) handlers.onChainChanged(chainId);
+    },
+    disconnect: (): void => {
+      handlers.onDisconnect();
+    },
   };
-  const onChain = (raw: unknown): void => {
-    const parsed = parseChainIdValue(raw);
-    if (parsed !== null) handlers.onChainChanged(parsed);
-  };
-  const onDisc = (): void => {
-    handlers.onDisconnect();
-  };
-
-  provider.on('accountsChanged', onAcc);
-  provider.on('chainChanged', onChain);
-  provider.on('disconnect', onDisc);
-
+  for (const [event, listener] of Object.entries(listeners)) provider.on(event, listener);
   return () => {
-    provider.removeListener?.('accountsChanged', onAcc);
-    provider.removeListener?.('chainChanged', onChain);
-    provider.removeListener?.('disconnect', onDisc);
+    for (const [event, listener] of Object.entries(listeners)) provider.removeListener?.(event, listener);
   };
 }

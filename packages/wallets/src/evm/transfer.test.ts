@@ -10,6 +10,10 @@ const USDC: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 const HASH = `0x${'ab'.repeat(32)}`;
 const PAYMENT = { chainId: 8453, from: PAYER, depositAddress: DEPOSIT, amountAtomic: 25_000_000n };
 
+function fail(): never {
+  throw new Error('Internal error');
+}
+
 describe('the transaction of a payment', () => {
   it('sends the coin of the network with nothing else to do', () => {
     expect(buildEvmPayerTransferTx({ ...PAYMENT, tokenAddress: null })).toEqual({
@@ -31,7 +35,9 @@ describe('the transaction of a payment', () => {
   });
 
   it.each([0n, -1n])('is not built for an amount of %s', (amountAtomic) => {
-    expect(() => buildEvmPayerTransferTx({ ...PAYMENT, amountAtomic, tokenAddress: null })).toThrow(RangeError);
+    expect(() => buildEvmPayerTransferTx({ ...PAYMENT, amountAtomic, tokenAddress: null })).toThrow(
+      RangeError,
+    );
   });
 });
 
@@ -73,10 +79,81 @@ describe('sending from an EVM wallet', () => {
     expect(sendTransaction).not.toHaveBeenCalled();
   });
 
-  it('opens the wallet when it is locked', async () => {
-    const wallet = walletWith({ answers: { eth_accounts: () => [] } });
+  it('opens the wallet when it is locked, and finds the account among the others', async () => {
+    const wallet = walletWith({
+      answers: { eth_accounts: () => [], eth_requestAccounts: () => [DEPOSIT, PAYER.toLowerCase()] },
+    });
 
     expect(await sendEvmPayerTransfer(wallet, { ...PAYMENT, tokenAddress: null })).toBe(HASH);
-    expect(wallet.asked).toContain('eth_requestAccounts');
+    expect(sendTransaction.mock.calls[0]?.[0]).toMatchObject([{ from: PAYER }]);
+  });
+
+  it('sends nothing from another account than the page has named', async () => {
+    const wallet = walletWith({ accounts: [DEPOSIT] });
+
+    await expect(sendEvmPayerTransfer(wallet, { ...PAYMENT, tokenAddress: null })).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'no-account',
+    });
+    expect(sendTransaction).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the wallet changes its network while it opens', async () => {
+    let chainId = PAYMENT.chainId;
+    const wallet = walletWith({
+      chainId: () => chainId,
+      answers: {
+        eth_accounts: () => {
+          chainId = 1;
+          return [PAYER];
+        },
+      },
+    });
+
+    await expect(sendEvmPayerTransfer(wallet, { ...PAYMENT, tokenAddress: null })).rejects.toMatchObject({
+      reason: 'wrong-network',
+      actualChainId: 1,
+    });
+    expect(sendTransaction).not.toHaveBeenCalled();
+  });
+
+  it('knows that nothing was sent when the user says no', async () => {
+    const wallet = walletWith();
+    sendTransaction.mockImplementationOnce(() => {
+      throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
+    });
+
+    await expect(sendEvmPayerTransfer(wallet, { ...PAYMENT, tokenAddress: null })).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'declined',
+      code: 4001,
+    });
+  });
+
+  it('knows nothing when the wallet fails in any other way after it was asked to send', async () => {
+    const trouble = Object.assign(new Error('Internal error'), { code: -32603 });
+    const wallet = walletWith();
+    sendTransaction.mockImplementationOnce(() => {
+      throw trouble;
+    });
+
+    await expect(sendEvmPayerTransfer(wallet, { ...PAYMENT, tokenAddress: null })).rejects.toBe(trouble);
+  });
+
+  it.each([
+    [
+      'a wallet that fails before it is asked to send',
+      { answers: { eth_accounts: () => null, eth_requestAccounts: fail } },
+      1n,
+    ],
+    ['an amount of nothing', {}, 0n],
+  ])('knows that nothing was sent with %s', async (_case, options, amountAtomic) => {
+    const payment = { ...PAYMENT, amountAtomic, tokenAddress: null };
+
+    await expect(sendEvmPayerTransfer(walletWith(options), payment)).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'other',
+    });
+    expect(sendTransaction).not.toHaveBeenCalled();
   });
 });

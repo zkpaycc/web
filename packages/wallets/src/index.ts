@@ -1,3 +1,4 @@
+export { NotSentError, type NotSentReason } from './errors.ts';
 export {
   EvmNetworkMismatchError,
   switchOrAddEvmChain,

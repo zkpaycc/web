@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { evmTestWallet, type EvmTestWallet, type EvmTestWalletOptions } from '../../test/evm-wallet.ts';
+import { NotSentError } from '../errors.ts';
 import { EvmNetworkMismatchError, readVerifiedEvmChainId, switchOrAddEvmChain } from './network.ts';
 
 const BASE = 8453;
@@ -77,10 +78,26 @@ describe('switching a wallet to a network', () => {
     expect(addChain).toHaveBeenCalledExactlyOnceWith([{ chainId: '0x2105', ...BASE_FACTS }]);
   });
 
-  it('adds nothing when the wallet had another reason to refuse', async () => {
+  it.each([
+    ['no facts about it', undefined],
+    ['no node of it, which every wallet asks for', { ...BASE_FACTS, rpcUrls: [] }],
+  ])('adds nothing when the page has %s', async (_case, facts) => {
+    const wallet = walletThatRefusesWith(Object.assign(new Error('Unrecognized chain'), { code: 4902 }));
+
+    await expect(switchOrAddEvmChain(wallet, BASE, facts)).rejects.toMatchObject({
+      name: 'NotSentError',
+      code: 4902,
+      message: 'Unrecognized chain',
+    });
+    expect(addChain).not.toHaveBeenCalled();
+  });
+
+  it('adds nothing when the user says no', async () => {
     const wallet = walletThatRefusesWith(Object.assign(new Error('No thanks'), { code: 4001 }));
 
     await expect(switchOrAddEvmChain(wallet, BASE, BASE_FACTS)).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'declined',
       code: 4001,
       message: 'No thanks',
     });
@@ -106,8 +123,10 @@ describe('switching a wallet to a network', () => {
     const switching = switchOrAddEvmChain(wallet, BASE, BASE_FACTS, { syncTimeoutMs: 20 });
 
     await expect(switching).rejects.toThrow(EvmNetworkMismatchError);
+    await expect(switching).rejects.toThrow(NotSentError);
     await expect(switching).rejects.toMatchObject({
       name: 'EvmNetworkMismatchError',
+      reason: 'wrong-network',
       expectedChainId: BASE,
       actualChainId: 1,
     });
@@ -125,8 +144,10 @@ describe('reading the network of a wallet', () => {
     expect(await readVerifiedEvmChainId(wallet)).toBe(BASE);
   });
 
-  it.each([['0x0'], ['0x'], ['mainnet'], [null]])('knows no network from %s', async (eth_chainId) => {
-    expect(await readVerifiedEvmChainId(evmTestWallet({ answers: { eth_chainId: () => eth_chainId } }))).toBeNull();
+  it.each([['0x0'], ['0x'], [''], ['mainnet'], [null]])('knows no network from %s', async (eth_chainId) => {
+    expect(
+      await readVerifiedEvmChainId(evmTestWallet({ answers: { eth_chainId: () => eth_chainId } })),
+    ).toBeNull();
   });
 
   it('knows no network when the wallet gives two different ones', async () => {

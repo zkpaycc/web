@@ -36,8 +36,22 @@ describe('the text to sign in with an EVM wallet', () => {
 
 describe('signing a text with an EVM wallet', () => {
   it('hands the wallet the text and the account', async () => {
-    const wallet = evmTestWallet({ answers: { personal_sign: ([text, account]) => `${String(text)} by ${String(account)}` } });
+    const wallet = evmTestWallet({
+      answers: { personal_sign: ([text, account]) => `${String(text)} by ${String(account)}` },
+    });
 
-    expect(await signEvmPersonalMessage(wallet, ADDRESS, stringToHex('Hello'))).toBe(`0x48656c6c6f by ${ADDRESS}`);
+    expect(await signEvmPersonalMessage(wallet, ADDRESS, stringToHex('Hello'))).toBe(
+      `0x48656c6c6f by ${ADDRESS}`,
+    );
+  });
+
+  it('tells when the user says no', async () => {
+    const personal_sign = (): never => {
+      throw Object.assign(new Error('User denied message signature.'), { code: 4001 });
+    };
+
+    await expect(
+      signEvmPersonalMessage(evmTestWallet({ answers: { personal_sign } }), ADDRESS, '0x'),
+    ).rejects.toMatchObject({ name: 'NotSentError', reason: 'declined', code: 4001 });
   });
 });

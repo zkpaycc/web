@@ -74,13 +74,28 @@ describe('connecting an EVM wallet', () => {
   });
 
   it('fails when the wallet opens no account', async () => {
-    await expect(connectEvmWallet(evmTestWallet())).rejects.toThrow('account');
+    await expect(connectEvmWallet(evmTestWallet())).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'no-account',
+    });
   });
 
   it('fails when the wallet names no network', async () => {
     const wallet = evmTestWallet({ accounts: [ADDRESS], answers: { eth_chainId: () => 'mainnet' } });
 
-    await expect(connectEvmWallet(wallet)).rejects.toThrow('chain');
+    await expect(connectEvmWallet(wallet)).rejects.toMatchObject({ name: 'NotSentError', reason: 'other' });
+  });
+
+  it('tells when the user says no', async () => {
+    const eth_requestAccounts = (): never => {
+      throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
+    };
+
+    await expect(connectEvmWallet(evmTestWallet({ answers: { eth_requestAccounts } }))).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'declined',
+      code: 4001,
+    });
   });
 });
 

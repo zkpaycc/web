@@ -1,7 +1,10 @@
+import { NotSentError, beforeSending } from '../errors.ts';
 import type { Eip1193Provider } from './types.ts';
 
-const CHAIN_SYNC_TIMEOUT_MS = 2_500;
-const CHAIN_SYNC_POLL_MS = 100;
+const SWITCH_TIMEOUT_MS = 2_500;
+const SWITCH_POLL_MS = 100;
+/** MetaMask's code for a network that the wallet doesn't know. EIP-3326 names none. */
+const UNRECOGNIZED_CHAIN = 4902;
 
 export interface EvmAddChainParams {
   readonly chainName: string;
@@ -14,154 +17,94 @@ export interface EvmAddChainParams {
   readonly blockExplorerUrls?: readonly string[];
 }
 
-export class EvmNetworkMismatchError extends Error {
+export class EvmNetworkMismatchError extends NotSentError {
+  override readonly name = 'EvmNetworkMismatchError';
   readonly expectedChainId: number;
   readonly actualChainId: number | null;
 
   constructor(expectedChainId: number, actualChainId: number | null) {
     super(
+      'wrong-network',
       actualChainId === null
         ? `Wallet did not switch to chain ${String(expectedChainId)}. Switch networks in your wallet and try again.`
         : `Wallet is on chain ${String(actualChainId)}, expected chain ${String(expectedChainId)}. Switch networks in your wallet and try again.`,
     );
-    this.name = 'EvmNetworkMismatchError';
     this.expectedChainId = expectedChainId;
     this.actualChainId = actualChainId;
   }
 }
 
-export function parseChainIdValue(raw: unknown): number | null {
-  if (typeof raw === 'number' && Number.isInteger(raw) && raw > 0) {
-    return raw;
-  }
-  if (typeof raw === 'string') {
-    const trimmed = raw.trim();
-    if (/^0x[0-9a-f]+$/i.test(trimmed)) {
-      const parsed = Number.parseInt(trimmed, 16);
-      return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-    }
-    if (/^\d+$/.test(trimmed)) {
-      const parsed = Number.parseInt(trimmed, 10);
-      return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-    }
-  }
-  return null;
-}
-
-function isUnrecognizedChainError(err: unknown): boolean {
-  if (typeof err !== 'object' || err === null) return false;
-  const e = err as {
-    code?: unknown;
-    data?: { originalError?: { code?: unknown } };
-    cause?: { code?: unknown };
-  };
-  return (
-    e.code === 4902 ||
-    e.data?.originalError?.code === 4902 ||
-    e.cause?.code === 4902
-  );
+export function parseChainId(value: unknown): number | null {
+  const chainId = typeof value === 'string' ? Number(value) : value;
+  return typeof chainId === 'number' && Number.isSafeInteger(chainId) && chainId > 0 ? chainId : null;
 }
 
 export async function readVerifiedEvmChainId(provider: Eip1193Provider): Promise<number | null> {
-  const rawChainId = await provider.request({ method: 'eth_chainId' });
-  const chainId = parseChainIdValue(rawChainId);
+  const chainId = parseChainId(await provider.request({ method: 'eth_chainId' }));
   if (chainId === null) return null;
-
   try {
-    const rawNetVersion = await provider.request({ method: 'net_version' });
-    const netVersion = parseChainIdValue(rawNetVersion);
-    if (netVersion !== null && netVersion !== chainId) {
-      return null;
-    }
+    const netVersion = parseChainId(await provider.request({ method: 'net_version' }));
+    return netVersion === null || netVersion === chainId ? chainId : null;
   } catch {
-    // Some EIP-1193 providers omit legacy net_version
+    // Not every wallet knows this older method.
+    return chainId;
   }
-
-  return chainId;
 }
 
-async function waitForChainSync(
-  provider: Eip1193Provider,
-  targetChainId: number,
-  timeoutMs: number,
-): Promise<number | null> {
-  const immediate = await readVerifiedEvmChainId(provider);
-  if (immediate === targetChainId) return targetChainId;
-
-  const deadline = Date.now() + timeoutMs;
-  let lastSeen = immediate;
-
-  while (Date.now() < deadline) {
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(() => {
-        cleanup();
-        resolve();
-      }, CHAIN_SYNC_POLL_MS);
-
-      const onChain = (raw: unknown): void => {
-        if (parseChainIdValue(raw) === targetChainId) {
-          cleanup();
-          resolve();
-        }
-      };
-
-      const cleanup = (): void => {
-        clearTimeout(timer);
-        provider.removeListener?.('chainChanged', onChain);
-      };
-
-      provider.on?.('chainChanged', onChain);
-    });
-
-    lastSeen = await readVerifiedEvmChainId(provider);
-    if (lastSeen === targetChainId) return targetChainId;
-  }
-
-  return lastSeen;
-}
-
-export async function switchOrAddEvmChain(
+export function switchOrAddEvmChain(
   provider: Eip1193Provider,
   chainId: number,
   addParams?: EvmAddChainParams,
   options?: { readonly syncTimeoutMs?: number },
 ): Promise<void> {
-  const already = await readVerifiedEvmChainId(provider);
-  if (already === chainId) return;
+  return beforeSending(async () => {
+    if ((await readVerifiedEvmChainId(provider)) === chainId) return;
+    await requestChain(provider, chainId, addParams);
+    const actual = await waitForChain(provider, chainId, options?.syncTimeoutMs ?? SWITCH_TIMEOUT_MS);
+    if (actual !== chainId) throw new EvmNetworkMismatchError(chainId, actual);
+  });
+}
 
-  const hexChainId = `0x${chainId.toString(16)}`;
+async function requestChain(
+  provider: Eip1193Provider,
+  id: number,
+  addParams: EvmAddChainParams | undefined,
+): Promise<void> {
+  const chainId = `0x${id.toString(16)}`;
   try {
+    await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
+  } catch (error: unknown) {
+    if (!isUnrecognizedChain(error) || addParams === undefined || addParams.rpcUrls.length === 0) throw error;
+    const { blockExplorerUrls = [], ...chain } = addParams;
+    const explorers = blockExplorerUrls.length > 0 ? { blockExplorerUrls } : {};
     await provider.request({
-      method: 'wallet_switchEthereumChain',
-      params: [{ chainId: hexChainId }],
+      method: 'wallet_addEthereumChain',
+      params: [{ chainId, ...chain, ...explorers }],
     });
-  } catch (err: unknown) {
-    if (isUnrecognizedChainError(err) && addParams !== undefined && addParams.rpcUrls.length > 0) {
-      await provider.request({
-        method: 'wallet_addEthereumChain',
-        params: [
-          {
-            chainId: hexChainId,
-            chainName: addParams.chainName,
-            nativeCurrency: addParams.nativeCurrency,
-            rpcUrls: [...addParams.rpcUrls],
-            ...(addParams.blockExplorerUrls !== undefined && addParams.blockExplorerUrls.length > 0
-              ? { blockExplorerUrls: [...addParams.blockExplorerUrls] }
-              : {}),
-          },
-        ],
-      });
-    } else {
-      throw err;
-    }
   }
+}
 
-  const synced = await waitForChainSync(
-    provider,
-    chainId,
-    options?.syncTimeoutMs ?? CHAIN_SYNC_TIMEOUT_MS,
-  );
-  if (synced !== chainId) {
-    throw new EvmNetworkMismatchError(chainId, synced);
+/** MetaMask on a phone wraps the code (https://github.com/MetaMask/metamask-mobile/issues/2944). */
+function isUnrecognizedChain(error: unknown): boolean {
+  const { code, data, cause } = Object(error) as {
+    readonly code?: unknown;
+    readonly data?: { readonly originalError?: { readonly code?: unknown } };
+    readonly cause?: { readonly code?: unknown };
+  };
+  return [code, data?.originalError?.code, cause?.code].includes(UNRECOGNIZED_CHAIN);
+}
+
+/** MetaMask on a phone answers a request to switch before `eth_chainId` names the new network. */
+async function waitForChain(
+  provider: Eip1193Provider,
+  chainId: number,
+  timeoutMs: number,
+): Promise<number | null> {
+  const deadline = Date.now() + timeoutMs;
+  let actual = await readVerifiedEvmChainId(provider);
+  while (actual !== chainId && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, SWITCH_POLL_MS));
+    actual = await readVerifiedEvmChainId(provider);
   }
+  return actual;
 }
