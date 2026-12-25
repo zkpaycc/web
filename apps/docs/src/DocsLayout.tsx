@@ -36,6 +36,9 @@ export function DocsLayout({ menu, path, children }: DocsLayoutProps): ReactElem
           <nav aria-label="zkpay">
             <a href="https://app.zkpay.cc">Dashboard</a>
             <a href="https://github.com/zkpaycc">GitHub</a>
+            <a href="https://zkpay.cc/support">Support</a>
+            <a href="https://zkpay.cc/terms">Terms</a>
+            <a href="https://zkpay.cc/privacy">Privacy</a>
           </nav>
         </div>
       </header>
