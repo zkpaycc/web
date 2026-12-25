@@ -42,7 +42,6 @@ export function homeScreenSvg(): string {
   return tile(MARK_SIZE, MARK_SIZE, `<g fill="${PAPER}" transform="${shrink}">${MARK}</g>`);
 }
 
-/** The picture that chat apps and social networks show next to a link. */
 export function shareSvg(): string {
   const x = String((SHARE_WIDTH - LOGO_WIDTH * SHARE_LOGO_SCALE) / 2);
   const y = String((SHARE_HEIGHT - MARK_SIZE * SHARE_LOGO_SCALE) / 2);

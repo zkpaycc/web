@@ -5,15 +5,15 @@ import { toMarkdown } from './markdown.ts';
 
 export interface PageText {
   readonly title: string;
-  readonly description: string;
   /** Everything inside `<body>`, with the page's own text in `<main>`. */
   readonly body: ReactElement;
 }
 
 export interface Page extends PageText {
   readonly path: string;
-  /** The Markdown copy. Left out, it is made from `<main>`. `null` is for a page that has none. */
-  readonly markdown?: string | null;
+  readonly description: string;
+  /** The Markdown copy. Left out, it is made from `<main>`. */
+  readonly markdown?: string;
 }
 
 export interface SiteLink {
@@ -27,7 +27,6 @@ export interface Site {
   readonly name: string;
   readonly pages: readonly Page[];
   readonly notFound: PageText;
-  /** Facts that an agent needs before it reads a page. */
   readonly llmsNotes: readonly string[];
   readonly llmsLinks: readonly SiteLink[];
 }
@@ -64,7 +63,7 @@ function headTags(site: Site, page: PageText | Page): ReactElement[] {
     title,
     meta('description', page.description),
     link('canonical', url),
-    ...(page.markdown === null ? [] : [link('alternate', markdownUrl(site, page), 'text/markdown')]),
+    link('alternate', markdownUrl(site, page), 'text/markdown'),
     openGraph('type', 'website'),
     openGraph('site_name', site.name),
     openGraph('title', page.title),
@@ -87,7 +86,7 @@ export function renderPage(site: Site, page: PageText | Page, template: string):
     .replace(BODY_SLOT, () => renderToStaticMarkup(page.body));
 }
 
-function markdownCopy({ path, body, markdown }: Page): string | null {
+function markdownCopy({ path, body, markdown }: Page): string {
   if (markdown !== undefined) return markdown;
   const main = /<main[^>]*>([\s\S]*)<\/main>/.exec(renderToStaticMarkup(body))?.[1];
   if (main === undefined) throw new Error(`${path} has no <main>`);
@@ -116,9 +115,7 @@ function sitemapXml(site: Site): string {
 }
 
 function llmsTxt(site: Site): string {
-  const pages = site.pages
-    .filter((page) => page.markdown !== null)
-    .map((page) => ({ ...page, url: markdownUrl(site, page) }));
+  const pages = site.pages.map((page) => ({ ...page, url: markdownUrl(site, page) }));
   return [
     `# ${site.name}`,
     '',
@@ -145,8 +142,7 @@ export function renderSite(site: Site, template: string): Map<string, string> {
   ]);
   for (const page of site.pages) {
     files.set(`${fileStem(page.path)}.html`, renderPage(site, page, template));
-    const markdown = markdownCopy(page);
-    if (markdown !== null) files.set(`${fileStem(page.path)}.md`, markdown);
+    files.set(`${fileStem(page.path)}.md`, markdownCopy(page));
   }
   return files;
 }

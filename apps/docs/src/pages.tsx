@@ -1,5 +1,5 @@
 import { AGENT_NOTES, type Page, type Site } from '@zkpay/site';
-import { ApiReference } from './ApiReference.tsx';
+import { ApiReferenceIntro } from './ApiReference.tsx';
 import { DocsLayout } from './DocsLayout.tsx';
 import { readGuides } from './guides.ts';
 import { OPENAPI_URL } from './openapi-url.ts';
@@ -26,11 +26,19 @@ const guidePages = guides.map(
 const apiReferencePage: Page = {
   ...API_REFERENCE,
   description: 'Every route and webhook event of the zkpay API, read from the live OpenAPI document.',
-  markdown: null,
+  markdown: `# API reference
+
+Every route and webhook event of the zkpay API is in the OpenAPI document that the live API serves: ${OPENAPI_URL}
+
+Read [API basics](/api-basics.md) first for keys, errors and limits.
+`,
   body: (
     <DocsLayout menu={menu} path={API_REFERENCE.path}>
       <div id="api-reference">
-        <ApiReference url={OPENAPI_URL} />
+        <ApiReferenceIntro url={OPENAPI_URL} />
+        <noscript>
+          <p>The list of routes needs JavaScript. The OpenAPI document has all of it.</p>
+        </noscript>
       </div>
     </DocsLayout>
   ),
@@ -42,7 +50,6 @@ export const site: Site = {
   pages: [...guidePages, apiReferencePage],
   notFound: {
     title: 'Page not found',
-    description: 'There is no page at this address.',
     body: (
       <DocsLayout menu={menu}>
         <h1>Page not found</h1>
@@ -57,7 +64,7 @@ export const site: Site = {
     {
       title: 'OpenAPI document',
       url: 'https://api.zkpay.cc/v2/openapi.json',
-      description: 'Every route, field and webhook event of the live API.',
+      description: 'Every route and webhook event of the live API, for tools.',
     },
     {
       title: 'Payment id format and recovery',

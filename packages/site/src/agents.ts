@@ -20,13 +20,13 @@ function openNetworkNames(): string {
   );
 }
 
-/** What coding agents get wrong most easily. */
 export const AGENT_NOTES = [
   `The networks open today are ${openNetworkNames()}. The API refuses the others.`,
   'Amounts are strings of digits in the smallest unit of the coin: 25 USDC on Base is "25000000". Never send a decimal point or a JavaScript number.',
-  'A payment is the only thing you create. There are no orders, invoices or customers in the API.',
-  'With the SDK, your server makes the payment id and checks every answer against it. With plain HTTP, check that `destination` in the answer ends with the wallet address you sent before you show the payment to anyone.',
-  'Save the payment id with the order before you show the payment. Ship on a verified `payment.confirmed` webhook or when `isPaid` is true, never because the browser came back from checkout.',
-  'A valid webhook signature is not enough, because anyone can create a payment to your wallet. Also check that you saved the payment id yourself.',
+  'There are no orders, invoices or customers in the API. Create a payment for each order.',
+  'With the SDK, your server makes the payment id and checks every answer against it. With plain HTTP, check that `destination` in the answer ends with the wallet address you sent before you show the payment to anyone. Ignore upper and lower case in an address that starts with `0x`, and in no other.',
+  'Save the payment id with the order before you show the payment. Ship when `isPaid` is true for the payment in a verified `payment.confirmed` webhook, or for the one you asked the API for by that id. Never ship because the browser came back from checkout.',
+  '`payment.confirmed` without `isPaid` is not enough. A payment without an amount, or one that can be paid many times, sends it for every transfer, however small. `isPaid` is always false there, so add up the transfers yourself.',
+  'A valid webhook signature is not enough either, because anyone can create a payment to your wallet. Check that you saved the payment id yourself.',
   'zkpay needs a wallet address and never a private key or a seed phrase. Do not ask for one.',
 ];

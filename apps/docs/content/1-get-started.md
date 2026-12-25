@@ -79,7 +79,7 @@ Take the payment id from the order in your database, never from the browser or a
 
 Both create the same payment. The difference is who makes the payment id, which holds the wallet that gets the money.
 
-- With curl, zkpay makes it. You trust zkpay to use your wallet, so check that `destination` in the answer ends with your address before you show the payment to anyone.
+- With curl, zkpay makes it. You trust zkpay to use your wallet, so check that `destination` in the answer ends with your address before you show the payment to anyone. Upper and lower case can differ in an address that starts with `0x`, and in no other.
 - With the SDK, your own server makes it, and the SDK checks every answer against it. zkpay cannot change where the money goes.
 
 ## Making retries safe

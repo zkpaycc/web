@@ -1,6 +1,6 @@
 # Build with an AI agent
 
-A coding agent can add zkpay to your project. Give it the prompt below, then check four things in what it wrote.
+A coding agent can add zkpay to your project. This page has a prompt to give it, and four things to check in what it wrote.
 
 ## The prompt
 
@@ -17,15 +17,15 @@ Never ask me for a private key or a seed phrase. zkpay does not need one.
 
 - The address in `destinations` is yours. Compare it with your wallet, not with what the agent says.
 - The payment id is saved with the order before the customer sees the payment.
-- The order ships on a [verified webhook](/webhooks) or when `isPaid` is true, never because the browser came back from checkout.
+- The order ships only when `isPaid` is true for a payment id you saved. The payment comes from a [verified `payment.confirmed` webhook](/webhooks) or from `getPayment`, never from the browser that came back from checkout.
 - There is no private key or seed phrase in the code or its settings.
 
 ## What an agent can read
 
-- [llms.txt](/llms.txt) lists these pages and the mistakes that agents make most.
-- Every page here also exists as Markdown. Add `.md` to its address, as in [/webhooks.md](/webhooks.md).
+- [llms.txt](/llms.txt) lists these pages and the mistakes that an agent is likely to make.
+- Every page here also exists as Markdown. Add `.md` to its address, as in [/webhooks.md](/webhooks.md). The front page is [/index.md](/index.md).
 - The [OpenAPI document](https://api.zkpay.cc/v2/openapi.json) has every route of the API.
 
 ## Agents that pay
 
-An agent with its own wallet can be the customer too. It reads `network`, `asset`, `amount` and `deposit_address` from `GET /v2/payments/<id>` and sends a plain transfer. It needs no account and no key from zkpay.
+An agent with its own wallet can be the customer too. It asks for the payment with `GET /v2/payments/<id>`. When `amount_status` is `waiting`, nobody has paid yet, so it sends `amount` of `asset` on `network` to `deposit_address` with a plain transfer. When `amount` is null, the payer decides how much. It needs no account and no key from zkpay.

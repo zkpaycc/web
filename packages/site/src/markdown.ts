@@ -28,8 +28,10 @@ const marked = new Marked({
       const tag = `h${String(depth)}`;
       return `<${tag} id="${headingId(text)}">${this.parser.parseInline(tokens)}</${tag}>\n`;
     },
-    code({ text, lang = 'text' }) {
-      return `<pre tabindex="0"><code class="language-${lang}">${highlight(text, lang)}\n</code></pre>\n`;
+    code({ text, lang }) {
+      const language = lang || 'text';
+      const code = `<code class="language-${language}">${highlight(text, language)}\n</code>`;
+      return `<div class="site-code"><pre tabindex="0">${code}</pre></div>\n`;
     },
     table(token) {
       const table = new Renderer();
@@ -46,7 +48,6 @@ export interface RenderedMarkdown {
   readonly html: string;
 }
 
-/** Turns a page of Markdown into HTML. It has to open with a heading and a paragraph that says what it is about. */
 export function renderMarkdown(markdown: string): RenderedMarkdown {
   const tokens = marked.lexer(markdown);
   const [heading, paragraph] = tokens.filter(({ type }) => type !== 'space');
@@ -84,7 +85,7 @@ const turndown = new TurndownService({
   })
   .addRule('cell', {
     filter: ['td', 'th'],
-    replacement: (content) => ` ${content.trim().replaceAll('|', '\\|')} |`,
+    replacement: (content) => ` ${content.trim().replace(/\s*\n\s*/g, ' ').replaceAll('|', '\\|')} |`,
   })
   .addRule('row', {
     filter: 'tr',

@@ -15,7 +15,7 @@ describe('guides', () => {
     expect(guides.map((guide) => guide.path)).toContain('/destinations');
   });
 
-  it('gives coding agents the same prompt as the homepage', () => {
+  it('gives coding agents the prompt that every zkpay site gives them', () => {
     expect(guides.find((guide) => guide.slug === 'agents')?.markdown).toContain(AGENT_PROMPT);
   });
 

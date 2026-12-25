@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const SCREENS = [
   { name: 'phone', width: 360, height: 740 },
+  { name: 'half screen', width: 960, height: 1000 },
   { name: 'desktop', width: 1280, height: 800 },
 ];
 
@@ -25,7 +26,6 @@ function countCoveredSamples(page: Page): Promise<number> {
   });
 }
 
-/** What every page of a static site has to pass, in both themes and on a phone and a desktop. */
 export function testPages(paths: readonly string[]): void {
   test('a link to the site has a picture to show in a chat', async ({ page, request }) => {
     await page.goto(paths[0] ?? '/');
@@ -34,6 +34,20 @@ export function testPages(paths: readonly string[]): void {
 
     expect(picture.status()).toBe(200);
     expect(picture.headers()['content-type']).toBe('image/png');
+  });
+
+  test('an address without a page answers 404', async ({ request }) => {
+    expect((await request.get('/no-such-page')).status()).toBe(404);
+  });
+
+  test('an open menu closes when the screen gets wide enough to show it', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 1100 });
+    await page.goto(paths[0] ?? '/');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(page.locator('#menu:popover-open')).toHaveCount(1);
+
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await expect(page.locator('#menu:popover-open')).toHaveCount(0);
   });
 
   for (const pagePath of paths) {

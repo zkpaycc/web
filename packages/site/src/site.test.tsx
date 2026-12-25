@@ -39,10 +39,9 @@ const SITE: Site = {
       title: 'API reference',
       description: 'Every route.',
       body: <main>API</main>,
-      markdown: null,
     },
   ],
-  notFound: { title: 'Page not found', description: 'Nothing here.', body: <main>Nothing</main> },
+  notFound: { title: 'Page not found', body: <main>Nothing</main> },
   llmsNotes: ['Amounts are whole numbers.'],
   llmsLinks: [{ title: 'OpenAPI', url: 'https://api.example.test/openapi.json', description: 'Routes' }],
 };
@@ -55,6 +54,7 @@ describe('renderSite', () => {
     expect([...files.keys()].sort()).toEqual([
       '404.html',
       'api.html',
+      'api.md',
       'fees.html',
       'fees.md',
       'index.html',
@@ -84,7 +84,6 @@ describe('renderSite', () => {
     expect(read('fees.html')).toContain('href="https://docs.example.test/fees.md" type="text/markdown"');
     expect(read('fees.md')).toBe('# Fees, as written\n');
     expect(read('index.md')).toBe('# Start\n\n[Fees](/fees#small)\n');
-    expect(read('api.html')).not.toContain('text/markdown');
   });
 
   it('keeps the 404 page out of search engines and out of the sitemap', () => {
@@ -123,6 +122,7 @@ describe('renderSite', () => {
         '',
         '- [Start & go](https://docs.example.test/index.md): The "first" page.',
         '- [Fees](https://docs.example.test/fees.md): What it costs.',
+        '- [API reference](https://docs.example.test/api.md): Every route.',
         '- [OpenAPI](https://api.example.test/openapi.json): Routes',
         '',
       ].join('\n'),

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import path from 'node:path';
-import { createServer, type Connect, type Plugin, type ViteDevServer } from 'vite';
+import { createServer, type Connect, type Plugin, type ResolvedConfig, type ViteDevServer } from 'vite';
 import { renderPage, renderSite, type Site } from './site.ts';
 
 async function loadSite(server: ViteDevServer, entry: string): Promise<Site> {
@@ -10,9 +10,11 @@ async function loadSite(server: ViteDevServer, entry: string): Promise<Site> {
 }
 
 /** The entry is TypeScript with JSX, which Node cannot import by itself. */
-async function loadSiteOnce(root: string, entry: string): Promise<Site> {
+async function loadSiteOnce({ root, mode, define = {} }: ResolvedConfig, entry: string): Promise<Site> {
   const server = await createServer({
     root,
+    mode,
+    define,
     configFile: false,
     appType: 'custom',
     logLevel: 'error',
@@ -28,7 +30,7 @@ async function loadSiteOnce(root: string, entry: string): Promise<Site> {
 
 function pagePath(request: Connect.IncomingMessage): string | null {
   const { pathname } = new URL(request.url ?? '/', 'http://localhost');
-  return path.extname(pathname) === '' && !pathname.startsWith('/@') ? pathname : null;
+  return path.extname(pathname) === '' && !/^\/(@|__)/.test(pathname) ? pathname : null;
 }
 
 function sendHtml(response: ServerResponse, status: number, html: string): void {
@@ -38,13 +40,13 @@ function sendHtml(response: ServerResponse, status: number, html: string): void 
 
 /** Turns the pages that `entry` exports as `site` into HTML files, with `index.html` as the template. */
 export function staticPages(entry: string): Plugin {
-  let root = '';
+  let config: ResolvedConfig;
   return {
     name: 'zkpay-static-pages',
     enforce: 'post',
     config: () => ({ appType: 'mpa' }),
-    configResolved(config) {
-      root = config.root;
+    configResolved(resolved) {
+      config = resolved;
     },
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
@@ -54,9 +56,10 @@ export function staticPages(entry: string): Plugin {
           return;
         }
         const respond = async (): Promise<void> => {
+          server.environments.ssr.moduleGraph.invalidateAll();
           const site = await loadSite(server, entry);
           const page = site.pages.find((candidate) => candidate.path === pathname);
-          const template = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+          const template = fs.readFileSync(path.join(config.root, 'index.html'), 'utf8');
           const html = renderPage(site, page ?? site.notFound, template);
           sendHtml(
             response,
@@ -73,7 +76,7 @@ export function staticPages(entry: string): Plugin {
         const template = bundle['index.html'];
         if (template?.type !== 'asset') throw new Error('The build has no index.html');
         const files = renderSite(
-          await loadSiteOnce(root, entry),
+          await loadSiteOnce(config, entry),
           Buffer.from(template.source).toString('utf8'),
         );
         for (const [fileName, source] of files) {

@@ -12,6 +12,7 @@
     "./browser-config": "./src/browser-config.ts",
     "./browser-tests": "./src/browser-tests.ts",
     "./copy-buttons": "./src/copy-buttons.ts",
+    "./menu": "./src/menu.ts",
     "./plugin": "./src/static-pages.ts",
     "./samples": "./src/samples.ts",
     "./styles.css": "./src/site.css"

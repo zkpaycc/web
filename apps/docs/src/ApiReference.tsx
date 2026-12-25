@@ -186,8 +186,7 @@ function Reference({ document }: { readonly document: OpenApiDocument }): ReactE
   );
 }
 
-export function ApiReference({ url }: { readonly url: string }): ReactElement {
-  const { state, retry } = useOpenApiDocument(url);
+export function ApiReferenceIntro({ url }: { readonly url: string }): ReactElement {
   return (
     <>
       <h1>API reference</h1>
@@ -195,14 +194,16 @@ export function ApiReference({ url }: { readonly url: string }): ReactElement {
         Built from the <a href={url}>OpenAPI document</a> the live API serves. Read{' '}
         <a href="/api-basics">API basics</a> first for keys, errors and limits.
       </p>
-      {state.kind === 'loading' ? (
-        <>
-          <p role="status">Loading the API document...</p>
-          <noscript>
-            <p>This list needs JavaScript. The OpenAPI document has all of it.</p>
-          </noscript>
-        </>
-      ) : null}
+    </>
+  );
+}
+
+export function ApiReference({ url }: { readonly url: string }): ReactElement {
+  const { state, retry } = useOpenApiDocument(url);
+  return (
+    <>
+      <ApiReferenceIntro url={url} />
+      {state.kind === 'loading' ? <p role="status">Loading the API document...</p> : null}
       {state.kind === 'failed' ? (
         <div role="alert" className="zk-banner zk-banner--danger">
           <div className="zk-banner__body">

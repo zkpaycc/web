@@ -1,6 +1,7 @@
-import { brokenLinks, renderSite } from '@zkpay/site';
+import { AGENT_NOTES, brokenLinks, renderSite } from '@zkpay/site';
 import { describe, expect, it } from 'vitest';
 import { readGuides } from './guides.ts';
+import { OPENAPI_URL } from './openapi-url.ts';
 import { site } from './pages.tsx';
 
 const files = renderSite(site, '<head><!--page-head--></head><body><!--page-body--></body>');
@@ -22,7 +23,11 @@ describe('docs pages', () => {
 
   it('has the text of a guide in its HTML, so nobody needs JavaScript to read it', () => {
     expect(html('webhooks.html')).toContain('zkpay posts a signed event to your server');
-    expect(html('api.html')).toContain('<noscript>');
+  });
+
+  it('says that the API reference needs JavaScript, and not that it is loading', () => {
+    expect(html('api.html')).toMatch(/<noscript>.*needs JavaScript/);
+    expect(html('api.html')).not.toContain('Loading');
   });
 
   it('gives every page one main heading and a description', () => {
@@ -43,7 +48,17 @@ describe('docs pages', () => {
     const webhooks = readGuides().find(({ slug }) => slug === 'webhooks');
 
     expect(files.get('webhooks.md')).toBe(webhooks?.markdown);
-    expect(files.has('api.md')).toBe(false);
+  });
+
+  it('sends a machine that asks for the API reference to the OpenAPI document', () => {
+    expect(files.get('api.md')).toContain(OPENAPI_URL);
+  });
+
+  it('gives agents every guide, the API document and the mistakes to avoid', () => {
+    const llms = files.get('llms.txt') ?? '';
+    const copies = readGuides().map(({ path }) => `https://docs.zkpay.cc${path === '/' ? '/index' : path}.md`);
+
+    for (const expected of [...copies, ...AGENT_NOTES, OPENAPI_URL]) expect(llms).toContain(expected);
   });
 
   it('links only to pages and headings that exist', () => {

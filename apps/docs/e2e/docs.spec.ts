@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test';
 import { expectAccessible, testPages } from '@zkpay/site/browser-tests';
 import { readGuides } from '../src/guides.ts';
 
+const PAYMENT = {
+  type: 'object',
+  properties: { deposit_address: { type: 'string', example: `0x${'ab12'.repeat(16)}` } },
+};
+
 testPages(readGuides().map((guide) => guide.path));
 
 test.describe('on a phone without JavaScript', () => {
@@ -30,7 +35,8 @@ test('a reader can copy a sample', async ({ page, context }) => {
   );
 });
 
-test('the API reference is drawn from the document that the API serves', async ({ page }) => {
+test('the API reference on a phone is drawn from the document that the API serves', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
   await page.route('https://api.zkpay.cc/v2/openapi.json', (route) =>
     route.fulfill({
       json: {
@@ -41,9 +47,16 @@ test('the API reference is drawn from the document that the API serves', async (
             get: {
               summary: 'List payments',
               tags: ['Payments'],
-              parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer' } }],
+              parameters: [
+                {
+                  name: 'limit',
+                  in: 'query',
+                  description: 'See https://docs.zkpay.cc/api-basics.',
+                  schema: { type: 'integer' },
+                },
+              ],
               responses: {
-                '200': { content: { 'application/json': { schema: { type: 'object' } } } },
+                '200': { content: { 'application/json': { schema: PAYMENT } } },
               },
             },
           },

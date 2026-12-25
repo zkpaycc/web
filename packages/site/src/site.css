@@ -70,22 +70,21 @@
   white-space: pre-wrap;
 }
 
-/* Room for the copy button, which would cover the first line on a small screen. */
-@media (max-width: 899px) {
-  .site-prose pre {
-    padding-block-start: 44px;
-  }
+.site-code {
+  --site-copy-gap: 8px;
+  --site-copy-height: 28px;
+  position: relative;
 }
 
-.site-code {
-  position: relative;
+.site-code pre {
+  padding-block-start: calc(var(--site-copy-height) + 2 * var(--site-copy-gap));
 }
 
 .site-copy {
   position: absolute;
-  inset-block-start: 8px;
-  inset-inline-end: 8px;
-  min-height: 28px;
+  inset-block-start: var(--site-copy-gap);
+  inset-inline-end: var(--site-copy-gap);
+  min-height: var(--site-copy-height);
   padding-inline: 10px;
   border: 1px solid var(--zk-border);
   border-radius: var(--zk-radius-xs);

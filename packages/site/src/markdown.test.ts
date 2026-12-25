@@ -34,15 +34,21 @@ describe('renderMarkdown', () => {
   it('lets a keyboard scroll wide code and tables', () => {
     const { html } = renderMarkdown(`${GUIDE}\n| a | b |\n| --- | --- |\n| 1 | 2 |\n`);
 
-    expect(html).toContain('<pre tabindex="0"><code class="language-ts">');
+    expect(html).toContain('<div class="site-code"><pre tabindex="0"><code class="language-ts">');
     expect(html).toContain('<div class="zk-table-wrap" role="group" aria-label="Table" tabindex="0"><table class="zk-table">');
+  });
+
+  it('takes a code block without a language as plain text', () => {
+    expect(renderMarkdown(`${GUIDE}\n\`\`\`\nzkpay1...\n\`\`\`\n`).html).toContain(
+      '<code class="language-text">zkpay1...\n</code>',
+    );
   });
 
   it.each([
     ['a heading', 'Just text.\n'],
     ['an opening paragraph', '# Words\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n'],
   ])('refuses a page without %s', (_missing, markdown) => {
-    expect(() => renderMarkdown(markdown)).toThrow();
+    expect(() => renderMarkdown(markdown)).toThrow('A page opens with');
   });
 });
 
@@ -78,10 +84,10 @@ describe('toMarkdown', () => {
   it('writes tables as tables', () => {
     const html =
       '<table><thead><tr><th>Network</th><th>Coins</th></tr></thead>' +
-      '<tbody><tr><th scope="row">Base</th><td>USDC | ETH</td></tr></tbody></table>';
+      '<tbody><tr><th scope="row">Base</th><td>USDC | ETH<br>and <p>more</p></td></tr></tbody></table>';
 
     expect(toMarkdown(html)).toBe(
-      ['| Network | Coins |', '| --- | --- |', '| Base | USDC \\| ETH |', ''].join('\n'),
+      ['| Network | Coins |', '| --- | --- |', '| Base | USDC \\| ETH and more |', ''].join('\n'),
     );
   });
 
