@@ -1,6 +1,6 @@
 # API basics
 
-The API lives at `https://api.zkpay.cc`, and every path starts with `/v2`. The [first guide](/) creates a payment with curl and with the SDK. The [API reference](/api) lists every route, and the [OpenAPI document](https://api.zkpay.cc/v2/openapi.json) behind it is there for code generators.
+The API lives at `https://api.zkpay.cc/v2`. The [first guide](/) creates a payment with curl and with the SDK. The [API reference](/api) lists every route, and the [OpenAPI document](https://api.zkpay.cc/v2/openapi.json) behind it is there for code generators.
 
 ## Keys
 
@@ -13,7 +13,7 @@ curl https://api.zkpay.cc/v2/payments \
 
 Create keys in the [dashboard](https://app.zkpay.cc). A `zk_test_` key only sees testnets and a `zk_live_` key only sees mainnets. Creating a payment with the wrong one gives `403` with the code `forbidden` and `details.reason` `key_mode_mismatch`.
 
-A key can create payments and read your payments, events and forwards. It cannot change your account. To add a webhook endpoint or a destination, sign in to the dashboard with your wallet. The [API reference](/api) says for each route whether it takes a key, a sign-in or nothing.
+A key can create payments, read your payments, events and forwards, and note how you closed a payment by hand. It cannot change your account. Adding a webhook endpoint or a destination takes a sign-in to the dashboard with the owner's wallet. The [API reference](/api) says for each route whether it takes a key, a sign-in or nothing.
 
 ## Errors
 

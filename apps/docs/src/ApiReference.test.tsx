@@ -52,6 +52,7 @@ describe('groupOperations', () => {
 describe('describeAccess', () => {
   it.each([
     ['nothing', undefined, 'Works without a token.'],
+    ['an empty list of tokens', [], 'Works without a token.'],
     ['a sign-in', [{ session: [] }], 'Needs a wallet sign-in.'],
     ['a sign-in of the owner', [{ session: ['owner'] }], 'Needs a wallet sign-in as the owner.'],
     [
@@ -145,6 +146,17 @@ describe('ApiReference', () => {
     expect(textOf('get-v2-payments')).toContain('Needs an API key with payments:read or a wallet sign-in.');
     expect(textOf('get-livez')).toContain('Works without a token.');
     expect(textOf('event-payment-seen')).not.toMatch(/token|key|sign-in/);
+  });
+
+  it('shows the example of a body that comes without a schema', async () => {
+    const body = { content: { 'application/json': { examples: { one: { value: { id: 'evt_1' } } } } } };
+    fetchMock.mockResolvedValue(
+      Response.json({ ...DOCUMENT, paths: { '/v2/events': { get: { summary: 'List events', responses: { 200: body } } } } }),
+    );
+    render(<ApiReference url={OPENAPI_URL} />);
+    await screen.findByText('List events');
+
+    expect(document.getElementById('get-v2-events')?.textContent).toContain('"id": "evt_1"');
   });
 
   it('shows the longer description of an event, with its code and its link', async () => {

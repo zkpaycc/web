@@ -28,7 +28,7 @@ export interface JsonBody {
 
 interface Body {
   readonly description?: string;
-  readonly content?: { readonly 'application/json'?: JsonBody };
+  readonly content?: { readonly 'application/json'?: Partial<JsonBody> };
 }
 
 type SecurityRequirement = Readonly<Record<string, readonly string[]>>;
@@ -88,11 +88,16 @@ function describeToken([scheme, needs]: readonly [string, readonly string[]]): s
   return `${name} with ${needs.map((scope) => `\`${scope}\``).join(' and ')}`;
 }
 
-export function describeAccess(security: readonly SecurityRequirement[] = [{}]): string {
+export function describeAccess(security: readonly SecurityRequirement[] = []): string {
   const choices = security.map((requirement) => Object.entries(requirement).map(describeToken).join(' and '));
   const tokens = choices.filter((choice) => choice !== '').join(' or ');
-  if (!choices.includes('')) return `Needs ${tokens}.`;
-  return tokens === '' ? 'Works without a token.' : `Works without a token. Also takes ${tokens}.`;
+  if (tokens === '') return 'Works without a token.';
+  return choices.includes('') ? `Works without a token. Also takes ${tokens}.` : `Needs ${tokens}.`;
+}
+
+function jsonBodyOf({ content }: Body): JsonBody | undefined {
+  const body = content?.['application/json'];
+  return body && { schema: {}, ...body };
 }
 
 function toOperation(method: string, name: string, operation: OperationObject): Operation {
@@ -104,11 +109,11 @@ function toOperation(method: string, name: string, operation: OperationObject): 
     description: operation.description ?? '',
     access: describeAccess(operation.security),
     parameters: operation.parameters ?? [],
-    requestBody: operation.requestBody?.content?.['application/json'],
-    responses: Object.entries(operation.responses ?? {}).map(([status, { description = '', content }]) => ({
+    requestBody: jsonBodyOf(operation.requestBody ?? {}),
+    responses: Object.entries(operation.responses ?? {}).map(([status, response]) => ({
       status,
-      description,
-      body: content?.['application/json'],
+      description: response.description ?? '',
+      body: jsonBodyOf(response),
     })),
   };
 }
