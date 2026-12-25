@@ -10,9 +10,9 @@ import {
   type PaymentWarning,
 } from '../api-client.ts';
 import { dashboardHref } from '../router.ts';
-import { assertRegistered, verifyDestinationOwnerProof } from '../verification.ts';
+import { assertRegistered, isSameOpenPayment, verifyDestinationOwnerProof } from '../verification.ts';
 
-export type LinkFormKind = 'single' | 'reusable' | 'per_customer';
+export type LinkFormKind = 'payment' | 'reusable' | 'per_customer';
 
 export interface LinksScreenProps {
   readonly api: DashboardApiClient;
@@ -134,6 +134,8 @@ interface SharedPayment {
   readonly id: string;
   readonly depositAddress: string;
   readonly networkName: string;
+  readonly assetSymbol: string;
+  readonly amount: string;
   readonly warnings: readonly PaymentWarning[];
 }
 
@@ -153,7 +155,7 @@ function CreateLink({
   payHost,
   snapshot,
 }: CreateLinkProps): ReactElement {
-  const [kind, setKind] = useState<LinkFormKind>('single');
+  const [kind, setKind] = useState<LinkFormKind>('payment');
   const [network, setNetwork] = useState(testMode ? 'eip155:84532' : 'eip155:8453');
   const [assetSymbol, setAssetSymbol] = useState('USDC');
   const [amount, setAmount] = useState('25.00');
@@ -169,6 +171,7 @@ function CreateLink({
   const selectedNetwork = networks.find((n) => n.caip2 === network);
   const networkName = selectedNetwork?.name ?? network;
   const networkAssets = snapshot.assets.filter((a) => a.network === network);
+  const typedAmount = kind === 'payment' ? amount.trim() : '';
 
   /** A changed field is a new payment, so the next attempt must not resend the old one. */
   const editing =
@@ -206,7 +209,6 @@ function CreateLink({
       throw new Error(`Unknown asset "${assetSymbol}" on ${networkName}.`);
     }
     const destination = await signedDestination();
-    const typedAmount = kind === 'single' ? amount.trim() : '';
     return mintId(
       {
         network,
@@ -217,12 +219,17 @@ function CreateLink({
     );
   };
 
-  const findCustomerPayment = async (merchantReference: string): Promise<Payment | undefined> => {
+  const findCustomerPayment = async (
+    merchantReference: string,
+    minted: MintedId,
+  ): Promise<Payment | undefined> => {
     const page = await api.listPayments(
       new URLSearchParams({ merchant_reference: merchantReference, network }),
       !testMode,
     );
-    return page.data.find((p) => p.owner?.merchant_reference === merchantReference);
+    return page.data.find(
+      (p) => p.owner?.merchant_reference === merchantReference && isSameOpenPayment(p.id, minted.id),
+    );
   };
 
   const customerReference = (): string => {
@@ -237,34 +244,33 @@ function CreateLink({
 
   const createOrFindPayment = async (): Promise<SharedPayment> => {
     const merchantReference = kind === 'per_customer' ? customerReference() : undefined;
+    const minted = mintedForRetry ?? (await mintPayment());
+    const link = { networkName, assetSymbol, amount: typedAmount };
     if (merchantReference !== undefined) {
-      const existing = await findCustomerPayment(merchantReference);
+      const existing = await findCustomerPayment(merchantReference, minted);
       if (existing !== undefined) {
-        return {
-          id: existing.id,
-          depositAddress: existing.deposit_address,
-          networkName,
-          warnings: [],
-        };
+        return { ...link, id: existing.id, depositAddress: existing.deposit_address, warnings: [] };
       }
     }
 
-    const minted = mintedForRetry ?? (await mintPayment());
     setMintedForRetry(minted);
     const registered = await api.registerPayment(
       {
         id: minted.id,
         deposit_address: minted.deposit.address,
-        kind,
+        ...(kind !== 'payment' ? { kind } : {}),
         ...(merchantReference !== undefined ? { merchant_reference: merchantReference } : {}),
       },
       minted.digest,
     );
     assertRegistered(minted, registered);
+    if (merchantReference !== undefined && registered.owner?.merchant_reference !== merchantReference) {
+      throw new Error('zkpay did not save the customer reference. Reload the page and try again.');
+    }
     return {
+      ...link,
       id: minted.id,
       depositAddress: minted.deposit.address,
-      networkName,
       warnings: registered.warnings ?? [],
     };
   };
@@ -305,9 +311,10 @@ function CreateLink({
         onChange={editing(setKind)}
         options={[
           {
-            value: 'single',
-            label: 'One-time',
-            description: 'One payment. Leave the amount empty to accept any amount',
+            value: 'payment',
+            label: 'Payment',
+            description:
+              'One payment of the amount you enter. Leave it empty to take any amount, any number of times',
           },
           {
             value: 'reusable',
@@ -364,7 +371,7 @@ function CreateLink({
         </div>
       </div>
 
-      {kind === 'single' ? (
+      {kind === 'payment' ? (
         <TextField
           label={`Amount (${assetSymbol})`}
           kind="amount"
@@ -408,6 +415,9 @@ function SharePaymentLink({ payment, payHost, onCreateAnother }: SharePaymentLin
   return (
     <section className="zk-card zk-stack">
       <h1>Share payment link</h1>
+      <p>
+        {`Takes ${payment.amount || 'any amount of'} ${payment.assetSymbol} on ${payment.networkName}`}
+      </p>
       {payment.warnings.map((warning) => (
         <Banner key={warning.code} tone="info" icon="info">
           {warning.message}

@@ -705,7 +705,7 @@ export function ForwardsLedgerScreen({
                           }}
                         >
                           {cp.ref}
-                          {cp.merchant_reference !== null ? ` (${cp.merchant_reference})` : ''}
+                          {cp.merchant_reference ? ` (${cp.merchant_reference})` : ''}
                         </Link>
                       </li>
                     ))}

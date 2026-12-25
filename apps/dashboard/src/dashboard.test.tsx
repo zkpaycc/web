@@ -243,6 +243,8 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
                       ref: '7W301-Z651K',
                       merchant_reference: 'inv-1',
                     },
+                    { id: 'zkpay1null', digest: 'bb'.repeat(32), ref: 'AB12C-DE34F', merchant_reference: null },
+                    { id: 'zkpay1absent', digest: 'cc'.repeat(32), ref: 'GH56J-KM78N' },
                   ],
                 },
               ],
@@ -285,6 +287,10 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     });
     expect(screen.getByText('99500000')).toBeDefined();
     expect(screen.getByText('500000')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '3 payment(s)' }));
+    for (const name of ['7W301-Z651K (inv-1)', 'AB12C-DE34F', 'GH56J-KM78N']) {
+      expect(screen.getByRole('link', { name })).toBeDefined();
+    }
 
     // Navigate to Destinations as staff -> edit button MUST be hidden
     fireEvent.click(screen.getByRole('button', { name: 'Destinations' }));
@@ -451,14 +457,27 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       sent = [];
     });
 
+    /** Answers as the API does: it refuses a one-time payment that has no amount. */
     const registering =
       (extra: Record<string, unknown> = {}): StubRoute =>
       (init) => {
         const body = parseBody(init);
         sent.push(body);
+        const hasAmount = decodeId(body['id'] as string).terms.amount !== undefined;
+        if (body['kind'] === 'single' && !hasAmount) {
+          const message = 'Kind "single" requires an amount term in the payment ID.';
+          return { status: 422, body: { error: { code: 'kind_not_supported', message } } };
+        }
         const digest = new Headers(init?.headers).get('idempotency-key') ?? '';
         return {
-          body: { ...body, digest, ref: paymentRef(hexToBytes(`0x${digest}`)), destination, ...extra },
+          body: {
+            ...body,
+            digest,
+            ref: paymentRef(hexToBytes(`0x${digest}`)),
+            destination,
+            owner: { merchant_reference: body['merchant_reference'] ?? null },
+            ...extra,
+          },
         };
       };
 
@@ -527,9 +546,20 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       create();
 
       await screen.findByText('Share payment link');
+      expect(screen.getByText('Takes 12.5 USDC on Base')).toBeDefined();
       expect(mintedTerms().amount).toBe(12_500_000n);
-      expect(sent[0]).toMatchObject({ kind: 'single' });
+      expect(sent[0]).not.toHaveProperty('kind');
       expect(fetchFn).toHaveBeenCalledOnce();
+    });
+
+    it('creates a link for any amount when the amount is empty', async () => {
+      await renderLinks({ 'POST /v2/payments': registering() });
+      fireEvent.change(screen.getByLabelText('Amount (USDC)'), { target: { value: ' ' } });
+      create();
+
+      expect(await screen.findByText('Takes any amount of USDC on Base')).toBeDefined();
+      expect(mintedTerms().amount).toBeUndefined();
+      expect(sent[0]).not.toHaveProperty('kind');
     });
 
     it.each([
@@ -627,44 +657,87 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
       expect(screen.queryByText('Share payment link')).toBeNull();
     });
 
-    it('never opens the payment of another customer', async () => {
-      const otherCustomer = { ...ownPayment, owner: { merchant_reference: 'customer:cust_2' } };
-      await renderLinks({
-        'GET /v2/payments': () => ({ body: { data: [otherCustomer], next_cursor: null } }),
-        'POST /v2/payments': registering(),
+    describe('per customer', () => {
+      const customerPayment = async (
+        params: Partial<Parameters<typeof mintId>[0]> = {},
+        payTo = PAYOUT_DEST,
+        reference = 'customer:cust_1',
+      ) => {
+        const minted = await mintId(
+          { network: 'eip155:8453', asset: 'USDC', ...params },
+          { destination: payTo, snapshot: ACTIVE_SNAPSHOT },
+        );
+        return {
+          ...ownPayment,
+          id: minted.id,
+          deposit_address: minted.deposit.address,
+          owner: { merchant_reference: reference },
+        };
+      };
+
+      const createForCustomer = async (
+        existing: readonly unknown[],
+        register: StubRoute = registering(),
+        assetSymbol = 'USDC',
+      ): Promise<ReturnType<typeof stubApi>> => {
+        const fetchFn = await renderLinks({
+          'GET /v2/payments': () => ({ body: { data: existing, next_cursor: null } }),
+          'POST /v2/payments': register,
+        });
+        fireEvent.click(screen.getByRole('radio', { name: /Per-customer/ }));
+        fireEvent.change(screen.getByLabelText('Asset'), { target: { value: assetSymbol } });
+        fireEvent.change(screen.getByLabelText(/Customer reference/), { target: { value: 'cust_1' } });
+        create();
+        return fetchFn;
+      };
+
+      it('registers a new customer under customer:<ref>', async () => {
+        await createForCustomer([]);
+        expect(await screen.findByText('Takes any amount of USDC on Base')).toBeDefined();
+        expect(sent[0]).toMatchObject({ kind: 'per_customer', merchant_reference: 'customer:cust_1' });
       });
-      fireEvent.click(screen.getByRole('radio', { name: /Per-customer/ }));
-      fireEvent.change(screen.getByLabelText(/Customer reference/), { target: { value: 'cust_1' } });
-      create();
 
-      await screen.findByText('Share payment link');
-      expect(sent).toHaveLength(1);
-    });
+      it('opens the existing payment of a customer instead of creating a second one', async () => {
+        const existing = await customerPayment();
+        const fetchFn = await createForCustomer([await customerPayment({ asset: 'ETH' }), existing]);
 
-    it('opens the existing payment of a customer instead of creating a second one', async () => {
-      const existing = { ...ownPayment, owner: { merchant_reference: 'customer:cust_1' } };
-      const fetchFn = await renderLinks({
-        'GET /v2/payments': () => ({ body: { data: [existing], next_cursor: null } }),
-        'POST /v2/payments': registering(),
+        expect(await screen.findByText('Takes any amount of USDC on Base')).toBeDefined();
+        expect(sent).toEqual([]);
+        fireEvent.click(screen.getByRole('button', { name: createUiStrings('en').showAll }));
+        expect(screen.getByText(existing.id)).toBeDefined();
+        const listUrl = new URL(fetchFn.mock.calls[0]?.[0] as string);
+        expect(listUrl.searchParams.get('merchant_reference')).toBe('customer:cust_1');
       });
-      fireEvent.click(screen.getByRole('radio', { name: /Per-customer/ }));
-      fireEvent.change(screen.getByLabelText(/Customer reference/), { target: { value: 'cust_1' } });
-      create();
 
-      await screen.findByText('Share payment link');
-      expect(sent).toEqual([]);
-      const listUrl = new URL(fetchFn.mock.calls[0]?.[0] as string);
-      expect(listUrl.searchParams.get('merchant_reference')).toBe('customer:cust_1');
-    });
+      it.each([
+        ['of another customer', () => customerPayment({}, PAYOUT_DEST, 'customer:cust_2')],
+        ['for another asset', () => customerPayment({ asset: 'ETH' })],
+        ['to a wallet that is not the active destination', () => customerPayment({}, FOREIGN_DEST)],
+        ['of a fixed amount', () => customerPayment({ amount: '5.00' })],
+        ['with an unreadable id', async () => ({ ...(await customerPayment()), id: 'zkpay1own' })],
+      ])('does not open a payment %s', async (_name, buildPayment) => {
+        await createForCustomer([await buildPayment()]);
+        await screen.findByText('Share payment link');
+        expect(sent).toHaveLength(1);
+      });
 
-    it('registers a new customer under customer:<ref>', async () => {
-      await renderLinks({ 'POST /v2/payments': registering() });
-      fireEvent.click(screen.getByRole('radio', { name: /Per-customer/ }));
-      fireEvent.change(screen.getByLabelText(/Customer reference/), { target: { value: 'cust_1' } });
-      create();
+      it('does not open a payment of the same coin on another network', async () => {
+        const onTestnet = await customerPayment({ network: 'eip155:84532', asset: 'ETH' });
+        await createForCustomer([onTestnet], registering(), 'ETH');
+        expect(await screen.findByText('Takes any amount of ETH on Base')).toBeDefined();
+        expect(sent).toHaveLength(1);
+      });
 
-      await screen.findByText('Share payment link');
-      expect(sent[0]).toMatchObject({ kind: 'per_customer', merchant_reference: 'customer:cust_1' });
+      it.each([
+        ['no owner fields', {}],
+        ['an owner without the reference', { owner: {} }],
+        ['another reference', { owner: { merchant_reference: 'customer:cust_2' } }],
+      ])('shares no link when the API answers with %s', async (_name, answer) => {
+        await createForCustomer([], registering({ owner: undefined, ...answer }));
+        expect(await screen.findByText(/did not save the customer reference. Reload the page/)).toBeDefined();
+        expect(screen.queryByText('Share payment link')).toBeNull();
+        expect(screen.queryByText('Copy checkout link')).toBeNull();
+      });
     });
   });
 
