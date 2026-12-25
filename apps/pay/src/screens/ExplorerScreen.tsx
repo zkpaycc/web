@@ -51,6 +51,7 @@ import {
 } from '@zkpay/wallets';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { Address, Hex } from 'viem';
+import { TxLookupBanner } from '../components/TxLookupBanner.tsx';
 import {
   isExplorerHistoryEnabled,
   setExplorerHistoryEnabled,
@@ -67,7 +68,7 @@ import {
   formatQuoteExpirySafe,
   getRecoverRpcUrl,
 } from '../rpc.ts';
-import { lookupTransaction, type TxLookupResult } from '../tx-lookup.ts';
+import { useTxLookup } from '../use-tx-lookup.ts';
 import {
   exportWatchCsv,
   exportWatchJson,
@@ -112,9 +113,9 @@ export function ExplorerHomeScreen({
 }: ExplorerHomeProps): ReactElement {
   const [input, setInput] = useState('');
   const [lookupMsg, setLookupMsg] = useState<string | null>(null);
-  const [txLookupResult, setTxLookupResult] = useState<TxLookupResult | null>(null);
-  const [txLookingUp, setTxLookingUp] = useState(false);
   const [historyOptIn, setHistoryOptIn] = useState<boolean>(() => isExplorerHistoryEnabled());
+  const txLookup = useTxLookup({ apiBaseUrl: historyOptIn ? apiBaseUrl : null, fetchFn });
+  const [addressHref, setAddressHref] = useState<string | null>(null);
   const [entries, setEntries] = useState<readonly WatchEntry[]>([]);
   const [importText, setImportText] = useState('');
   const [importReport, setImportReport] = useState<string | null>(null);
@@ -127,11 +128,27 @@ export function ExplorerHomeScreen({
     reloadWatch();
   }, []);
 
+  const clearLookup = (): void => {
+    setLookupMsg(null);
+    setAddressHref(null);
+    txLookup.clear();
+  };
+
+  const changeInput = (next: string): void => {
+    setInput(next);
+    clearLookup();
+  };
+
+  const lookUpTxOrOpenAddress = async (hash: string, href: string | null): Promise<void> => {
+    setAddressHref(href);
+    const result = await txLookup.lookUp(hash);
+    if (result?.status === 'not_found' && href !== null) onNavigate(href);
+  };
+
   const handleLookup = (rawInput: string): void => {
     const trimmed = rawInput.trim();
     if (trimmed.length === 0) return;
-    setLookupMsg(null);
-    setTxLookupResult(null);
+    clearLookup();
 
     if (isOrderLink(trimmed)) {
       setLookupMsg(
@@ -147,14 +164,21 @@ export function ExplorerHomeScreen({
     }
     if (parsed.kind === 'candidates') {
       const addrCand = parsed.items.find((c) => c.kind === 'address');
-      if (addrCand !== undefined) {
-        onNavigate(
-          formatPayHref(
-            `/x/addr/${addrCand.family}/${encodeURIComponent(addrCand.address)}`,
-            undefined,
-            isMirrorFragment,
-          ),
-        );
+      const href =
+        addrCand === undefined
+          ? null
+          : formatPayHref(
+              `/x/addr/${addrCand.family}/${encodeURIComponent(addrCand.address)}`,
+              undefined,
+              isMirrorFragment,
+            );
+      const txCand = parsed.items.find((c) => c.kind === 'txHash');
+      if (txCand !== undefined) {
+        void lookUpTxOrOpenAddress(txCand.hash, href);
+        return;
+      }
+      if (href !== null) {
+        onNavigate(href);
         return;
       }
       const reqCand = parsed.items.find((c) => c.kind === 'chainRequest');
@@ -170,21 +194,6 @@ export function ExplorerHomeScreen({
         );
         return;
       }
-      const txCand = parsed.items.find((c) => c.kind === 'txHash');
-      if (txCand !== undefined) {
-        setTxLookingUp(true);
-        void lookupTransaction(txCand.hash, {
-          apiBaseUrl: historyOptIn ? apiBaseUrl : null,
-          fetchFn,
-        })
-          .then((res) => {
-            setTxLookupResult(res);
-          })
-          .finally(() => {
-            setTxLookingUp(false);
-          });
-        return;
-      }
     }
     if (parsed.kind === 'error') {
       if (parsed.error.code === 'ID_TEXT_CASE') {
@@ -194,7 +203,7 @@ export function ExplorerHomeScreen({
         return;
       }
       if (parsed.error.code === 'PARSE_INPUT_TOO_LONG') {
-        setLookupMsg('Input is too long to inspect. Paste a single payment id, checkout link, or address.');
+        setLookupMsg('Input is too long to inspect. Paste a single payment id, checkout link, address or transaction hash.');
         return;
       }
     }
@@ -230,15 +239,15 @@ export function ExplorerHomeScreen({
 
         <div className="zk-inline-form">
           <TextField
-            label="Payment id, checkout link, or address"
+            label="Payment id, checkout link, address or transaction hash"
             kind="id"
             value={input}
-            onChange={setInput}
+            onChange={changeInput}
             placeholder="zkpay1..."
           />
           <PasteButton
             onPasteText={(txt) => {
-              setInput(txt);
+              changeInput(txt);
               handleLookup(txt);
             }}
           />
@@ -268,39 +277,18 @@ export function ExplorerHomeScreen({
             : "Your RPC provider sees which addresses you look up. zkpay doesn't."}
         </p>
 
-        {txLookingUp ? <p className="zk-field__hint">Inspecting transaction over public RPCs...</p> : null}
+        {txLookup.isLooking ? (
+          <p className="zk-field__hint" role="status">
+            Looking for this transaction on public networks...
+          </p>
+        ) : null}
 
-        {txLookupResult !== null ? (
-          <div className="zk-stack" data-testid="explorer-tx-lookup-result" data-tx-status={txLookupResult.status}>
-            <Banner
-              tone={
-                txLookupResult.status === 'matched'
-                  ? 'success'
-                  : txLookupResult.status === 'pending'
-                    ? 'info'
-                    : txLookupResult.status === 'failed'
-                      ? 'danger'
-                      : 'warning'
-              }
-              icon={txLookupResult.status === 'matched' ? 'check' : 'alert'}
-            >
-              <div className="zk-stack">
-                <strong>{txLookupResult.headline}</strong>
-                <span>{txLookupResult.explanation}</span>
-                {txLookupResult.apiEnrichment !== undefined ? (
-                  <span className="zk-field__hint" data-source="api">
-                    zkpay payment ref {txLookupResult.apiEnrichment.paymentRef}, status{' '}
-                    {txLookupResult.apiEnrichment.status}
-                  </span>
-                ) : null}
-                {txLookupResult.explorerTxUrl !== undefined ? (
-                  <Link href={txLookupResult.explorerTxUrl} external>
-                    View transaction on block explorer
-                  </Link>
-                ) : null}
-              </div>
-            </Banner>
-          </div>
+        {txLookup.result !== null ? <TxLookupBanner result={txLookup.result} /> : null}
+
+        {addressHref !== null && txLookup.result?.foundNetworkCaip2 === undefined ? (
+          <p className="zk-field__hint">
+            It can also be an address. <Link href={addressHref}>Open it as an address</Link>
+          </p>
         ) : null}
 
         {lookupMsg !== null ? (

@@ -1,8 +1,15 @@
-import { SUI_NATIVE_COIN_TYPE } from '@zkpay/sdk/sui';
 import type { Network } from '@zkpay/registry';
 import { PAY_REGISTRY, getRpcUrlsForNetwork, type RpcOverrides } from './rpc.ts';
-
-export type TxLookupFamily = 'eip155' | 'solana' | 'sui';
+import {
+  fetchJson,
+  normalizeAddress,
+  normalizeAsset,
+  readTx,
+  type Credit,
+  type NodeAnswer,
+  type TxFacts,
+  type TxLookupFamily,
+} from './tx-readers.ts';
 
 export type TxLookupStatus =
   | 'matched'
@@ -11,6 +18,8 @@ export type TxLookupStatus =
   | 'wrong_network'
   | 'wrong_asset'
   | 'wrong_address'
+  | 'wrong_account'
+  | 'unclear'
   | 'not_found'
   | 'rpc_error'
   | 'invalid_hash';
@@ -33,22 +42,18 @@ export interface TxLookupApiEnrichment {
   readonly status: string;
 }
 
-export interface TxLookupResult {
+interface Verdict {
   readonly status: TxLookupStatus;
-  readonly txHash: string;
-  readonly family: TxLookupFamily | 'unknown';
-  readonly foundNetworkCaip2?: string;
-  readonly foundNetworkName?: string;
-  readonly confirmations?: number;
-  readonly confirmationsRequired?: number;
-  readonly actualRecipient?: string;
-  readonly actualAsset?: string;
-  readonly explorerTxUrl?: string;
   readonly headline: string;
   readonly explanation: string;
   readonly recoveryHint?: string;
+}
+
+export interface TxLookupResult extends Verdict {
+  readonly txHash: string;
+  readonly foundNetworkCaip2?: string;
+  readonly explorerTxUrl?: string;
   readonly apiEnrichment?: TxLookupApiEnrichment;
-  readonly rpcReachable: boolean;
 }
 
 export interface TxLookupOptions {
@@ -58,10 +63,9 @@ export interface TxLookupOptions {
   readonly fetchFn?: typeof fetch;
 }
 
+const FAMILY_NAMES: Readonly<Record<TxLookupFamily, string>> = { eip155: 'EVM', solana: 'Solana', sui: 'Sui' };
 const EVM_TX_RE = /^0x[0-9a-fA-F]{64}$/;
 const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]+$/;
-const ERC20_TRANSFER_TOPIC =
-  '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 
 export function classifyTxHash(raw: string): TxLookupFamily | null {
   const trimmed = raw.trim();
@@ -71,972 +75,232 @@ export function classifyTxHash(raw: string): TxLookupFamily | null {
   return null;
 }
 
-function shortAddr(addr: string): string {
-  return addr.length > 14 ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr;
+function shorten(address: string): string {
+  return address.length > 14 ? `${address.slice(0, 6)}...${address.slice(-4)}` : address;
 }
 
-function explorerTxUrlFor(network: Network, txHash: string): string | undefined {
-  const first = network.explorers[0];
-  return `${first.base}${first.tx.replace('{hash}', txHash)}`;
+function explorerTxUrl({ explorers: [explorer] }: Network, txHash: string): string {
+  return `${explorer.base}${explorer.tx.replace('{hash}', txHash)}`;
 }
 
-function orderedNetworksForFamily(
-  family: TxLookupFamily,
-  expected?: TxLookupExpectedContext,
-): Network[] {
-  const all = PAY_REGISTRY.listNetworks().filter((n) => n.family === family);
-  if (expected === undefined || expected.family !== family) {
-    return all.sort((a, b) => Number(a.testnet) - Number(b.testnet));
-  }
-  return all.sort((a, b) => {
-    if (a.caip2 === expected.caip2) return -1;
-    if (b.caip2 === expected.caip2) return 1;
-    const aSameClass = a.testnet === expected.testnet ? 0 : 1;
-    const bSameClass = b.testnet === expected.testnet ? 0 : 1;
-    return aSameClass - bSameClass;
-  });
+function progress(state: 'pending' | 'confirmed', { name }: Network, confirmed: string): Verdict {
+  return state === 'confirmed'
+    ? { status: 'matched', headline: `Confirmed on ${name}`, explanation: confirmed }
+    : { status: 'pending', headline: `Pending on ${name}`, explanation: `Pending on ${name}, confirming.` };
 }
 
-async function postJsonRpc(
-  url: string,
-  method: string,
-  params: readonly unknown[],
-  fetchFn: typeof fetch,
-): Promise<{ readonly ok: true; readonly result: unknown } | { readonly ok: false }> {
-  try {
-    const res = await fetchFn(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-    });
-    if (!res.ok) return { ok: false };
-    const parsed = (await res.json()) as { result?: unknown; error?: unknown };
-    if (parsed.error !== undefined) return { ok: false };
-    return { ok: true, result: parsed.result };
-  } catch {
-    return { ok: false };
-  }
-}
-
-async function fetchHostedTransferEnrichment(
-  apiBaseUrl: string | null | undefined,
-  caip2: string | undefined,
-  txHash: string,
-  fetchFn: typeof fetch,
-): Promise<TxLookupApiEnrichment | undefined> {
-  if (
-    apiBaseUrl === undefined ||
-    apiBaseUrl === null ||
-    apiBaseUrl.length === 0 ||
-    caip2 === undefined
-  ) {
-    return undefined;
-  }
-  try {
-    const base = apiBaseUrl.replace(/\/+$/, '');
-    const qs = new URLSearchParams({ network: caip2, tx_hash: txHash });
-    const res = await fetchFn(`${base}/v2/transfers?${qs.toString()}`, {
-      headers: { accept: 'application/json' },
-    });
-    if (!res.ok) return undefined;
-    const body = (await res.json()) as {
-      data?: ReadonlyArray<{
-        payment: { readonly ref: string; readonly status: string } | null;
-      }>;
-    };
-    const payment = body.data?.find((transfer) => transfer.payment !== null)?.payment;
-    if (payment === undefined || payment === null) return undefined;
-    return { paymentRef: payment.ref, status: payment.status };
-  } catch {
-    return undefined;
-  }
-}
-
-function buildWrongNetworkCopy(
-  foundNetworkName: string,
-  expected: TxLookupExpectedContext,
-): { readonly headline: string; readonly explanation: string; readonly recoveryHint: string } {
+function wrongAddress(credits: readonly Credit[], asset: string | undefined): Verdict {
+  const sent = credits.filter((credit) => credit.asset === asset);
+  const receivers = new Set((sent.length > 0 ? sent : credits).map(({ to }) => to));
+  const [receiver] = receivers;
   return {
-    headline: `Sent on ${foundNetworkName} instead of ${expected.networkName}`,
-    explanation: `We found this payment on ${foundNetworkName} instead of ${expected.networkName}. It's held at the payment address and can only go to ${shortAddr(expected.destinationAddress)} on ${foundNetworkName}. It isn't sent on automatically. Contact the seller: they can send it on themselves if they control that address on ${foundNetworkName}.`,
+    status: 'wrong_address',
+    headline: 'Sent to a different address',
+    explanation:
+      receivers.size === 1 && receiver !== undefined
+        ? `This went to ${shorten(receiver)}, not the payment address. zkpay can't move it.`
+        : "None of it went to the payment address. zkpay can't move it.",
+  };
+}
+
+function wrongNetwork({ name }: Network, { networkName, destinationAddress }: TxLookupExpectedContext): Verdict {
+  return {
+    status: 'wrong_network',
+    headline: `Sent on ${name} instead of ${networkName}`,
+    explanation: `We found this payment on ${name} instead of ${networkName}. It's held at the payment address and can only go to ${shorten(destinationAddress)} on ${name}. It isn't sent on automatically. Contact the seller: they can send it on themselves if they control that address on ${name}.`,
     recoveryHint:
       'Open the read-only record so the recipient can inspect balances and forward from the Recovery Forward Tool.',
   };
 }
 
-function formatPendingExplanation(
-  network: Network,
-  confirmations: number | undefined,
-): { readonly explanation: string; readonly required?: number } {
-  if (network.finality.kind === 'depth' && typeof network.finality.value === 'number') {
-    const req = network.finality.value;
-    const cur = confirmations ?? 0;
-    return {
-      explanation: `Pending on ${network.name}, ${String(cur)} of ${String(req)} confirmations.`,
-      required: req,
-    };
-  }
-  return {
-    explanation: `Pending on ${network.name}, confirming.`,
-  };
-}
-
-interface EvmTxRpc {
-  readonly to?: string | null;
-  readonly value?: string;
-  readonly blockNumber?: string | null;
-}
-
-interface EvmReceiptRpc {
-  readonly status?: string | null;
-  readonly blockNumber?: string | null;
-  readonly logs?: ReadonlyArray<{
-    readonly address?: string;
-    readonly topics?: readonly string[];
-    readonly data?: string;
-  }>;
-}
-
-async function inspectEvmNetwork(
-  network: Network,
-  txHash: string,
-  rpcUrls: readonly string[],
-  expected: TxLookupExpectedContext | undefined,
-  fetchFn: typeof fetch,
-): Promise<{ readonly rpcOk: boolean; readonly result?: TxLookupResult }> {
-  for (const url of rpcUrls) {
-    const txRes = await postJsonRpc(
-      url,
-      'eth_getTransactionByHash',
-      [txHash],
-      fetchFn,
-    );
-    if (!txRes.ok) continue;
-    const tx = (txRes.result as EvmTxRpc | null | undefined) ?? null;
-    if (tx === null) return { rpcOk: true };
-
-    const [receiptRes, blockRes] = await Promise.all([
-      postJsonRpc(url, 'eth_getTransactionReceipt', [txHash], fetchFn),
-      postJsonRpc(url, 'eth_blockNumber', [], fetchFn),
-    ]);
-    const receipt = receiptRes.ok ? ((receiptRes.result as EvmReceiptRpc | null | undefined) ?? null) : null;
-    const explorerTxUrl = explorerTxUrlFor(network, txHash);
-
-    if (receipt === null) {
-      const pending = formatPendingExplanation(network, 0);
-      return {
-        rpcOk: true,
-        result: {
-          status: 'pending',
-          txHash,
-          family: 'eip155',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          confirmations: 0,
-          ...(pending.required !== undefined ? { confirmationsRequired: pending.required } : {}),
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: `Pending on ${network.name}`,
-          explanation: pending.explanation,
-          rpcReachable: true,
-        },
-      };
-    }
-
-    if (receipt.status === '0x0' || receipt.status === '0x00') {
-      return {
-        rpcOk: true,
-        result: {
-          status: 'failed',
-          txHash,
-          family: 'eip155',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: 'Transaction failed on the network',
-          explanation:
-            "This transaction failed on the network. Your money didn't leave your wallet, apart from the network fee.",
-          rpcReachable: true,
-        },
-      };
-    }
-
-    let confirmations: number | undefined;
-    if (
-      typeof receipt.blockNumber === 'string' &&
-      blockRes.ok &&
-      typeof blockRes.result === 'string'
-    ) {
-      const txBlk = Number.parseInt(receipt.blockNumber, 16);
-      const headBlk = Number.parseInt(blockRes.result, 16);
-      if (Number.isFinite(txBlk) && Number.isFinite(headBlk) && headBlk >= txBlk) {
-        confirmations = headBlk - txBlk + 1;
-      }
-    }
-
-    const transfers: Array<{ readonly to: string; readonly contract: string | null }> = [];
-    const txVal = typeof tx.value === 'string' ? BigInt(tx.value) : 0n;
-    if (typeof tx.to === 'string' && tx.to.length === 42 && txVal > 0n) {
-      transfers.push({ to: tx.to.toLowerCase(), contract: null });
-    }
-    for (const log of receipt.logs ?? []) {
-      const topics = log.topics ?? [];
-      if (
-        topics.length >= 3 &&
-        (topics[0] ?? '').toLowerCase() === ERC20_TRANSFER_TOPIC &&
-        typeof log.address === 'string'
-      ) {
-        const toTopic = topics[2] ?? '';
-        if (toTopic.length >= 42) {
-          transfers.push({
-            to: `0x${toTopic.slice(-40).toLowerCase()}`,
-            contract: log.address.toLowerCase(),
-          });
-        }
-      }
-    }
-
-    const depthRequired =
-      network.finality.kind === 'depth' && typeof network.finality.value === 'number'
-        ? network.finality.value
-        : undefined;
-    const isDepthPending =
-      depthRequired !== undefined && confirmations !== undefined && confirmations < depthRequired;
-
-    if (expected === undefined) {
-      const first = transfers[0];
-      return {
-        rpcOk: true,
-        result: {
-          status: isDepthPending ? 'pending' : 'matched',
-          txHash,
-          family: 'eip155',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          ...(confirmations !== undefined ? { confirmations } : {}),
-          ...(depthRequired !== undefined ? { confirmationsRequired: depthRequired } : {}),
-          ...(first !== undefined ? { actualRecipient: first.to } : {}),
-          ...(first?.contract !== null && first?.contract !== undefined
-            ? { actualAsset: first.contract }
-            : {}),
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: isDepthPending
-            ? `Pending on ${network.name}`
-            : `Confirmed on ${network.name}`,
-          explanation: isDepthPending
-            ? formatPendingExplanation(network, confirmations).explanation
-            : `Confirmed transaction found on ${network.name}.`,
-          rpcReachable: true,
-        },
-      };
-    }
-
-    const depositLower = expected.depositAddress.toLowerCase();
-    const toDeposit = transfers.filter((t) => t.to === depositLower);
-
-    if (toDeposit.length === 0) {
-      const actual = transfers[0]?.to ?? (typeof tx.to === 'string' ? tx.to : undefined);
-      return {
-        rpcOk: true,
-        result: {
-          status: 'wrong_address',
-          txHash,
-          family: 'eip155',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          ...(actual !== undefined ? { actualRecipient: actual } : {}),
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: 'Sent to a different address',
-          explanation:
-            actual !== undefined
-              ? `This went to ${shortAddr(actual)}, not the payment address. zkpay can't move it.`
-              : "This transaction did not send funds to the payment address. zkpay can't move it.",
-          rpcReachable: true,
-        },
-      };
-    }
-
-    if (network.caip2 !== expected.caip2) {
-      const wn = buildWrongNetworkCopy(network.name, expected);
-      return {
-        rpcOk: true,
-        result: {
-          status: 'wrong_network',
-          txHash,
-          family: 'eip155',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          actualRecipient: expected.depositAddress,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: wn.headline,
-          explanation: wn.explanation,
-          recoveryHint: wn.recoveryHint,
-          rpcReachable: true,
-        },
-      };
-    }
-
-    const expectedContract = expected.expectedAssetContract?.toLowerCase() ?? null;
-    const assetMatch = toDeposit.some((t) => t.contract === expectedContract);
-    if (!assetMatch) {
-      const actualContract = toDeposit[0]?.contract ?? 'native';
-      return {
-        rpcOk: true,
-        result: {
-          status: 'wrong_asset',
-          txHash,
-          family: 'eip155',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          actualRecipient: expected.depositAddress,
-          actualAsset: actualContract,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: 'Different asset received',
-          explanation: `We found a transfer of a different asset (${actualContract === 'native' ? 'native coin' : shortAddr(actualContract)}) instead of ${expected.expectedSymbol} on ${network.name}. It still goes only to the recipient, and they decide how to credit it.`,
-          recoveryHint: 'Inspect the payment record to verify balances or share the payment ref with the seller.',
-          rpcReachable: true,
-        },
-      };
-    }
-
-    if (isDepthPending) {
-      const pending = formatPendingExplanation(network, confirmations);
-      return {
-        rpcOk: true,
-        result: {
-          status: 'pending',
-          txHash,
-          family: 'eip155',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          ...(confirmations !== undefined ? { confirmations } : {}),
-          ...(pending.required !== undefined ? { confirmationsRequired: pending.required } : {}),
-          actualRecipient: expected.depositAddress,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: `Pending on ${network.name}`,
-          explanation: pending.explanation,
-          rpcReachable: true,
-        },
-      };
-    }
-
-    return {
-      rpcOk: true,
-      result: {
-        status: 'matched',
-        txHash,
-        family: 'eip155',
-        foundNetworkCaip2: network.caip2,
-        foundNetworkName: network.name,
-        ...(confirmations !== undefined ? { confirmations } : {}),
-        actualRecipient: expected.depositAddress,
-        ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-        headline: `Confirmed on ${network.name}`,
-        explanation: `Your ${expected.expectedSymbol} transfer reached the payment address on ${network.name} and can only move to the recipient.`,
-        rpcReachable: true,
-      },
-    };
-  }
-  return { rpcOk: false };
-}
-
-interface SolanaSigStatusRpc {
-  readonly value?: ReadonlyArray<{
-    readonly err?: unknown;
-    readonly confirmationStatus?: string | null;
-  } | null>;
-}
-
-interface SolanaTxRpc {
-  readonly meta?: {
-    readonly err?: unknown;
-    readonly preBalances?: readonly number[];
-    readonly postBalances?: readonly number[];
-    readonly preTokenBalances?: ReadonlyArray<{
-      readonly accountIndex?: number;
-      readonly mint?: string;
-      readonly owner?: string;
-      readonly uiTokenAmount?: { readonly amount?: string };
-    }>;
-    readonly postTokenBalances?: ReadonlyArray<{
-      readonly accountIndex?: number;
-      readonly mint?: string;
-      readonly owner?: string;
-      readonly uiTokenAmount?: { readonly amount?: string };
-    }>;
-  } | null;
-  readonly transaction?: {
-    readonly message?: {
-      readonly accountKeys?: ReadonlyArray<string | { readonly pubkey?: string }>;
-    };
-  };
-}
-
-async function inspectSolanaNetwork(
-  network: Network,
-  txHash: string,
-  rpcUrls: readonly string[],
-  expected: TxLookupExpectedContext | undefined,
-  fetchFn: typeof fetch,
-): Promise<{ readonly rpcOk: boolean; readonly result?: TxLookupResult }> {
-  for (const url of rpcUrls) {
-    const statusRes = await postJsonRpc(
-      url,
-      'getSignatureStatuses',
-      [[txHash], { searchTransactionHistory: true }],
-      fetchFn,
-    );
-    const txRes = await postJsonRpc(
-      url,
-      'getTransaction',
-      [txHash, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 }],
-      fetchFn,
-    );
-    if (!statusRes.ok && !txRes.ok) continue;
-
-    const statusPayload = statusRes.ok
-      ? ((statusRes.result as SolanaSigStatusRpc | null | undefined) ?? null)
-      : null;
-    const sigStatus = statusPayload?.value?.[0] ?? null;
-    const tx = txRes.ok ? ((txRes.result as SolanaTxRpc | null | undefined) ?? null) : null;
-    if (sigStatus === null && tx === null) return { rpcOk: true };
-
-    const explorerTxUrl = explorerTxUrlFor(network, txHash);
-    const txErr = sigStatus?.err ?? tx?.meta?.err ?? null;
-    if (txErr !== null) {
-      return {
-        rpcOk: true,
-        result: {
-          status: 'failed',
-          txHash,
-          family: 'solana',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: 'Transaction failed on the network',
-          explanation:
-            "This transaction failed on the network. Your money didn't leave your wallet, apart from the network fee.",
-          rpcReachable: true,
-        },
-      };
-    }
-
-    const confirmationStatus = sigStatus?.confirmationStatus ?? 'finalized';
-    const isPending =
-      confirmationStatus === 'processed' || confirmationStatus === 'confirmed';
-
-    const accountKeys = (tx?.transaction?.message?.accountKeys ?? []).map((k) =>
-      typeof k === 'string' ? k : (k.pubkey ?? ''),
-    );
-    const credited: Array<{ readonly to: string; readonly mint: string | null }> = [];
-    const preBals = tx?.meta?.preBalances ?? [];
-    const postBals = tx?.meta?.postBalances ?? [];
-    for (let i = 0; i < accountKeys.length; i += 1) {
-      const addr = accountKeys[i];
-      const delta = (postBals[i] ?? 0) - (preBals[i] ?? 0);
-      if (addr !== undefined && addr.length > 0 && delta > 0) {
-        credited.push({ to: addr, mint: null });
-      }
-    }
-    const preTokMap = new Map<string, bigint>();
-    for (const tb of tx?.meta?.preTokenBalances ?? []) {
-      const key = `${String(tb.accountIndex ?? -1)}:${tb.mint ?? ''}`;
-      preTokMap.set(key, BigInt(tb.uiTokenAmount?.amount ?? '0'));
-    }
-    for (const tb of tx?.meta?.postTokenBalances ?? []) {
-      const key = `${String(tb.accountIndex ?? -1)}:${tb.mint ?? ''}`;
-      const preAmt = preTokMap.get(key) ?? 0n;
-      const postAmt = BigInt(tb.uiTokenAmount?.amount ?? '0');
-      if (postAmt > preAmt && tb.mint !== undefined) {
-        const accountAddr =
-          tb.accountIndex !== undefined ? accountKeys[tb.accountIndex] : undefined;
-        if (tb.owner !== undefined) credited.push({ to: tb.owner, mint: tb.mint });
-        if (accountAddr !== undefined) credited.push({ to: accountAddr, mint: tb.mint });
-      }
-    }
-
-    if (expected === undefined) {
-      return {
-        rpcOk: true,
-        result: {
-          status: isPending ? 'pending' : 'matched',
-          txHash,
-          family: 'solana',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: isPending ? `Pending on ${network.name}` : `Confirmed on ${network.name}`,
-          explanation: isPending
-            ? `Pending on ${network.name}, confirming.`
-            : `Confirmed Solana transaction found on ${network.name}.`,
-          rpcReachable: true,
-        },
-      };
-    }
-
-    if (tx === null && isPending) {
-      return {
-        rpcOk: true,
-        result: {
-          status: 'pending',
-          txHash,
-          family: 'solana',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: `Pending on ${network.name}`,
-          explanation: `Pending on ${network.name}, confirming.`,
-          rpcReachable: true,
-        },
-      };
-    }
-
-    const toDeposit = credited.filter(
-      (c) =>
-        c.to === expected.depositAddress ||
-        (expected.depositAta !== undefined && c.to === expected.depositAta),
-    );
-
-    if (toDeposit.length === 0) {
-      const actual = credited[0]?.to;
-      return {
-        rpcOk: true,
-        result: {
-          status: 'wrong_address',
-          txHash,
-          family: 'solana',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          ...(actual !== undefined ? { actualRecipient: actual } : {}),
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: 'Sent to a different address',
-          explanation:
-            actual !== undefined
-              ? `This went to ${shortAddr(actual)}, not the payment address. zkpay can't move it.`
-              : "This transaction did not credit the payment address. zkpay can't move it.",
-          rpcReachable: true,
-        },
-      };
-    }
-
-    if (network.caip2 !== expected.caip2) {
-      const wn = buildWrongNetworkCopy(network.name, expected);
-      return {
-        rpcOk: true,
-        result: {
-          status: 'wrong_network',
-          txHash,
-          family: 'solana',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          actualRecipient: expected.depositAddress,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: wn.headline,
-          explanation: wn.explanation,
-          recoveryHint: wn.recoveryHint,
-          rpcReachable: true,
-        },
-      };
-    }
-
-    const expectedMint = expected.expectedAssetContract ?? null;
-    const assetMatch = toDeposit.some((c) => c.mint === expectedMint);
-    if (!assetMatch) {
-      const actualMint = toDeposit[0]?.mint ?? 'SOL';
-      return {
-        rpcOk: true,
-        result: {
-          status: 'wrong_asset',
-          txHash,
-          family: 'solana',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          actualRecipient: expected.depositAddress,
-          actualAsset: actualMint,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: 'Different asset received',
-          explanation: `We received a different asset (${actualMint === 'SOL' ? 'SOL' : shortAddr(actualMint)}) instead of ${expected.expectedSymbol} on ${network.name}. It still goes only to the recipient.`,
-          recoveryHint: 'Inspect the payment record to check balances or share the payment ref with the seller.',
-          rpcReachable: true,
-        },
-      };
-    }
-
-    return {
-      rpcOk: true,
-      result: {
-        status: isPending ? 'pending' : 'matched',
-        txHash,
-        family: 'solana',
-        foundNetworkCaip2: network.caip2,
-        foundNetworkName: network.name,
-        actualRecipient: expected.depositAddress,
-        ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-        headline: isPending ? `Pending on ${network.name}` : `Confirmed on ${network.name}`,
-        explanation: isPending
-          ? `Pending on ${network.name}, confirming.`
-          : `Your ${expected.expectedSymbol} transfer reached the payment address on ${network.name} and can only move to the recipient.`,
-        rpcReachable: true,
-      },
-    };
-  }
-  return { rpcOk: false };
-}
-
-interface NormalizedSuiTx {
-  readonly failed: boolean;
-  readonly checkpointed: boolean;
-  readonly credits: ReadonlyArray<{ readonly owner: string; readonly coinType: string }>;
-}
-
-function normalizeSuiCoinType(raw: string): string {
-  const parts = raw.split('::');
-  if (parts.length < 3 || parts[0] === undefined) return raw;
-  const addrHex = parts[0].replace(/^0x/i, '').toLowerCase().padStart(64, '0');
-  return `0x${addrHex}::${parts.slice(1).join('::')}`;
-}
-
-function normalizeSuiAddr(raw: string): string {
-  const clean = raw.replace(/^0x/i, '').toLowerCase();
-  return `0x${clean.padStart(64, '0')}`;
-}
-
-async function fetchSuiTx(
-  url: string,
-  txHash: string,
-  fetchFn: typeof fetch,
-): Promise<{ readonly rpcOk: boolean; readonly tx: NormalizedSuiTx | null }> {
-  if (url.toLowerCase().includes('graphql')) {
-    try {
-      const res = await fetchFn(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({
-          query:
-            'query($digest: String!) { transactionBlock(digest: $digest) { effects { status checkpoint { sequenceNumber } balanceChanges { nodes { owner { address } coinType { repr } amount } } } } }',
-          variables: { digest: txHash },
-        }),
-      });
-      if (!res.ok) return { rpcOk: false, tx: null };
-      const body = (await res.json()) as {
-        data?: {
-          transactionBlock?: {
-            effects?: {
-              status?: string;
-              checkpoint?: { sequenceNumber?: number } | null;
-              balanceChanges?: {
-                nodes?: ReadonlyArray<{
-                  owner?: { address?: string };
-                  coinType?: { repr?: string };
-                  amount?: string;
-                }>;
-              };
-            };
-          } | null;
-        };
-      };
-      const block = body.data?.transactionBlock;
-      if (block === undefined || block === null) return { rpcOk: true, tx: null };
-      const status = (block.effects?.status ?? 'SUCCESS').toUpperCase();
-      const credits: Array<{ owner: string; coinType: string }> = [];
-      for (const node of block.effects?.balanceChanges?.nodes ?? []) {
-        const amt = BigInt(node.amount ?? '0');
-        if (amt > 0n && node.owner?.address !== undefined && node.coinType?.repr !== undefined) {
-          credits.push({
-            owner: normalizeSuiAddr(node.owner.address),
-            coinType: normalizeSuiCoinType(node.coinType.repr),
-          });
-        }
-      }
-      return {
-        rpcOk: true,
-        tx: {
-          failed: status !== 'SUCCESS',
-          checkpointed: block.effects?.checkpoint != null,
-          credits,
-        },
-      };
-    } catch {
-      return { rpcOk: false, tx: null };
-    }
-  }
-
-  const rpcRes = await postJsonRpc(
-    url,
-    'sui_getTransactionBlock',
-    [txHash, { showEffects: true, showBalanceChanges: true }],
-    fetchFn,
+function assetName({ caip2 }: Network, family: TxLookupFamily, asset: string | undefined): string {
+  const listed = PAY_REGISTRY.getSnapshot().assets.find(
+    ({ network, contract }) => network === caip2 && normalizeAsset(family, contract ?? undefined) === asset,
   );
-  if (!rpcRes.ok) return { rpcOk: false, tx: null };
-  const block =
-    (rpcRes.result as
-      | {
-          effects?: { status?: { status?: string } };
-          checkpoint?: string | null;
-          balanceChanges?: ReadonlyArray<{
-            owner?: { AddressOwner?: string } | string;
-            coinType?: string;
-            amount?: string;
-          }>;
-        }
-      | null
-      | undefined) ?? null;
-  if (block === null) return { rpcOk: true, tx: null };
-  const status = (block.effects?.status?.status ?? 'success').toLowerCase();
-  const credits: Array<{ owner: string; coinType: string }> = [];
-  for (const ch of block.balanceChanges ?? []) {
-    const amt = BigInt(ch.amount ?? '0');
-    const owner =
-      typeof ch.owner === 'string' ? ch.owner : ch.owner?.AddressOwner;
-    if (amt > 0n && owner !== undefined && ch.coinType !== undefined) {
-      credits.push({
-        owner: normalizeSuiAddr(owner),
-        coinType: normalizeSuiCoinType(ch.coinType),
-      });
-    }
-  }
+  return listed?.symbol ?? `another coin (${shorten(asset ?? '')})`;
+}
+
+function wrongAsset(network: Network, [credit]: readonly Credit[], expected: TxLookupExpectedContext): Verdict {
+  const found = assetName(network, expected.family, credit?.asset);
   return {
-    rpcOk: true,
-    tx: {
-      failed: status !== 'success',
-      checkpointed: block.checkpoint !== undefined && block.checkpoint !== null,
-      credits,
-    },
+    status: 'wrong_asset',
+    headline: 'Different asset received',
+    explanation: `We found ${found} instead of ${expected.expectedSymbol} on ${network.name}. It still goes only to the recipient, and they decide how to credit it.`,
+    recoveryHint: 'Inspect the payment record to verify balances or share the payment ref with the seller.',
   };
 }
 
-async function inspectSuiNetwork(
-  network: Network,
-  txHash: string,
-  rpcUrls: readonly string[],
-  expected: TxLookupExpectedContext | undefined,
-  fetchFn: typeof fetch,
-): Promise<{ readonly rpcOk: boolean; readonly result?: TxLookupResult }> {
-  for (const url of rpcUrls) {
-    const fetched = await fetchSuiTx(url, txHash, fetchFn);
-    if (!fetched.rpcOk) continue;
-    const tx = fetched.tx;
-    if (tx === null) return { rpcOk: true };
-
-    const explorerTxUrl = explorerTxUrlFor(network, txHash);
-    if (tx.failed) {
-      return {
-        rpcOk: true,
-        result: {
-          status: 'failed',
-          txHash,
-          family: 'sui',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: 'Transaction failed on the network',
-          explanation:
-            "This transaction failed on the network. Your money didn't leave your wallet, apart from the network fee.",
-          rpcReachable: true,
-        },
-      };
-    }
-
-    if (expected === undefined) {
-      return {
-        rpcOk: true,
-        result: {
-          status: tx.checkpointed ? 'matched' : 'pending',
-          txHash,
-          family: 'sui',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: tx.checkpointed ? `Confirmed on ${network.name}` : `Pending on ${network.name}`,
-          explanation: tx.checkpointed
-            ? `Confirmed Sui transaction found on ${network.name}.`
-            : `Pending on ${network.name}, confirming.`,
-          rpcReachable: true,
-        },
-      };
-    }
-
-    const depositNorm = normalizeSuiAddr(expected.depositAddress);
-    const toDeposit = tx.credits.filter((c) => c.owner === depositNorm);
-    if (toDeposit.length === 0) {
-      const actual = tx.credits[0]?.owner;
-      return {
-        rpcOk: true,
-        result: {
-          status: 'wrong_address',
-          txHash,
-          family: 'sui',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          ...(actual !== undefined ? { actualRecipient: actual } : {}),
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: 'Sent to a different address',
-          explanation:
-            actual !== undefined
-              ? `This went to ${shortAddr(actual)}, not the payment address. zkpay can't move it.`
-              : "This transaction did not credit the payment address. zkpay can't move it.",
-          rpcReachable: true,
-        },
-      };
-    }
-
-    if (network.caip2 !== expected.caip2) {
-      const wn = buildWrongNetworkCopy(network.name, expected);
-      return {
-        rpcOk: true,
-        result: {
-          status: 'wrong_network',
-          txHash,
-          family: 'sui',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          actualRecipient: expected.depositAddress,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: wn.headline,
-          explanation: wn.explanation,
-          recoveryHint: wn.recoveryHint,
-          rpcReachable: true,
-        },
-      };
-    }
-
-    const expectedCoinType = normalizeSuiCoinType(
-      expected.expectedAssetContract ?? SUI_NATIVE_COIN_TYPE,
-    );
-    const assetMatch = toDeposit.some((c) => c.coinType === expectedCoinType);
-    if (!assetMatch) {
-      const actualCoin = toDeposit[0]?.coinType ?? 'unknown coin';
-      return {
-        rpcOk: true,
-        result: {
-          status: 'wrong_asset',
-          txHash,
-          family: 'sui',
-          foundNetworkCaip2: network.caip2,
-          foundNetworkName: network.name,
-          actualRecipient: expected.depositAddress,
-          actualAsset: actualCoin,
-          ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-          headline: 'Different asset received',
-          explanation: `We received a different coin (${shortAddr(actualCoin)}) instead of ${expected.expectedSymbol} on ${network.name}. It still goes only to the recipient.`,
-          recoveryHint: 'Inspect the payment record to verify balances or share the payment ref with the seller.',
-          rpcReachable: true,
-        },
-      };
-    }
-
-    return {
-      rpcOk: true,
-      result: {
-        status: tx.checkpointed ? 'matched' : 'pending',
-        txHash,
-        family: 'sui',
-        foundNetworkCaip2: network.caip2,
-        foundNetworkName: network.name,
-        actualRecipient: expected.depositAddress,
-        ...(explorerTxUrl !== undefined ? { explorerTxUrl } : {}),
-        headline: tx.checkpointed ? `Confirmed on ${network.name}` : `Pending on ${network.name}`,
-        explanation: tx.checkpointed
-          ? `Your ${expected.expectedSymbol} transfer reached the payment address on ${network.name} and can only move to the recipient.`
-          : `Pending on ${network.name}, confirming.`,
-        rpcReachable: true,
-      },
-    };
-  }
-  return { rpcOk: false };
+function wrongTokenAccount({ expectedSymbol }: TxLookupExpectedContext): Verdict {
+  return {
+    status: 'wrong_account',
+    headline: 'Sent to another token account',
+    explanation: `This ${expectedSymbol} is in another token account of the payment address, and zkpay only counts the main one. It can still only go to the recipient. Contact the seller, who can collect it.`,
+  };
 }
 
-/**
- * Pure client-side transaction hash lookup across EVM, Solana, and Sui public RPCs,
- * with graceful optional hosted API enrichment (`GET /v2/transfers`) when online (`PAY-10`).
- * Makes ZERO requests to zkpay when `apiBaseUrl` is null or omitted (`TEST-04`).
- */
+function unclear({ name }: Network, expected: TxLookupExpectedContext | undefined): Verdict {
+  const question = expected === undefined ? 'what it did' : `whether it paid ${shorten(expected.depositAddress)}`;
+  return {
+    status: 'unclear',
+    headline: "We can't tell where this one went",
+    explanation: `We found it on ${name}, but we can't see every transfer inside it. Open it in the block explorer to check ${question}.`,
+  };
+}
+
+function judge(facts: TxFacts, network: Network, expected: TxLookupExpectedContext | undefined): Verdict {
+  const { state, credits, unlisted } = facts;
+  if (state === 'failed') {
+    return {
+      status: 'failed',
+      headline: 'Transaction failed on the network',
+      explanation:
+        "This transaction failed on the network. Your money didn't leave your wallet, apart from the network fee.",
+    };
+  }
+  if (state === 'unreadable') return unclear(network, expected);
+  if (expected === undefined || credits === undefined) {
+    return progress(state, network, `Confirmed transaction found on ${network.name}.`);
+  }
+
+  const deposit = normalizeAddress(expected.family, expected.depositAddress);
+  const asset = normalizeAsset(expected.family, expected.expectedAssetContract);
+  const arrived = credits.filter(
+    ({ to, tokenAccount }) => to === deposit || (tokenAccount !== undefined && tokenAccount === expected.depositAta),
+  );
+  if (arrived.length === 0) {
+    const sentTokenElsewhere = asset !== undefined && credits.some((credit) => credit.asset === asset);
+    const canHidePayment = unlisted === 'any' || (unlisted === 'native' && !sentTokenElsewhere);
+    return canHidePayment ? unclear(network, expected) : wrongAddress(credits, asset);
+  }
+  if (network.caip2 !== expected.caip2) return wrongNetwork(network, expected);
+  const payments = arrived.filter((credit) => credit.asset === asset);
+  if (payments.length === 0) return wrongAsset(network, arrived, expected);
+  const { depositAta } = expected;
+  if (depositAta !== undefined && !payments.some(({ tokenAccount }) => tokenAccount === depositAta)) {
+    return wrongTokenAccount(expected);
+  }
+  return progress(
+    state,
+    network,
+    `Your ${expected.expectedSymbol} transfer reached the payment address on ${network.name} and can only move to the recipient.`,
+  );
+}
+
+interface Search {
+  readonly found?: { readonly network: Network; readonly facts: TxFacts };
+  readonly silentNetworks: readonly string[];
+}
+
+async function searchNetworks(
+  networks: readonly Network[],
+  read: (network: Network) => Promise<NodeAnswer<TxFacts>>,
+): Promise<Search> {
+  const answers = networks.map(async (network) => ({ network, facts: await read(network) }));
+  const hits = answers.map(async (answer) => {
+    const { network, facts } = await answer;
+    if (facts === null || facts === undefined) throw new Error(`Not found on ${network.name}`);
+    return { network, facts };
+  });
+  const found = await Promise.any(hits).catch(() => undefined);
+  if (found !== undefined) return { found, silentNetworks: [] };
+  const missed = await Promise.all(answers);
+  return { silentNetworks: missed.filter(({ facts }) => facts === undefined).map(({ network }) => network.name) };
+}
+
+function notFound(silentNetworks: readonly string[], askedCount: number): Verdict {
+  if (silentNetworks.length === 0) {
+    return {
+      status: 'not_found',
+      headline: 'Transaction not found yet',
+      explanation:
+        'We checked the networks for this family and did not find that transaction hash. If your exchange has not broadcast it yet, wait a few minutes and try again.',
+    };
+  }
+  if (silentNetworks.length === askedCount) {
+    return {
+      status: 'rpc_error',
+      headline: "Can't reach network RPCs right now",
+      explanation:
+        'None of the configured public network sources answered. Try again or switch to a custom RPC source.',
+    };
+  }
+  return {
+    status: 'rpc_error',
+    headline: `${new Intl.ListFormat('en').format(silentNetworks)} didn't answer`,
+    explanation: 'No other network knows this transaction. Try again in a moment, or choose another network source.',
+  };
+}
+
+async function askZkpay(
+  apiBaseUrl: string,
+  caip2: string,
+  txHash: string,
+  fetchFn: typeof fetch,
+): Promise<TxLookupApiEnrichment | undefined> {
+  const query = new URLSearchParams({ network: caip2, tx_hash: txHash });
+  const answer = await fetchJson<{
+    readonly data?: ReadonlyArray<{ readonly payment: { readonly ref: string; readonly status: string } | null }>;
+  }>(`${apiBaseUrl.replace(/\/+$/, '')}/v2/transfers?${query.toString()}`, fetchFn);
+  const payment = answer?.data?.find((transfer) => transfer.payment !== null)?.payment;
+  return payment ? { paymentRef: payment.ref, status: payment.status } : undefined;
+}
+
+/** Looks a transaction up on public nodes. zkpay hears of it only when `apiBaseUrl` is set. */
 export async function lookupTransaction(
   rawHash: string,
-  options: TxLookupOptions = {},
+  { expected, apiBaseUrl, rpcOverrideUrls, fetchFn = globalThis.fetch }: TxLookupOptions = {},
 ): Promise<TxLookupResult> {
-  const fetchFn = options.fetchFn ?? globalThis.fetch;
   const txHash = rawHash.trim();
   const family = classifyTxHash(txHash);
-
   if (family === null) {
     return {
       status: 'invalid_hash',
       txHash,
-      family: 'unknown',
       headline: 'Not a recognised transaction hash',
       explanation:
         'Paste a valid EVM (0x + 64 hex), Solana (base58 signature), or Sui (base58 digest) transaction hash.',
-      rpcReachable: true,
     };
   }
-
-  const expected = options.expected;
   if (expected !== undefined && family !== expected.family) {
     return {
       status: 'wrong_network',
       txHash,
-      family,
-      headline: 'Different blockchain family',
-      explanation: `This looks like a ${family} transaction hash, while this payment expects ${expected.networkName} (${expected.family}). Cross-family sends cannot be located or moved by zkpay.`,
+      headline: 'Sent on another kind of network',
+      explanation: `This looks like a ${FAMILY_NAMES[family]} transaction, but the payment is on ${expected.networkName}. zkpay can't find or move money sent on another kind of network.`,
       recoveryHint: 'Double-check which network and wallet you sent from, or inspect the read-only record.',
-      rpcReachable: true,
     };
   }
 
-  const networks = orderedNetworksForFamily(family, expected);
-  let anyRpcOk = false;
-  let found: TxLookupResult | undefined;
+  const read = (network: Network): Promise<NodeAnswer<TxFacts>> =>
+    readTx(family, {
+      network,
+      hash: txHash,
+      nodes: getRpcUrlsForNetwork(network.caip2, rpcOverrideUrls),
+      payTo: expected === undefined ? undefined : normalizeAddress(family, expected.depositAddress),
+      fetchFn,
+    });
+  const networks = PAY_REGISTRY.listNetworks().filter((network) => network.family === family);
+  const own = networks.filter(({ caip2 }) => caip2 === expected?.caip2);
+  const others = networks.filter(({ caip2 }) => caip2 !== expected?.caip2);
 
-  for (const net of networks) {
-    const rpcUrls = getRpcUrlsForNetwork(net.caip2, options.rpcOverrideUrls);
-    if (rpcUrls.length === 0) continue;
-
-    const inspected =
-      family === 'eip155'
-        ? await inspectEvmNetwork(net, txHash, rpcUrls, expected, fetchFn)
-        : family === 'solana'
-          ? await inspectSolanaNetwork(net, txHash, rpcUrls, expected, fetchFn)
-          : await inspectSuiNetwork(net, txHash, rpcUrls, expected, fetchFn);
-
-    if (inspected.rpcOk) anyRpcOk = true;
-    if (inspected.result !== undefined) {
-      found = inspected.result;
-      break;
-    }
+  let search = await searchNetworks(own, read);
+  if (search.found === undefined) {
+    const further = await searchNetworks(others, read);
+    search = { ...further, silentNetworks: [...search.silentNetworks, ...further.silentNetworks] };
   }
+  const { found, silentNetworks } = search;
 
-  const enrichment = await fetchHostedTransferEnrichment(
-    options.apiBaseUrl,
-    found?.foundNetworkCaip2 ?? expected?.caip2,
-    txHash,
-    fetchFn,
-  );
-
-  if (found !== undefined) {
-    return enrichment !== undefined ? { ...found, apiEnrichment: enrichment } : found;
-  }
-
-  if (!anyRpcOk) {
-    return {
-      status: 'rpc_error',
-      txHash,
-      family,
-      ...(enrichment !== undefined ? { apiEnrichment: enrichment } : {}),
-      headline: "Can't reach network RPCs right now",
-      explanation:
-        'None of the configured public network sources answered. Try again or switch to a custom RPC source.',
-      rpcReachable: false,
-    };
-  }
-
+  const caip2 = found?.network.caip2 ?? expected?.caip2;
+  const apiEnrichment = apiBaseUrl && caip2 !== undefined ? await askZkpay(apiBaseUrl, caip2, txHash, fetchFn).catch(() => undefined) : undefined;
   return {
-    status: 'not_found',
     txHash,
-    family,
-    ...(enrichment !== undefined ? { apiEnrichment: enrichment } : {}),
-    headline: 'Transaction not found yet',
-    explanation:
-      'We checked the networks for this family and did not find that transaction hash. If your exchange has not broadcast it yet, wait a few minutes and try again.',
-    rpcReachable: true,
+    ...(found === undefined
+      ? notFound(silentNetworks, networks.length)
+      : {
+          ...judge(found.facts, found.network, expected),
+          foundNetworkCaip2: found.network.caip2,
+          explorerTxUrl: explorerTxUrl(found.network, txHash),
+        }),
+    ...(apiEnrichment === undefined ? {} : { apiEnrichment }),
   };
 }
