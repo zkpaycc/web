@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { decodeId, paymentRef } from '@zkpay/core';
 import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
 import { createUiStrings } from '@zkpay/i18n';
@@ -373,6 +373,20 @@ describe('@zkpay/dashboard (DASH-01..09, DASH-13, D-171, D-172, D-175)', () => {
     render(<DashboardApp initialPath="/signin" fetchFn={stubApi({})} />);
 
     expect(screen.getByRole('img', { name: 'zkpay' })).toBeDefined();
+  });
+
+  it.each([
+    ['before anyone signs in', '/signin', {}],
+    ['after sign-in', '/settings/payments', { initialSession: OWNER_SESSION, initialMerchant: OWNER_MERCHANT }],
+  ])('links to the terms, privacy and support pages %s', (_when, initialPath, signedIn) => {
+    render(<DashboardApp initialPath={initialPath} {...signedIn} fetchFn={stubApi({})} />);
+
+    const links = within(screen.getByRole('contentinfo')).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://zkpay.cc/terms',
+      'https://zkpay.cc/privacy',
+      'https://zkpay.cc/support',
+    ]);
   });
 
   describe('onboarding', () => {

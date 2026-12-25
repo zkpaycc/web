@@ -44,6 +44,12 @@ describe('docs pages', () => {
     expect(html('webhooks.html')).toContain('<a class="zk-brand" href="/">');
   });
 
+  it.each(['terms', 'privacy', 'support'])('links to the %s page of zkpay.cc from every page', (policy) => {
+    for (const [file, content] of files) {
+      if (file.endsWith('.html')) expect(content, file).toContain(`href="https://zkpay.cc/${policy}"`);
+    }
+  });
+
   it('serves each guide as the Markdown it was written in', () => {
     const webhooks = readGuides().find(({ slug }) => slug === 'webhooks');
 

@@ -52,7 +52,7 @@ esac`,
   curl: `
 for url; do :; done
 case "$url" in
-  https://pay.*) app=pay ;; https://app.*) app=dashboard ;; https://docs.*) app=docs ;; https://zkpay-homepage.*) app=homepage ;; https://rt.*) app=realtime ;;
+  https://pay.*) app=pay ;; https://app.*) app=dashboard ;; https://docs.*) app=docs ;; https://zkpay.cc/*) app=homepage ;; https://rt.*) app=realtime ;;
 esac
 case "$*" in
   *" -I "*) printf 'HTTP/2 200\\nstrict-transport-security: max-age=1\\ncontent-security-policy: none\\n' | grep -v "^$MISSING_HEADER:" ;;

@@ -1,6 +1,7 @@
 import { createUiStrings, formatLocalTime } from '@zkpay/i18n';
 import type { Snapshot } from '@zkpay/registry';
 import {
+  AppFooter,
   Banner,
   Button,
   Icon,
@@ -18,6 +19,7 @@ import {
 } from '@zkpay/wallets';
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import type { Address } from 'viem';
+import { AuthLayout } from './AuthLayout.tsx';
 import {
   DashboardApiClient,
   clearSessionStorage,
@@ -284,8 +286,7 @@ export function DashboardApp({
   if (!showShell) {
     return (
       <UiProvider strings={strings}>
-        <SkipLink />
-        <main id="main-content" className="zk-auth-shell">
+        <AuthLayout>
           <div className="zk-auth-card zk-stack">
             <div className="zk-row zk-row--between">
               <span className="zk-brand">
@@ -321,7 +322,7 @@ export function DashboardApp({
               />
             )}
           </div>
-        </main>
+        </AuthLayout>
       </UiProvider>
     );
   }
@@ -530,6 +531,7 @@ export function DashboardApp({
               />
             )}
           </main>
+          <AppFooter />
         </div>
       </div>
     </UiProvider>

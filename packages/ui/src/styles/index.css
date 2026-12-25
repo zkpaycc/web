@@ -1475,6 +1475,29 @@ a.zk-brand::after {
   max-width: 720px;
 }
 
+.zk-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: var(--zk-space-5);
+  margin-block-start: auto;
+  padding: var(--zk-space-2) var(--zk-space-4);
+  color: var(--zk-text-muted);
+  font-size: var(--zk-text-xs);
+}
+
+.zk-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--zk-space-5);
+}
+
+.zk-footer__links a {
+  min-height: var(--zk-target);
+}
+
 /* Checkout Architecture */
 .zk-checkout-shell {
   display: flex;
@@ -1862,7 +1885,8 @@ a.zk-brand::after {
 
 @media (min-width: 900px) {
   .zk-dash-body {
-    flex-direction: row;
+    display: grid;
+    grid-template: 1fr auto / auto minmax(0, 1fr);
   }
 }
 
@@ -1877,8 +1901,8 @@ a.zk-brand::after {
 
 @media (min-width: 900px) {
   .zk-dash-sidebar {
+    grid-row: span 2;
     width: 248px;
-    flex-shrink: 0;
     border-block-end: 0;
     border-inline-end: 1px solid var(--zk-border);
     padding: var(--zk-space-5) var(--zk-space-4);
@@ -1969,7 +1993,7 @@ a.zk-brand::after {
 }
 
 .zk-auth-shell {
-  min-height: 100dvh;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   align-items: center;

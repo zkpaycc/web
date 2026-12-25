@@ -30,6 +30,20 @@ test('a payer sees every digit of a long amount on a phone', async ({ page }) =>
   expect(await pixelsCutOff(page)).toBe(0);
 });
 
+test('the terms, privacy and support links are large enough to tap, at the bottom of a short page', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 1200 });
+  await page.goto('/new');
+  const footer = page.getByRole('contentinfo');
+  const box = await footer.boundingBox();
+  const heights = await footer
+    .getByRole('link')
+    .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height));
+
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(1200, 0);
+  expect(heights).toHaveLength(3);
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+});
+
 const PHONE_SCREENS = [
   { path: '/p/<id>', payment: 'evmBaseUsdc', loaded: /^Pay .+ USDC on Base$/ },
   { path: '/p/<id>', payment: 'evmBaseEth', loaded: /^Pay .+ ETH on Base$/ },
