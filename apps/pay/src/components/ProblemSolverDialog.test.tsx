@@ -120,6 +120,18 @@ it('names this payment when zkpay knows several in the transaction', async () =>
 });
 
 it.each([
+  ['the transaction hash', FIRST_HASH, 'Transaction not found', `Payment ref: ${PAYMENT_REF}\nTransaction: ${FIRST_HASH}`],
+  ['nothing about a pasted text that is no hash and can be private', 'twelve secret words', 'Not a recognised transaction hash', `Payment ref: ${PAYMENT_REF}`],
+])('tells the seller %s', async (_what, pasted, headline, text) => {
+  check(pasted);
+  await screen.findByText(headline);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Copy ref & details for seller' }));
+
+  expect((await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Copy ref & details for seller' })).value).toBe(text);
+});
+
+it.each([
   ['Close', openTxCheck],
   ['Change network source', () => undefined],
 ])('has forgotten the answer when it opens again after "%s"', async (leave, goBackToTheCheck) => {

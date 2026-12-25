@@ -62,7 +62,7 @@ export function ProblemSolverDialog({
   };
 
   const contactBundle =
-    txLookup.result === null
+    txLookup.result === null || txLookup.result.status === 'invalid_hash'
       ? `Payment ref: ${paymentRef}`
       : `Payment ref: ${paymentRef}\nTransaction: ${txLookup.result.txHash}`;
 
