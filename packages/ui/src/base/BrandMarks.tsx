@@ -1,16 +1,20 @@
 import type { ReactElement } from 'react';
-import { LOGO_PATH, LOGO_WIDTH, MARK_SIZE } from '../brand/mark.ts';
+import { HALF_PATH, HALF_TURN, LETTER_PATHS, LOGO_WIDTH, MARK_SIZE } from '../brand/mark.ts';
 
-export function ZkpayLogo({ className }: { readonly className?: string }): ReactElement {
+export function ZkpayLogo(): ReactElement {
   return (
     <svg
       viewBox={`0 0 ${String(LOGO_WIDTH)} ${String(MARK_SIZE)}`}
       fill="currentColor"
       role="img"
       aria-label="zkpay"
-      className={['zk-logo', className ?? ''].filter(Boolean).join(' ')}
+      className="zk-logo"
     >
-      <path d={LOGO_PATH} />
+      <path d={HALF_PATH} />
+      <path d={HALF_PATH} transform={HALF_TURN} />
+      {Object.entries(LETTER_PATHS).map(([letter, path]) => (
+        <path key={letter} d={path} />
+      ))}
     </svg>
   );
 }

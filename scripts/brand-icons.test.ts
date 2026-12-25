@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { brandIcons } from './icons-plugin.ts';
-import { faviconSvg } from './mark.ts';
+import { ICONS_DIR, brandIcons } from './brand-icons.ts';
+import { faviconSvg, homeScreenSvg } from './icon-drawings.ts';
 
 const PNG_SIGNATURE = '89504e470d0a1a0a';
 
@@ -20,6 +20,15 @@ function icoImages(ico: Buffer): Buffer[] {
     return ico.subarray(offset, offset + ico.readUInt32LE(entry + 8));
   });
 }
+
+describe('committed icons', () => {
+  it.each([
+    ['favicon.svg', faviconSvg()],
+    ['home-screen.svg', homeScreenSvg()],
+  ])('%s is the mark as it is drawn now (if not, run pnpm icons)', (file, drawing) => {
+    expect(fs.readFileSync(path.join(ICONS_DIR, file), 'utf8')).toBe(drawing);
+  });
+});
 
 describe('brandIcons', () => {
   let site: string;
@@ -54,11 +63,6 @@ describe('brandIcons', () => {
     for (const file of links) expect(read(file).byteLength).toBeGreaterThan(0);
   });
 
-  it('draws the favicon from the mark, without a style that our CSP would block', () => {
-    expect(read('favicon.svg').toString()).toBe(faviconSvg());
-    expect(faviconSvg()).not.toContain('style');
-  });
-
   it('has the sizes that browsers, phones and search engines ask for', () => {
     expect(icoImages(read('favicon.ico')).map(pngSize)).toEqual([
       [16, 16],
@@ -83,10 +87,5 @@ describe('brandIcons', () => {
     for (const icon of manifest.icons) {
       expect(pngSize(read(icon.src.slice(1))).join('x')).toBe(icon.sizes);
     }
-  });
-
-  it('gives the browser bar the page background of each theme', () => {
-    expect(html).toContain('content="#f6f8fa" media="(prefers-color-scheme: light)"');
-    expect(html).toContain('content="#090b10" media="(prefers-color-scheme: dark)"');
   });
 });

@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
-import { ICONS_DIR } from '../packages/ui/src/brand/icons-plugin.ts';
-import { faviconSvg, homeScreenSvg } from '../packages/ui/src/brand/mark.ts';
+import { ICONS_DIR } from './brand-icons.ts';
+import { faviconSvg, homeScreenSvg } from './icon-drawings.ts';
 
 const FAVICON_SIZES = [16, 32, 48];
 const HOME_SCREEN_FILES = { 'apple-touch-icon.png': 180, 'icon-192.png': 192, 'icon-512.png': 512 };
@@ -47,7 +47,8 @@ try {
     return { size, data: await page.screenshot({ omitBackground: true }) };
   };
 
-  fs.mkdirSync(ICONS_DIR, { recursive: true });
+  fs.writeFileSync(path.join(ICONS_DIR, 'favicon.svg'), faviconSvg());
+  fs.writeFileSync(path.join(ICONS_DIR, 'home-screen.svg'), homeScreenSvg());
 
   const faviconImages: Png[] = [];
   for (const size of FAVICON_SIZES) faviconImages.push(await toPng(faviconSvg(), size));

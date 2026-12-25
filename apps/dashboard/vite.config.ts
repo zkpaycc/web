@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react';
-import { brandIcons } from '@zkpay/ui/icons-plugin';
 import { defineConfig } from 'vite';
+import { brandIcons } from '../../scripts/brand-icons.ts';
 
 const DEV_SECURITY_HEADERS = {
   'Content-Security-Policy':

@@ -191,9 +191,7 @@ export function PayApp({
           <div className="zk-topbar__inner">
             <div className="zk-row">
               {isCheckoutRoute ? (
-                <span className="zk-brand">
-                  <ZkpayLogo />
-                </span>
+                <ZkpayLogo />
               ) : (
                 <button
                   type="button"

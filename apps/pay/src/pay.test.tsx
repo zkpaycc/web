@@ -235,14 +235,17 @@ describe('@zkpay/pay (PAY-01..06, EXP-01..03/06, TEST-04, D-160, D-172, D-174)',
     expect(screen.getByRole('heading', { name: 'zkpay Explorer' })).toBeDefined();
   });
 
-  it('shows the logo on checkout, and makes it the way to the explorer everywhere else', () => {
-    const { unmount } = render(<PayApp initialPathname="/p/zkpay1abc" apiBaseUrl={null} />);
+  it('shows the logo on checkout, where it leads nowhere', () => {
+    render(<PayApp initialPathname="/p/zkpay1abc" apiBaseUrl={null} />);
+
     expect(screen.getByRole('img', { name: 'zkpay' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'zkpay' })).toBeNull();
-    unmount();
+  });
 
+  it('opens the explorer from the logo on the other pages', () => {
     render(<PayApp initialPathname="/new" apiBaseUrl={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'zkpay' }));
+
     expect(screen.getByRole('heading', { name: 'zkpay Explorer' })).toBeDefined();
   });
 
