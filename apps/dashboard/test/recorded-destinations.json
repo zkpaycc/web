@@ -1,0 +1,234 @@
+{
+  "eip155": {
+    "merchant": {
+      "id": "c5621c6a-3515-4799-b59c-1b040110fc6f",
+      "display_name": "Acme (eip155) Ltd",
+      "role": "owner",
+      "account": "eip155:8453:0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+      "owner_wallet": "eip155:0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "created_at": "2026-12-25T13:49:26Z"
+    },
+    "session": {
+      "token": "a-token",
+      "family": "eip155",
+      "address": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "walletKey": "cc.zkpay.test",
+      "chainId": 8453
+    },
+    "destinations": [
+      {
+        "id": "1af94e95-1915-4b0d-92e2-466ee103e11f",
+        "family": "eip155",
+        "destination": "eip155:1:0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+        "status": "active",
+        "owner_signature": "0x094e7237b082d4a97c65204ba771afa55f58ecb2f3ec8382d7942e4edbdcb6d155195aad032722a384c8d99ab60f9ebcc1be1d7c8c731d442239068ee610ec1f1c",
+        "signed_text": "zkpay: add a destination\n\nMerchant: Acme (eip155) Ltd (c5621c6a-3515-4799-b59c-1b040110fc6f)\nOrigin: https://app.zkpay.cc\nNetwork family: eip155\nNew destination: 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\nApplies to: new ids only; issued ids keep paying their own destination\nNonce: 6b79dc77bc944ea3f0aa067aa698b12e728943fa3849be2904018da2d400e8f71be034950b0d0376eded6f3abbf649d5\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "eip155:8453:0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      },
+      {
+        "id": "28353bdd-8206-4373-8eeb-29d6ab0f9d37",
+        "family": "eip155",
+        "destination": "eip155:1:0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+        "status": "active",
+        "owner_signature": "0xb3036b67f4679c163022b501e7a0a72e1a28d97a2b0def890c404d200836aadd562ad1e148022203065c8661481d89cb0daefeae099598f08e9d130edc31f61a1c",
+        "signed_text": "zkpay: change your destination\n\nMerchant: Acme (eip155) Ltd (c5621c6a-3515-4799-b59c-1b040110fc6f)\nOrigin: https://app.zkpay.cc\nNetwork family: eip155\nNew destination: 0x90F79bf6EB2c4f870365E785982E1f101E93b906\nReplaces: 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\nApplies to: new ids only; issued ids keep paying their own destination\nNonce: 3406cf7670baa1d10c344f6239807cc819c896a1b637fccb6aacf31460cf574bd09ac2cbc2861118d6ef1be7059f6a7c\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "eip155:8453:0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      },
+      {
+        "id": "5e6c92e5-e0c8-4957-bd2d-d957b2f5d74c",
+        "family": "sui",
+        "destination": "sui:mainnet:0xabababababababababababababababababababababababababababababababab",
+        "status": "active",
+        "owner_signature": "0x02ff799aa0d01578afbfda250c6c8e7fa54eb8d79390c712ccea5d335f205951429aabc9db44c30a6d2b62051f24ce05301591ac673be78c9e7019ce0a0054091c",
+        "signed_text": "zkpay: add your destinations\n\nMerchant: Acme (eip155) Ltd (c5621c6a-3515-4799-b59c-1b040110fc6f)\nOrigin: https://app.zkpay.cc\nDestination (eip155): 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\nDestination (solana): 9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM\nDestination (sui): 0xabababababababababababababababababababababababababababababababab\nStarter API keys: test + live (payments:read, payments:write)\nNonce: e507ec065c8c676de22765c3cdee2bb1b886cca69e0c7ef55ad0ba0beb814d69c52d46734a4373433e21523590c83e0c\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "eip155:8453:0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      },
+      {
+        "id": "581a7515-76af-43e6-953d-40ce1afa8839",
+        "family": "solana",
+        "destination": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+        "status": "active",
+        "owner_signature": "0x02ff799aa0d01578afbfda250c6c8e7fa54eb8d79390c712ccea5d335f205951429aabc9db44c30a6d2b62051f24ce05301591ac673be78c9e7019ce0a0054091c",
+        "signed_text": "zkpay: add your destinations\n\nMerchant: Acme (eip155) Ltd (c5621c6a-3515-4799-b59c-1b040110fc6f)\nOrigin: https://app.zkpay.cc\nDestination (eip155): 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\nDestination (solana): 9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM\nDestination (sui): 0xabababababababababababababababababababababababababababababababab\nStarter API keys: test + live (payments:read, payments:write)\nNonce: e507ec065c8c676de22765c3cdee2bb1b886cca69e0c7ef55ad0ba0beb814d69c52d46734a4373433e21523590c83e0c\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "eip155:8453:0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      }
+    ]
+  },
+  "solana": {
+    "merchant": {
+      "id": "49bcc2bb-e28d-4c6d-aece-e9be1b223d30",
+      "display_name": "Acme (solana) Ltd",
+      "role": "owner",
+      "account": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1:GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+      "owner_wallet": "solana:GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+      "created_at": "2026-12-25T13:49:26Z"
+    },
+    "session": {
+      "token": "a-token",
+      "family": "solana",
+      "address": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+      "walletKey": "Test Solana Wallet"
+    },
+    "destinations": [
+      {
+        "id": "54210d0e-b917-495d-a907-62b6fb362727",
+        "family": "eip155",
+        "destination": "eip155:1:0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+        "status": "active",
+        "owner_signature": "ts2TSbO1tkpp8LZKVuqDNLKRYu7Qs4KbYVUtj8Q0ZSlgrHfooIhs3Ew0ZQbYXQHkCWts7tED73bdJRHRdfL2AQ==",
+        "signed_text": "zkpay: add a destination\n\nMerchant: Acme (solana) Ltd (49bcc2bb-e28d-4c6d-aece-e9be1b223d30)\nOrigin: https://app.zkpay.cc\nNetwork family: eip155\nNew destination: 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\nApplies to: new ids only; issued ids keep paying their own destination\nNonce: f483e4943a5aeea2dd79e60ff821415c06e089f79e912190838cabd5033fb1f5473839a9d95434515e2ba2989fd61e5b\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1:GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      },
+      {
+        "id": "926c2a91-9573-4f4a-acb2-ecc7fd446f2f",
+        "family": "eip155",
+        "destination": "eip155:1:0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+        "status": "active",
+        "owner_signature": "X1i4Av7uuIsNHL05DuJ0OHB4FU0YXj2/XB8/07oU46hRTwpS/72R+V4dy7BB3J4RfUrn9r9Zeg+kYoOPry42Cg==",
+        "signed_text": "zkpay: change your destination\n\nMerchant: Acme (solana) Ltd (49bcc2bb-e28d-4c6d-aece-e9be1b223d30)\nOrigin: https://app.zkpay.cc\nNetwork family: eip155\nNew destination: 0x90F79bf6EB2c4f870365E785982E1f101E93b906\nReplaces: 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\nApplies to: new ids only; issued ids keep paying their own destination\nNonce: 4deb86b6f0626e397a6428ada28288335ad995b9871ffc1949e869824d86403efd6d67a80a80dfe27b5a3ec00843f86d\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1:GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      },
+      {
+        "id": "c48ff0b2-80b1-418e-a2ce-e5b3e8284290",
+        "family": "sui",
+        "destination": "sui:mainnet:0xabababababababababababababababababababababababababababababababab",
+        "status": "active",
+        "owner_signature": "0/Dk6kOEu6JK/c2tT17i54/SyVamK5MquHgS39d+uqRuBnnJO47H/yvr2Lmz28ZXMVvg+gULZYpsjq1UgPUxBQ==",
+        "signed_text": "zkpay: add your destinations\n\nMerchant: Acme (solana) Ltd (49bcc2bb-e28d-4c6d-aece-e9be1b223d30)\nOrigin: https://app.zkpay.cc\nDestination (eip155): 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\nDestination (solana): 9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM\nDestination (sui): 0xabababababababababababababababababababababababababababababababab\nStarter API keys: test + live (payments:read, payments:write)\nNonce: dfb17a859d4cdb947cd9facd77157df6595e13cd0070df45812cc3bf7f0330aa43deb15ae2e483bf6317457cc53844af\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1:GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      },
+      {
+        "id": "b581d50e-eab1-41c2-96d2-0565aad3e4d1",
+        "family": "solana",
+        "destination": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+        "status": "active",
+        "owner_signature": "0/Dk6kOEu6JK/c2tT17i54/SyVamK5MquHgS39d+uqRuBnnJO47H/yvr2Lmz28ZXMVvg+gULZYpsjq1UgPUxBQ==",
+        "signed_text": "zkpay: add your destinations\n\nMerchant: Acme (solana) Ltd (49bcc2bb-e28d-4c6d-aece-e9be1b223d30)\nOrigin: https://app.zkpay.cc\nDestination (eip155): 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\nDestination (solana): 9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM\nDestination (sui): 0xabababababababababababababababababababababababababababababababab\nStarter API keys: test + live (payments:read, payments:write)\nNonce: dfb17a859d4cdb947cd9facd77157df6595e13cd0070df45812cc3bf7f0330aa43deb15ae2e483bf6317457cc53844af\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1:GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      }
+    ]
+  },
+  "sui": {
+    "merchant": {
+      "id": "4e7528a3-1de3-4b93-a9db-5f77d4d4019a",
+      "display_name": "Acme (sui) Ltd",
+      "role": "owner",
+      "account": "sui:testnet:0x3accd5a8a68a904952949b0ac6ce21ff3d78b4f5f6377cb5005af6a328331bfd",
+      "owner_wallet": "sui:0x3accd5a8a68a904952949b0ac6ce21ff3d78b4f5f6377cb5005af6a328331bfd",
+      "created_at": "2026-12-25T13:49:26Z"
+    },
+    "session": {
+      "token": "a-token",
+      "family": "sui",
+      "address": "0x3accd5a8a68a904952949b0ac6ce21ff3d78b4f5f6377cb5005af6a328331bfd",
+      "walletKey": "Test Sui Wallet"
+    },
+    "destinations": [
+      {
+        "id": "6bfc8d64-09bf-40b8-a981-5498040b7894",
+        "family": "eip155",
+        "destination": "eip155:1:0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+        "status": "active",
+        "owner_signature": "AJORS3CArXzypPQA8XtAkdZXSjD1UWtHVzC7wShHn4gPCrxuDJwlbnejcDjd7/0WwSLWN892G9vnGuTXSBCzEQ0TmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2Tyg==",
+        "signed_text": "zkpay: add a destination\n\nMerchant: Acme (sui) Ltd (4e7528a3-1de3-4b93-a9db-5f77d4d4019a)\nOrigin: https://app.zkpay.cc\nNetwork family: eip155\nNew destination: 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\nApplies to: new ids only; issued ids keep paying their own destination\nNonce: 14204c02cca7817a601f6982323874bc3bb342fbc995d7b666bd64d4118d84189887dd3270190893180b683a1f350778\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "sui:testnet:0x3accd5a8a68a904952949b0ac6ce21ff3d78b4f5f6377cb5005af6a328331bfd",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      },
+      {
+        "id": "ea705027-a97a-4f2d-8d61-05e12f87c071",
+        "family": "eip155",
+        "destination": "eip155:1:0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+        "status": "active",
+        "owner_signature": "AInACM17kQt50QmXcZ5iIfdxokztWjPJ4o0lktdLOHknDaLPiZlYGp4IMtgiy9y4CbZThNTrJhpXEgWx/VtE4gITmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2Tyg==",
+        "signed_text": "zkpay: change your destination\n\nMerchant: Acme (sui) Ltd (4e7528a3-1de3-4b93-a9db-5f77d4d4019a)\nOrigin: https://app.zkpay.cc\nNetwork family: eip155\nNew destination: 0x90F79bf6EB2c4f870365E785982E1f101E93b906\nReplaces: 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\nApplies to: new ids only; issued ids keep paying their own destination\nNonce: 06d4555df164dcf86e6d8b3cc4ddb010046ee238155f3554c5994aceceed55957871016cbeb219d57ddc70ebcf67986f\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "sui:testnet:0x3accd5a8a68a904952949b0ac6ce21ff3d78b4f5f6377cb5005af6a328331bfd",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      },
+      {
+        "id": "d395f168-3e84-4342-8995-79a9e06c70f7",
+        "family": "solana",
+        "destination": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+        "status": "active",
+        "owner_signature": "AFWAAjTKRPxINTgElWwsRnL11qI2Ui/uTlactXulsHEkCetaW8HR0ENgp9zhVEMxSWcVVDVkb5AsQGCWvPprkw8TmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2Tyg==",
+        "signed_text": "zkpay: add your destinations\n\nMerchant: Acme (sui) Ltd (4e7528a3-1de3-4b93-a9db-5f77d4d4019a)\nOrigin: https://app.zkpay.cc\nDestination (eip155): 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\nDestination (solana): 9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM\nDestination (sui): 0xabababababababababababababababababababababababababababababababab\nStarter API keys: test + live (payments:read, payments:write)\nNonce: 08bcefd9da71153df27c70e30056854438dc2f14c435ef7cae8820e71ae2e7793223df8c41c73d49e0be9f20b31677ec\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "sui:testnet:0x3accd5a8a68a904952949b0ac6ce21ff3d78b4f5f6377cb5005af6a328331bfd",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      },
+      {
+        "id": "cbbb03b4-2039-42e8-9fa4-f84f8260325e",
+        "family": "sui",
+        "destination": "sui:mainnet:0xabababababababababababababababababababababababababababababababab",
+        "status": "active",
+        "owner_signature": "AFWAAjTKRPxINTgElWwsRnL11qI2Ui/uTlactXulsHEkCetaW8HR0ENgp9zhVEMxSWcVVDVkb5AsQGCWvPprkw8TmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2Tyg==",
+        "signed_text": "zkpay: add your destinations\n\nMerchant: Acme (sui) Ltd (4e7528a3-1de3-4b93-a9db-5f77d4d4019a)\nOrigin: https://app.zkpay.cc\nDestination (eip155): 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\nDestination (solana): 9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM\nDestination (sui): 0xabababababababababababababababababababababababababababababababab\nStarter API keys: test + live (payments:read, payments:write)\nNonce: 08bcefd9da71153df27c70e30056854438dc2f14c435ef7cae8820e71ae2e7793223df8c41c73d49e0be9f20b31677ec\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "sui:testnet:0x3accd5a8a68a904952949b0ac6ce21ff3d78b4f5f6377cb5005af6a328331bfd",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      }
+    ]
+  },
+  "staff": {
+    "merchant": {
+      "id": "c5621c6a-3515-4799-b59c-1b040110fc6f",
+      "display_name": "New name",
+      "role": "staff",
+      "account": "sui:testnet:0x6c889013fb165a3a991a62d706af2435d3145a2655347074db6fc94b0eb97ad3",
+      "owner_wallet": "eip155:0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "created_at": "2026-12-25T13:49:26Z"
+    },
+    "destinations": [
+      {
+        "id": "1af94e95-1915-4b0d-92e2-466ee103e11f",
+        "family": "eip155",
+        "destination": "eip155:1:0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+        "status": "active",
+        "owner_signature": "0x094e7237b082d4a97c65204ba771afa55f58ecb2f3ec8382d7942e4edbdcb6d155195aad032722a384c8d99ab60f9ebcc1be1d7c8c731d442239068ee610ec1f1c",
+        "signed_text": "zkpay: add a destination\n\nMerchant: Acme (eip155) Ltd (c5621c6a-3515-4799-b59c-1b040110fc6f)\nOrigin: https://app.zkpay.cc\nNetwork family: eip155\nNew destination: 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\nApplies to: new ids only; issued ids keep paying their own destination\nNonce: 6b79dc77bc944ea3f0aa067aa698b12e728943fa3849be2904018da2d400e8f71be034950b0d0376eded6f3abbf649d5\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "eip155:8453:0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      },
+      {
+        "id": "5e6c92e5-e0c8-4957-bd2d-d957b2f5d74c",
+        "family": "sui",
+        "destination": "sui:mainnet:0xabababababababababababababababababababababababababababababababab",
+        "status": "active",
+        "owner_signature": "0x02ff799aa0d01578afbfda250c6c8e7fa54eb8d79390c712ccea5d335f205951429aabc9db44c30a6d2b62051f24ce05301591ac673be78c9e7019ce0a0054091c",
+        "signed_text": "zkpay: add your destinations\n\nMerchant: Acme (eip155) Ltd (c5621c6a-3515-4799-b59c-1b040110fc6f)\nOrigin: https://app.zkpay.cc\nDestination (eip155): 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\nDestination (solana): 9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM\nDestination (sui): 0xabababababababababababababababababababababababababababababababab\nStarter API keys: test + live (payments:read, payments:write)\nNonce: e507ec065c8c676de22765c3cdee2bb1b886cca69e0c7ef55ad0ba0beb814d69c52d46734a4373433e21523590c83e0c\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "eip155:8453:0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      },
+      {
+        "id": "581a7515-76af-43e6-953d-40ce1afa8839",
+        "family": "solana",
+        "destination": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+        "status": "active",
+        "owner_signature": "0x02ff799aa0d01578afbfda250c6c8e7fa54eb8d79390c712ccea5d335f205951429aabc9db44c30a6d2b62051f24ce05301591ac673be78c9e7019ce0a0054091c",
+        "signed_text": "zkpay: add your destinations\n\nMerchant: Acme (eip155) Ltd (c5621c6a-3515-4799-b59c-1b040110fc6f)\nOrigin: https://app.zkpay.cc\nDestination (eip155): 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\nDestination (solana): 9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM\nDestination (sui): 0xabababababababababababababababababababababababababababababababab\nStarter API keys: test + live (payments:read, payments:write)\nNonce: e507ec065c8c676de22765c3cdee2bb1b886cca69e0c7ef55ad0ba0beb814d69c52d46734a4373433e21523590c83e0c\nIssued At: 2026-12-25T13:49:26Z",
+        "signed_by": "eip155:8453:0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+        "created_at": "2026-12-25T13:49:26Z",
+        "updated_at": "2026-12-25T13:49:26Z"
+      }
+    ]
+  }
+}
