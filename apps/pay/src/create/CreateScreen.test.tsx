@@ -5,6 +5,7 @@ import { NETWORKS } from '@zkpay/registry';
 import { bytesToHex } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  SOL_DEST,
   brokenNetwork,
   createEip155FixtureReader,
   createSolanaFixtureReader,
@@ -207,6 +208,20 @@ describe('the check of the address', () => {
     expect(document.activeElement).toBe(addressField());
 
     type(addressField(), UNLISTED);
+    expect(addressField().getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('says so at the token when the network has no token there', async () => {
+    openForm(readingFrom(createSolanaFixtureReader()), everythingOpen());
+    choose('Network', SOLANA);
+    chooseAnotherToken(SOL_DEST);
+    type(addressField(), SOL_DEST);
+    submit();
+
+    await waitFor(() => {
+      expect(descriptionOf(field('Token address'))).toContain('Enter a valid token address on this network.');
+    });
+    expect(document.activeElement).toBe(field('Token address'));
     expect(addressField().getAttribute('aria-invalid')).toBeNull();
   });
 

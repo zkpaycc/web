@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { SOL_DEST, SUI_DEST } from '../../test/chain-fixtures.ts';
 import { IN_ENGLISH } from '../../test/english.ts';
 import { BASE, MERCHANT, SOLANA, SUI } from '../../test/payments.ts';
-import { everythingOpen, testnetsOnly } from '../../test/registries.ts';
+import { everythingOpen, testnetsOnly, withStatus } from '../../test/registries.ts';
 import { OTHER_TOKEN, networkChoices, newDraft, onNetwork, readDraft, type LinkDraft } from './draft.ts';
 
 const UNLISTED = '0x9999999999999999999999999999999999999999';
@@ -41,6 +41,13 @@ describe('a new draft', () => {
 
     expect(open.every(({ testnet }) => testnet)).toBe(true);
     expect(closed.map(({ name }) => name)).toEqual(['Ethereum', 'BNB Smart Chain', 'Base', 'Solana', 'Sui']);
+  });
+
+  it('counts a network as closed when its contract takes no new payments any more', () => {
+    const { open, closed } = networkChoices(withStatus(NETWORKS.BASE_SEPOLIA, 'issuance-closed'));
+
+    expect(open.map(({ name }) => name)).not.toContain('Base Sepolia');
+    expect(closed.map(({ name }) => name)).toContain('Base Sepolia');
   });
 });
 

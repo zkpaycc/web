@@ -10,6 +10,14 @@ export function testnetsOnly(): RegistryClient {
   return createRegistryClient(snapshot);
 }
 
+export function withStatus(network: string, status: string): RegistryClient {
+  const snapshot = getSnapshot();
+  const schemeDeployments = snapshot.schemeDeployments.map((deployment) =>
+    deployment.caip2 === network ? { ...deployment, status } : deployment,
+  );
+  return createRegistryClient({ ...snapshot, schemeDeployments });
+}
+
 export function everythingOpen(): RegistryClient {
   return createRegistryClient(buildActiveSnapshot());
 }

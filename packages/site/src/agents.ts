@@ -1,4 +1,4 @@
-import { listNetworks } from '@zkpay/registry';
+import { createRegistryClient, getSnapshot, isOpen, type Snapshot } from '@zkpay/registry';
 
 export const DESCRIPTION =
   'zkpay is software for taking crypto payments. Your customer pays a contract that can only pay you, and zkpay never holds or controls the money.';
@@ -10,9 +10,9 @@ Use @zkpay/sdk and a test network. Do not write your own signing or address code
 Ask me for the wallet address that should get the money, and show it to me again when you are done.
 Never ask me for a private key or a seed phrase. zkpay does not need one.`;
 
-export function openNetworkNames(): string {
-  const names = listNetworks({ status: 'active' }).map(({ name }) => name);
-  return new Intl.ListFormat('en-GB').format(names);
+export function openNetworkNames(snapshot: Snapshot = getSnapshot()): string {
+  const open = createRegistryClient(snapshot).listNetworks({ deployment: isOpen });
+  return new Intl.ListFormat('en-GB').format(open.map(({ name }) => name));
 }
 
 export const AGENT_NOTES = [

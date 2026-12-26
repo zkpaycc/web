@@ -11,8 +11,8 @@ export const CREATE_COMMAND = [
   `  -d '${JSON.stringify(EXAMPLE_REQUEST, null, 2).replaceAll('\n', '\n  ')}'`,
 ].join('\n');
 
-/** The payment that the live API made from that command, so its checkout page works. */
+/** A payment as that command makes it. The live API knows it, so its checkout page works. */
 export const EXAMPLE_PAYMENT = {
-  id: 'zkpay1qgqszqcpfg6pgu3xvc4l7p60pc3mrtuk6tylzqvjr572v9q3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyfxn49wftp6tkjc2vkzncuwfm7uqy2qxm9a2wzzc4pxvd88j225rmprrreaealqyqucj6qqceudff',
+  id: 'zkpay1qgqszqcpfg6pf08exc5myctatnpvvf87x0a0wxkj0fr8v9q3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyd3627ehlpggldhwt28aa04udl8qy2qxm9a2wzzc4pxvd88j225rmprrreaealqyqucj6qqjx8mgc',
   networkName: 'Base Sepolia',
 };

@@ -11,6 +11,8 @@ import {
   SUI_NETWORK_REF_MAP,
   createRegistryClient,
   getSnapshot,
+  isDeployed,
+  isOpen,
   type Asset,
   type RegistryClient,
   type SchemeDeployment,
@@ -24,20 +26,18 @@ export const PAY_ADAPTERS: AdapterSet = createAdapterSet([eip155Adapter, solanaA
 
 export const PAY_REGISTRY: RegistryClient = createRegistryClient(getSnapshot());
 
-const CLOSED_STATUSES: readonly string[] = ['issuance-closed', 'recovery-only'];
-
-function deploymentsOn(caip2: string): readonly SchemeDeployment[] {
-  return PAY_REGISTRY.getSnapshot().schemeDeployments.filter((deployment) => deployment.caip2 === caip2);
+function deploymentsOn(caip2: string, registry: RegistryClient = PAY_REGISTRY): readonly SchemeDeployment[] {
+  return registry.getSnapshot().schemeDeployments.filter((deployment) => deployment.caip2 === caip2);
 }
 
 function contractOn(caip2: string): string | undefined {
-  return deploymentsOn(caip2).find(({ status }) => status !== 'planned')?.anchor;
+  return deploymentsOn(caip2).find(isDeployed)?.anchor;
 }
 
 /** Payments that already exist on such a network keep working for good. */
-export function isClosedForNewPayments(caip2: string): boolean {
-  const statuses = deploymentsOn(caip2).map(({ status }) => status);
-  return !statuses.includes('active') && statuses.some((status) => CLOSED_STATUSES.includes(status));
+export function isClosedForNewPayments(caip2: string, registry?: RegistryClient): boolean {
+  const deployments = deploymentsOn(caip2, registry);
+  return deployments.some(isDeployed) && !deployments.some(isOpen);
 }
 
 export function sharesContract(caip2: string, other: string): boolean {
@@ -71,7 +71,7 @@ export function networkOf({ familyName = 'unknown', fields }: DecodedId): Paymen
 
 export interface PaymentDisplay extends PaymentNetwork {
   readonly caip19: string;
-  readonly assetRef: AssetRef;
+  readonly assetRef: AssetRef & { readonly decimals: number };
   readonly registryAsset: Asset | undefined;
   readonly contractAddress: string | undefined;
 }

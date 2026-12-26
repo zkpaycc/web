@@ -215,7 +215,7 @@ describe('paying from the wallets of the other networks', () => {
 
   it.each([
     ['of the registry', 'USDC', 6],
-    ['that only the network knows', { address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', decimals: 0 }, 5],
+    ['that only the network knows', { address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', standard: 'spl' }, 5],
   ])('sends a token %s with its own number of decimals', async (_token, asset, decimals) => {
     const payment = await mint({ network: SOLANA, asset, amount: 25_000_000n });
     const sign = signer();

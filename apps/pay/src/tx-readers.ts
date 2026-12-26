@@ -1,4 +1,5 @@
 import type { Network } from '@zkpay/registry';
+import { EIP7708_SYSTEM_ADDRESS } from '@zkpay/sdk/evm';
 import { SUI_NATIVE_COIN_TYPE, normalizeSuiAddress } from '@zkpay/sdk/sui';
 
 export type TxLookupFamily = 'eip155' | 'solana' | 'sui';
@@ -64,8 +65,6 @@ async function askNode<T>(
 }
 
 const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
-/** Networks with EIP-7708 log every transfer of the native coin in the name of this address. */
-const EIP7708_SYSTEM_ADDRESS = '0xfffffffffffffffffffffffffffffffffffffffe';
 
 interface EvmLog {
   readonly address: string;

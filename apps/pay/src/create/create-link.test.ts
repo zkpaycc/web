@@ -1,4 +1,5 @@
-import type { Eip155Reader } from '@zkpay/core';
+import type { Eip155Reader, SolanaReader } from '@zkpay/core';
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
 import { describe, expect, it } from 'vitest';
 import {
   SILENT_READER,
@@ -15,12 +16,19 @@ import { BASE, MERCHANT, SOLANA, SUI } from '../../test/payments.ts';
 import { everythingOpen } from '../../test/registries.ts';
 import type { PipelineOptions } from '../pipeline.ts';
 import { createLink, type LinkOutcome } from './create-link.ts';
-import { newDraft, onNetwork, readDraft } from './draft.ts';
+import { OTHER_TOKEN, newDraft, onNetwork, readDraft, type LinkDraft } from './draft.ts';
 
 const registry = everythingOpen();
+const UNLISTED_MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
+const INITIALIZED_MINT = new Uint8Array(82).fill(1, 45, 46);
 
-function create(network: string, address: string, options: PipelineOptions): Promise<LinkOutcome> {
-  const draft = { ...onNetwork(registry, newDraft(registry), network), address };
+function create(
+  network: string,
+  address: string,
+  options: PipelineOptions,
+  changes: Partial<LinkDraft> = {},
+): Promise<LinkOutcome> {
+  const draft = { ...onNetwork(registry, newDraft(registry), network), address, ...changes };
   const { terms } = readDraft(draft, registry, IN_ENGLISH);
   if (terms === undefined) throw new Error('The draft is wrong');
   return createLink(terms, registry, options);
@@ -63,6 +71,41 @@ describe('createLink', () => {
 
   it('makes none when nobody could check the address', async () => {
     expect(await create(BASE, MERCHANT, { openReader: () => SILENT_READER })).toEqual({ kind: 'unchecked' });
+  });
+
+  describe('for a Solana token that the registry does not list', () => {
+    const createWhen = (lookUpToken: () => ReturnType<SolanaReader['getAccountInfo']>): Promise<LinkOutcome> => {
+      const reader = createSolanaFixtureReader();
+      const getAccountInfo: SolanaReader['getAccountInfo'] = (address) =>
+        address === UNLISTED_MINT ? lookUpToken() : reader.getAccountInfo(address);
+      return create(
+        SOLANA,
+        SOL_DEST,
+        { openReader: () => ({ ...reader, getAccountInfo }) },
+        { asset: OTHER_TOKEN, tokenAddress: UNLISTED_MINT },
+      );
+    };
+
+    it.each([
+      ['the classic token program', TOKEN_PROGRAM_ID, 0],
+      ['Token-2022', TOKEN_2022_PROGRAM_ID, 1],
+    ])('asks for the token of %s when the mint belongs to that', async (_program, owner, program) => {
+      const outcome = await createWhen(() =>
+        Promise.resolve({ owner, data: INITIALIZED_MINT, lamports: 1n, executable: false }),
+      );
+
+      if (outcome.kind !== 'created') throw new Error(outcome.kind);
+      expect(outcome.link.terms.decoded.terms.asset?.[0]).toBe(program);
+      expect(outcome.link.terms.display.contractAddress).toBe(UNLISTED_MINT);
+    });
+
+    it('makes none when the address is no token', async () => {
+      expect(await createWhen(() => Promise.resolve(null))).toEqual({ kind: 'not_a_token' });
+    });
+
+    it('makes none when nobody could look the token up', async () => {
+      expect(await createWhen(() => Promise.reject(new Error('timeout')))).toEqual({ kind: 'unchecked' });
+    });
   });
 
   it('says when the address is a contract', async () => {
