@@ -1,45 +1,39 @@
-import type { ReactElement } from 'react';
-import { AssetMark, ChainMark } from '@zkpay/ui';
+import { RowHead, TextTable } from '@zkpay/site';
+import { STANDALONE_LINK_CLASSES } from '@zkpay/ui/components/link';
+import { TableCell, TableRow } from '@zkpay/ui/components/table';
+import { CoinName, NetworkName } from '../names.tsx';
 import { listNetworkFacts } from '../networks.ts';
 import { Section } from './Section.tsx';
 
 const networks = listNetworkFacts().filter(({ isTestnet }) => !isTestnet);
 const coins = new Set(networks.flatMap((network) => network.coins.map(({ symbol }) => symbol)));
 
-export function Coverage(): ReactElement {
+export function Coverage() {
   return (
     <Section
       title={`${String(coins.size)} coins on ${String(networks.length)} networks`}
       lead="The test networks are open now, with fewer coins. The main networks open after the contract audits."
     >
-      <table className="home-coverage">
-        <thead>
-          <tr>
-            <th scope="col">Network</th>
-            <th scope="col">Coins</th>
-          </tr>
-        </thead>
-        <tbody>
-          {networks.map((network) => (
-            <tr key={network.name}>
-              <th scope="row">
-                <span className="home-coin">
-                  <ChainMark networkName={network.name} /> {network.name}
-                </span>
-              </th>
-              <td>
+      <TextTable label="Coins on each network" columns={['Network', 'Coins']}>
+        {networks.map((network) => (
+          <TableRow key={network.name}>
+            <RowHead>
+              <NetworkName>{network.name}</NetworkName>
+            </RowHead>
+            <TableCell>
+              <span className="flex flex-wrap gap-x-5 gap-y-2">
                 {network.coins.map(({ symbol }) => (
-                  <span key={symbol} className="home-coin">
-                    <AssetMark symbol={symbol} /> {symbol}{' '}
-                  </span>
+                  <CoinName key={symbol}>{symbol}</CoinName>
                 ))}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </span>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TextTable>
       <p>
-        <a href="/networks">See what is open, and how much our bot waits for</a>
+        <a className={STANDALONE_LINK_CLASSES} href="/networks">
+          See what is open, and how much our bot waits for
+        </a>
       </p>
     </Section>
   );

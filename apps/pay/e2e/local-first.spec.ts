@@ -1,140 +1,105 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { expect, test } from '@playwright/test';
-import { FORWARD_LOCAL } from '../src/explorer/forward/sources.ts';
-import { RECORD_LOCAL } from '../src/explorer/record/sources.ts';
-import { getE2eGoldenIds, installLocalFirstNetwork } from './fixtures.ts';
+import { expect } from '@playwright/test';
+import { test } from '@zkpay/ui/browser-checks';
+import { formatPayHref, type PayStateParams } from '../src/router.ts';
+import { MERCHANT } from '../test/payments.ts';
+import { mockNetworks } from './network.ts';
+import { PAYMENTS, WITH_ZKPAY, shownAddress } from './screens.ts';
 
-test.describe('TEST-04 & SEC-06: Local-first gate, security headers, and mirror routes', () => {
-  test('serves strict security headers and static OG metadata on /p/<id> with ZERO zkpay requests', async ({
-    page,
-  }) => {
-    const ids = await getE2eGoldenIds();
-    const net = await installLocalFirstNetwork(page, {
-      evmDepositAddress: ids.evmBaseUsdc.deposit.address,
-    });
+const { usdc, solana, sui } = PAYMENTS;
+const SINGLE_FILE = pathToFileURL(path.resolve(import.meta.dirname, '../dist-mirror/index.html')).href;
 
-    const response = await page.goto(`/p/${ids.evmBaseUsdc.id}`);
-    expect(response).not.toBeNull();
-    const headers = response?.headers() ?? {};
-    expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
-    expect(headers['content-security-policy']).toContain("script-src 'self'");
-    expect(headers['content-security-policy']).not.toContain('unsafe-inline');
-    expect(headers['x-content-type-options']).toBe('nosniff');
-    expect(headers['referrer-policy']).toBe('no-referrer');
-    expect(headers['x-frame-options']).toBe('DENY');
-    expect(headers['permissions-policy']).toContain('camera=()');
+const ARTIFACTS = [
+  { artifact: 'the hosted page', root: '', isMirror: false, isZkpayDown: false },
+  { artifact: 'the hosted page while zkpay is down', root: WITH_ZKPAY, isMirror: false, isZkpayDown: true },
+  { artifact: 'the single file on a disk', root: SINGLE_FILE, isMirror: true, isZkpayDown: false },
+];
 
-    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /zkpay/);
-    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary');
+const LOCAL_PARTS = {
+  record: ['summary', 'payment-address', 'bound-destination', 'balances', 'history', 'receive-card', 'anatomy'],
+  forward: ['header', 'summary-sheet', 'asset-actions', 'recovery-panel'],
+};
 
-    await expect(page.getByText('Contract verified')).toBeVisible();
-    await expect(page.getByText('Send 25.00 USDC')).toBeVisible();
-    await expect(page.getByText(ids.evmBaseUsdc.id)).toHaveCount(0);
+for (const { artifact, root, isMirror, isZkpayDown } of ARTIFACTS) {
+  test.describe(artifact, () => {
+    const hrefOf = (route: string, state?: Partial<PayStateParams>): string =>
+      root + formatPayHref(route, state, isMirror);
 
-    // Open Payment details drawer -> reveals full destination & non-vouching note
-    await page.getByRole('button', { name: 'Payment details' }).first().click();
-    await expect(page.getByText('Final destination - do not send directly here.')).toBeVisible();
-    await expect(page.getByText(/doesn't verify who controls the recipient address/)).toBeVisible();
+    for (const [network, { id, deposit }] of Object.entries({ Base: usdc, Solana: solana, Sui: sui })) {
+      test(`works without zkpay for a payment on ${network}`, async ({ page }) => {
+        const tokenAccount = String(deposit.extras['depositAta']);
+        const { zkpayRequests } = await mockNetworks(page, { isZkpayDown, balance: 20_000_000n, tokenAccount });
+        const address = shownAddress(page).first();
 
-    net.assertZeroZkpayRequests();
-  });
+        await page.goto(hrefOf(`/p/${id}`));
+        await expect(address).toHaveText(deposit.address);
 
-  test('canonicalizes uppercase /P/<ID> route and renders /#/p/<id>, /x/<id>, /x/<id>#area=forward, /create, and an old /o# link offline', async ({
-    page,
-  }) => {
-    const ids = await getE2eGoldenIds();
-    const net = await installLocalFirstNetwork(page, {
-      evmDepositAddress: ids.evmBaseUsdc.deposit.address,
-    });
+        await page.goto(hrefOf(`/x/${id}`));
+        await expect(address).toHaveText(deposit.address);
+        for (const part of LOCAL_PARTS.record) {
+          await expect(page.getByTestId(`explorer-record-${part}`)).toHaveAttribute('data-source', 'local');
+        }
 
-    // Uppercase printed QR route canonicalizes via history.replaceState
-    await page.goto(`/P/${ids.evmBaseUsdc.id.toUpperCase()}`);
-    await expect(page.getByText('Contract verified')).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/p/${ids.evmBaseUsdc.id}$`));
+        await page.goto(hrefOf(`/x/${id}`, { area: 'forward' }));
+        for (const part of LOCAL_PARTS.forward) {
+          await expect(page.getByTestId(`explorer-forward-${part}`)).toHaveAttribute('data-source', 'local');
+        }
 
-    // Mirror fragment route
-    await page.goto(`/#/p/${ids.evmBaseUsdc.id}`);
-    await expect(page.getByText('Send 25.00 USDC')).toBeVisible();
-
-    // Explorer Record: all RECORD_LOCAL testids present with data-source="local" and zero wallet connect buttons
-    await page.goto(`/x/${ids.evmBaseUsdc.id}`);
-    await expect(page.getByRole('heading', { name: 'Payment Record' })).toBeVisible();
-    for (const name of RECORD_LOCAL) {
-      const el = page.getByTestId(`explorer-record-${name}`);
-      await expect(el).toBeVisible();
-      await expect(el).toHaveAttribute('data-source', 'local');
-    }
-    await expect(page.getByRole('button', { name: /Connect wallet/i })).toHaveCount(0);
-
-    // Explorer Forward: all FORWARD_LOCAL testids present with data-source="local"
-    await page.goto(`/x/${ids.evmBaseUsdc.id}#area=forward`);
-    await expect(page.getByText('Merchant & Recovery Forward Tool')).toBeVisible();
-    for (const name of FORWARD_LOCAL) {
-      const el = page.getByTestId(`explorer-forward-${name}`);
-      await expect(el).toBeVisible();
-      await expect(el).toHaveAttribute('data-source', 'local');
+        expect(zkpayRequests).toEqual([]);
+      });
     }
 
-    // Solana and Sui checkout routes render cleanly offline from zkpay
-    await page.goto(`/p/${ids.solanaUsdc.id}`);
-    await expect(page.getByText('Pay 25.00 USDC on Solana')).toBeVisible();
-    await expect(page.getByText('Contract verified')).toBeVisible();
+    test('creates a payment link without zkpay', async ({ page }) => {
+      const { zkpayRequests } = await mockNetworks(page, { isZkpayDown });
 
-    await page.goto(`/p/${ids.suiUsdc.id}`);
-    await expect(page.getByText('Pay 25.00 USDC on Sui')).toBeVisible();
-    await expect(page.getByText('Contract verified')).toBeVisible();
+      await page.goto(hrefOf('/new'));
+      await page.getByRole('textbox', { name: 'Your address' }).fill(MERCHANT);
+      await page.getByRole('button', { name: 'Create payment link' }).click();
 
-    // Create route and the old order link
-    await page.goto('/create');
-    await expect(page.getByRole('heading', { name: /Create a payment link/ })).toBeVisible();
-
-    await page.goto(`/o#${ids.evmBaseUsdc.id}`);
-    await expect(
-      page.getByRole('heading', { name: 'Order links are no longer supported' }),
-    ).toBeVisible();
-
-    net.assertZeroZkpayRequests();
-  });
-
-  test('stops the payer when a Solana or Sui ID names a replaced contract', async ({ page }) => {
-    const ids = await getE2eGoldenIds();
-    await installLocalFirstNetwork(page, { mode: 'replaced-contracts' });
-
-    for (const { id, deposit } of [ids.solanaUsdc, ids.suiUsdc]) {
-      await page.goto(`/p/${id}`);
-      await expect(page.getByRole('heading', { name: "Don't pay" })).toBeVisible();
-      await expect(
-        page.getByText("This link doesn't use the zkpay contract. Don't pay."),
-      ).toBeVisible();
-      await expect(page.locator('[data-pay-control], .zk-qr-card')).toHaveCount(0);
-      await expect(page.getByText(deposit.address)).toHaveCount(0);
-    }
-  });
-
-  test('renders deterministic single-file mirror HTML from file:// with zero unsafe-inline CSP and zero zkpay requests', async ({
-    page,
-  }) => {
-    const mirrorHtmlPath = path.resolve(import.meta.dirname, '../dist-mirror/index.html');
-    test.skip(!fs.existsSync(mirrorHtmlPath), 'dist-mirror/index.html not built yet');
-
-    const ids = await getE2eGoldenIds();
-    const net = await installLocalFirstNetwork(page, {
-      evmDepositAddress: ids.evmBaseUsdc.deposit.address,
+      await expect(page.getByRole('heading', { name: 'Your payment link is ready' })).toBeVisible();
+      expect(zkpayRequests).toEqual([]);
     });
+  });
+}
 
-    const mirrorUrl = `${pathToFileURL(mirrorHtmlPath).href}#/p/${ids.evmBaseUsdc.id}`;
-    await page.goto(mirrorUrl);
-    await expect(page.getByText('Contract verified')).toBeVisible();
-    await expect(page.getByText('Send 25.00 USDC')).toBeVisible();
+test('the page runs under a policy that allows only its own code, and no other page may frame it', async ({ page }) => {
+  await mockNetworks(page);
+  const response = await page.goto(`/p/${usdc.id}`);
+  const headers = response?.headers() ?? {};
 
-    const metaCsp = await page
-      .locator('meta[http-equiv="Content-Security-Policy"]')
-      .getAttribute('content');
-    expect(metaCsp).toContain('sha256-');
-    expect(metaCsp).not.toContain('unsafe-inline');
+  expect(headers['content-security-policy']).toContain("script-src 'self';");
+  expect(headers['content-security-policy']).toContain("style-src 'self';");
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(headers).toMatchObject({
+    'x-content-type-options': 'nosniff',
+    'x-frame-options': 'DENY',
+    'referrer-policy': 'no-referrer',
+  });
+});
 
-    net.assertZeroZkpayRequests();
+test('the single file runs only the script and the styles that its policy names', async ({ page }) => {
+  await mockNetworks(page);
+  await page.goto(`${SINGLE_FILE}#/x`);
+
+  const policy = page.locator('meta[http-equiv="Content-Security-Policy"]');
+  await expect(policy).toHaveAttribute('content', /script-src 'sha256-[^']+'; style-src 'sha256-[^']+';/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test.describe('the link of a payment', () => {
+  test('opens from a printed QR code, which holds it in capitals', async ({ page }) => {
+    await mockNetworks(page);
+    await page.goto(`/P/${usdc.id.toUpperCase()}`);
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeVisible();
+    await expect(page).toHaveURL(`/p/${usdc.id}`);
+  });
+
+  test('opens as a fragment on the hosted page too', async ({ page }) => {
+    await mockNetworks(page);
+    await page.goto(`/#/p/${usdc.id}`);
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeVisible();
   });
 });

@@ -1,0 +1,71 @@
+import { cn } from 'cn';
+import hljs from 'highlight.js/lib/core';
+import json from 'highlight.js/lib/languages/json';
+import plaintext from 'highlight.js/lib/languages/plaintext';
+import shell from 'highlight.js/lib/languages/bash';
+import typescript from 'highlight.js/lib/languages/typescript';
+import { CheckIcon, CopyIcon } from 'lucide-react';
+import { buttonVariants } from '@zkpay/ui/components/button';
+
+/** A program that turns the page into Markdown reads the language from the class. */
+const LANGUAGES = {
+  json: { title: 'JSON', syntax: json, className: 'language-json' },
+  sh: { title: 'Shell', syntax: shell, className: 'language-sh' },
+  text: { title: 'Text', syntax: plaintext, className: 'language-text' },
+  ts: { title: 'TypeScript', syntax: typescript, className: 'language-ts' },
+} as const;
+
+export type Language = keyof typeof LANGUAGES;
+
+for (const [name, { syntax }] of Object.entries(LANGUAGES)) hljs.registerLanguage(name, syntax);
+
+export function isLanguage(name: string): name is Language {
+  return Object.hasOwn(LANGUAGES, name);
+}
+
+/** `listenForCopies` makes it work. Without JavaScript nobody sees it. */
+function CopyCodeButton() {
+  return (
+    <button
+      type="button"
+      data-slot="copy-code"
+      className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'group/copy noscript:hidden')}
+    >
+      <CopyIcon className="group-data-copied/copy:hidden" />
+      <CheckIcon className="hidden text-success group-data-copied/copy:block" />
+      <span>Copy</span>
+    </button>
+  );
+}
+
+interface CodeBlockProps {
+  readonly language: Language;
+  readonly children: string;
+}
+
+/** Code reads from the left, also on a page that the browser has translated into Arabic. */
+export function CodeBlock({ language, children }: CodeBlockProps) {
+  const { title, className } = LANGUAGES[language];
+  return (
+    <figure data-slot="code-block" dir="ltr" className="not-prose rounded-xl border bg-card text-start text-card-foreground">
+      <figcaption className="flex min-h-11 items-center justify-between gap-3 border-b ps-3 pe-1 text-xs font-medium text-muted-foreground sm:ps-4">
+        {title}
+        <CopyCodeButton />
+      </figcaption>
+      <pre
+        role="group"
+        aria-label={title}
+        tabIndex={0}
+        className={cn(
+          'overflow-x-auto rounded-b-xl p-3 font-mono text-[0.8125rem]/relaxed sm:p-4',
+          language === 'text' && 'whitespace-pre-wrap',
+        )}
+      >
+        <code
+          className={className}
+          dangerouslySetInnerHTML={{ __html: hljs.highlight(`${children.trimEnd()}\n`, { language }).value }}
+        />
+      </pre>
+    </figure>
+  );
+}

@@ -1,198 +1,118 @@
-/**
- * Dual path + fragment router for `apps/pay` (`PAY-01`, `EXP-01`, `D-72`).
- * Supports hosted path URLs (`/p/<id>`, `/P/<ID>`, `/x`, `/x/<id>`, `/x/<id>#area=forward`,
- * `/x/<id>#view=export`, `/x/addr/<family>/<addr>`, `/new`)
- * AND mirror fragment URLs (`/#/p/<id>`, `/#/x/<id>?area=forward&row=eip155:137`).
- */
-
+/** It sits in the fragment, so no server ever hears of it. */
 export interface PayStateParams {
-  readonly area?: 'forward';
-  readonly view?: 'export' | 'receipt';
-  readonly row?: string;
+  readonly area?: 'forward' | undefined;
+  readonly view?: 'export' | 'receipt' | undefined;
+  /** The CAIP-2 name of a network. */
+  readonly row?: string | undefined;
   readonly open: readonly string[];
-  readonly mode?: 'merchant';
+  readonly mode?: 'merchant' | undefined;
 }
+
+/** One type for each kind, so that a check of the kind narrows a route. */
+type PageOf<Kind extends string> = Kind extends string
+  ? { readonly kind: Kind; readonly state: PayStateParams }
+  : never;
 
 export type PayRoute =
-  | { readonly kind: 'home'; readonly state: PayStateParams }
-  | { readonly kind: 'pay'; readonly id: string; readonly uppercased: boolean; readonly state: PayStateParams }
-  | { readonly kind: 'unsupported_order'; readonly state: PayStateParams }
-  | { readonly kind: 'explorer_home'; readonly state: PayStateParams }
-  | { readonly kind: 'explorer_record'; readonly id: string; readonly state: PayStateParams }
-  | { readonly kind: 'explorer_address'; readonly family: string; readonly address: string; readonly state: PayStateParams }
-  | { readonly kind: 'create'; readonly state: PayStateParams };
+  | PageOf<'home' | 'explorer_home' | 'create' | 'unsupported_order'>
+  | (PageOf<'pay' | 'explorer_record'> & { readonly id: string })
+  | (PageOf<'explorer_address'> & { readonly family: string; readonly address: string });
 
-function parseStateParams(rawQuery: string): PayStateParams {
-  const cleaned = rawQuery.replace(/^[#?]+/, '');
-  if (cleaned === 'forward') {
-    return { area: 'forward', open: [] };
-  }
-  const sp = new URLSearchParams(cleaned);
-  const area = sp.get('area') === 'forward' || sp.has('forward') ? 'forward' : undefined;
-  const rawView = sp.get('view');
-  const view = rawView === 'export' || rawView === 'receipt' ? rawView : undefined;
-  const row = sp.get('row') ?? undefined;
-  const rawOpen = sp.get('open');
-  const open =
-    rawOpen !== null && rawOpen.length > 0
-      ? rawOpen
-          .split(',')
-          .map((s) => s.trim())
-          .filter((s) => s.length > 0)
-      : [];
-  const mode = sp.get('mode') === 'merchant' ? 'merchant' : undefined;
+const VIEWS = ['export', 'receipt'] as const;
 
+function readState(query: string): PayStateParams {
+  const params = new URLSearchParams(query);
+  const open = params.get('open') ?? '';
   return {
-    ...(area !== undefined ? { area } : {}),
-    ...(view !== undefined ? { view } : {}),
-    ...(row !== undefined ? { row } : {}),
-    open,
-    ...(mode !== undefined ? { mode } : {}),
+    area: params.get('area') === 'forward' || params.has('forward') ? 'forward' : undefined,
+    view: VIEWS.find((known) => known === params.get('view')),
+    row: params.get('row') ?? undefined,
+    open: open.split(',').flatMap((part) => part.trim() || []),
+    mode: params.get('mode') === 'merchant' ? 'merchant' : undefined,
   };
 }
 
-export function serializeStateParams(state: Partial<PayStateParams>): string {
-  const sp = new URLSearchParams();
-  if (state.area !== undefined) sp.set('area', state.area);
-  if (state.view !== undefined) sp.set('view', state.view);
-  if (state.row !== undefined) sp.set('row', state.row);
-  if (state.open !== undefined && state.open.length > 0) sp.set('open', state.open.join(','));
-  if (state.mode !== undefined) sp.set('mode', state.mode);
-  return sp.toString();
+function writeState({ area, view, row, open = [], mode }: Partial<PayStateParams>): string {
+  const params = Object.entries({ area, view, row, open: open.join(','), mode });
+  return new URLSearchParams(params.flatMap(([name, value]) => (value ? [[name, value]] : []))).toString();
 }
 
-function safeDecodeUriComponent(raw: string): string {
+function decodePart(text: string): string {
   try {
-    return decodeURIComponent(raw);
+    return decodeURIComponent(text);
   } catch {
-    return raw;
+    return text;
   }
 }
 
-/**
- * Lowercases ONLY strictly all-uppercase IDs (e.g. printed alphanumeric QR `/P/ZKPAY1...`).
- * Leaves mixed-case strings intact so `decodeId` enforces `SPEC.md` `T2` (`ID_TEXT_CASE`).
- */
-function normalizeStrictUppercaseId(raw: string): string {
-  const hasUpper = /[A-Z]/.test(raw);
-  const hasLower = /[a-z]/.test(raw);
-  return hasUpper && !hasLower ? raw.toLowerCase() : raw;
+/** A QR code holds its link in capitals, which makes it smaller. An id in mixed case is damaged and stays as it is. */
+function readId(text: string): string {
+  const id = decodePart(text);
+  return /[a-z]/.test(id) ? id : id.toLowerCase();
 }
 
-function stripTrailingSlashes(segment: string): string {
-  return segment.replace(/\/+$/, '');
+type RouteReader = (state: PayStateParams, first: string, second: string) => PayRoute;
+
+const ROUTES: readonly (readonly [RegExp, RouteReader])[] = [
+  [/^\/o(?:\/|$)/, (state) => ({ kind: 'unsupported_order', state })],
+  [/^\/(?:new|create)$/, (state) => ({ kind: 'create', state })],
+  [/^\/[pP]\/(.*?)\/*$/, (state, id) => ({ kind: 'pay', id: readId(id), state })],
+  [/^\/[xX]\/?$/, (state) => ({ kind: 'explorer_home', state })],
+  [
+    /^\/x\/addr\/([^/]*)\/?(.*?)\/*$/,
+    (state, family, address) => ({
+      kind: 'explorer_address',
+      family: decodePart(family),
+      address: decodePart(address),
+      state,
+    }),
+  ],
+  [/^\/[xX]\/(.*?)\/*$/, (state, id) => ({ kind: 'explorer_record', id: readId(id), state })],
+];
+
+function readRoute(path: string, state: PayStateParams): PayRoute {
+  for (const [pattern, read] of ROUTES) {
+    const [match, first = '', second = ''] = pattern.exec(path) ?? [];
+    if (match !== undefined) return read(state, first, second);
+  }
+  return { kind: 'home', state };
 }
 
-export function parsePayLocation(pathname: string, hash: string): {
-  readonly route: PayRoute;
-  readonly isMirrorFragment: boolean;
-  readonly canonicalHref?: string;
-} {
-  let effectivePath = pathname;
-  let stateQuery = hash.replace(/^#/, '');
-  let isMirrorFragment = false;
+interface PageAddress {
+  readonly path: string;
+  readonly query: string;
+  readonly isFragmentRoute: boolean;
+}
 
-  // Mirror fragment route: `/#/p/<id>?view=receipt`
-  if (hash.startsWith('#/')) {
-    isMirrorFragment = true;
-    const withoutPrefix = hash.slice(1); // starts with `/`
-    const qIdx = withoutPrefix.indexOf('?');
-    if (qIdx >= 0) {
-      effectivePath = withoutPrefix.slice(0, qIdx);
-      stateQuery = withoutPrefix.slice(qIdx + 1);
-    } else {
-      effectivePath = withoutPrefix;
-      stateQuery = '';
-    }
-  }
-
-  if (effectivePath === '/o' || effectivePath.startsWith('/o/')) {
-    return { route: { kind: 'unsupported_order', state: { open: [] } }, isMirrorFragment };
-  }
-
-  if (effectivePath.startsWith('/P/')) {
-    const rawId = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3)));
-    const id = normalizeStrictUppercaseId(rawId);
-    const state = parseStateParams(stateQuery);
-    return {
-      route: { kind: 'pay', id, uppercased: id !== rawId, state },
-      isMirrorFragment,
-      ...(id !== rawId ? { canonicalHref: formatPayHref(`/p/${id}`, state, isMirrorFragment) } : {}),
-    };
-  }
-
-  if (effectivePath.startsWith('/p/')) {
-    const id = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3)));
-    return {
-      route: { kind: 'pay', id, uppercased: false, state: parseStateParams(stateQuery) },
-      isMirrorFragment,
-    };
-  }
-
-  if (effectivePath === '/new' || effectivePath === '/create') {
-    return {
-      route: { kind: 'create', state: parseStateParams(stateQuery) },
-      isMirrorFragment,
-    };
-  }
-
-  if (effectivePath === '/x' || effectivePath === '/x/' || effectivePath === '/X' || effectivePath === '/X/') {
-    return {
-      route: { kind: 'explorer_home', state: parseStateParams(stateQuery) },
-      isMirrorFragment,
-    };
-  }
-
-  if (effectivePath.startsWith('/x/addr/')) {
-    const parts = stripTrailingSlashes(effectivePath.slice('/x/addr/'.length)).split('/');
-    const family = safeDecodeUriComponent(parts[0] ?? '');
-    const address = safeDecodeUriComponent(parts.slice(1).join('/'));
-    return {
-      route: { kind: 'explorer_address', family, address, state: parseStateParams(stateQuery) },
-      isMirrorFragment,
-    };
-  }
-
-  if (effectivePath.startsWith('/X/')) {
-    const rawId = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3)));
-    const id = normalizeStrictUppercaseId(rawId);
-    const state = parseStateParams(stateQuery);
-    return {
-      route: { kind: 'explorer_record', id, state },
-      isMirrorFragment,
-      ...(id !== rawId || stateQuery === 'forward'
-        ? { canonicalHref: formatPayHref(`/x/${id}`, state, isMirrorFragment) }
-        : {}),
-    };
-  }
-
-  if (effectivePath.startsWith('/x/')) {
-    const id = safeDecodeUriComponent(stripTrailingSlashes(effectivePath.slice(3)));
-    const state = parseStateParams(stateQuery);
-    return {
-      route: { kind: 'explorer_record', id, state },
-      isMirrorFragment,
-      ...(stateQuery === 'forward'
-        ? { canonicalHref: formatPayHref(`/x/${id}`, state, isMirrorFragment) }
-        : {}),
-    };
-  }
-
-  return {
-    route: { kind: 'home', state: parseStateParams(stateQuery) },
-    isMirrorFragment,
-  };
+/** A mirror keeps the whole address in the fragment, such as `#/x/<id>?area=forward`. */
+function readAddress(pathname: string, hash: string): PageAddress {
+  if (!hash.startsWith('#/')) return { path: pathname, query: hash.slice(1), isFragmentRoute: false };
+  const [path = '', ...query] = hash.slice(1).split('?');
+  return { path, query: query.join('?'), isFragmentRoute: true };
 }
 
 /** A mirror can sit in any folder, such as `/ipfs/<cid>/`, so its links hold only the fragment. */
 export function formatPayHref(
   path: string,
   state: Partial<PayStateParams> | undefined,
-  isMirrorFragment: boolean,
+  isFragmentRoute: boolean,
 ): string {
-  const qs = state !== undefined ? serializeStateParams(state) : '';
-  if (isMirrorFragment) {
-    return `#${path}${qs.length > 0 ? `?${qs}` : ''}`;
-  }
-  return `${path}${qs.length > 0 ? `#${qs}` : ''}`;
+  const query = writeState(state ?? {});
+  if (isFragmentRoute) return query === '' ? `#${path}` : `#${path}?${query}`;
+  return query === '' ? path : `${path}#${query}`;
+}
+
+export interface ParsedLocation {
+  readonly route: PayRoute;
+  readonly isFragmentRoute: boolean;
+  readonly canonicalHref?: string;
+}
+
+export function parsePayLocation(pathname: string, hash: string): ParsedLocation {
+  const { path, query, isFragmentRoute } = readAddress(pathname, hash);
+  const route = readRoute(path, readState(query));
+  const isShortForm = /^\/[PX]\//.test(path) || query === 'forward';
+  if (!isShortForm || !('id' in route)) return { route, isFragmentRoute };
+  const page = route.kind === 'pay' ? '/p' : '/x';
+  return { route, isFragmentRoute, canonicalHref: formatPayHref(`${page}/${route.id}`, route.state, isFragmentRoute) };
 }

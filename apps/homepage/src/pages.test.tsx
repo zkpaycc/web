@@ -35,7 +35,7 @@ describe('the site', () => {
 
   it.each(pages)('%s links to the policies and to help', (file) => {
     for (const path of ['/security', '/support', '/terms', '/privacy']) {
-      expect(read(file)).toContain(`<a href="${path}">`);
+      expect(read(file)).toContain(`<a href="${path}"`);
     }
   });
 

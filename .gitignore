@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-mirror/
+dist-with-zkpay/
 dist-ipfs/
 build/
 coverage/

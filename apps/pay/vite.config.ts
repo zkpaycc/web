@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -83,6 +84,7 @@ export default defineConfig({
   base: isMirrorBuild ? './' : '/',
   plugins: [
     react(),
+    tailwindcss(),
     ...(isMirrorBuild ? [] : [brandIcons({ name: 'zkpay' })]),
     ...(isSingleFileMirror ? [viteSingleFile(), singleFileMirrorCspPlugin()] : []),
   ],
@@ -109,6 +111,8 @@ export default defineConfig({
                     name: 'build-mode',
                     test: /[/\\]src[/\\]buildMode\.ts$/,
                   },
+                  { name: 'libraries', test: /[/\\]node_modules[/\\]/, tags: ['$initial'] },
+                  { name: 'first-load', tags: ['$initial'] },
                 ],
               },
             },

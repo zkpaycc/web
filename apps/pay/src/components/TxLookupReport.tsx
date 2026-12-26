@@ -1,56 +1,76 @@
-import { Banner, Link, useAnnounce } from '@zkpay/ui';
-import { useEffect, type ComponentProps, type ReactElement } from 'react';
+import { Alert, AlertActions, AlertDescription, AlertTitle, type AlertVariant } from '@zkpay/ui/components/alert';
+import { CopyValue } from '@zkpay/ui/components/copy-value';
+import { ExternalLink } from '@zkpay/ui/components/link';
+import { Spinner } from '@zkpay/ui/components/spinner';
+import { useSpoken } from '@zkpay/ui/components/ui-provider';
+import { isPaymentStatus } from '@zkpay/ui/lib/payment-status';
+import { CircleCheckIcon, CircleXIcon, ClockIcon, TriangleAlertIcon, type LucideIcon } from 'lucide-react';
+import { useLanguage, type Language } from '../language.tsx';
 import type { TxLookupResult } from '../tx-lookup.ts';
 import type { TxLookup } from '../use-tx-lookup.ts';
 
-const LOOKING = 'Looking for this transaction on public networks...';
+interface Look {
+  readonly variant: AlertVariant;
+  readonly Icon: LucideIcon;
+}
 
-type Look = Pick<ComponentProps<typeof Banner>, 'tone' | 'icon'>;
-
-const WARNING: Look = { tone: 'warning', icon: 'alert' };
+const WARNING: Look = { variant: 'warning', Icon: TriangleAlertIcon };
 const LOOKS: Readonly<Partial<Record<TxLookupResult['status'], Look>>> = {
-  matched: { tone: 'success', icon: 'check' },
-  failed: { tone: 'danger', icon: 'alert' },
-  pending: { tone: 'info', icon: 'info' },
+  matched: { variant: 'success', Icon: CircleCheckIcon },
+  failed: { variant: 'destructive', Icon: CircleXIcon },
+  pending: { variant: 'info', Icon: ClockIcon },
 };
 
-function Answer({ result }: { readonly result: TxLookupResult }): ReactElement {
-  const { status, headline, explanation, apiEnrichment, explorerTxUrl } = result;
+const explain = ({ explanation }: TxLookupResult, language: Language): string =>
+  explanation.map((say) => say(language)).join(' ');
+
+function Answer({ result }: { readonly result: TxLookupResult }) {
+  const language = useLanguage();
+  const { lookup: text, status: statusText } = language.text;
+  const { status, headline, paymentAddress, apiEnrichment, explorerTxUrl } = result;
+  const { variant, Icon } = LOOKS[status] ?? WARNING;
   return (
-    <div data-testid="tx-lookup-result" data-tx-status={status}>
-      <Banner {...(LOOKS[status] ?? WARNING)}>
-        <div className="zk-stack zk-stack--xs">
-          <strong>{headline}</strong>
-          <span>{explanation}</span>
-          {apiEnrichment !== undefined ? (
-            <span className="zk-field__hint" data-source="api">
-              zkpay payment ref {apiEnrichment.paymentRef}, status {apiEnrichment.status}
-            </span>
-          ) : null}
-          {explorerTxUrl !== undefined ? (
-            <Link href={explorerTxUrl} external>
-              Open in the block explorer
-            </Link>
-          ) : null}
-        </div>
-      </Banner>
-    </div>
+    <Alert variant={variant} data-testid="tx-lookup-result" data-tx-status={status}>
+      <Icon />
+      <AlertTitle>{headline(language)}</AlertTitle>
+      <AlertDescription>
+        <p>{explain(result, language)}</p>
+        {paymentAddress === undefined ? null : (
+          <p>
+            {text.paymentAddress}: <CopyValue long>{paymentAddress}</CopyValue>
+          </p>
+        )}
+        {apiEnrichment === undefined ? null : (
+          <p data-source="api" className="text-muted-foreground">
+            {text.knownRef} <CopyValue>{apiEnrichment.paymentRef}</CopyValue>, {text.knownStatus}:{' '}
+            {isPaymentStatus(apiEnrichment.status) ? statusText.names[apiEnrichment.status] : apiEnrichment.status}
+          </p>
+        )}
+      </AlertDescription>
+      {explorerTxUrl === undefined ? null : (
+        <AlertActions>
+          <ExternalLink standalone href={explorerTxUrl}>
+            {text.openExplorer}
+          </ExternalLink>
+        </AlertActions>
+      )}
+    </Alert>
   );
 }
 
-function newsFrom({ isLooking, result }: TxLookup): string | null {
-  if (isLooking) return LOOKING;
-  return result === null ? null : `${result.headline}. ${result.explanation}`;
-}
+/** In a dialog this has to be inside its content, or no screen reader says it. */
+export function TxLookupReport({ lookup: { isLooking, result } }: { readonly lookup: TxLookup }) {
+  const language = useLanguage();
+  const { looking } = language.text.lookup;
+  const answer = result === null ? undefined : `${result.headline(language)}. ${explain(result, language)}`;
+  useSpoken(isLooking ? looking : answer);
 
-/** Shows what a lookup does and finds, and announces it. In a dialog it has to be rendered inside `Dialog` to be heard. */
-export function TxLookupReport({ lookup }: { readonly lookup: TxLookup }): ReactElement | null {
-  const announce = useAnnounce();
-  const news = newsFrom(lookup);
-  useEffect(() => {
-    if (news !== null) announce(news);
-  }, [announce, news]);
-
-  if (lookup.isLooking) return <p className="zk-field__hint">{LOOKING}</p>;
-  return lookup.result === null ? null : <Answer result={lookup.result} />;
+  if (isLooking) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Spinner /> {looking}
+      </p>
+    );
+  }
+  return result === null ? null : <Answer result={result} />;
 }

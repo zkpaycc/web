@@ -1,14 +1,9 @@
-/**
- * Zero-dependency host normalization and punycode detection for return links (`DS-03`, `PAY-07`, `D-172`).
- * Uses platform `new URL().hostname` rather than shipping a 30 kB Public Suffix List bundle.
- */
-
 export interface DisplayDomainResult {
+  /** In ASCII, so that a lookalike of a known name shows as `xn--...`. */
   readonly hostname: string;
   readonly isPunycode: boolean;
   readonly isIp: boolean;
   readonly isLocalhost: boolean;
-  readonly display: string;
 }
 
 const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
@@ -25,7 +20,6 @@ export function displayDomain(rawUrl: string): DisplayDomainResult | null {
     return null;
   }
 
-  // Strip trailing dot and lowercase; Node/browser URL already converts Unicode hosts to ASCII punycode (`xn--`)
   const hostname = parsed.hostname.toLowerCase().replace(/\.+$/, '');
   if (hostname.length === 0) {
     return null;
@@ -41,7 +35,6 @@ export function displayDomain(rawUrl: string): DisplayDomainResult | null {
     isPunycode,
     isIp,
     isLocalhost,
-    display: isPunycode ? `${hostname} (internationalized domain)` : hostname,
   };
 }
 

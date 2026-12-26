@@ -1,375 +1,126 @@
-import {
-  createUiStrings,
-  localeDirection,
-  resolveLocale,
-  type SupportedLocale,
-} from '@zkpay/i18n';
-import {
-  AppFooter,
-  Button,
-  Dialog,
-  Icon,
-  IconButton,
-  RpcPicker,
-  SkipLink,
-  UiProvider,
-  ZkpayLogo,
-} from '@zkpay/ui';
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { AppFooter } from '@zkpay/ui/components/app-footer';
+import { SkipLink } from '@zkpay/ui/components/skip-link';
+import { focusTarget } from '@zkpay/ui/lib/focus-target';
+import { cn } from 'cn';
+import { lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { isHosted } from './buildMode.ts';
+import { CheckoutScreen } from './checkout/CheckoutScreen.tsx';
+import { PayEnvironmentContext, type PayEnvironment } from './environment.ts';
+import { ENGLISH, LanguageProvider, type LoadedLanguage } from './language.tsx';
 import type { PipelineOptions } from './pipeline.ts';
-import { formatPayHref, parsePayLocation } from './router.ts';
+import { formatPayHref, type PayRoute } from './router.ts';
 import { getRpcUrlsForNetwork, saveCustomRpcUrl, type RpcOverrides } from './rpc.ts';
-import { CheckoutScreen } from './screens/CheckoutScreen.tsx';
-import { CreateScreen } from './screens/CreateScreen.tsx';
-import { ExplorerHomeScreen, ExplorerRecordScreen } from './screens/ExplorerScreen.tsx';
-import { UnsupportedOrderScreen } from './screens/UnsupportedOrderScreen.tsx';
+import { Header } from './shell/Header.tsx';
+import { LoadBoundary } from './shell/LoadBoundary.tsx';
+import { usePayLocation } from './shell/use-pay-location.ts';
+import { UnsupportedOrderScreen } from './shell/UnsupportedOrderScreen.tsx';
 
-const LOCALE_STORAGE_KEY = 'zkpay.locale';
-const THEME_STORAGE_KEY = 'zkpay.theme';
+const ExplorerScreen = lazy(() => import('./explorer/ExplorerScreen.tsx'));
+const CreateScreen = lazy(() => import('./create/CreateScreen.tsx'));
+const SourcePicker = lazy(() => import('./shell/SourcePicker.tsx'));
 
-function readSavedLocale(): string | null {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    return localStorage.getItem(LOCALE_STORAGE_KEY);
-  } catch {
-    return null;
+interface ScreenProps {
+  readonly route: PayRoute;
+  readonly opened: number;
+}
+
+function Screen({ route, opened }: ScreenProps) {
+  switch (route.kind) {
+    case 'pay':
+      return <CheckoutScreen idText={route.id} />;
+    case 'unsupported_order':
+      return <UnsupportedOrderScreen />;
+    case 'create':
+      return <CreateScreen key={opened} />;
+    default:
+      return <ExplorerScreen route={route} />;
   }
 }
 
-function saveSelectedLocale(locale: SupportedLocale): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-  } catch {
-    // Ignore storage quota or private-mode errors
-  }
+function hostedUrl(name: 'VITE_API_URL' | 'VITE_REALTIME_URL'): string | null {
+  const url: unknown = import.meta.env[name];
+  return isHosted() && typeof url === 'string' ? url : null;
 }
 
-function readSavedTheme(): 'system' | 'light' | 'dark' {
-  try {
-    if (typeof localStorage === 'undefined') return 'system';
-    const raw = localStorage.getItem(THEME_STORAGE_KEY);
-    if (raw === 'light' || raw === 'dark') return raw;
-    return 'system';
-  } catch {
-    return 'system';
-  }
-}
+const API_URL = hostedUrl('VITE_API_URL');
+const REALTIME_URL = hostedUrl('VITE_REALTIME_URL');
+const NO_OPTIONS: PipelineOptions = {};
 
-function saveSelectedTheme(theme: 'system' | 'light' | 'dark'): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    if (theme === 'system') localStorage.removeItem(THEME_STORAGE_KEY);
-    else localStorage.setItem(THEME_STORAGE_KEY, theme);
-  } catch {
-    // Ignore storage errors
-  }
-}
+/** While something loads, the footer waits below the window, where nobody sees it move. */
+const LOADING_CLASSES = 'has-data-[slot=skeleton]:min-h-dvh';
 
 export interface PayAppProps {
-  readonly initialPathname?: string;
-  readonly initialHash?: string;
+  readonly language?: LoadedLanguage;
   readonly apiBaseUrl?: string | null;
   readonly realtimeBaseUrl?: string | null;
-  readonly pipelineOptions?: PipelineOptions;
+  readonly options?: PipelineOptions;
 }
 
-const DEFAULT_API_URL: string | null =
-  isHosted() && typeof import.meta.env['VITE_API_URL'] === 'string'
-    ? import.meta.env['VITE_API_URL']
-    : null;
-
-const DEFAULT_REALTIME_URL: string | null =
-  isHosted() && typeof import.meta.env['VITE_REALTIME_URL'] === 'string'
-    ? import.meta.env['VITE_REALTIME_URL']
-    : null;
-
 export function PayApp({
-  initialPathname,
-  initialHash,
-  apiBaseUrl = DEFAULT_API_URL,
-  realtimeBaseUrl = DEFAULT_REALTIME_URL,
-  pipelineOptions,
-}: PayAppProps): ReactElement {
-  const [loc, setLoc] = useState<{ readonly pathname: string; readonly hash: string }>(() => ({
-    pathname: initialPathname ?? (typeof window !== 'undefined' ? window.location.pathname : '/'),
-    hash: initialHash ?? (typeof window !== 'undefined' ? window.location.hash : ''),
-  }));
-  const [locale, setLocale] = useState<SupportedLocale>(() =>
-    resolveLocale({
-      saved: readSavedLocale(),
-      browserLocales: typeof navigator !== 'undefined' ? [...navigator.languages] : ['en'],
-    }),
-  );
-  const [theme, setTheme] = useState<'system' | 'light' | 'dark'>(readSavedTheme);
-  const [rpcModal, setRpcModal] = useState<{ readonly caip2: string; readonly name: string } | null>(
-    null,
-  );
+  language = ENGLISH,
+  apiBaseUrl = API_URL,
+  realtimeBaseUrl = REALTIME_URL,
+  options = NO_OPTIONS,
+}: PayAppProps) {
+  const { route, isFragmentRoute, navigate, opened } = usePayLocation();
   const [chosenRpcs, setChosenRpcs] = useState<RpcOverrides>({});
-
-  const parsed = useMemo(() => parsePayLocation(loc.pathname, loc.hash), [loc.pathname, loc.hash]);
-  const isMirrorRouting = !isHosted() || parsed.isMirrorFragment;
-  const strings = useMemo(() => createUiStrings(locale), [locale]);
-
-  useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = locale;
-      document.documentElement.dir = localeDirection(locale);
-      if (theme === 'system') {
-        document.documentElement.removeAttribute('data-theme');
-      } else {
-        document.documentElement.setAttribute('data-theme', theme);
-      }
-    }
-  }, [locale, theme]);
+  const [sourceOf, setSourceOf] = useState<string>();
+  const main = useRef<HTMLElement>(null);
+  const hasFragmentLinks = !isHosted() || isFragmentRoute;
 
   useEffect(() => {
-    if (parsed.canonicalHref !== undefined && typeof window !== 'undefined') {
-      window.history.replaceState(null, '', parsed.canonicalHref);
-    }
-  }, [parsed.canonicalHref]);
+    if (opened === 0) return;
+    focusTarget(main.current);
+    window.scrollTo(0, 0);
+  }, [opened]);
 
-  const navigate = useCallback((href: string) => {
-    if (typeof window !== 'undefined' && initialPathname === undefined) {
-      window.history.pushState(null, '', href);
-      setLoc({ pathname: window.location.pathname, hash: window.location.hash });
-      return;
-    }
-    const hashIdx = href.indexOf('#');
-    if (hashIdx >= 0) {
-      setLoc({ pathname: href.slice(0, hashIdx) || '/', hash: href.slice(hashIdx) });
-    } else {
-      setLoc({ pathname: href, hash: '' });
-    }
-  }, [initialPathname]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || initialPathname !== undefined) return;
-    const onPop = (): void => {
-      setLoc({ pathname: window.location.pathname, hash: window.location.hash });
-    };
-    window.addEventListener('popstate', onPop);
-    window.addEventListener('hashchange', onPop);
-    return () => {
-      window.removeEventListener('popstate', onPop);
-      window.removeEventListener('hashchange', onPop);
-    };
-  }, [initialPathname]);
-
-  const mergedPipelineOptions = useMemo(
-    (): PipelineOptions => ({ rpcOverrideUrls: chosenRpcs, ...pipelineOptions }),
-    [pipelineOptions, chosenRpcs],
+  const environment = useMemo(
+    (): PayEnvironment => ({
+      apiBaseUrl,
+      realtimeBaseUrl,
+      fetchFn: options.fetchFn ?? globalThis.fetch,
+      options: { rpcOverrideUrls: chosenRpcs, ...options },
+      href: (path, state) => formatPayHref(path, state, hasFragmentLinks),
+      changeSource: setSourceOf,
+    }),
+    [apiBaseUrl, realtimeBaseUrl, options, chosenRpcs, hasFragmentLinks],
   );
 
-  const chooseRpc = (caip2: string, url: string): void => {
-    saveCustomRpcUrl(caip2, url);
-    setChosenRpcs((chosen) => ({ ...chosen, [caip2]: [url, ...getRpcUrlsForNetwork(caip2, chosen)] }));
-    setRpcModal(null);
-  };
-
-  const { route } = parsed;
-  const isCheckoutRoute = route.kind === 'pay' || route.kind === 'unsupported_order';
-
-  const isDarkActive =
-    theme === 'dark' ||
-    (theme === 'system' &&
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-  const toggleTheme = (): void => {
-    const next = isDarkActive ? 'light' : 'dark';
-    setTheme(next);
-    saveSelectedTheme(next);
+  const chooseSource = (url: string): void => {
+    if (sourceOf === undefined) return;
+    saveCustomRpcUrl(sourceOf, url);
+    setChosenRpcs((chosen) => ({ ...chosen, [sourceOf]: [url, ...getRpcUrlsForNetwork(sourceOf, chosen)] }));
+    setSourceOf(undefined);
   };
 
   return (
-    <UiProvider strings={strings}>
-      <div className="zk-app">
-        <SkipLink />
-
-        <header className={isCheckoutRoute ? 'zk-topbar zk-topbar--checkout' : 'zk-topbar'}>
-          <div className="zk-topbar__inner">
-            <div className="zk-row">
-              {isCheckoutRoute ? (
-                <ZkpayLogo />
-              ) : (
-                <button
-                  type="button"
-                  className="zk-brand"
-                  onClick={() => {
-                    navigate(formatPayHref('/x', undefined, isMirrorRouting));
-                  }}
-                >
-                  <ZkpayLogo />
-                </button>
-              )}
-
-              {!isCheckoutRoute ? (
-                <nav className="zk-nav-pills" aria-label="Main navigation">
-                  <button
-                    type="button"
-                    className={[
-                      'zk-nav-pill',
-                      route.kind === 'home' ||
-                      route.kind === 'explorer_home' ||
-                      route.kind === 'explorer_record' ||
-                      route.kind === 'explorer_address'
-                        ? 'zk-nav-pill--active'
-                        : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    onClick={() => {
-                      navigate(formatPayHref('/x', undefined, isMirrorRouting));
-                    }}
-                  >
-                    Explorer
-                  </button>
-                  <button
-                    type="button"
-                    className={[
-                      'zk-nav-pill',
-                      route.kind === 'create' ? 'zk-nav-pill--active' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    onClick={() => {
-                      navigate(formatPayHref('/new', undefined, isMirrorRouting));
-                    }}
-                  >
-                    Create link
-                  </button>
-                </nav>
-              ) : null}
-            </div>
-
-            <div className="zk-utility-bar">
-              <Button
-                variant="quiet"
-                className="zk-utility-btn"
-                onClick={() => {
-                  setLocale((l) => {
-                    const next: SupportedLocale = l === 'en' ? 'ar' : 'en';
-                    saveSelectedLocale(next);
-                    return next;
-                  });
+    <LanguageProvider initial={language} navigate={navigate}>
+      <PayEnvironmentContext value={environment}>
+        <div className="flex min-h-dvh flex-col">
+          <SkipLink />
+          <Header route={route.kind} />
+          <main
+            ref={main}
+            id="main-content"
+            className={cn('mx-auto w-full max-w-4xl flex-1 px-4 py-6 outline-none sm:px-6 sm:py-10', LOADING_CLASSES)}
+          >
+            <LoadBoundary loading={null} failed={sourceOf === undefined ? null : undefined}>
+              <SourcePicker
+                caip2={sourceOf}
+                urls={sourceOf === undefined ? [] : getRpcUrlsForNetwork(sourceOf, chosenRpcs)}
+                onChoose={chooseSource}
+                onClose={() => {
+                  setSourceOf(undefined);
                 }}
-              >
-                <Icon name="globe" className="zk-icon--sm" />
-                <span>{locale === 'en' ? 'العربية' : 'English'}</span>
-              </Button>
-              <IconButton
-                icon={isDarkActive ? 'sun' : 'moon'}
-                label={isDarkActive ? 'Switch to light theme' : 'Switch to dark theme'}
-                variant="quiet"
-                className="zk-utility-btn"
-                onClick={toggleTheme}
               />
-            </div>
-          </div>
-        </header>
-
-        <main
-          id="main-content"
-          className={[
-            'zk-container',
-            isCheckoutRoute ? 'zk-container--checkout' : '',
-            route.kind === 'create' ? 'zk-container--narrow' : '',
-            'zk-stack',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        >
-          {route.kind === 'pay' ? (
-            <CheckoutScreen
-              idText={route.id}
-              locale={locale}
-              isMirrorFragment={isMirrorRouting}
-              apiBaseUrl={apiBaseUrl}
-              realtimeBaseUrl={realtimeBaseUrl}
-              pipelineOptions={mergedPipelineOptions}
-              onOpenRpcPicker={(caip2, name) => {
-                setRpcModal({ caip2, name });
-              }}
-              onNavigate={navigate}
-            />
-          ) : route.kind === 'explorer_record' ? (
-            <ExplorerRecordScreen
-              idText={route.id}
-              state={route.state}
-              locale={locale}
-              isMirrorFragment={isMirrorRouting}
-              apiBaseUrl={apiBaseUrl}
-              pipelineOptions={mergedPipelineOptions}
-              onNavigate={navigate}
-            />
-          ) : route.kind === 'explorer_address' ? (
-            <section className="zk-card zk-card--elevated zk-stack">
-              <h1>Address view ({route.family})</h1>
-              <p className="zk-mono">{route.address}</p>
-              <p className="zk-field__hint">
-                A bare address cannot be converted back into a payment record. Paste the full payment
-                id to verify the contract anchor or forward funds.
-              </p>
-              <div>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    navigate(formatPayHref('/x', undefined, isMirrorRouting));
-                  }}
-                >
-                  Back to Explorer
-                </Button>
-              </div>
-            </section>
-          ) : route.kind === 'create' ? (
-            <CreateScreen
-              apiBaseUrl={apiBaseUrl}
-              isMirrorFragment={isMirrorRouting}
-              pipelineOptions={mergedPipelineOptions}
-            />
-          ) : route.kind === 'unsupported_order' ? (
-            <UnsupportedOrderScreen
-              onOpenExplorer={() => {
-                navigate(formatPayHref('/x', undefined, isMirrorRouting));
-              }}
-            />
-          ) : (
-            <ExplorerHomeScreen
-              isMirrorFragment={isMirrorRouting}
-              merchantMode={route.state.mode === 'merchant'}
-              apiBaseUrl={apiBaseUrl}
-              {...(pipelineOptions?.fetchFn !== undefined ? { fetchFn: pipelineOptions.fetchFn } : {})}
-              onNavigate={navigate}
-            />
-          )}
-        </main>
-        {isHosted() ? <AppFooter /> : null}
-
-        <Dialog
-          open={rpcModal !== null}
-          onClose={() => {
-            setRpcModal(null);
-          }}
-          title="Change network source"
-        >
-          {rpcModal !== null ? (
-            <RpcPicker
-              networkName={rpcModal.name}
-              urls={getRpcUrlsForNetwork(rpcModal.caip2, chosenRpcs)}
-              selectedUrl={getRpcUrlsForNetwork(rpcModal.caip2, chosenRpcs)[0] ?? ''}
-              onChange={(url) => {
-                chooseRpc(rpcModal.caip2, url);
-              }}
-              onAddCustom={(url) => {
-                chooseRpc(rpcModal.caip2, url);
-              }}
-            />
-          ) : null}
-        </Dialog>
-      </div>
-    </UiProvider>
+            </LoadBoundary>
+            <LoadBoundary key={route.kind}>
+              <Screen route={route} opened={opened} />
+            </LoadBoundary>
+          </main>
+          {isHosted() ? <AppFooter className="max-w-4xl" /> : null}
+        </div>
+      </PayEnvironmentContext>
+    </LanguageProvider>
   );
 }

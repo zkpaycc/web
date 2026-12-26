@@ -55,6 +55,6 @@ The site only says what one of these sources shows. When a source changes, chang
 | An IP address is stored only as a keyed hash, and an API key only as a hash | `app/apps/api/src/common/errors.filter.ts`, `app/apps/api/src/auth/auth.service.ts` |
 | Request logs are kept for 30 days, load balancer logs for 90, backups for 14 | Google Cloud's default for logs, `app/terraform/modules/gcp/edge`, `app/terraform/modules/gcp/data` |
 | No analytics and no cookies | D-124, `scripts/check-no-analytics.ts` |
-| What stays in the browser | `apps/pay/src/App.tsx`, `apps/pay/src/watch-store.ts`, `apps/dashboard/src/api-client.ts` |
+| What stays in the browser | Everything that calls `saveSetting` in `packages/ui/src/lib/settings.ts`, `apps/pay/src/explorer/watch/watch-store.ts`, `apps/dashboard/src/api-client.ts` |
 | Who runs the nodes that we and the pay page ask | `app/terraform/live/rpc-config.json`, `@zkpay/registry/public-rpcs` |
 | How fast we answer a security report, and when it can be published | `SECURITY.md` |

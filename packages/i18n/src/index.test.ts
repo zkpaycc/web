@@ -1,17 +1,48 @@
 import { describe, expect, it } from 'vitest';
 import {
-  I18N_PACKAGE_NAME,
+  SUPPORTED_LOCALES,
   createUiStrings,
   displayDomain,
+  formatCount,
   formatDisplayAmount,
   formatExactDecimal,
-  isRtlLocale,
+  formatLocalTime,
   localeDirection,
   parseExactDecimal,
   resolveLocale,
   spellAddress,
   validateReturnUrl,
 } from './index.ts';
+
+describe.each(['ar', 'ar-EG', 'fa'])('the digits 0 to 9 for a reader in "%s"', (locale) => {
+  const digitsOf = (text: string): string => text.replace(/\D/g, '');
+
+  it('are in an amount, as in the wallet that pays it', () => {
+    expect(digitsOf(formatDisplayAmount(1_234_567_890n, 6, locale).display)).toBe('123456789');
+  });
+
+  it('are in a count', () => {
+    expect(digitsOf(formatCount(1234, locale))).toBe('1234');
+  });
+
+  it('are in a time', () => {
+    expect(digitsOf(formatLocalTime(new Date(2026, 6, 15, 10, 45), locale))).toContain('1045');
+  });
+});
+
+describe('the language of a visitor', () => {
+  it.each([
+    ['the one they chose here before', 'ar', ['en-US'], 'ar'],
+    ["the first of their browser's that this app speaks", null, ['fr-FR', 'AR-SA', 'en'], 'ar'],
+    ['English when the app speaks none of them', 'xx', ['fr-FR', 'english'], 'en'],
+  ])('is %s', (_which, saved, browserLocales, expected) => {
+    expect(resolveLocale({ saved, browserLocales })).toBe(expected);
+  });
+
+  it('decides which way the page is read', () => {
+    expect(SUPPORTED_LOCALES.map(localeDirection)).toEqual(['ltr', 'rtl']);
+  });
+});
 
 describe('parseExactDecimal', () => {
   it.each([
@@ -38,8 +69,6 @@ describe('parseExactDecimal', () => {
 
 describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
   it('normalizes domains and flags punycode without a PSL bundle', () => {
-    expect(I18N_PACKAGE_NAME).toBe('@zkpay/i18n');
-
     const plain = displayDomain('https://Shop.Example.com./return?x=1');
     expect(plain).toMatchObject({
       hostname: 'shop.example.com',
@@ -50,12 +79,11 @@ describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
 
     const puny = displayDomain('https://xn--pypal-4ve.com/checkout');
     expect(puny?.isPunycode).toBe(true);
-    expect(puny?.display).toContain('xn--pypal-4ve.com');
+    expect(puny?.hostname).toBe('xn--pypal-4ve.com');
 
     const unicodeIdn = displayDomain('https://münchen.de/order/1');
     expect(unicodeIdn?.isPunycode).toBe(true);
     expect(unicodeIdn?.hostname).toBe('xn--mnchen-3ya.de');
-    expect(unicodeIdn?.display).toContain('xn--mnchen-3ya.de');
 
     expect(validateReturnUrl('javascript:alert(1)').ok).toBe(false);
     expect(validateReturnUrl('data:text/html,<h1>x</h1>').ok).toBe(false);
@@ -79,14 +107,14 @@ describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
     expect(validHttps.ok).toBe(true);
     if (validHttps.ok) {
       expect(validHttps.url).toBe('https://shop.example.com/thanks?order=42');
-      expect(validHttps.domain.display).toBe('shop.example.com');
+      expect(validHttps.domain.hostname).toBe('shop.example.com');
     }
 
     const validIdn = validateReturnUrl('https://münchen.de/thanks');
     expect(validIdn.ok).toBe(true);
     if (validIdn.ok) {
       expect(validIdn.domain.isPunycode).toBe(true);
-      expect(validIdn.domain.display).toContain('xn--mnchen-3ya.de');
+      expect(validIdn.domain.hostname).toBe('xn--mnchen-3ya.de');
     }
   });
 
@@ -114,13 +142,7 @@ describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
     }
   });
 
-  it('resolves locales, RTL direction, exact decimals, and screen-reader address spelling', () => {
-    expect(isRtlLocale('ar-EG')).toBe(true);
-    expect(localeDirection('ar')).toBe('rtl');
-    expect(localeDirection('en-US')).toBe('ltr');
-    expect(resolveLocale({ browserLocales: ['fr-FR', 'ar-SA'] })).toBe('ar');
-    expect(resolveLocale({ forced: 'en', saved: 'ar' })).toBe('en');
-
+  it('formats exact decimals and spells addresses for a screen reader', () => {
     expect(formatExactDecimal(25_000_000n, 6, 2)).toBe('25.00');
     expect(formatExactDecimal(100_500_000_000_000_000n, 18, 2)).toBe('0.1005');
 

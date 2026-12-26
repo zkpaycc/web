@@ -14,6 +14,8 @@
     "@zkpay/sdk": "2.2.0",
     "@zkpay/ui": "workspace:*",
     "@zkpay/wallets": "workspace:*",
+    "cn": "0.5.2",
+    "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "viem": "2.58.14"
