@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import { screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { closeBrowser, openApp, signedInOwner, type World } from '../../test/open-app.tsx';
+import { ownerBlock, paymentWith } from '../../test/payments.ts';
+import { click } from '../../test/page.ts';
+import type { Payment } from '../api/types.ts';
+
+describe('HomeScreen', () => {
+  let world: World;
+  let payment: Payment;
+
+  beforeEach(async () => {
+    world = await signedInOwner();
+    payment = { ...(await paymentWith()), created_at: new Date().toISOString() };
+  });
+
+  afterEach(closeBrowser);
+
+  async function card(label: string): Promise<HTMLElement> {
+    const link = await screen.findByRole('link', { name: label });
+    return link.parentElement ?? link;
+  }
+
+  async function numberOn(label: string, wanted: string): Promise<void> {
+    expect(await within(await card(label)).findByText(wanted)).toBeDefined();
+  }
+
+  it('counts the payments of the mode that is on', async () => {
+    world.merchant.payments = [payment, { ...payment, livemode: true }, payment];
+
+    openApp(world.api, '/test');
+
+    await numberOn('Payments created in 7 days', '2');
+    await numberOn('Active destinations', '1');
+  });
+
+  it('leaves out payments that are older than the days it names', async () => {
+    world.merchant.payments = [{ ...payment, created_at: '2025-01-01T10:00:00Z' }];
+
+    openApp(world.api, '/test');
+
+    await numberOn('Payments created in 7 days', '0');
+  });
+
+  it('says that there are more than it counted', async () => {
+    world.merchant.payments = Array.from({ length: 101 }, () => payment);
+
+    openApp(world.api, '/test');
+
+    await numberOn('Payments created in 7 days', '100+');
+  });
+
+  it('counts what still needs a decision', async () => {
+    const short = { ...payment, exceptions: ['partial'] };
+    world.merchant.payments = [
+      short,
+      { ...short, owner: ownerBlock({ resolution: 'ignored' }) },
+      payment,
+    ];
+
+    openApp(world.api, '/test');
+
+    await numberOn('Needs attention', '1');
+  });
+
+  it('shows a failure in its own card, and no zero', async () => {
+    world.merchant.payments = [payment];
+    world.api.failNext('GET', '/v2/forwards', { status: 503 });
+    openApp(world.api, '/test');
+
+    const forwards = await card('Forwards in 7 days');
+    await within(forwards).findByText(/zkpay answered with error 503/);
+    expect(within(forwards).queryByText('0')).toBeNull();
+    await numberOn('Payments created in 7 days', '1');
+    click('Try again');
+
+    await numberOn('Forwards in 7 days', '0');
+  });
+});

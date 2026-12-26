@@ -1964,6 +1964,7 @@ a.zk-brand::after {
   font-weight: 550;
   cursor: pointer;
   text-align: start;
+  text-decoration: none;
   transition: box-shadow var(--zk-duration-fast) ease;
 }
 

@@ -1,0 +1,78 @@
+// @vitest-environment jsdom
+import { screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  closeBrowser,
+  openApp,
+  signedInOwner,
+  signedInStaff,
+  type World,
+} from '../../test/open-app.tsx';
+import { click, fill, valueOf } from '../../test/page.ts';
+
+const FIELD = 'Accept payments that are short by up to (%)';
+
+describe('PaymentSettingsScreen', () => {
+  let world: World;
+
+  beforeEach(async () => {
+    world = await signedInOwner({ toleranceBps: 150 });
+    openApp(world.api, '/settings/payments');
+    await screen.findByLabelText(FIELD);
+  });
+
+  afterEach(closeBrowser);
+
+  const changes = () => world.api.callsTo('PATCH', '/v2/merchant/settings');
+
+  it('shows the saved percentage, and saves another one', async () => {
+    expect(valueOf(FIELD)).toBe('1.5');
+    fill(FIELD, '0.25');
+    click('Save');
+
+    expect(await screen.findByText(/^Saved\. It counts for payments you create/)).toBeDefined();
+    expect(world.merchant.toleranceBps).toBe(25);
+    expect(valueOf(FIELD)).toBe('0.25');
+  });
+
+  it('saves nothing when the field holds no percentage', async () => {
+    fill(FIELD, 'abc');
+    click('Save');
+
+    expect(await screen.findByText(/^Enter a percentage from 0 to 10/)).toBeDefined();
+    expect(changes()).toEqual([]);
+  });
+
+  it('does not call a failed change saved', async () => {
+    fill(FIELD, '1');
+    world.api.failNext('PATCH', '/v2/merchant/settings', 'lost');
+    click('Save');
+
+    expect(await screen.findByText(/^No answer from zkpay/)).toBeDefined();
+    expect(screen.queryByText(/^Saved/)).toBeNull();
+    expect(valueOf(FIELD)).toBe('1');
+  });
+
+  it('takes the note about the last change away when the field changes', async () => {
+    fill(FIELD, '1');
+    click('Save');
+    await screen.findByText(/^Saved/);
+
+    fill(FIELD, '2');
+
+    expect(screen.queryByText(/^Saved/)).toBeNull();
+  });
+});
+
+describe('PaymentSettingsScreen for staff', () => {
+  afterEach(closeBrowser);
+
+  it('names the percentage, with nothing to change', async () => {
+    const { api, merchant } = await signedInStaff();
+    merchant.toleranceBps = 100;
+    openApp(api, '/settings/payments');
+
+    expect(await screen.findByText(/short by at most 1% still counts as paid/)).toBeDefined();
+    expect(screen.queryByLabelText(FIELD)).toBeNull();
+  });
+});
