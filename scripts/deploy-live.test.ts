@@ -19,7 +19,6 @@ const VERSION = 'v2.0.20261225-0123456789ab';
 const COMMANDS = {
   date: `[ "$2" = +%Y%m%d ] && echo 20261225 || echo 2026-12-25T00:00:00Z`,
   sleep: ``,
-  pnpm: ``,
   gcloud: `echo zkpay-worker@acme-pay.iam.gserviceaccount.com`,
   git: `
 case "$*" in
@@ -36,11 +35,10 @@ case "$*" in
   *"/statuses "*) cat >/dev/null ;;
   *"/deployments "*) sed -E 's/.*"description":"([^"]*)".*/github \\1/' <<<"$(cat)" >>"$CHANGES"; echo 7 ;;
 esac`,
-  npx: `
+  pnpm: `
 app="$(basename "$PWD")"
 case "$*" in
-  *" auth token "*) ;;
-  *" deploy "*)
+  "exec wrangler deploy "* | "exec wrangler pages deploy "*)
     [ "$app" != "$FAILING_APP" ] || exit 1
     echo "live $app" >>"$CHANGES"
     if [ "$app" = realtime ]; then

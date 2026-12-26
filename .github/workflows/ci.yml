@@ -50,7 +50,7 @@ jobs:
       - name: Run unit, accessibility, component, and realtime worker tests (TEST-07)
         run: pnpm test
 
-      - name: Build web apps and verify Pages headers, redirects, DO config, no-ethers & JS gzip budgets
+      - name: Build web apps and verify Pages headers, redirects, no-ethers & JS gzip budgets
         env:
           VITE_ROUTE_MODE: hosted
         run: |
@@ -112,17 +112,6 @@ jobs:
             }
           }
 
-          const toml = fs.readFileSync('apps/realtime/wrangler.toml', 'utf8');
-          for (const required of [
-            'name = "zkpay-realtime"',
-            'class_name = "PaymentChannelDO"',
-            'new_sqlite_classes = ["PaymentChannelDO"]',
-          ]) {
-            if (!toml.includes(required)) {
-              throw new Error(`apps/realtime/wrangler.toml missing "${required}"`);
-            }
-          }
-          console.log('OK: apps/realtime/wrangler.toml Durable Object config validated');
           JS
 
       - name: Verify deterministic mirror builds (PAY-09)

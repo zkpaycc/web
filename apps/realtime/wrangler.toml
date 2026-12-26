@@ -1,13 +1,23 @@
 name = "zkpay-realtime"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
 
-[observability]
+[vars]
+REALTIME_OIDC_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs"
+
+[observability.logs]
 enabled = true
+# They hold the visitor's IP address next to the payment id.
+invocation_logs = false
 
 [[durable_objects.bindings]]
 name = "PAYMENT_CHANNEL"
 class_name = "PaymentChannelDO"
+
+[durable_objects.code_update_strategy]
+mode = "immediate"
 
 [[migrations]]
 tag = "v1"
