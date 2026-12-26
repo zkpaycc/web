@@ -12,6 +12,7 @@
     "./components/*": "./src/components/*.tsx",
     "./payment/*": "./src/payment/*.tsx",
     "./brand/*": "./src/brand/*.tsx",
+    "./brand/mark": "./src/brand/mark.ts",
     "./lib/*": "./src/lib/*.ts",
     "./globals.css": "./src/styles/globals.css",
     "./browser-checks": "./e2e/checks.ts",

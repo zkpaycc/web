@@ -1,40 +1,46 @@
-import type { ReactElement } from 'react';
-import { HALF_PATH, HALF_TURN } from '@zkpay/ui';
+import { HALF_PATH, HALF_TURN } from '@zkpay/ui/brand/mark';
 import { splitUsdc } from '../amounts.ts';
+import { Container } from '../Container.tsx';
 import { EXAMPLE_REQUEST } from '../example-payment.ts';
 
 const { paid, fee, received } = splitUsdc(BigInt(EXAMPLE_REQUEST.amount));
+
+const AMOUNT_CLASSES = 'text-[33px] font-bold tracking-tight';
 
 /**
  * The logo as a diagram: the customer on one side, the merchant on the other, and an open path between them.
  * It is ten times as large, because browsers space letters for tiny text when a font is one unit high.
  */
-function TwoHalves(): ReactElement {
+function TwoHalves() {
   return (
     <svg
-      className="home-halves"
       viewBox="0 0 320 320"
       role="img"
       aria-label={`Your customer pays ${paid} USDC and you get ${received} USDC.`}
+      className="mx-auto w-full max-w-[30rem] fill-foreground [view-timeline:--drawing]"
     >
       <g transform="scale(10)">
         <path d={HALF_PATH} />
         <path d={HALF_PATH} transform={HALF_TURN} />
-        <path className="home-halves__route" d="M0 8h22.67L9.33 24H32" pathLength="1" />
+        <path
+          d="M0 8h22.67L9.33 24H32"
+          pathLength="1"
+          className="drawn-by-scrolling fill-none stroke-primary stroke-[0.4px]"
+        />
       </g>
-      <g className="home-halves__label">
+      <g className="fill-background text-[13.5px] font-semibold">
         <text x="17" y="129">
           Your customer pays
         </text>
-        <text className="home-halves__amount" x="16" y="163">
+        <text x="16" y="163" className={AMOUNT_CLASSES}>
           {paid}
         </text>
       </g>
-      <g className="home-halves__label" textAnchor="end">
+      <g textAnchor="end" className="fill-background text-[13.5px] font-semibold">
         <text x="303" y="171">
           You get
         </text>
-        <text className="home-halves__amount" x="304" y="205">
+        <text x="304" y="205" className={AMOUNT_CLASSES}>
           {received}
         </text>
       </g>
@@ -42,29 +48,34 @@ function TwoHalves(): ReactElement {
   );
 }
 
-export function MoneyPath(): ReactElement {
+const STEP_CLASSES =
+  'relative border-t py-5 ps-10 [counter-increment:step] before:absolute before:inset-s-0 before:content-[counter(step)]';
+
+export function MoneyPath() {
   return (
-    <section className="home-band" data-theme="dark">
-      <div className="home-container home-band__grid">
+    <section data-theme="dark" className="border-y bg-background text-foreground">
+      <Container className="grid grid-cols-1 items-center gap-x-20 gap-y-12 py-16 sm:py-20 lg:grid-cols-[7fr_5fr] lg:py-24">
         <div>
-          <h2>Your money never passes through us.</h2>
-          <ol className="home-steps">
-            <li>
-              <strong>Your customer pays {paid} USDC.</strong> They send a normal transfer, from their wallet or an
-              exchange, to an address made for this one payment.
+          <h2 className="text-3xl/tight font-semibold tracking-tight text-balance sm:text-4xl/tight lg:text-5xl/[1.1]">
+            Your money never passes through us.
+          </h2>
+          <ol role="list" className="mt-8 text-pretty text-muted-foreground [counter-reset:step]">
+            <li className={STEP_CLASSES}>
+              <strong className="font-semibold text-foreground">Your customer pays {paid} USDC.</strong> They send a
+              normal transfer, from their wallet or an exchange, to an address made for this one payment.
             </li>
-            <li>
-              <strong>Our bot calls the contract</strong> and pays the network fee. It can&apos;t change where the
-              money goes, and anyone else can make the same call.
+            <li className={STEP_CLASSES}>
+              <strong className="font-semibold text-foreground">Our bot calls the contract</strong> and pays the network
+              fee. It can&apos;t change where the money goes, and anyone else can make the same call.
             </li>
-            <li>
-              <strong>The contract pays you {received} USDC,</strong> and zkpay its 0.5% fee of {fee} USDC, in the same
-              transaction. That is all the contract can do.
+            <li className={STEP_CLASSES}>
+              <strong className="font-semibold text-foreground">The contract pays you {received} USDC,</strong> and
+              zkpay its 0.5% fee of {fee} USDC, in the same transaction. That is all the contract can do.
             </li>
           </ol>
         </div>
         <TwoHalves />
-      </div>
+      </Container>
     </section>
   );
 }

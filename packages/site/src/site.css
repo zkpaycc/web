@@ -1,137 +1,35 @@
-.site-menu-button {
-  min-height: var(--zk-target);
-  padding-inline: var(--zk-space-4);
-  border: 1px solid var(--zk-border);
-  border-radius: var(--zk-radius-sm);
-  background: var(--zk-surface);
-  color: var(--zk-text);
-  font: 600 var(--zk-text-sm) / 1 var(--zk-font-sans);
+@import '@zkpay/ui/globals.css';
+@plugin '@tailwindcss/typography';
+
+@source '.';
+@source not './**/*.test.*';
+
+/* Pages of text in the colours of the theme. */
+@utility prose-theme {
+  --tw-prose-body: var(--foreground);
+  --tw-prose-headings: var(--foreground);
+  --tw-prose-links: var(--primary);
+  --tw-prose-bold: var(--foreground);
+  --tw-prose-counters: var(--muted-foreground);
+  --tw-prose-bullets: var(--muted-foreground);
+  --tw-prose-code: var(--foreground);
+  --tw-prose-th-borders: var(--border);
+  --tw-prose-td-borders: var(--border);
 }
 
-.site-menu {
-  width: auto;
-  max-height: calc(100dvh - 6rem);
-  padding: var(--zk-space-2);
-  overflow-y: auto;
-  border: 1px solid var(--zk-border);
-  border-radius: var(--zk-radius-md);
-  background: var(--zk-surface);
-  box-shadow: var(--zk-shadow-lg);
-}
+/* The names that highlight.js gives to the parts of a line of code. */
+@layer components {
+  .hljs-comment {
+    color: var(--muted-foreground);
+  }
 
-.site-prose {
-  line-height: 1.65;
-}
+  .hljs-string {
+    color: var(--success);
+  }
 
-.site-prose h1 {
-  font-size: var(--zk-text-2xl);
-  margin-block: 0 var(--zk-space-4);
-}
-
-.site-prose h2 {
-  margin-block: var(--zk-space-8) var(--zk-space-3);
-}
-
-.site-prose h3,
-.site-prose h4 {
-  margin-block: var(--zk-space-5) var(--zk-space-2);
-}
-
-.site-prose p,
-.site-prose ul,
-.site-prose ol,
-.site-prose .zk-table-wrap {
-  margin-block: 0 var(--zk-space-4);
-}
-
-.site-prose ul,
-.site-prose ol {
-  padding-inline-start: var(--zk-space-6);
-}
-
-.site-prose li {
-  margin-block-end: var(--zk-space-1);
-}
-
-.site-prose td,
-.site-prose tbody th {
-  vertical-align: top;
-}
-
-.site-prose blockquote {
-  margin: 0 0 var(--zk-space-4);
-  padding: var(--zk-space-3) var(--zk-space-4);
-  border-inline-start: 3px solid var(--zk-info);
-  background: var(--zk-info-bg);
-}
-
-.site-prose blockquote p {
-  margin: 0;
-}
-
-.site-prose :not(pre) > code {
-  padding: 2px 5px;
-  border-radius: var(--zk-radius-xs);
-  background: var(--zk-surface-raised);
-  font-size: 0.875em;
-  overflow-wrap: anywhere;
-}
-
-.site-prose pre {
-  margin-block: 0 var(--zk-space-4);
-}
-
-.site-prose pre,
-.site-code pre {
-  font-size: 0.8125rem;
-  white-space: pre;
-  overflow-wrap: normal;
-}
-
-.language-text {
-  white-space: pre-wrap;
-}
-
-.site-code {
-  --site-copy-gap: 8px;
-  --site-copy-height: 28px;
-  position: relative;
-  direction: ltr;
-}
-
-.site-code pre {
-  padding-block-start: calc(var(--site-copy-height) + 2 * var(--site-copy-gap));
-}
-
-.site-copy {
-  position: absolute;
-  inset-block-start: var(--site-copy-gap);
-  inset-inline-end: var(--site-copy-gap);
-  min-height: var(--site-copy-height);
-  padding-inline: 10px;
-  border: 1px solid var(--zk-border);
-  border-radius: var(--zk-radius-xs);
-  background: var(--zk-surface);
-  color: var(--zk-text-muted);
-  font: 500 var(--zk-text-xs) / 1 var(--zk-font-sans);
-  cursor: pointer;
-}
-
-.site-copy:hover {
-  border-color: var(--zk-border-strong);
-  color: var(--zk-text);
-}
-
-.hljs-comment {
-  color: var(--zk-text-muted);
-}
-
-.hljs-string {
-  color: var(--zk-success);
-}
-
-.hljs-keyword,
-.hljs-literal,
-.hljs-number {
-  color: var(--zk-accent);
+  .hljs-keyword,
+  .hljs-literal,
+  .hljs-number {
+    color: var(--primary);
+  }
 }
