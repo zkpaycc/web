@@ -9,6 +9,7 @@ import { ExternalLink, Link } from '@zkpay/ui/components/link';
 import { Skeleton } from '@zkpay/ui/components/skeleton';
 import { isPaymentStatus, statusLook } from '@zkpay/ui/lib/payment-status';
 import { AddressBlock, AddressPlaceholder } from '@zkpay/ui/payment/address-block';
+import { CopyIcon } from 'lucide-react';
 import type { Ref } from 'react';
 import { Note, addressLength } from '../../components/AddressNotes.tsx';
 import { ContractStatus } from '../../components/ContractStatus.tsx';
@@ -81,7 +82,7 @@ function Source({ terms: { display }, checked }: Pick<RecordSummaryProps, 'terms
   const { warnings: text } = useText();
   const { changeSource } = usePayEnvironment();
   return (
-    <span className="flex flex-wrap items-center gap-x-3">
+    <span className="flex flex-col items-start">
       <SourceHost payment={checked?.payment} />
       <Button
         variant="link"
@@ -192,7 +193,9 @@ export function RecordSummary({ terms, checked, addressRef }: RecordSummaryProps
           </RecordHeading>
           <div className="flex shrink-0 flex-wrap gap-2">
             {checked === undefined ? (
-              <Skeleton className="h-11 w-36 rounded-lg" />
+              <Button variant="outline" disabled>
+                <CopyIcon /> {text.copySummary}
+              </Button>
             ) : (
               <CopyButton value={checked.summary} label={text.copySummary} />
             )}
