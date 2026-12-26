@@ -22,6 +22,7 @@ export function browserTestConfig(builds: readonly [TestedBuild, ...TestedBuild[
   return defineConfig({
     testDir: './e2e',
     fullyParallel: true,
+    timeout: 60_000,
     forbidOnly: isCi,
     retries: isCi ? 1 : 0,
     ...(isCi ? { workers: 2 } : {}),

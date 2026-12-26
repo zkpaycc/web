@@ -205,9 +205,13 @@ export async function findKeyboardProblems(page: Page): Promise<readonly string[
 
     const isCovered = await controls.evaluate(async (found, at) => {
       const control = found[at] as HTMLElement;
+      const middleInWindow = (start: number, end: number, windowSize: number): number =>
+        (Math.max(start, 0) + Math.min(end, windowSize)) / 2;
       const isInView = (): boolean => {
-        const { left, top, width, height } = control.getBoundingClientRect();
-        return control.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        const { left, right, top, bottom } = control.getBoundingClientRect();
+        const x = middleInWindow(left, right, innerWidth);
+        const y = middleInWindow(top, bottom, innerHeight);
+        return control.contains(document.elementFromPoint(x, y));
       };
       // Safari's engine scrolls to a control only a moment after it got the focus.
       const deadline = performance.now() + 500;
