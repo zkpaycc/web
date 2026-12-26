@@ -1,6 +1,8 @@
 const ANSWERS: Readonly<Record<string, unknown>> = {
   getMinimumBalanceForRentExemption: 890_880,
   getLatestBlockhash: { value: { blockhash: 'EETubP5AKHgjPAhzPAFcb8BAY1hMH639CWCFTqi3hq1k', lastValidBlockHeight: 9_999 } },
+  getEpochInfo: { absoluteSlot: 1, blockHeight: 1 },
+  getSignatureStatuses: { context: { slot: 1 }, value: [{ err: null, confirmationStatus: 'confirmed' }] },
 };
 
 export function solanaNode(signature: string, others: Readonly<Record<string, unknown>> = {}): typeof fetch {

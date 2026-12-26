@@ -1,0 +1,122 @@
+import { getAddress, type Address } from 'viem';
+import { browserWindow, currentWallets, iconOf } from '../discovery.ts';
+import { NotSentError, beforeSending } from '../errors.ts';
+import { parseChainId, readVerifiedEvmChainId } from './network.ts';
+import type { DetectedEvmWallet, Eip1193Provider, Eip6963ProviderDetail } from './types.ts';
+
+export function subscribeEip6963Wallets(
+  onWallets: (wallets: readonly DetectedEvmWallet[]) => void,
+  win = browserWindow(),
+): () => void {
+  if (win === undefined) return () => undefined;
+  const announced = new Map<string, DetectedEvmWallet>();
+  let isListening = false;
+
+  const tell = (): void => {
+    if (isListening) onWallets(announced.size > 0 ? [...announced.values()] : injectedWallets(win));
+  };
+  const onAnnounce = (event: Event): void => {
+    const wallet = announcedWallet((event as CustomEvent<unknown>).detail);
+    if (wallet === undefined || announced.get(wallet.id)?.provider === wallet.provider) return;
+    announced.set(wallet.id, wallet);
+    tell();
+  };
+
+  win.addEventListener('eip6963:announceProvider', onAnnounce);
+  win.dispatchEvent(new Event('eip6963:requestProvider'));
+  isListening = true;
+  tell();
+
+  return () => {
+    win.removeEventListener('eip6963:announceProvider', onAnnounce);
+  };
+}
+
+export function discoverEip6963Wallets(win?: Window): readonly DetectedEvmWallet[] {
+  return currentWallets(subscribeEip6963Wallets, win);
+}
+
+function announcedWallet(detail: unknown): DetectedEvmWallet | undefined {
+  const { info, provider } = Object(detail) as Partial<Eip6963ProviderDetail>;
+  if (info === undefined || provider === undefined) return undefined;
+  const { uuid, name, rdns, icon } = info;
+  return { family: 'eip155', id: uuid, name, rdns, ...iconOf(icon), provider };
+}
+
+function injectedWallets(win: Window): readonly DetectedEvmWallet[] {
+  const { ethereum: provider } = win as {
+    readonly ethereum?: Eip1193Provider & { readonly isMetaMask?: boolean };
+  };
+  if (provider === undefined) return [];
+  const facts =
+    provider.isMetaMask === true
+      ? { name: 'MetaMask', rdns: 'io.metamask' }
+      : { name: 'Browser Wallet', rdns: 'injected.ethereum' };
+  return [{ family: 'eip155', id: 'injected-ethereum', ...facts, provider }];
+}
+
+export async function readAccounts(
+  provider: Eip1193Provider,
+  method: 'eth_accounts' | 'eth_requestAccounts',
+): Promise<readonly Address[]> {
+  const accounts = await provider.request({ method });
+  return Array.isArray(accounts)
+    ? accounts
+        .filter((account): account is string => typeof account === 'string')
+        .map((account) => getAddress(account))
+    : [];
+}
+
+/** Finds out without asking the user. */
+export async function getConnectedEvmWallet(provider: Eip1193Provider): Promise<{
+  readonly address: Address;
+  readonly chainId: number;
+} | null> {
+  try {
+    const [address] = await readAccounts(provider, 'eth_accounts');
+    const chainId = await readVerifiedEvmChainId(provider);
+    return address === undefined || chainId === null ? null : { address, chainId };
+  } catch {
+    return null;
+  }
+}
+
+export function connectEvmWallet(provider: Eip1193Provider): Promise<{
+  readonly address: Address;
+  readonly chainId: number;
+}> {
+  return beforeSending(async () => {
+    const [address] = await readAccounts(provider, 'eth_requestAccounts');
+    if (address === undefined) throw new NotSentError('no-account', 'Your wallet opened no account.');
+    const chainId = parseChainId(await provider.request({ method: 'eth_chainId' }));
+    if (chainId === null) throw new Error('Your wallet does not say which network it is on.');
+    return { address, chainId };
+  });
+}
+
+export function watchEvmWalletEvents(
+  provider: Eip1193Provider,
+  handlers: {
+    readonly onAccountsChanged: (accounts: readonly string[]) => void;
+    readonly onChainChanged: (chainId: number) => void;
+    readonly onDisconnect: () => void;
+  },
+): () => void {
+  if (provider.on === undefined || provider.removeListener === undefined) return () => undefined;
+  const listeners = {
+    accountsChanged: (accounts: unknown): void => {
+      handlers.onAccountsChanged(Array.isArray(accounts) ? accounts.map(String) : []);
+    },
+    chainChanged: (value: unknown): void => {
+      const chainId = parseChainId(value);
+      if (chainId !== null) handlers.onChainChanged(chainId);
+    },
+    disconnect: (): void => {
+      handlers.onDisconnect();
+    },
+  };
+  for (const [event, listener] of Object.entries(listeners)) provider.on(event, listener);
+  return () => {
+    for (const [event, listener] of Object.entries(listeners)) provider.removeListener?.(event, listener);
+  };
+}
