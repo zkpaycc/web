@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { digestHex, decodeId } from '@zkpay/core';
+import { NETWORKS } from '@zkpay/registry';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copiedTexts } from '../../test/clipboard.ts';
 import {
@@ -16,6 +17,7 @@ import { API_URL } from '../../test/fake-api.ts';
 import { MY_ADDRESSES, ownerBlock, paymentFromId, paymentWith } from '../../test/payments.ts';
 import { EvmTestWallet } from '../../test/wallets.ts';
 import { button, click, clickWhenReady, fill, valueOf } from '../../test/page.ts';
+import { registryWithOpen } from '../../test/registries.ts';
 import type { Payment } from '../api/types.ts';
 
 const SECOND_ADDRESS = '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65';
@@ -352,7 +354,7 @@ describe('NewLinkScreen', () => {
   });
 
   it('offers nothing in live mode while no live network is open', async () => {
-    openApp(world.api, '/links/new');
+    openApp(world.api, '/links/new', registryWithOpen(NETWORKS.BASE_SEPOLIA));
 
     expect(await screen.findByText(/^No live network is open yet/)).toBeDefined();
     const toTestMode = within(screen.getByRole('main')).getByRole('link', {

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { CORE_TERM_TAGS, decodeId, encodeId } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
+import { formatSolanaAddress } from '@zkpay/sdk/solana';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
@@ -38,6 +39,7 @@ import {
 import { openPage } from '../../../test/render.tsx';
 import { REPLACED_PAYMENTS } from '../../../test/testnet-payments.ts';
 import { evmWallet, installEvmWallet } from '../../../test/wallets.ts';
+import { saveCustomRpcUrl } from '../../rpc.ts';
 import { listWatchEntries, removeWatchEntry } from '../watch/watch-store.ts';
 
 const API = 'https://api.example.test';
@@ -306,6 +308,17 @@ describe('the record of a payment that this page reads only in part', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'This payment link is damaged' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Back to the explorer' })).toBeDefined();
   });
+});
+
+it('says how small a payment may be on a Solana network that only the visitor has a node for', async () => {
+  const { fields } = decodeId((await mint({ network: SOLANA, asset: 'SOL', amount: null })).id);
+  const networkRef = new Uint8Array(32).fill(5);
+  const genesisHash = formatSolanaAddress(networkRef);
+  saveCustomRpcUrl(`solana:${genesisHash.slice(0, 32)}`, 'https://node.example.test');
+
+  openRecord(encodeId({ ...fields, networkRef }), createSolanaFixtureReader({ genesisHash }));
+
+  expect(await screen.findByText(/^This payment must be at least 0\.0003313 Native coin /)).toBeDefined();
 });
 
 describe('the technical details', () => {

@@ -10,7 +10,7 @@ Use @zkpay/sdk and a test network. Do not write your own signing or address code
 Ask me for the wallet address that should get the money, and show it to me again when you are done.
 Never ask me for a private key or a seed phrase. zkpay does not need one.`;
 
-function openNetworkNames(): string {
+export function openNetworkNames(): string {
   const names = listNetworks({ status: 'active' }).map(({ name }) => name);
   return new Intl.ListFormat('en-GB').format(names);
 }

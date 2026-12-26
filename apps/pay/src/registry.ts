@@ -84,7 +84,7 @@ function tokenAddressOf({ familyName, fields, terms }: DecodedId, adapter: AnyFa
   return adapter.formatAddress(address, fields.networkRef);
 }
 
-function nativeDecimals(familyName: string | undefined): number {
+export function nativeDecimals(familyName: string | undefined): number {
   return familyName === 'eip155' ? 18 : 9;
 }
 

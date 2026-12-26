@@ -18,7 +18,7 @@ const TRANSACTION_CHANGED = "Your wallet changed this transaction, so this page 
 
 interface SendOptions extends RpcNodes {
   readonly wallet: SolanaWalletAdapter;
-  readonly chain: string;
+  readonly testnet: boolean;
   /**
    * Gets the signed transaction before it goes out, and holds it back until its promise resolves. Whoever keeps
    * it can go on with `resumeSolanaTransaction` later. A wallet that sends by itself hands nothing out.
@@ -73,7 +73,8 @@ async function signAndSend(
   changedText: string,
   prepare: () => Operation | Promise<Operation>,
 ): Promise<string> {
-  const { wallet, chain } = options;
+  const { wallet, testnet } = options;
+  const chain = testnet ? 'solana:devnet' : 'solana:mainnet';
   const send = senderFor(options, changedText);
   const prepared = await beforeSending(async () => {
     const { feePayer, instructions } = await prepare();

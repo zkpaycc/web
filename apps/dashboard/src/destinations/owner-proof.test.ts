@@ -31,6 +31,16 @@ function withText(text: string): Destination {
   return { ...ADDED, signed_text: text };
 }
 
+function withoutNetwork({ token, family, address, walletKey }: Session): Session {
+  return { token, family, address, walletKey };
+}
+
+/** Sees the account of a contract wallet. */
+function staffOf({ merchant, session }: Reader): Reader {
+  const account = { ...merchant, role: 'staff' as const, owner_wallet: `eip155:${CONTRACT_WALLET}` };
+  return { merchant: account, session };
+}
+
 function answerFromNode(contractSays: Hex | undefined): void {
   vi.stubGlobal('fetch', (_: string, { body }: { body: string }) => {
     const { id, method } = JSON.parse(body) as { id: number; method: string };
@@ -172,6 +182,15 @@ describe('checkOwnerProof', () => {
       answerFromNode(answer);
 
       expect(await checkOwnerProof(ADDED, owner)).toMatchObject({ status });
+    });
+
+    it.each([
+      ['the wallet that is signed in', { ...owner, session: withoutNetwork(owner.session) }, ADDED],
+      ['the wallet on record', staffOf(OWNER), { ...ADDED, signed_by: null }],
+    ])('says that nothing was checked when nobody knows the network of %s', async (_, reader, row) => {
+      answerFromNode('0x01');
+
+      expect(await checkOwnerProof(row, reader)).toMatchObject({ status: 'unchecked' });
     });
 
     it('says that nothing was checked when no node answers', async () => {

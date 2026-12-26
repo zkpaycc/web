@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { createRegistryClient, getSnapshot } from '@zkpay/registry';
+import { createRegistryClient, getSnapshot, listNetworks } from '@zkpay/registry';
 import { resolveNetwork } from '@zkpay/sdk/mint';
-import { AGENT_PROMPT } from '@zkpay/site';
+import { AGENT_PROMPT, openNetworkNames } from '@zkpay/site';
 import { compileErrors } from '@zkpay/site/samples';
 import { describe, expect, it } from 'vitest';
 import { CONTENT_DIR, readGuides } from './guides.ts';
@@ -17,6 +17,13 @@ describe('guides', () => {
 
   it('gives coding agents the prompt that every zkpay site gives them', () => {
     expect(guides.find((guide) => guide.slug === 'agents')?.markdown).toContain(AGENT_PROMPT);
+  });
+
+  it('starts with the networks that are open in the registry', () => {
+    const mainnets = listNetworks({ status: 'active' }).filter(({ testnet }) => !testnet);
+
+    expect(mainnets, 'The first guide still says that only testnets are open').toEqual([]);
+    expect(guides[0]?.markdown).toContain(`Only testnets are open today: ${openNetworkNames()}.`);
   });
 
   it('lists every network with the decimals that the registry has', () => {

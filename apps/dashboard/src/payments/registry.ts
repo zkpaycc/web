@@ -1,33 +1,36 @@
-import {
-  createRegistryClient,
-  NETWORKS,
-  type Asset,
-  type Network,
-  type Snapshot,
-} from '@zkpay/registry';
-import { isFamily } from '../families.ts';
+import { createRegistryClient, type Asset, type Network, type Snapshot } from '@zkpay/registry';
+import { suggestedFirst } from '@zkpay/ui/lib/suggested-networks';
+import { isFamily, type Family } from '../families.ts';
 
-const SUGGESTED_NETWORKS: readonly string[] = [NETWORKS.BASE, NETWORKS.BASE_SEPOLIA];
 const SUGGESTED_SYMBOL = 'USDC';
 
 export function openNetworks(registry: Snapshot, testMode: boolean): readonly Network[] {
-  return firstWhere(
-    createRegistryClient(registry)
-      .listNetworks({ status: 'active' })
-      .filter(({ family, testnet }) => isFamily(family) && testnet === testMode),
-    ({ caip2 }) => SUGGESTED_NETWORKS.includes(caip2),
-  );
+  return allOpenNetworks(registry).filter(({ testnet }) => testnet === testMode);
+}
+
+export function allOpenNetworks(registry: Snapshot): readonly Network[] {
+  return networksWith('active', registry);
+}
+
+/** Also those that take no new payments any more. Whoever has an account can still sign in there. */
+export function servedNetworks(registry: Snapshot): readonly Network[] {
+  return [...new Set([...allOpenNetworks(registry), ...networksWith('issuance-closed', registry)])];
+}
+
+function networksWith(status: string, registry: Snapshot): readonly Network[] {
+  const networks = createRegistryClient(registry).listNetworks({ status });
+  return suggestedFirst(networks.filter(({ family }) => isFamily(family)));
+}
+
+export function mainnetNames({ networks }: Snapshot, family: Family): string {
+  const mainnets = networks.filter((network) => network.family === family && !network.testnet);
+  return new Intl.ListFormat('en-GB').format(mainnets.map(({ name }) => name));
 }
 
 export function assetsOn({ assets }: Snapshot, network: string): readonly Asset[] {
-  return firstWhere(
-    assets.filter((asset) => asset.network === network),
-    ({ symbol }) => symbol === SUGGESTED_SYMBOL,
-  );
-}
-
-function firstWhere<T>(items: readonly T[], isFirst: (item: T) => boolean): readonly T[] {
-  return [...items.filter(isFirst), ...items.filter((item) => !isFirst(item))];
+  const isSuggested = ({ symbol }: Asset): boolean => symbol === SUGGESTED_SYMBOL;
+  const listed = assets.filter((asset) => asset.network === network);
+  return [...listed.filter(isSuggested), ...listed.filter((asset) => !isSuggested(asset))];
 }
 
 export function findNetwork({ networks }: Snapshot, caip2: string): Network | undefined {
