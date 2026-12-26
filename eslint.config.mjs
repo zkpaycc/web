@@ -1,7 +1,8 @@
+import path from 'node:path';
 import js from '@eslint/js';
 import tailwindcss from 'eslint-plugin-better-tailwindcss';
 import { getDefaultSelectors } from 'eslint-plugin-better-tailwindcss/defaults';
-import { defineConfig } from 'eslint/config';
+import { defineConfig, includeIgnoreFile } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 const CLASS_CONSTANTS = { kind: 'variable', name: '_CLASSES$', match: [{ type: 'strings' }] };
@@ -13,20 +14,7 @@ const DESIGN_SYSTEM_FILES = ['packages/ui/{src,gallery}/**/*.{ts,tsx}', 'apps/pa
 const SITE_FILES = ['packages/site/src/**/*.{ts,tsx}', 'apps/{docs,homepage}/src/**/*.{ts,tsx}'];
 
 export default defineConfig(
-  {
-    ignores: [
-      '**/build/**',
-      '**/coverage/**',
-      '**/dist/**',
-      '**/dist-mirror/**',
-      '**/dist-with-zkpay/**',
-      '**/dist-ipfs/**',
-      '**/node_modules/**',
-      '**/.wrangler/**',
-      'playwright-report/**',
-      'test-results/**',
-    ],
-  },
+  includeIgnoreFile(path.join(import.meta.dirname, '.gitignore')),
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   {
@@ -49,6 +37,10 @@ export default defineConfig(
           'ts-check': false,
           minimumDescriptionLength: 10,
         },
+      ],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: '^(?:ethers|siwe)(?:/|$)', message: 'Use viem, our one library for EVM chains.' }] },
       ],
     },
   },

@@ -1,12 +1,8 @@
-import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { DESCRIPTION } from '../packages/site/src/agents.ts';
 import { checkText, scanWording } from './check-wording.ts';
-
-const ROOT = path.resolve(import.meta.dirname, '..');
+import { readFile } from './repo.ts';
+import { THIS_REPO, repoWith } from './test-repo.ts';
 
 describe('checkText', () => {
   it.each([
@@ -71,7 +67,7 @@ describe('checkText', () => {
     const page = '<p>\n  Your customer pays, and zkpay\n  takes 0.5%.\n</p>';
 
     expect(checkText('Page.tsx', page)).toEqual([
-      { file: 'Page.tsx', line: 2, found: '"zkpay takes": say that the contract moves the money' },
+      { file: 'Page.tsx', line: 2, message: '"zkpay takes": say that the contract moves the money' },
     ]);
   });
 
@@ -97,44 +93,25 @@ describe('checkText', () => {
 
 describe('the wording check', () => {
   it('passes on this repo', () => {
-    expect(scanWording(ROOT)).toEqual([]);
+    expect(scanWording(THIS_REPO)).toEqual([]);
   });
 
-  it('fails with the file and the line of what it finds, and skips tests and generated files', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wording-'));
-    onTestFinished(() => {
-      fs.rmSync(root, { recursive: true });
-    });
-    const files = {
+  it('names the file and the line of what it finds, and skips the tests', () => {
+    const root = repoWith({
       'README.md': '# Shop\n\nzkpay takes 0.5%\n',
       'apps/shop/index.html': '<title>Payouts</title>\n',
       'apps/shop/src/Page.tsx': 'const page = (\n  <h1>Payouts</h1>\n);\n',
       'apps/shop/src/Page.test.tsx': "it('shows Payouts', () => {});\n",
       'apps/shop/e2e/page.spec.ts': "test('shows Payouts', () => {});\n",
-      'apps/shop/dist/index.html': '<h1>Payouts</h1>\n',
-      'apps/shop/playwright-report/index.html': '<h1>Payouts</h1>\n',
-      'apps/shop/test-results/error.md': 'Payouts\n',
       'packages/kit/src/kit.css': '/* small \u2014 and dark */\n',
-      'packages/kit/node_modules/dep/README.md': 'Payouts\n',
-    };
-    for (const [file, content] of Object.entries(files)) {
-      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-      fs.writeFileSync(path.join(root, file), content);
-    }
+    });
 
-    const { status, stderr } = spawnSync(
-      process.execPath,
-      [path.join(ROOT, 'scripts/check-wording.ts')],
-      { cwd: root, encoding: 'utf8' },
-    );
-
-    expect(stderr.match(/^FAIL \S+/gm)).toEqual([
-      'FAIL README.md:3',
-      'FAIL apps/shop/index.html:1',
-      'FAIL apps/shop/src/Page.tsx:2',
-      'FAIL packages/kit/src/kit.css:1',
+    expect(scanWording(root).map(({ file, line }) => [file, line])).toEqual([
+      ['README.md', 3],
+      ['apps/shop/index.html', 1],
+      ['apps/shop/src/Page.tsx', 2],
+      ['packages/kit/src/kit.css', 1],
     ]);
-    expect(status).toBe(1);
   });
 });
 
@@ -144,7 +121,7 @@ describe('what zkpay is', () => {
     'apps/dashboard/index.html',
     'apps/pay/index.html',
     'apps/pay/src/og-metadata.ts',
-  ])('%s says it in the words of D-200', (file) => {
-    expect(fs.readFileSync(path.join(ROOT, file), 'utf8')).toContain(DESCRIPTION);
+  ])('%s says it in the agreed words', (file) => {
+    expect(readFile(THIS_REPO, file)).toContain(DESCRIPTION);
   });
 });

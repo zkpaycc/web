@@ -11,10 +11,11 @@
   "scripts": {
     "check:tsconfigs": "node scripts/check-tsconfigs.ts",
     "check:logical": "node scripts/check-logical-classes.ts",
-    "check:hygiene": "node scripts/check-no-analytics.ts",
+    "check:analytics": "node scripts/check-no-analytics.ts",
     "check:security": "node scripts/check-security-headers.ts",
     "check:wording": "node scripts/check-wording.ts",
-    "lint": "eslint . && node scripts/check-logical-classes.ts && node scripts/check-no-analytics.ts && node scripts/check-security-headers.ts && node scripts/check-wording.ts",
+    "check:workflows": "node scripts/check-workflows.ts",
+    "lint": "eslint . && pnpm run \"/^check:/\"",
     "typecheck": "tsc --noEmit && pnpm -r typecheck",
     "test": "vitest run",
     "test:e2e": "pnpm -r --if-present test:e2e",
