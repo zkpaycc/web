@@ -8,9 +8,12 @@
     "node": ">=26"
   },
   "dependencies": {
+    "@zkpay/i18n": "workspace:*",
     "@zkpay/sdk": "2.2.0",
     "@zkpay/site": "workspace:*",
     "@zkpay/ui": "workspace:*",
+    "cn": "0.5.2",
+    "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

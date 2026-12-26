@@ -13,6 +13,7 @@
     "@zkpay/sdk": "2.2.0",
     "@zkpay/site": "workspace:*",
     "@zkpay/ui": "workspace:*",
+    "cn": "0.5.2",
     "react": "19.3.1"
   },
   "devDependencies": {

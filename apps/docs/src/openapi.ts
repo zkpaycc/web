@@ -26,7 +26,7 @@ export interface JsonBody {
   readonly examples?: Readonly<Record<string, { readonly value: unknown }>>;
 }
 
-interface Body {
+interface BodyObject {
   readonly description?: string;
   readonly content?: { readonly 'application/json'?: Partial<JsonBody> };
 }
@@ -39,8 +39,8 @@ interface OperationObject {
   readonly security?: readonly SecurityRequirement[];
   readonly tags?: readonly string[];
   readonly parameters?: readonly Parameter[];
-  readonly requestBody?: Body;
-  readonly responses?: Readonly<Record<string, Body>>;
+  readonly requestBody?: BodyObject;
+  readonly responses?: Readonly<Record<string, BodyObject>>;
 }
 
 type PathItem = Readonly<Record<string, OperationObject>>;
@@ -62,11 +62,13 @@ export interface Operation {
   readonly access: string | undefined;
   readonly parameters: readonly Parameter[];
   readonly requestBody: JsonBody | undefined;
-  readonly responses: readonly {
-    readonly status: string;
-    readonly description: string;
-    readonly body: JsonBody | undefined;
-  }[];
+  readonly responses: readonly Answer[];
+}
+
+export interface Answer {
+  readonly statuses: readonly string[];
+  readonly description: string;
+  readonly body: JsonBody | undefined;
 }
 
 export interface OperationGroup {
@@ -95,9 +97,22 @@ export function describeAccess(security: readonly SecurityRequirement[] = []): s
   return choices.includes('') ? `Works without a token. Also takes ${tokens}.` : `Needs ${tokens}.`;
 }
 
-function jsonBodyOf({ content }: Body): JsonBody | undefined {
+function jsonBodyOf({ content }: BodyObject): JsonBody | undefined {
   const body = content?.['application/json'];
   return body && { schema: {}, ...body };
+}
+
+/** Statuses with the same answer share one entry. */
+function toAnswers(responses: Readonly<Record<string, BodyObject>>): Answer[] {
+  const byAnswer = Map.groupBy(Object.entries(responses), ([, answer]) => JSON.stringify(answer));
+  return Array.from(byAnswer.values(), (group) => {
+    const answer = group[0]?.[1] ?? {};
+    return {
+      statuses: group.map(([status]) => status),
+      description: answer.description ?? '',
+      body: jsonBodyOf(answer),
+    };
+  });
 }
 
 function toOperation(method: string, name: string, operation: OperationObject): Operation {
@@ -110,11 +125,7 @@ function toOperation(method: string, name: string, operation: OperationObject): 
     access: describeAccess(operation.security),
     parameters: operation.parameters ?? [],
     requestBody: jsonBodyOf(operation.requestBody ?? {}),
-    responses: Object.entries(operation.responses ?? {}).map(([status, response]) => ({
-      status,
-      description: response.description ?? '',
-      body: jsonBodyOf(response),
-    })),
+    responses: toAnswers(operation.responses ?? {}),
   };
 }
 

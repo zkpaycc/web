@@ -1,6 +1,11 @@
-import type { ReactElement } from 'react';
-import type { LayoutProps } from '@zkpay/site';
-import { ZkpayLogo } from '@zkpay/ui';
+import { cn } from 'cn';
+import { uiEn } from '@zkpay/i18n';
+import { MenuButton, SiteMenu, type LayoutProps } from '@zkpay/site';
+import { ZkpayLogo } from '@zkpay/ui/brand/logo';
+import { buttonVariants } from '@zkpay/ui/components/button';
+import { SkipLink } from '@zkpay/ui/components/skip-link';
+import { UiProvider } from '@zkpay/ui/components/ui-provider';
+import { Container } from './Container.tsx';
 import {
   CREATE_PAYMENT_URL,
   DASHBOARD_URL,
@@ -57,58 +62,92 @@ const FOOTER: readonly { readonly title: string; readonly links: readonly MenuLi
   },
 ];
 
-export function SiteLayout({ path, children }: LayoutProps): ReactElement {
+function SiteHeader({ path }: { readonly path: string | undefined }) {
+  // The front page has the same button right below, and only one of them should stand out.
+  const variant = path === '/' ? 'outline' : 'default';
   return (
-    <>
-      <a className="zk-skip-link" href="#content">
-        Skip to content
-      </a>
-      <header className="home-header">
-        <div className="home-container home-header__bar">
-          <a className="zk-brand" href="/">
-            <ZkpayLogo />
-          </a>
-          <button type="button" className="site-menu-button" popoverTarget="menu">
-            Menu
-          </button>
-          <nav className="home-menu site-menu" id="menu" popover="auto" aria-label="Main">
-            {MENU.map(({ href, title }) => (
-              <a key={href} href={href} aria-current={href === path ? 'page' : undefined}>
-                {title}
-              </a>
-            ))}
+    <header className="border-b bg-card">
+      <Container className="flex min-h-18 items-center gap-3 lg:gap-6">
+        <a href="/" className="me-auto flex min-h-11 items-center rounded-xs lg:me-0">
+          <ZkpayLogo />
+        </a>
+        <MenuButton className="lg:hidden" />
+        <SiteMenu className="lg:static lg:me-auto lg:block lg:max-h-none lg:overflow-visible lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+          <nav aria-label="Main">
+            <ul className="flex flex-col lg:flex-row lg:gap-1">
+              {MENU.map(({ href, title }) => (
+                <li key={href}>
+                  <a
+                    href={href}
+                    aria-current={href === path ? 'page' : undefined}
+                    className="flex min-h-11 items-center rounded-lg px-3 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground"
+                  >
+                    {title}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </nav>
-          <a className="zk-btn zk-btn--primary home-header__action" href={CREATE_PAYMENT_URL}>
+          <a href={CREATE_PAYMENT_URL} className={cn(buttonVariants(), 'mt-2 flex sm:hidden')}>
             Create a test payment
           </a>
+        </SiteMenu>
+        <a href={CREATE_PAYMENT_URL} className={cn(buttonVariants({ variant }), 'hidden sm:inline-flex')}>
+          Create a test payment
+        </a>
+      </Container>
+    </header>
+  );
+}
+
+function SiteFooter() {
+  return (
+    <footer className="border-t bg-card text-sm text-muted-foreground">
+      <Container className="grid grid-cols-1 gap-x-16 gap-y-10 py-12 lg:grid-cols-[4fr_7fr]">
+        <div className="max-w-md">
+          <ZkpayLogo className="text-foreground" />
+          <p className="mt-4 text-pretty">
+            Software for taking crypto payments. Nobody from zkpay and none of our sites asks for your seed phrase or
+            private key.
+          </p>
         </div>
-      </header>
-      <main id="content">{children}</main>
-      <footer className="home-footer">
-        <div className="home-container home-footer__grid">
-          <div className="home-footer__about">
-            <ZkpayLogo />
-            <p>
-              Software for taking crypto payments. Nobody from zkpay and none of our sites asks for your seed phrase or
-              private key.
-            </p>
-          </div>
-          <div className="home-footer__links">
-            {FOOTER.map(({ title, links }) => (
-              <nav key={title} aria-label={title}>
-                <p className="home-footer__title">{title}</p>
-                <ul>
-                  {links.map((link) => (
-                    <li key={link.href}>
-                      <a href={link.href}>{link.title}</a>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            ))}
-          </div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
+          {FOOTER.map(({ title, links }) => (
+            <nav key={title} aria-label={title}>
+              <p aria-hidden="true" className="mb-1 font-medium text-foreground">
+                {title}
+              </p>
+              <ul>
+                {links.map((link) => (
+                  <li key={link.href}>
+                    <a
+                      href={link.href}
+                      className="inline-flex min-h-11 min-w-11 items-center rounded-xs underline-offset-4 hover:text-foreground hover:underline lg:min-h-9"
+                    >
+                      {link.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
-      </footer>
-    </>
+      </Container>
+    </footer>
+  );
+}
+
+export function SiteLayout({ path, children }: LayoutProps) {
+  return (
+    <UiProvider strings={uiEn}>
+      <SkipLink targetId="content" />
+      <div className="flex min-h-dvh flex-col">
+        <SiteHeader path={path} />
+        <main id="content" className="grow">
+          {children}
+        </main>
+        <SiteFooter />
+      </div>
+    </UiProvider>
   );
 }

@@ -1,19 +1,35 @@
-import { expect, test } from '@playwright/test';
-import { expectAccessible, setBrowserFontSize, testPages } from '@zkpay/site/browser-tests';
+import { expect, type Page } from '@playwright/test';
+import { testSite } from '@zkpay/site/browser-tests';
+import { measureLayoutShift, test } from '@zkpay/ui/browser-checks';
 import { readGuides } from '../src/guides.ts';
+import { failApiDocument, serveApiDocument } from './api-document.ts';
 
-const PAYMENT = {
-  type: 'object',
-  properties: {
-    deposit_address: { type: 'string', example: `0x${'ab12'.repeat(16)}` },
-    settlement_status: { type: 'string', description: 'Such as 10000000000000000000' },
-  },
-};
+const LIST_PAYMENTS = '/api#get-v2-payments';
 
-testPages(readGuides().map((guide) => guide.path));
+async function openReference(page: Page, path: string): Promise<void> {
+  await serveApiDocument(page);
+  await page.goto(path);
+  await expect(page.getByText('List payments')).toBeVisible();
+}
+
+testSite(
+  readGuides().map((guide) => guide.path),
+  [
+    { name: 'the API reference', show: (page) => openReference(page, '/api') },
+    { name: 'an open route of the API reference', show: (page) => openReference(page, LIST_PAYMENTS) },
+    {
+      name: 'the API reference that cannot load',
+      show: async (page) => {
+        await failApiDocument(page);
+        await page.goto('/api');
+        await expect(page.getByRole('alert')).toBeVisible();
+      },
+    },
+  ],
+);
 
 test('a reader can copy a sample', async ({ page, context, browserName }) => {
-  test.skip(browserName === 'webkit', 'only Chromium lets a test read the clipboard');
+  test.skip(browserName === 'webkit', 'Only Chromium lets a test read the clipboard');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByRole('button', { name: 'Copy' }).first().click();
@@ -30,79 +46,49 @@ test('a sample still reads from left to right when a browser translates the page
     document.documentElement.dir = 'rtl';
   });
 
-  await expect(page.locator('.site-code code').first()).toHaveCSS('direction', 'ltr');
+  await expect(page.locator('[data-slot="code-block"] code').first()).toHaveCSS('direction', 'ltr');
 });
 
-test('the API reference on a phone is drawn from the document that the API serves', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  await page.route('https://api.zkpay.cc/v2/openapi.json', (route) =>
-    route.fulfill({
-      json: {
-        openapi: '3.1.0',
-        info: { title: 'zkpay API' },
-        paths: {
-          '/v2/payments': {
-            get: {
-              summary: 'List payments',
-              tags: ['Payments'],
-              parameters: [
-                {
-                  name: 'limit',
-                  in: 'query',
-                  description: 'See https://docs.zkpay.cc/api-basics.',
-                  schema: { type: 'integer' },
-                },
-              ],
-              responses: {
-                '200': { content: { 'application/json': { schema: PAYMENT } } },
-              },
-            },
-          },
-        },
-      },
-    }),
-  );
-  await page.goto('/api');
+for (const { device, ...viewport } of [
+  { device: 'a phone', width: 375, height: 740 },
+  { device: 'a desktop', width: 1280, height: 800 },
+]) {
+  test.describe(`on ${device}`, () => {
+    test.use({ viewport });
 
-  await page.getByText('List payments').click();
-  await expect(page.getByRole('cell', { name: 'limit' })).toBeVisible();
-  const brokenNames = await page
-    .locator('.docs-operation[open] td:first-child code')
-    .evaluateAll((names) => names.filter((name) => name.getClientRects().length > 1).map((name) => name.textContent));
-  expect(brokenNames).toEqual([]);
-  const sidewaysScroll = await page
-    .locator('.docs-operation[open] .zk-table-wrap')
-    .evaluateAll((tables) => tables.map((table) => table.scrollWidth - table.clientWidth));
-  expect(sidewaysScroll).toEqual(sidewaysScroll.map(() => 0));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-  await expectAccessible(page);
-});
+    test('the list of sections leads to a section, and nothing covers its heading', async ({ page }) => {
+      await page.goto('/webhooks');
+      const contents = page.getByText('On this page').locator('visible=true');
+      if (device === 'a phone') await contents.click();
+      await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Retries' }).click();
 
-test.describe('on a phone with letters twice as large', () => {
-  test.skip(({ browserName }) => browserName === 'webkit', 'only Chromium lets a test set the font size of the browser');
-  test.use({ viewport: { width: 320, height: 740 } });
+      const heading = page.getByRole('heading', { name: 'Retries' });
+      await expect(heading).toBeInViewport();
+      const isOnTop = await heading.evaluate((element) => {
+        const { left, top } = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(left + 1, top + 1));
+      });
+      expect(isOnTop).toBe(true);
+    });
 
-  test.beforeEach(async ({ page }) => {
-    await setBrowserFontSize(page, 32);
+    test('nothing moves while the API reference loads', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'Only Chromium measures it');
+      const readShift = await measureLayoutShift(page);
+      await openReference(page, '/api');
+
+      const { score, moved } = await readShift();
+      expect(score, moved.join('\n')).toBeLessThan(0.05);
+    });
   });
+}
 
-  test('the API reference fits when it cannot load', async ({ page }) => {
-    await page.route('https://api.zkpay.cc/v2/openapi.json', (route) => route.abort());
-    await page.goto('/api');
-    await expect(page.getByRole('alert')).toBeVisible();
+test('an open route has an address of its own', async ({ page }) => {
+  await openReference(page, '/api');
+  await page.getByText('Create a payment').click();
+  await expect(page).toHaveURL('/api#post-v2-payments');
 
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-    ).toBe(0);
-  });
+  await page.reload();
 
-  test('the menu opens below its button', async ({ page }) => {
-    await page.goto('/webhooks');
-    const button = page.getByRole('button', { name: 'Menu' });
-    await button.click();
-
-    const buttonBox = await button.boundingBox();
-    const menuBox = await page.locator('#menu').boundingBox();
-    expect(menuBox?.y).toBeGreaterThanOrEqual((buttonBox?.y ?? 0) + (buttonBox?.height ?? 0));
-  });
+  await expect(page.getByText('Create a payment')).toBeInViewport();
+  await expect(page.getByText('Response 201')).toBeVisible();
 });
