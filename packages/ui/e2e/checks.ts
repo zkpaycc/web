@@ -173,11 +173,15 @@ export async function expectToFitEveryWidth(page: Page): Promise<void> {
 function findControls(page: Page): Promise<JSHandle<readonly HTMLElement[]>> {
   return page.evaluateHandle(() => {
     const CONTROLS = 'a[href], button, input, select, textarea, summary, [role="radio"], [role="checkbox"], [role="tab"]';
-    const canBeUsed = (control: HTMLElement): boolean =>
-      control.checkVisibility({ visibilityProperty: true }) &&
-      control.clientWidth + control.clientHeight > 2 &&
-      control.closest('[inert], [aria-hidden="true"], [data-slot="skip-link"]') === null &&
-      !control.matches(':disabled');
+    const canBeUsed = (control: HTMLElement): boolean => {
+      const { width, height } = control.getBoundingClientRect();
+      return (
+        control.checkVisibility({ visibilityProperty: true }) &&
+        width + height > 2 &&
+        control.closest('[inert], [aria-hidden="true"], [data-slot="skip-link"]') === null &&
+        !control.matches(':disabled')
+      );
+    };
     return [...document.querySelectorAll<HTMLElement>(CONTROLS)].filter(canBeUsed);
   });
 }
@@ -236,7 +240,8 @@ export async function findKeyboardProblems(page: Page): Promise<readonly string[
       const middleInWindow = (start: number, end: number, windowSize: number): number =>
         (Math.max(start, 0) + Math.min(end, windowSize)) / 2;
       const isInView = (): boolean => {
-        const { left, right, top, bottom } = control.getBoundingClientRect();
+        const [firstLine = new DOMRect()] = control.getClientRects();
+        const { left, right, top, bottom } = firstLine;
         const x = middleInWindow(left, right, innerWidth);
         const y = middleInWindow(top, bottom, innerHeight);
         return control.contains(document.elementFromPoint(x, y));
