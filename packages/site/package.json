@@ -9,20 +9,30 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./browser-config": "./src/browser-config.ts",
     "./browser-tests": "./src/browser-tests.ts",
-    "./copy-buttons": "./src/copy-buttons.ts",
+    "./code-block": "./src/code-block.tsx",
+    "./copy-code": "./src/copy-code.ts",
+    "./heading": "./src/heading.tsx",
+    "./inline-code": "./src/inline-code.tsx",
     "./menu": "./src/menu.ts",
     "./plugin": "./src/static-pages.ts",
+    "./prose": "./src/prose.tsx",
     "./samples": "./src/samples.ts",
-    "./styles.css": "./src/site.css"
+    "./section-in-view": "./src/section-in-view.ts",
+    "./site.css": "./src/site.css",
+    "./text-page": "./src/text-page.tsx"
   },
   "dependencies": {
+    "@tailwindcss/typography": "0.5.20",
     "@zkpay/registry": "2.0.1",
+    "@zkpay/ui": "workspace:*",
+    "cn": "0.5.2",
     "highlight.js": "11.13.0",
+    "lucide-react": "1.96.0",
     "marked": "18.4.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
     "turndown": "7.2.5"
   },
   "devDependencies": {

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { AGENT_NOTES, brokenLinks, renderSite } from '@zkpay/site';
 import { describe, expect, it } from 'vitest';
 import { readGuides } from './guides.ts';
@@ -8,6 +9,10 @@ const files = renderSite(site, '<head><!--page-head--></head><body><!--page-body
 
 function html(file: string): string {
   return files.get(file) ?? '';
+}
+
+function documentOf(file: string): Document {
+  return new DOMParser().parseFromString(html(file), 'text/html');
 }
 
 describe('docs pages', () => {
@@ -30,6 +35,18 @@ describe('docs pages', () => {
     expect(html('api.html')).not.toContain('Loading');
   });
 
+  it('leads from each page to the one before and the one after it in the menu', () => {
+    const linksIn = (page: string, navigation: string): (string | null)[] =>
+      [...documentOf(page).querySelectorAll(`nav[aria-label="${navigation}"] a`)].map((link) => link.getAttribute('href'));
+    const fileOf = (path: string | null): string => (path === '/' ? 'index.html' : `${String(path).slice(1)}.html`);
+    const menu = [...linksIn('index.html', 'Guides'), ...linksIn('index.html', 'Reference')];
+
+    expect(menu).toHaveLength(site.pages.length);
+    expect(menu.map((path) => linksIn(fileOf(path), 'Previous and next page'))).toEqual(
+      menu.map((_path, index) => menu.filter((_other, at) => Math.abs(at - index) === 1)),
+    );
+  });
+
   it('gives every page one main heading and a description', () => {
     for (const [file, content] of files) {
       if (!file.endsWith('.html')) continue;
@@ -39,9 +56,11 @@ describe('docs pages', () => {
   });
 
   it('marks the current page in the menu and links the logo to the front page', () => {
-    expect(html('webhooks.html')).toContain('<a href="/webhooks" aria-current="page">Webhooks</a>');
-    expect(html('webhooks.html').match(/aria-current/g)).toHaveLength(1);
-    expect(html('webhooks.html')).toContain('<a class="zk-brand" href="/">');
+    const page = documentOf('webhooks.html');
+    const current = [...page.querySelectorAll('[aria-current]')];
+
+    expect(current.map((link) => [link.getAttribute('href'), link.textContent])).toEqual([['/webhooks', 'Webhooks']]);
+    expect(page.querySelector('header a')?.getAttribute('href')).toBe('/');
   });
 
   it.each(['terms', 'privacy', 'support'])('links to the %s page of zkpay.cc from every page', (policy) => {

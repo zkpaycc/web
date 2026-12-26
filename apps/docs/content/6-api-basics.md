@@ -31,16 +31,16 @@ A key can create payments, read your payments, events and forwards, and note how
 
 Match on `code`. The `message` is for people and can change. Send us the `request_id` when you ask for help.
 
-`param` names the field to fix. These are the ones you are most likely to see when you create a payment:
+`param` names the field to fix. These are the ones you are most likely to see when you create a payment. `invalid_request` comes with status 400, the others with 422:
 
-| Status | `code` | Why |
-| --- | --- | --- |
-| 400 | `invalid_request` | A field is missing or malformed, such as an `amount` with a decimal point, or no `destination` without a key |
-| 400 | `invalid_request` | Your account has several active wallets for the network and you did not say which with `destination` |
-| 400 | `invalid_request` | You sent an `id` together with `network`, `asset`, `amount`, `destination` or `quote_expiry`. The id already holds them |
-| 422 | `destination_not_pinned` | With a key: you did not sign for this wallet in the dashboard, or have none for the network |
-| 422 | `asset_not_supported` | The network does not have this coin. The message lists the ones it has |
-| 422 | `network_not_active` | The network is not open for payments |
+| `code` | Why |
+| --- | --- |
+| `invalid_request` | A field is missing or malformed, such as an `amount` with a decimal point, or no `destination` without a key |
+| `invalid_request` | Your account has several active wallets for the network and you did not say which with `destination` |
+| `invalid_request` | You sent an `id` together with `network`, `asset`, `amount`, `destination` or `quote_expiry`. The id already holds them |
+| `destination_not_pinned` | With a key: you did not sign for this wallet in the dashboard, or have none for the network |
+| `asset_not_supported` | The network does not have this coin. The message lists the ones it has |
+| `network_not_active` | The network is not open for payments |
 
 ## Retrying a request
 

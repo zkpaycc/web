@@ -1,8 +1,8 @@
 import { createElement, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AGENT_NOTES, DESCRIPTION } from './agents.ts';
-import { toMarkdown } from './markdown.ts';
 import { SHARE_HEIGHT, SHARE_WIDTH } from './share-picture.ts';
+import { toMarkdown } from './to-markdown.ts';
 
 export interface PageText {
   readonly title: string;

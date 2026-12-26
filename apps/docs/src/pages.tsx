@@ -1,26 +1,33 @@
 import type { ReactElement } from 'react';
-import type { LayoutProps, Page, Site } from '@zkpay/site';
-import { ApiReferenceIntro } from './ApiReference.tsx';
-import { DocsLayout } from './DocsLayout.tsx';
-import { readGuides } from './guides.ts';
+import { markdownPage, staticTextPage, type LayoutProps, type Page, type Site } from '@zkpay/site';
+import { ApiReferenceOpening, ReferencePlaceholder } from './ApiReference.tsx';
+import { DocsLayout, type MenuGroup } from './DocsLayout.tsx';
+import { readGuides, type Guide } from './guides.ts';
 import { OPENAPI_URL } from './openapi-url.ts';
 
 const API_REFERENCE = { path: '/api', title: 'API reference' };
 
+const REFERENCE_SLUGS = ['api-basics', 'glossary'];
+
+const isReference = ({ slug }: Guide): boolean => REFERENCE_SLUGS.includes(slug);
+
 const guides = readGuides();
-const menu = [...guides, API_REFERENCE];
+const menu: readonly MenuGroup[] = [
+  { title: 'Guides', links: guides.filter((guide) => !isReference(guide)) },
+  { title: 'Reference', links: [API_REFERENCE, ...guides.filter(isReference)] },
+];
 
 function Layout(props: LayoutProps): ReactElement {
   return <DocsLayout menu={menu} {...props} />;
 }
 
 const guidePages = guides.map(
-  ({ path, title, description, markdown, html }): Page => ({
+  ({ path, title, description, markdown, ...html }): Page => ({
     path,
     title,
     description,
     markdown,
-    content: <div dangerouslySetInnerHTML={{ __html: html }} />,
+    content: markdownPage(html),
   }),
 );
 
@@ -35,10 +42,15 @@ Read [API basics](/api-basics.md) first for keys, errors and limits.
 `,
   content: (
     <div id="api-reference">
-      <ApiReferenceIntro url={OPENAPI_URL} />
-      <noscript>
-        <p>The list of routes needs JavaScript. The OpenAPI document has all of it.</p>
-      </noscript>
+      {staticTextPage(
+        <ApiReferenceOpening url={OPENAPI_URL} />,
+        <>
+          <noscript>
+            <p>The list of routes needs JavaScript. The OpenAPI document has all of it.</p>
+          </noscript>
+          <ReferencePlaceholder />
+        </>,
+      )}
     </div>
   ),
 };
@@ -50,13 +62,11 @@ export const site: Site = {
   pages: [...guidePages, apiReferencePage],
   notFound: {
     title: 'Page not found',
-    content: (
-      <>
-        <h1>Page not found</h1>
-        <p>
-          There is no page at this address. Start from the <a href="/">first guide</a>.
-        </p>
-      </>
+    content: staticTextPage(
+      <h1>Page not found</h1>,
+      <p>
+        There is no page at this address. Start from the <a href="/">first guide</a>.
+      </p>,
     ),
   },
   llmsLinks: [

@@ -1,29 +1,36 @@
-import type { ReactElement } from 'react';
 import { computeEip155Fee } from '@zkpay/sdk/evm/sweep';
-import { Table } from '@zkpay/ui';
+import { Heading, RowHead, TextTable } from '@zkpay/site';
+import { TableCell, TableRow } from '@zkpay/ui/components/table';
 import { splitUsdc } from './amounts.ts';
 import { DOCS_URL, EXPLORER_URL } from './links.ts';
 
 const EXAMPLES = [10_000_000n, 100_000_000n, 1_000_000_000n, 10_000_000_000n];
 const UNEVEN_AMOUNT = 201n;
 
-export function Fees(): ReactElement {
-  const rounded = computeEip155Fee(UNEVEN_AMOUNT);
+export function FeesOpening() {
   return (
     <>
       <h1>Fees</h1>
       <p>0.5% of each payment, and nothing else. There is no monthly fee and no setup fee.</p>
-      <Table label="Fees by amount" className="home-figures" columns={['Your customer pays, in USDC', 'Fee', 'You get']}>
-        {EXAMPLES.map(splitUsdc).map(({ paid, fee, received }) => (
-          <tr key={paid}>
-            <td>{paid}</td>
-            <td>{fee}</td>
-            <td>{received}</td>
-          </tr>
-        ))}
-      </Table>
+    </>
+  );
+}
 
-      <h2>Who pays what</h2>
+export function Fees() {
+  const rounded = computeEip155Fee(UNEVEN_AMOUNT);
+  return (
+    <>
+      <TextTable label="Fees by amount" columns={['Your customer pays, in USDC', 'Fee', 'You get']} hasFigures>
+        {EXAMPLES.map(splitUsdc).map(({ paid, fee, received }) => (
+          <TableRow key={paid}>
+            <RowHead>{paid}</RowHead>
+            <TableCell>{fee}</TableCell>
+            <TableCell>{received}</TableCell>
+          </TableRow>
+        ))}
+      </TextTable>
+
+      <Heading title="Who pays what" />
       <ul>
         <li>The 0.5% comes out of the payment. The contract sends it to zkpay in the same transaction that pays you.</li>
         <li>Our bot pays the network fee of that transaction, so your wallet needs no coins for it.</li>
@@ -38,7 +45,7 @@ export function Fees(): ReactElement {
         </li>
       </ul>
 
-      <h2>When you forward the money yourself</h2>
+      <Heading title="When you forward the money yourself" />
       <p>
         You can start the transfer in <a href={EXPLORER_URL}>the explorer</a> or from{' '}
         <a href={`${DOCS_URL}/recovery`}>the command line</a>, for example when an amount is below{' '}
@@ -46,13 +53,13 @@ export function Fees(): ReactElement {
         it is part of the contract.
       </p>
 
-      <h2>How the fee is rounded</h2>
+      <Heading title="How the fee is rounded" />
       <p>
         Up, to the smallest unit of the coin. 0.5% of {String(UNEVEN_AMOUNT)} units is {Number(UNEVEN_AMOUNT) / 200}, so
         the fee is {String(rounded.fee)} units and you get {String(rounded.merchant)}.
       </p>
 
-      <h2>When there is no fee</h2>
+      <Heading title="When there is no fee" />
       <p>
         If the contract can&apos;t pay you, for example because a coin has been paused by the company behind it, it
         takes no fee either. The money stays at its payment address and can be forwarded later.
