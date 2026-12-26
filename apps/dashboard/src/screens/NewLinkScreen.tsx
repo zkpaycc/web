@@ -16,7 +16,7 @@ import { describeAmount } from '../payments/amounts.ts';
 import { findAsset, networkName, openNetworks } from '../payments/registry.ts';
 import { useLocation } from '../router.ts';
 
-export function NewLinkScreen(): ReactElement {
+export default function NewLinkScreen(): ReactElement {
   const { registry } = useConfig();
   const { testMode } = useLocation();
   const [first, ...others] = openNetworks(registry, testMode);

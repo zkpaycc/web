@@ -16,7 +16,7 @@ import { EndpointHealth } from '../webhooks/EndpointHealth.tsx';
 import { PingButton } from '../webhooks/PingButton.tsx';
 import { endpointState, webhookSnippet, wordsForNewEndpoint } from '../webhooks/wording.ts';
 
-export function WebhooksScreen(): ReactElement {
+export default function WebhooksScreen(): ReactElement {
   const { client, isOwner, merchant } = useAccount();
   const [added, setAdded] = useState<WebhookEndpoint>();
   const endpoints = useLoad('endpoints', (signal) =>

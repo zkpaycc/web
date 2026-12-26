@@ -15,7 +15,7 @@ import { ResolutionActions } from '../payments/ResolutionActions.tsx';
 import { EXCEPTION_OPTIONS, isException, wordsForException } from '../payments/wording.ts';
 import { useLocation, useNavigate } from '../router.ts';
 
-export function ExceptionsScreen(): ReactElement {
+export default function ExceptionsScreen(): ReactElement {
   const { client, destinations } = useAccount();
   const { registry } = useConfig();
   const { query, testMode } = useLocation();

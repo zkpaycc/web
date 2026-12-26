@@ -25,7 +25,7 @@ import { forwardLabel, kindLabel, wordsForPayment } from '../payments/wording.ts
 import { RefundPanel } from '../refunds/RefundPanel.tsx';
 import { useLocation } from '../router.ts';
 
-export function PaymentScreen(): ReactElement {
+export default function PaymentScreen(): ReactElement {
   const { client, destinations } = useAccount();
   const { registry } = useConfig();
   const { id } = useLocation();

@@ -18,7 +18,7 @@ type LastStep =
   | { readonly saved: string }
   | { readonly retired: RetiredDestination };
 
-export function DestinationsScreen(): ReactElement {
+export default function DestinationsScreen(): ReactElement {
   const { destinations, isOwner, merchant, session } = useAccount();
   const [last, setLast] = useState<LastStep>();
   const active = destinations.filter(({ status }) => status === 'active');

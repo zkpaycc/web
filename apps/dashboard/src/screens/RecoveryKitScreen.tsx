@@ -10,7 +10,7 @@ import { buildRecoveryKit, type RecoveryKit } from '../recovery-kit/build-kit.ts
 import { loadKitRows } from '../recovery-kit/load-payments.ts';
 import { useLocation } from '../router.ts';
 
-export function RecoveryKitScreen(): ReactElement {
+export default function RecoveryKitScreen(): ReactElement {
   const { client, merchant } = useAccount();
   const { payHost } = useConfig();
   const { testMode } = useLocation();

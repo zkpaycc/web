@@ -9,7 +9,7 @@ import { useAction } from '../hooks/use-action.ts';
 import { useLoad } from '../hooks/use-load.ts';
 import { basisPointsIn, toleranceToType } from '../payments/tolerance.ts';
 
-export function PaymentSettingsScreen(): ReactElement {
+export default function PaymentSettingsScreen(): ReactElement {
   const { client, isOwner } = useAccount();
   const settings = useLoad('settings', (signal) => client.get('/v2/merchant/settings', { signal }));
   return (

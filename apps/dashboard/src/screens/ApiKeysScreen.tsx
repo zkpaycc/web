@@ -14,7 +14,7 @@ import { useLoad } from '../hooks/use-load.ts';
 import { createApiKey, type KeyScope } from '../owner-actions/actions.ts';
 import { useLocation } from '../router.ts';
 
-export function ApiKeysScreen(): ReactElement {
+export default function ApiKeysScreen(): ReactElement {
   const { client, isOwner } = useAccount();
   const { testMode } = useLocation();
   const keys = useLoad('keys', (signal) => client.get('/v2/api-keys', { signal }));

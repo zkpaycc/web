@@ -31,7 +31,7 @@ import {
 } from '../payments/wording.ts';
 import { hrefOf, openHref, useLocation } from '../router.ts';
 
-export function PaymentsScreen(): ReactElement {
+export default function PaymentsScreen(): ReactElement {
   const { client, destinations } = useAccount();
   const { registry } = useConfig();
   const { query, testMode } = useLocation();

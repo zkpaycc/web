@@ -21,7 +21,7 @@ interface SentInvite {
   readonly expiresAt: string;
 }
 
-export function TeamScreen(): ReactElement {
+export default function TeamScreen(): ReactElement {
   const { client, isOwner } = useAccount();
   const [invite, setInvite] = useState<SentInvite>();
   const wallets = useLoad('wallets', (signal) =>

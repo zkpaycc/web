@@ -18,7 +18,7 @@ const ACTIONS: Readonly<Record<DestinationChange['action'], string>> = {
 
 const COLUMNS = ['id', 'action', 'family', 'old', 'new', 'signed_by', 'applied_at'] as const;
 
-export function DestinationHistoryScreen(): ReactElement {
+export default function DestinationHistoryScreen(): ReactElement {
   const { changes } = useAccount();
   return (
     <Page

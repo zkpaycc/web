@@ -21,7 +21,7 @@ import { PingButton } from '../webhooks/PingButton.tsx';
 import { endpointState, wordsForDelivery } from '../webhooks/wording.ts';
 import { NotFoundScreen } from './NotFoundScreen.tsx';
 
-export function WebhookScreen(): ReactElement {
+export default function WebhookScreen(): ReactElement {
   const { client } = useAccount();
   const { id } = useLocation();
   const loading = useLoad(id, async (signal) => {

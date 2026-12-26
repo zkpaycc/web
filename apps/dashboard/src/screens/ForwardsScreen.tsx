@@ -17,7 +17,7 @@ import { ForwardedBy, Network } from '../payments/parts.tsx';
 import { openNetworks } from '../payments/registry.ts';
 import { useLocation, useNavigate } from '../router.ts';
 
-export function ForwardsScreen(): ReactElement {
+export default function ForwardsScreen(): ReactElement {
   const { client } = useAccount();
   const { registry } = useConfig();
   const { query, testMode } = useLocation();

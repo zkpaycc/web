@@ -14,7 +14,7 @@ import { AskedAmount, DestinationFlag, Network, StatusBadge } from '../payments/
 import { kindLabel } from '../payments/wording.ts';
 import { useLocation } from '../router.ts';
 
-export function LinksScreen(): ReactElement {
+export default function LinksScreen(): ReactElement {
   const { client, destinations } = useAccount();
   const { payHost, registry } = useConfig();
   const { query, testMode } = useLocation();

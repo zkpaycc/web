@@ -8,9 +8,13 @@ export interface LoadedProps<T> {
   readonly children: (data: T) => ReactNode;
 }
 
+export function LoadingNote(): ReactElement {
+  return <p role="status">Loading...</p>;
+}
+
 export function Loaded<T>({ loading, children }: LoadedProps<T>): ReactElement {
   const { state, reload } = loading;
-  if (state.status === 'loading') return <p role="status">Loading...</p>;
+  if (state.status === 'loading') return <LoadingNote />;
   if (state.status === 'ready') return <>{children(state.data)}</>;
   return (
     <div className="zk-stack zk-stack--sm">
