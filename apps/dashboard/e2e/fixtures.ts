@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
-import { test as base, expect, type Route } from '@playwright/test';
+import type { Route } from '@playwright/test';
+import { test as base } from '@zkpay/ui/browser-checks';
 import { API_URL, FakeApi } from '../test/fake-api.ts';
 import { EvmTestWallet } from '../test/wallets.ts';
 
@@ -27,15 +28,18 @@ interface Extension {
 interface Fixtures {
   readonly api: FakeApi;
   readonly extension: Extension;
-  readonly refusedByBrowser: string[];
 }
 
 export const test = base.extend<Fixtures>({
-  api: async ({ context, baseURL }, use) => {
-    const api = new FakeApi(baseURL ?? '');
-    await context.route(`${LIVE_API}/**`, (route) => answerWith(api, route));
-    await use(api);
-  },
+  /** Runs for every test, so that none can reach the live API. */
+  api: [
+    async ({ context, baseURL }, use) => {
+      const api = new FakeApi(baseURL ?? '');
+      await context.route(`${LIVE_API}/**`, (route) => answerWith(api, route));
+      await use(api);
+    },
+    { auto: true },
+  ],
   extension: async ({ context }, use) => {
     const extension = { wallet: new EvmTestWallet(`0x${'11'.repeat(32)}`) };
     await context.exposeFunction('askTestWallet', (request: WalletRequest) =>
@@ -44,20 +48,7 @@ export const test = base.extend<Fixtures>({
     await context.addInitScript(offerTestWallet);
     await use(extension);
   },
-  refusedByBrowser: [
-    async ({ page }, use) => {
-      const refused: string[] = [];
-      page.on('console', (message) => {
-        if (message.text().includes('Content Security Policy')) refused.push(message.text());
-      });
-      await use(refused);
-      expect(refused).toEqual([]);
-    },
-    { auto: true },
-  ],
 });
-
-export { expect };
 
 async function answerWith(api: FakeApi, route: Route): Promise<void> {
   const request = route.request();
