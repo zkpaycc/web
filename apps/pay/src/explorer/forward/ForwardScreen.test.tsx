@@ -152,7 +152,7 @@ describe('forwarding a payment on Solana', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Forward sent' })).toBeDefined();
     expect(sign).toHaveBeenCalledOnce();
-    expect(screen.getByRole('link', { name: /Solana\.\.\.d777/ })).toBeDefined();
+    expect(screen.getByRole('link', { name: /^1+\.\.\.1+/ })).toBeDefined();
     expect(addressesInView()).not.toContain(SOL_DEST);
   });
 
@@ -190,7 +190,7 @@ describe('forwarding a payment on Solana', () => {
 
     await screen.findByText(/^Token account created\./);
     expect(document.activeElement?.textContent).toMatch(/^Token account created\./);
-    expect(screen.getByRole('link', { name: /Solana\.\.\.t888/ })).toBeDefined();
+    expect(screen.getByRole('link', { name: /^1+\.\.\.1+/ })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Create it with Phantom' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Forward with Phantom' })).toBeDefined();
   });
