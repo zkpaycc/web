@@ -1,51 +1,147 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import {
+  doubleLetters,
+  expectAccessibleInEveryTheme,
+  expectToFitEveryWidth,
+  findKeyboardProblems,
+  findMisfits,
+  findSmallTargets,
+  test,
+} from '@zkpay/ui/browser-checks';
 
 const PHONE = { width: 360, height: 740 };
-const SCREENS = [
-  { name: 'phone', ...PHONE },
-  { name: 'half screen', width: 960, height: 1000 },
-  { name: 'desktop', width: 1280, height: 800 },
-];
 
-export async function expectAccessible(page: Page): Promise<void> {
-  const withTargetSize = { rules: { 'target-size': { enabled: true } } };
-  const { violations } = await new AxeBuilder({ page }).options(withTargetSize).analyze();
-  expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html ?? ''}`)).toEqual([]);
+export interface SiteScreen {
+  readonly name: string;
+  readonly show: (page: Page) => Promise<unknown>;
 }
 
-function countCoveredSamples(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const isCovered = (button: Element): boolean => {
-      const cover = button.getBoundingClientRect();
-      const text = document.createRange();
-      text.selectNodeContents(button.parentElement?.querySelector('code') ?? button);
-      return [...text.getClientRects()].some(
-        (line) => line.right > cover.left && line.left < cover.right && line.top < cover.bottom && line.bottom > cover.top,
-      );
-    };
-    return [...document.querySelectorAll('.site-copy')].filter(isCovered).length;
+function testMenu(): void {
+  const openMenu = (page: Page): Promise<void> => page.getByRole('button', { name: 'Menu' }).click();
+
+  test('an open menu closes when the screen gets wide enough to show it', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 1100 });
+    await page.goto('/');
+    await openMenu(page);
+    await expect(page.locator('#menu:popover-open')).toHaveCount(1);
+
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await expect(page.locator('#menu:popover-open')).toHaveCount(0);
+  });
+
+  test('the last link of the menu is in reach on a phone held sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 740, height: 340 });
+    await page.goto('/');
+    await openMenu(page);
+    const lastLink = page.locator('#menu a').filter({ visible: true }).last();
+    await lastLink.scrollIntoViewIfNeeded();
+
+    await expect(lastLink).toBeInViewport({ ratio: 1 });
+  });
+
+  test('the menu opens below its button, also with letters twice as large', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto('/');
+    await doubleLetters(page);
+    await openMenu(page);
+
+    const button = await page.getByRole('button', { name: 'Menu' }).boundingBox();
+    const menu = await page.locator('#menu').boundingBox();
+    expect(menu?.y).toBeGreaterThanOrEqual((button?.y ?? 0) + (button?.height ?? 0));
+  });
+
+  test.describe('on a phone without JavaScript', () => {
+    test.use({ viewport: PHONE, javaScriptEnabled: false });
+
+    test('the menu stays out of the way until it is opened', async ({ page }) => {
+      await page.goto('/');
+      const link = page.locator('#menu a[href^="/"]:not([aria-current])').first();
+      const path = (await link.getAttribute('href')) ?? '';
+      await expect(link).toBeHidden();
+
+      await openMenu(page);
+      await link.click();
+
+      await expect(page).toHaveURL(path);
+    });
   });
 }
 
-function countHiddenPixels(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+function testScreen({ name, show }: SiteScreen): void {
+  test(`${name} is accessible in every theme, on a phone and on a desktop`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await show(page);
+
+    await expectAccessibleInEveryTheme(page);
+  });
+
+  test(`everything fits in windows of every width: ${name}`, async ({ page }) => {
+    await show(page);
+
+    await expectToFitEveryWidth(page);
+  });
+
+  test(`nothing is cut off on a narrow phone with letters twice as large: ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await show(page);
+    await doubleLetters(page);
+
+    expect(await findMisfits(page)).toEqual([]);
+  });
+
+  test(`no table is wider than a narrow phone: ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await show(page);
+    const cutOff = await page
+      .locator('[data-slot="table-container"]')
+      .evaluateAll((tables) =>
+        tables.filter((table) => table.scrollWidth > table.clientWidth).map((table) => table.getAttribute('aria-label')),
+      );
+
+    expect(cutOff).toEqual([]);
+  });
+
+  test(`a finger can hit every control of ${name}`, async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await show(page);
+
+    expect(await findSmallTargets(page)).toEqual([]);
+  });
+
+  test(`the Tab key reaches every control of ${name}, and shows where it is`, async ({ page }) => {
+    await show(page);
+
+    expect(await findKeyboardProblems(page)).toEqual([]);
+  });
 }
 
-/** What a reader does who sets a larger font in the browser. */
-export async function enlargeText(page: Page, fontSize: string): Promise<void> {
-  await page.evaluate((size) => {
-    document.documentElement.style.fontSize = size;
-  }, fontSize);
+function testPage(path: string): void {
+  testScreen({ name: `the page ${path}`, show: (page) => page.goto(path) });
+
+  test(`the page ${path} loads nothing from elsewhere`, async ({ page, baseURL }) => {
+    const elsewhere: string[] = [];
+    page.on('request', (request) => {
+      if (!request.url().startsWith(`${baseURL ?? ''}/`)) elsewhere.push(request.url());
+    });
+    await page.goto(path, { waitUntil: 'networkidle' });
+
+    expect(elsewhere).toEqual([]);
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test(`the page ${path} shows its text and no button that needs it`, async ({ page }) => {
+      await page.goto(path);
+
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Copy' })).toHaveCount(0);
+    });
+  });
 }
 
-/** The same setting for real, so breakpoints in em follow it too. Only Chromium lets a test do this. */
-export async function setBrowserFontSize(page: Page, pixels: number): Promise<void> {
-  const devtools = await page.context().newCDPSession(page);
-  await devtools.send('Page.setFontSizes', { fontSizes: { standard: pixels } });
-}
-
-export function testPages(paths: readonly string[]): void {
+/** `states` are what a page looks like after a click, or after an answer from the network. */
+export function testSite(paths: readonly string[], states: readonly SiteScreen[] = []): void {
   test('a link to the site has a picture to show in a chat', async ({ page, request }) => {
     await page.goto('/');
     const url = await page.locator('meta[property="og:image"]').getAttribute('content');
@@ -59,89 +155,7 @@ export function testPages(paths: readonly string[]): void {
     expect((await request.get('/no-such-page')).status()).toBe(404);
   });
 
-  test('an open menu closes when the screen gets wide enough to show it', async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 1100 });
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Menu' }).click();
-    await expect(page.locator('#menu:popover-open')).toHaveCount(1);
-
-    await page.setViewportSize({ width: 1100, height: 800 });
-    await expect(page.locator('#menu:popover-open')).toHaveCount(0);
-  });
-
-  test('the last link of the menu is in reach on a phone held sideways', async ({ page }) => {
-    await page.setViewportSize({ width: 740, height: 340 });
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Menu' }).click();
-    const lastLink = page.locator('#menu a').last();
-    await lastLink.scrollIntoViewIfNeeded();
-
-    await expect(lastLink).toBeInViewport({ ratio: 1 });
-  });
-
-  test.describe('on a phone without JavaScript', () => {
-    test.use({ viewport: PHONE, javaScriptEnabled: false });
-
-    test('the menu stays out of the way until it is opened', async ({ page }) => {
-      await page.goto('/');
-      const link = page.locator('#menu a[href^="/"]:not([aria-current])').first();
-      const path = (await link.getAttribute('href')) ?? '';
-      await expect(link).toBeHidden();
-
-      await page.getByRole('button', { name: 'Menu' }).click();
-      await link.click();
-
-      await expect(page).toHaveURL(path);
-    });
-  });
-
-  for (const pagePath of paths) {
-    for (const colorScheme of ['light', 'dark'] as const) {
-      for (const { name, ...viewport } of SCREENS) {
-        test.describe(`${pagePath} in ${colorScheme} on a ${name}`, () => {
-          test.use({ colorScheme, viewport });
-
-          test('is accessible, fits the screen and loads nothing from elsewhere', async ({ page, baseURL }) => {
-            const problems: string[] = [];
-            page.on('console', (message) => {
-              if (['error', 'warning'].includes(message.type())) problems.push(message.text());
-            });
-            page.on('pageerror', (error) => problems.push(error.message));
-            page.on('request', (request) => {
-              if (!request.url().startsWith(`${baseURL ?? ''}/`)) problems.push(request.url());
-            });
-
-            await page.goto(pagePath);
-
-            await expectAccessible(page);
-            expect(await countHiddenPixels(page)).toBe(0);
-            expect(await countCoveredSamples(page)).toBe(0);
-            expect(problems).toEqual([]);
-          });
-        });
-      }
-    }
-
-    test.describe(`${pagePath} on a phone`, () => {
-      test.use({ viewport: PHONE });
-
-      test('fits the screen with letters twice as large', async ({ page }) => {
-        await page.goto(pagePath);
-        await enlargeText(page, '200%');
-
-        expect(await countHiddenPixels(page)).toBe(0);
-      });
-    });
-
-    test.describe(`${pagePath} without JavaScript`, () => {
-      test.use({ javaScriptEnabled: false });
-
-      test('shows its text and no copy button', async ({ page }) => {
-        await page.goto(pagePath);
-
-        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Copy' })).toHaveCount(0);
-      });
-    });
-  }
+  testMenu();
+  for (const path of [...paths, '/404']) testPage(path);
+  for (const state of states) testScreen(state);
 }

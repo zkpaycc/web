@@ -1,3 +1,3 @@
-import { siteTestConfig } from '@zkpay/site/browser-config';
+import { browserTestConfig } from '@zkpay/ui/browser-config';
 
-export default siteTestConfig(4175);
+export default browserTestConfig([{ port: 4175 }]);
