@@ -170,10 +170,10 @@ describe('the payment address', () => {
 
   it.each(REPLACED_PAYMENTS)(
     'of a payment to the replaced contract on $network is not computed',
-    async ({ id, reader }) => {
+    async ({ id, reason, reader }) => {
       expect(await runPaymentPipeline(id, { openReader: () => reader })).toMatchObject({
         ok: false,
-        stop: { kind: 'anchor_failed', reason: 'code-mismatch' },
+        stop: { kind: 'anchor_failed', reason },
       });
     },
   );

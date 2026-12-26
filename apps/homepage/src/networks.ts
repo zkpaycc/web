@@ -1,4 +1,4 @@
-import { createRegistryClient, getSnapshot, type Snapshot } from '@zkpay/registry';
+import { createRegistryClient, getSnapshot, isOpen, type Snapshot } from '@zkpay/registry';
 import { DOLLAR_COINS } from '@zkpay/ui/lib/suggested-amount';
 
 export interface Coin {
@@ -22,7 +22,7 @@ function byDollarCoinFirst(a: Coin, b: Coin): number {
 }
 
 export function listNetworkFacts(snapshot: Snapshot = getSnapshot()): NetworkFacts[] {
-  const open = createRegistryClient(snapshot).listNetworks({ status: 'active' });
+  const open = createRegistryClient(snapshot).listNetworks({ deployment: isOpen });
   const openIds = new Set(open.map(({ caip2 }) => caip2));
   return snapshot.networks
     .map(({ caip2, name, testnet }) => ({

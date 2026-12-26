@@ -365,7 +365,7 @@ export async function verifyPayment(
   const deposit = await adapter.deriveDeposit(decoded, anchor);
   const factory = adapter.formatAddress(anchor.anchor, decoded.fields.networkRef);
   const { reader, witnesses, firstUrl } = sources;
-  const [network, zkpay, destinationCheck, readBalances] = await Promise.all([
+  const [network, zkpay, destinationCheck, balances] = await Promise.all([
     askNetwork(terms, factory, deposit, witnesses),
     askZkpay(terms, deposit, options),
     checkDestination(terms, reader),
@@ -381,8 +381,6 @@ export async function verifyPayment(
     network.opinion === 'unreachable' &&
     destinationCheck.status === 'unchecked' &&
     destinationCheck.reason === 'reader-failed';
-  // The SDK takes a token balance on EVM for zero when the network gives no answer.
-  const balances = isNetworkSilent && sumOf(readBalances ?? []) === 0n ? undefined : readBalances;
   return {
     ...terms,
     ok: true,

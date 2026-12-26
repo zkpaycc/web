@@ -1,8 +1,8 @@
 import { Buffer } from 'node:buffer';
 import type { Page, Request, WebSocketRoute } from '@playwright/test';
 import type { Payment } from '@zkpay/sdk';
-import { deriveEip155DepositRaw, schemeConstants } from '@zkpay/sdk/evm';
-import { bytesToBigInt, decodeFunctionData, hexToBytes, parseAbi, type Hex } from 'viem';
+import { schemeConstants } from '@zkpay/sdk/evm';
+import { concatHex, decodeFunctionData, getCreate2Address, hexToBigInt, parseAbi, type Address, type Hex } from 'viem';
 import { SANCTIONS_CONTRACT } from '../src/sanctions-check.ts';
 import {
   SOL_MAINNET_GENESIS,
@@ -44,13 +44,21 @@ export interface MockedNetworks {
 const word = (value: bigint): string => `0x${value.toString(16).padStart(64, '0')}`;
 const quantity = (value: bigint | number): string => `0x${value.toString(16)}`;
 
-const { factory, factoryBytes, implementationBytes } = schemeConstants();
+const { factory, implementation } = schemeConstants();
 const FACTORY_ABI = parseAbi(['function depositAddress(address destination, bytes32 digest) view returns (address)']);
 
+const depositBytecode = (destination: Address): Hex =>
+  concatHex([
+    '0x61004780600c6000396000f3',
+    '0x36600557005b363d3d373d3d3d363d73',
+    implementation as Address,
+    '0x5af43d82803e903d91603157fd5bf3',
+    destination,
+  ]);
+
 function depositAddress(data: Hex): bigint {
-  const { args } = decodeFunctionData({ abi: FACTORY_ABI, data });
-  const [destination, digest] = args.map((arg) => hexToBytes(arg)) as [Uint8Array, Uint8Array];
-  return bytesToBigInt(deriveEip155DepositRaw(factoryBytes, implementationBytes, destination, digest));
+  const [destination, digest] = decodeFunctionData({ abi: FACTORY_ABI, data }).args;
+  return hexToBigInt(getCreate2Address({ from: factory as Address, salt: digest, bytecode: depositBytecode(destination) }));
 }
 
 interface RpcCall {

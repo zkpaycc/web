@@ -24,13 +24,17 @@ describe('listNetworkFacts', () => {
     ]);
   });
 
-  it('counts a network as open once its contract is active', () => {
+  it('counts a network as open only while its contract is active', () => {
     const snapshot = getSnapshot();
+    const statuses = new Map([
+      ['eip155:8453', 'active'],
+      ['eip155:1', 'issuance-closed'],
+    ]);
     const onlyBase: Snapshot = {
       ...snapshot,
       schemeDeployments: snapshot.schemeDeployments.map((deployment) => ({
         ...deployment,
-        status: deployment.caip2 === 'eip155:8453' ? 'active' : 'planned',
+        status: statuses.get(deployment.caip2) ?? 'planned',
       })),
     };
 

@@ -1,5 +1,5 @@
-import type { Asset, Network, RegistryClient } from '@zkpay/registry';
-import { resolveAssetInput, type AssetInput } from '@zkpay/sdk/mint';
+import type { AnyFamilyAdapter } from '@zkpay/core';
+import { isOpen, type Asset, type Network, type RegistryClient } from '@zkpay/registry';
 import { suggestedAmount } from '@zkpay/ui/lib/suggested-amount';
 import { suggestedFirst } from '@zkpay/ui/lib/suggested-networks';
 import type { Language } from '../language.tsx';
@@ -23,9 +23,15 @@ export interface LinkDraft {
 
 export type LinkField = 'tokenAddress' | 'tokenDecimals' | 'address' | 'amount';
 
+export interface UnlistedToken {
+  readonly address: string;
+  readonly decimals: number;
+}
+
 export interface LinkTerms {
   readonly network: Network;
-  readonly asset: AssetInput;
+  /** A CAIP-19 name from the registry, or a token that it does not list. */
+  readonly asset: string | UnlistedToken;
   readonly destination: Uint8Array;
   readonly amount: bigint | undefined;
 }
@@ -45,11 +51,11 @@ interface NetworkChoices {
 }
 
 export function networkChoices(registry: RegistryClient): NetworkChoices {
-  const active = new Set(registry.listNetworks({ status: 'active' }).map(({ caip2 }) => caip2));
+  const open = new Set(registry.listNetworks({ deployment: isOpen }).map(({ caip2 }) => caip2));
   const supported = registry.listNetworks().filter(({ family }) => PAY_ADAPTERS.has(family));
   return {
-    open: supported.filter(({ caip2 }) => active.has(caip2)),
-    closed: supported.filter(({ caip2 }) => !active.has(caip2)),
+    open: supported.filter(({ caip2 }) => open.has(caip2)),
+    closed: supported.filter(({ caip2 }) => !open.has(caip2)),
   };
 }
 
@@ -84,6 +90,12 @@ function listedAsset({ network, asset, tokenAddress }: LinkDraft, registry: Regi
   return assetsOn(registry, network).find(({ contract }) => contract?.toLowerCase() === typed);
 }
 
+function canBeToken(address: string, adapter: AnyFamilyAdapter): boolean {
+  return Object.keys(adapter.tokenStandards).some(
+    (standard) => tryRead(() => adapter.encodeToken(address, standard)) !== undefined,
+  );
+}
+
 function readDecimals(typed: string): number | undefined {
   const decimals = /^\d{1,2}$/.test(typed.trim()) ? Number(typed) : undefined;
   return decimals !== undefined && decimals <= MAX_DECIMALS ? decimals : undefined;
@@ -109,7 +121,7 @@ export function readDraft(draft: LinkDraft, registry: RegistryClient, language: 
     ? undefined
     : { symbol: listed?.symbol, decimals, isNative: listed?.standard === 'native' };
   const token = { address: draft.tokenAddress.trim(), decimals: decimals ?? 0 };
-  const isToken = listed !== undefined || tryRead(() => resolveAssetInput(network, token, registry, adapter)) !== undefined;
+  const isToken = listed !== undefined || canBeToken(token.address, adapter);
 
   const typedAddress = draft.address.trim();
   const destination = tryRead(() => adapter.parseAddress(typedAddress));

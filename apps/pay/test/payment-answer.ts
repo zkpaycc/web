@@ -1,4 +1,5 @@
 import type { Payment } from '@zkpay/sdk';
+import { schemeConstants } from '@zkpay/sdk/evm';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { BASE, MERCHANT } from './payments.ts';
 import { asksSanctionsList } from './sanctions-list.ts';
@@ -10,12 +11,13 @@ export function paymentAnswer({ id, digest, ref, deposit }: MintedId, changes: P
     id,
     digest,
     ref,
+    sequence: 1,
     kind: 'single',
     livemode: true,
     network: BASE,
     asset: USDC_ON_BASE,
     scheme: 'eip155/1',
-    anchor: '0x7226Ca9dFeAcB2dF9F0f7C1f2D6fD3E0F2DD3CA6',
+    anchor: `${BASE}:${schemeConstants().factory}`,
     amount: '25000000',
     amount_status: changes.status ?? 'waiting',
     status: 'waiting',

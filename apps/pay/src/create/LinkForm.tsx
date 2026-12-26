@@ -15,7 +15,7 @@ import { SplitCard } from '../components/SplitCard.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useLanguage, usePageTitle, useText } from '../language.tsx';
 import { UNKNOWN_COIN } from '../money.ts';
-import { createLink, type CreatedLink, type LinkOutcome } from './create-link.ts';
+import { createLink, type CreatedLink } from './create-link.ts';
 import {
   OTHER_TOKEN,
   assetsOn,
@@ -31,7 +31,12 @@ const DESTINATION_GUIDE = 'https://docs.zkpay.cc/destinations';
 /** In the order of the form, because the first wrong one gets the focus. */
 const FIELDS: readonly LinkField[] = ['amount', 'tokenAddress', 'tokenDecimals', 'address'];
 
-type Failure = Exclude<LinkOutcome['kind'], 'created' | 'refused'> | 'failed';
+type Failure = 'unchecked' | 'failed';
+
+interface Refusal {
+  readonly field: LinkField;
+  readonly message: string;
+}
 
 interface LinkFormProps {
   readonly registry: RegistryClient;
@@ -172,14 +177,14 @@ export function LinkForm({ registry, draft, takesFocus, onChange, onCreated }: L
   const attempt = useRef(0);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [isChecking, setIsChecking] = useState(false);
-  const [refusal, setRefusal] = useState<string>();
+  const [refusal, setRefusal] = useState<Refusal>();
   const [failure, setFailure] = useState<Failure>();
   usePageTitle(text.title);
 
   const reading = readDraft(draft, registry, language);
   const { network, problems, terms } = reading;
   const problemOf = (field: LinkField): string | undefined =>
-    (left.has(field) ? problems[field] : undefined) ?? (field === 'address' ? refusal : undefined);
+    (left.has(field) ? problems[field] : undefined) ?? (refusal?.field === field ? refusal.message : undefined);
 
   const focusField = (field: LinkField): void => {
     form.current?.querySelector<HTMLInputElement>(`[name=${field}]`)?.focus();
@@ -191,6 +196,11 @@ export function LinkForm({ registry, draft, takesFocus, onChange, onCreated }: L
     setRefusal(undefined);
     setFailure(undefined);
     onChange(next);
+  };
+
+  const refuse = (field: LinkField, message: string): void => {
+    setRefusal({ field, message });
+    focusField(field);
   };
 
   const submit = async (): Promise<void> => {
@@ -210,8 +220,9 @@ export function LinkForm({ registry, draft, takesFocus, onChange, onCreated }: L
     if (outcome.kind === 'created') {
       onCreated(outcome.link);
     } else if (outcome.kind === 'refused') {
-      setRefusal(text.refused[outcome.code] ?? text.refusedUnknown);
-      focusField('address');
+      refuse('address', text.refused[outcome.code] ?? text.refusedUnknown);
+    } else if (outcome.kind === 'not_a_token') {
+      refuse('tokenAddress', text.tokenInvalid);
     }
   };
 

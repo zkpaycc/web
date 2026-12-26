@@ -1,4 +1,4 @@
-import { createRegistryClient } from '@zkpay/registry';
+import { createRegistryClient, isServed } from '@zkpay/registry';
 import { isHex, recoverMessageAddress } from 'viem';
 import { addressOf } from '../src/accounts.ts';
 import type {
@@ -19,9 +19,10 @@ import { ownerBlock, paymentFromId, REGISTRY } from './payments.ts';
 export const API_URL = 'https://api.zkpay.test';
 
 /** Those that a wallet can sign in on. */
-const SERVED_NETWORKS = ['active', 'issuance-closed'].flatMap((status) =>
-  createRegistryClient(REGISTRY).listNetworks({ status, family: 'eip155' }),
-);
+const SERVED_NETWORKS = createRegistryClient(REGISTRY).listNetworks({
+  family: 'eip155',
+  deployment: isServed,
+});
 
 interface WalletId {
   readonly family: string;

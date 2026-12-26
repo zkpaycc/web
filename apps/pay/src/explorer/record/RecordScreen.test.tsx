@@ -245,13 +245,13 @@ describe('the address in the record', () => {
 
   it.each(REPLACED_PAYMENTS)(
     'never appears when the contract on $network is not the one of zkpay',
-    async ({ id, deposit, reader }) => {
+    async ({ id, deposit, reason, reader }) => {
       openRecord(id, reader);
 
       const alert = await screen.findByRole('alert');
       expect(alert.textContent).toMatch(/^Don't send anything to an address from this record/);
-      expect(alert.textContent).toContain("The contract that this record names isn't zkpay's.");
-      expect(fact('Contract check failed with')).toBe('code-mismatch');
+      expect(alert.textContent).toMatch(/contract that (this record names )?isn't zkpay's\./);
+      expect(fact('Contract check failed with')).toBe(reason);
       expect(pageText()).not.toContain(deposit);
       expect(payControls()).toHaveLength(0);
     },

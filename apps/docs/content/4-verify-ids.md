@@ -53,7 +53,7 @@ curl https://api.zkpay.cc/v2/payments \
 
 ## Reading a deposit from the chain
 
-`readDeposit` asks the chain, not zkpay. It shows money only until the sweep moves it to your wallet.
+`readDeposit` asks the chain, not zkpay. It shows money once it is final, which takes about 15 minutes on Ethereum, two on Base and seconds on the other networks, and only until the sweep moves it to your wallet.
 
 ```ts
 import { createZkpay } from '@zkpay/sdk';
