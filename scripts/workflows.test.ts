@@ -2,7 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { findWeakWorkflows } from './check-workflows.ts';
 import { THIS_REPO, repoWith } from './test-repo.ts';
 
-const AUDIT = '      - run: pnpm audit --prod --audit-level=high\n';
+const CI = '.github/workflows/ci.yml';
+const AUDIT = 'pnpm audit --prod --audit-level=high';
+
+function workflow(extraSteps = '', topLevel = '', extraJobs = ''): string {
+  return [
+    'name: ci',
+    'on: push',
+    topLevel,
+    'jobs:',
+    '  verify:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    `      - run: ${AUDIT}`,
+    extraSteps,
+    extraJobs,
+  ]
+    .filter((part) => part !== '')
+    .join('\n')
+    .concat('\n');
+}
 
 describe('the check of the GitHub workflows', () => {
   it('passes on this repo', () => {
@@ -13,21 +32,22 @@ describe('the check of the GitHub workflows', () => {
     'actions/checkout@v7',
     'actions/checkout@main',
     'actions/checkout@0ad4b8fadaa221de15dcec353f45205ec38ea70b',
+    'actions/checkout@v7.0.1@sha256:abc',
     'docker://alpine:latest',
   ])('refuses the action %s, which can change or says nothing', (action) => {
-    const root = repoWith({ '.github/workflows/ci.yml': `${AUDIT}      - uses: ${action} # a note\n` });
+    const root = repoWith({ [CI]: workflow(`      - uses: ${action} # a note`) });
 
     expect(findWeakWorkflows(root)).toEqual([
       {
-        file: '.github/workflows/ci.yml',
-        line: 2,
+        file: CI,
+        line: 8,
         message: `"${action}" needs an exact version such as @v1.2.3`,
       },
     ]);
   });
 
   it.each(['actions/checkout@v7.0.1', './.github/actions/setup'])('accepts the action %s', (action) => {
-    const root = repoWith({ '.github/workflows/ci.yml': `${AUDIT}      - uses: ${action}\n` });
+    const root = repoWith({ [CI]: workflow(`      - uses: ${action}`) });
 
     expect(findWeakWorkflows(root)).toEqual([]);
   });
@@ -35,12 +55,12 @@ describe('the check of the GitHub workflows', () => {
   it.each(['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'cloudflare/wrangler-action'])(
     'refuses a workflow with %s, because deploys start on our own computer',
     (word) => {
-      const root = repoWith({ '.github/workflows/ci.yml': `${AUDIT}      # ${word}\n` });
+      const root = repoWith({ [CI]: workflow(`      # ${word}`) });
 
       expect(findWeakWorkflows(root)).toEqual([
         {
-          file: '.github/workflows/ci.yml',
-          line: 2,
+          file: CI,
+          line: 8,
           message: `"${word}": GitHub holds no Cloudflare login, so deploy with pnpm deploy:*`,
         },
       ]);
@@ -48,13 +68,64 @@ describe('the check of the GitHub workflows', () => {
   );
 
   it.each([
-    ['is commented out', 'ci.yml', `# ${AUDIT.trim()}\n`],
-    ['is in another workflow', 'build.yml', AUDIT],
-  ])('refuses a repo whose dependency audit %s', (_case, workflow, content) => {
-    const root = repoWith({ [`.github/workflows/${workflow}`]: content });
+    ['secrets.CLOUD_TOKEN', workflow('      - run: echo ok\n        env:\n          A: ${{ secrets.CLOUD_TOKEN }}')],
+    ["secrets['X']", workflow("      - run: echo ok\n        env:\n          A: ${{ secrets['X'] }}")],
+    ['toJSON(secrets)', workflow('      - run: echo ok\n        env:\n          A: ${{ toJSON(secrets) }}')],
+    ['bare secrets in if:', workflow("      - if: secrets.CLOUD_TOKEN != ''\n        run: echo ok")],
+    ['secrets: inherit', workflow('', '', '  deploy:\n    uses: org/repo/.github/workflows/deploy.yml@v1.0.0\n    secrets: inherit')],
+    ['permissions: write-all', workflow('', 'permissions: write-all')],
+    ['id-token: write', workflow('', 'permissions:\n  id-token: write')],
+    ["quoted 'id-token'", workflow('', "permissions:\n  'id-token': write")],
+    ["quoted 'write'", workflow('', "permissions:\n  id-token: 'write'")],
+    ['id-token: read', workflow('', 'permissions:\n  id-token: read')],
+  ])('refuses %s, because whoever takes over GitHub could deploy with it', (_case, content) => {
+    const violations = findWeakWorkflows(repoWith({ [CI]: content }));
+
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toMatchObject({
+      file: CI,
+      message: expect.stringContaining('lets GitHub log in somewhere. A person deploys, not a workflow') as string,
+    });
+  });
+
+  it('refuses a .yaml workflow that uses secrets or id-token', () => {
+    const root = repoWith({
+      [CI]: workflow(),
+      '.github/workflows/deploy.yaml': 'name: deploy\non: push\npermissions:\n  id-token: write\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n',
+    });
 
     expect(findWeakWorkflows(root)).toEqual([
-      { file: '.github/workflows/ci.yml', message: 'has to run "pnpm audit --prod --audit-level=high"' },
+      {
+        file: '.github/workflows/deploy.yaml',
+        line: 4,
+        message: '"id-token: write" lets GitHub log in somewhere. A person deploys, not a workflow',
+      },
+    ]);
+  });
+
+  it('accepts id-token: none, read-all, plain text mentioning secrets and non-secret expressions', () => {
+    const content = workflow(
+      [
+        "      - if: contains(github.event.pull_request.title, 'secrets') && needs.check-secrets.result == 'success'",
+        '        run: echo "no secrets here"',
+        '        env:',
+        '          A: ${{ vars.my_secrets }}',
+      ].join('\n'),
+      "permissions:\n  contents: read\n  'id-token': 'none'",
+    );
+
+    expect(findWeakWorkflows(repoWith({ [CI]: content }))).toEqual([]);
+  });
+
+  it.each([
+    ['is commented out', CI, `name: ci\non: push\njobs:\n  verify:\n    runs-on: ubuntu-latest\n    steps:\n      # - run: ${AUDIT}\n      - run: echo ok\n`],
+    ['lets everything pass', CI, `name: ci\non: push\njobs:\n  verify:\n    runs-on: ubuntu-latest\n    steps:\n      - run: ${AUDIT} || true\n`],
+    ['is in another workflow', '.github/workflows/build.yml', workflow()],
+  ])('refuses a repo whose dependency audit %s', (_case, file, content) => {
+    const root = repoWith({ [file]: content });
+
+    expect(findWeakWorkflows(root)).toEqual([
+      { file: CI, message: `has to run "${AUDIT}"` },
     ]);
   });
 });
