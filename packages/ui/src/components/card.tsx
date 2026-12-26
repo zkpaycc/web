@@ -27,7 +27,7 @@ function CardHeader({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="card-header"
       className={cn(
-        'grid auto-rows-min items-start gap-x-4 gap-y-1 px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[minmax(0,1fr)_auto]',
+        'grid auto-rows-min items-start gap-y-1 px-(--card-spacing) *:col-start-1 has-data-[slot=card-action]:@container/card-header has-data-[slot=card-action]:grid-cols-[minmax(0,1fr)_auto]',
         className,
       )}
       {...props}
@@ -62,7 +62,10 @@ function CardAction({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="card-action"
-      className={cn('col-start-2 row-span-2 row-start-1 self-start justify-self-end', className)}
+      className={cn(
+        'mt-2 justify-self-start @3xs/card-header:col-start-2 @3xs/card-header:row-span-2 @3xs/card-header:row-start-1 @3xs/card-header:ms-4 @3xs/card-header:mt-0 @3xs/card-header:justify-self-end',
+        className,
+      )}
       {...props}
     />
   );
