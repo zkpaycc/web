@@ -579,7 +579,7 @@ describe('the checkout of a link with something this page does not know', () => 
 
   it.each([
     ['was cut off', 'This payment link is damaged', (id: string) => id.slice(0, -4)],
-    ['mixes cases', 'This link mixes upper and lower case letters', (id: string) => `${id.slice(0, -4)}${id.slice(-4).toUpperCase()}`],
+    ['mixes cases', 'This link mixes upper and lower case letters', (id: string) => `${id.slice(0, -20)}${id.slice(-20).toUpperCase()}`],
   ])('has nothing to offer for a link that %s but the advice to copy it again', async (_what, heading, spoil) => {
     const { id } = await mint();
     openPage(`/p/${spoil(id)}`);

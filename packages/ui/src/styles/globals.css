@@ -63,6 +63,11 @@
 
   /* On a phone the letters grow with the reader's font size, but not the space around them, which they need. */
   --spacing: clamp(4px, 1.25vw, 0.25rem);
+
+  /* Titles grow with the reader's font size too, until a word of a title no longer fits on a line of a phone. */
+  --text-2xl: min(1.5rem, 12.5vw);
+  --text-3xl: min(1.875rem, 12.5vw);
+  --text-4xl: min(2.25rem, 12.5vw);
 }
 
 @theme inline {

@@ -150,7 +150,7 @@ describe('readPaymentTerms, from the link alone', () => {
   it.each([
     ['damaged', (id: string) => id.slice(0, -1)],
     ['damaged', () => 'hello'],
-    ['mixed_case', (id: string) => id.slice(0, -4) + id.slice(-4).toUpperCase()],
+    ['mixed_case', (id: string) => id.slice(0, -20) + id.slice(-20).toUpperCase()],
   ])('stops at a text that is %s', (kind, spoil) => {
     expect(readPaymentTerms(spoil(onBase.id))).toEqual({ ok: false, stop: { kind } });
   });
