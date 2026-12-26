@@ -1,8 +1,12 @@
 import { Button } from '@zkpay/ui/components/button';
+import { WalletIcon } from 'lucide-react';
 import { useId } from 'react';
 import { useText } from '../language.tsx';
 import type { BrowserWallet } from './browser-wallets.ts';
-import { WalletLogo } from './WalletLogo.tsx';
+
+function WalletLogo({ wallet: { icon } }: { readonly wallet: BrowserWallet }) {
+  return icon === undefined ? <WalletIcon className="size-5" /> : <img src={icon} alt="" className="size-5 rounded-sm" />;
+}
 
 interface WalletButtonsProps {
   readonly wallets: readonly BrowserWallet[];

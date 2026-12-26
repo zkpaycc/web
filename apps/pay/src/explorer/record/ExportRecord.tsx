@@ -7,6 +7,7 @@ import { QrImage } from '@zkpay/ui/payment/qr-image';
 import { useMemo } from 'react';
 import { BackLink } from '../../components/BackLink.tsx';
 import { DownloadButton } from '../../components/DownloadButton.tsx';
+import { PageHeading } from '../../components/PageHeading.tsx';
 import { usePayEnvironment } from '../../environment.ts';
 import { usePageTitle, useText } from '../../language.tsx';
 import type { PaymentTerms } from '../../pipeline.ts';
@@ -30,7 +31,7 @@ export function ExportRecord({ terms, address }: ExportRecordProps) {
       <Card>
         <CardContent className="gap-6">
           <div className="flex flex-col gap-2">
-            <h1 className="text-2xl font-semibold text-balance">{text.exportHeading}</h1>
+            <PageHeading>{text.exportHeading}</PageHeading>
             <p className="max-w-2xl text-pretty text-muted-foreground">{text.exportCaption}</p>
           </div>
           <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">

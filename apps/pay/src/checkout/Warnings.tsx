@@ -1,8 +1,8 @@
 import { Alert, AlertActions, AlertDescription, AlertTitle } from '@zkpay/ui/components/alert';
 import { Button } from '@zkpay/ui/components/button';
-import { AddressBlock } from '@zkpay/ui/payment/address-block';
 import { TriangleAlertIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { RecipientAddress } from '../components/RecipientAddress.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useText } from '../language.tsx';
 import type { VerifiedPayment } from '../pipeline.ts';
@@ -36,7 +36,6 @@ interface RecipientWarningProps {
   readonly payment: VerifiedPayment;
 }
 
-/** Without a copy button, because nobody should send money straight to this address. */
 function RecipientWarning({ heading, advice, payment }: RecipientWarningProps) {
   const { warnings: text } = useText();
   return (
@@ -45,13 +44,7 @@ function RecipientWarning({ heading, advice, payment }: RecipientWarningProps) {
       <AlertTitle>{heading}</AlertTitle>
       <AlertDescription className="text-foreground">
         <p>{advice}</p>
-        <AddressBlock
-          label={text.recipientAddress}
-          address={payment.destination}
-          network={payment.display.networkName}
-          caseSensitive={payment.caseSensitive}
-          copyable={false}
-        />
+        <RecipientAddress terms={payment} label={text.recipientAddress} />
       </AlertDescription>
     </Alert>
   );

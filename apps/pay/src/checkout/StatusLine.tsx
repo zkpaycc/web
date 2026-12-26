@@ -3,12 +3,12 @@ import type { ReactNode } from 'react';
 
 interface StatusLineProps {
   readonly title: string;
-  readonly isChecking?: boolean;
-  readonly blindSpot?: string | undefined;
+  readonly isChecking: boolean;
+  readonly blindSpot: string | undefined;
   readonly children: ReactNode;
 }
 
-export function StatusLine({ title, isChecking = false, blindSpot, children }: StatusLineProps) {
+export function StatusLine({ title, isChecking, blindSpot, children }: StatusLineProps) {
   return (
     <div data-slot="status-line" className="flex items-start gap-3 text-sm">
       <span aria-hidden="true" className="flex h-5 w-4 shrink-0 items-center justify-center">

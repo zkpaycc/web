@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { parsePayLocation, type PayRoute } from '../router.ts';
 
 function readLocation(): Pick<Location, 'pathname' | 'hash'> {
@@ -17,7 +17,7 @@ export interface PayLocation {
 export function usePayLocation(): PayLocation {
   const [{ pathname, hash }, setLocation] = useState(readLocation);
   const [opened, setOpened] = useState(0);
-  const { route, isMirrorFragment, canonicalHref } = useMemo(() => parsePayLocation(pathname, hash), [pathname, hash]);
+  const { route, isFragmentRoute, canonicalHref } = parsePayLocation(pathname, hash);
 
   useEffect(() => {
     if (canonicalHref !== undefined) window.history.replaceState(null, '', canonicalHref);
@@ -41,5 +41,5 @@ export function usePayLocation(): PayLocation {
     setOpened((count) => count + 1);
   }, []);
 
-  return { route, isFragmentRoute: isMirrorFragment, navigate, opened };
+  return { route, isFragmentRoute, navigate, opened };
 }

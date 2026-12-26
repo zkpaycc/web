@@ -4,22 +4,18 @@ import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { TriangleAlertIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NetworkDown } from '../../components/NetworkDown.tsx';
+import { PageHeading } from '../../components/PageHeading.tsx';
 import { usePageTitle, useText } from '../../language.tsx';
 import type { PaymentTerms, VerificationStop } from '../../pipeline.ts';
 import type { Retry } from '../../use-verification.ts';
 import { RecordHeading } from './RecordHeading.tsx';
 import { TechnicalDetails } from './TechnicalDetails.tsx';
 
-export type ReadableStop = Extract<
-  VerificationStop,
-  { readonly kind: 'unsupported' | 'unknown_term' | 'anchor_failed' }
->;
-
 function PlainHeading({ decoded }: { readonly decoded: DecodedId }) {
   const { record: text } = useText();
   return (
     <div className="flex flex-col gap-1">
-      <h1 className="text-2xl font-semibold">{text.title}</h1>
+      <PageHeading>{text.title}</PageHeading>
       <p className="text-sm text-muted-foreground">
         {text.ref} <CopyValue className="text-foreground">{paymentRef(digest(decoded.payload))}</CopyValue>
       </p>
@@ -46,8 +42,8 @@ function Layout({ decoded, terms, failure, children }: LayoutProps) {
 }
 
 interface ReadOnlyRecordProps {
-  readonly stop: ReadableStop;
-  readonly terms?: PaymentTerms;
+  readonly stop: Extract<VerificationStop, { readonly kind: 'unsupported' | 'anchor_failed' }>;
+  readonly terms: PaymentTerms | undefined;
 }
 
 export function ReadOnlyRecord({ stop, terms }: ReadOnlyRecordProps) {

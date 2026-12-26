@@ -1,10 +1,9 @@
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createEip155FixtureReader } from '../../test/chain-fixtures.ts';
 import { IN_ENGLISH } from '../../test/english.ts';
 import { paymentAnswer, transferAnswer } from '../../test/payment-answer.ts';
-import { mint } from '../../test/payments.ts';
+import { evmNetworkOf, mint } from '../../test/payments.ts';
 import { progressOf } from '../payment-progress.ts';
 import { runPaymentPipeline, type VerifiedPayment } from '../pipeline.ts';
 import { describeStatus, type StatusAnswers } from './status-text.ts';
@@ -13,8 +12,7 @@ const ON_ETHEREUM = { match: 'wrong_network', network: 'eip155:1' } as const;
 const ETH_ON_BASE = 'eip155:8453/slip44:60';
 
 async function verify(minted: MintedId): Promise<VerifiedPayment> {
-  const reader = createEip155FixtureReader({ deposit: minted.deposit.address });
-  const verified = await runPaymentPipeline(minted.id, { openReader: () => reader });
+  const verified = await runPaymentPipeline(minted.id, { openReader: () => evmNetworkOf(minted) });
   if (!verified.ok) throw new Error(`Stopped: ${verified.stop.kind}`);
   return verified;
 }

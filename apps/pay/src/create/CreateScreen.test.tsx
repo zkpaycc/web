@@ -1,33 +1,36 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { decodeId, type DecodedId, type Eip155Reader } from '@zkpay/core';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { decodeId, type DecodedId } from '@zkpay/core';
+import { NETWORKS } from '@zkpay/registry';
 import { bytesToHex } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEip155FixtureReader, createSolanaFixtureReader } from '../../test/chain-fixtures.ts';
-import { focusMovesTo } from '../../test/page.ts';
+import {
+  brokenNetwork,
+  createEip155FixtureReader,
+  createSolanaFixtureReader,
+  slowNetwork,
+} from '../../test/chain-fixtures.ts';
+import { focusMovesTo, press } from '../../test/page.ts';
+import { MERCHANT, SOLANA } from '../../test/payments.ts';
 import { everythingOpen, testnetsOnly } from '../../test/registries.ts';
 import { renderScreen } from '../../test/render.tsx';
 import type { PayEnvironment } from '../environment.ts';
 import { formatPayHref } from '../router.ts';
 import CreateScreen from './CreateScreen.tsx';
 
-const MERCHANT = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
+const { BASE_SEPOLIA, SOLANA_DEVNET } = NETWORKS;
 const UNLISTED = '0x9999999999999999999999999999999999999999';
 const BASE_SEPOLIA_USDC = '0x036cbd53842c5426634e7929541ec2318f3dcf7e';
-const BASE_SEPOLIA = 'eip155:84532';
-const SOLANA_DEVNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
 
 const fetchFn = vi.fn<typeof fetch>();
 
-const reading = (changes: Partial<Eip155Reader> = {}): Partial<PayEnvironment> => ({
-  options: { openReader: () => ({ ...createEip155FixtureReader(), ...changes }) },
-});
+const readingFrom = (reader: unknown): Partial<PayEnvironment> => ({ options: { openReader: () => reader } });
 
 function openForm(environment: Partial<PayEnvironment> = {}, registry = testnetsOnly()): void {
   renderScreen(<CreateScreen registry={registry} />, {
     apiBaseUrl: 'https://api.example.test',
     fetchFn,
-    ...reading(),
+    ...readingFrom(createEip155FixtureReader()),
     ...environment,
   });
 }
@@ -45,7 +48,7 @@ function type(input: HTMLInputElement, value: string): void {
 }
 
 function submit(): void {
-  fireEvent.click(screen.getByRole('button', { name: 'Create payment link' }));
+  press('Create payment link');
 }
 
 async function createLink(): Promise<void> {
@@ -78,7 +81,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
@@ -195,7 +197,7 @@ describe('a mistake in the form', () => {
 
 describe('the check of the address', () => {
   it('refuses an address that cannot receive the money, until the merchant enters another one', async () => {
-    openForm(reading({ call: () => Promise.resolve(Uint8Array.of(0)) }));
+    openForm(readingFrom({ ...createEip155FixtureReader(), call: () => Promise.resolve(Uint8Array.of(0)) }));
     type(addressField(), MERCHANT);
     submit();
 
@@ -210,18 +212,19 @@ describe('the check of the address', () => {
 
   it('makes no link when the network gives no answer, and offers another try and another source', async () => {
     const changeSource = vi.fn();
-    const call = vi.fn<Eip155Reader['call']>().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue(Uint8Array.of(1));
-    openForm({ ...reading({ call }), changeSource });
+    const { reader, repair } = brokenNetwork(createEip155FixtureReader());
+    openForm({ ...readingFrom(reader), changeSource });
     type(addressField(), MERCHANT);
     submit();
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain("Can't reach the Base Sepolia network right now.");
     expect(alert.textContent).toContain('No link was created.');
-    fireEvent.click(within(alert).getByRole('button', { name: 'Change network source' }));
+    press('Change network source');
     expect(changeSource).toHaveBeenCalledExactlyOnceWith(BASE_SEPOLIA);
 
-    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    repair();
+    press('Try again');
     await screen.findByRole('heading', { name: 'Your payment link is ready' });
   });
 
@@ -239,19 +242,15 @@ describe('the check of the address', () => {
   });
 
   it('forgets its answer when the merchant has changed the form meanwhile', async () => {
-    let answer: (isAccepted: Uint8Array) => void = () => undefined;
-    const call = () =>
-      new Promise<Uint8Array>((resolve) => {
-        answer = resolve;
-      });
-    openForm(reading({ call }));
+    const { reader, answer } = slowNetwork(createEip155FixtureReader());
+    openForm(readingFrom(reader));
     type(addressField(), MERCHANT);
     submit();
     screen.getByRole('button', { name: 'Create payment link...', busy: true });
 
     type(amountField(), '7');
     await act(async () => {
-      answer(Uint8Array.of(1));
+      answer();
       await Promise.resolve();
     });
 
@@ -281,7 +280,7 @@ describe('a new payment link', () => {
   });
 
   it('warns about an address that is a contract', async () => {
-    openForm(reading({ getCode: () => Promise.resolve(Uint8Array.of(1)) }));
+    openForm(readingFrom({ ...createEip155FixtureReader(), getCode: () => Promise.resolve(Uint8Array.of(1)) }));
     await createLink();
 
     expect(screen.getByText(/^Your address is a contract\./)).toBeDefined();
@@ -293,7 +292,7 @@ describe('a new payment link', () => {
     window.history.replaceState(null, '', '/ipfs/cid/#/new');
     openForm({ apiBaseUrl: null, href: (path, state) => formatPayHref(path, state, true) });
     await createLink();
-    fireEvent.click(screen.getByRole('button', { name: 'Copy payment link' }));
+    press('Copy payment link');
 
     expect(writeText).toHaveBeenCalledExactlyOnceWith(
       expect.stringMatching(/^http:\/\/localhost(?::\d+)?\/ipfs\/cid\/#\/p\/zkpay1/),
@@ -312,7 +311,7 @@ describe('a new payment link', () => {
     openForm();
     type(amountField(), '7.50');
     await createLink();
-    fireEvent.click(screen.getByRole('button', { name: 'Create another link' }));
+    press('Create another link');
 
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Create a payment link' }));
     expect(addressField().value).toBe(MERCHANT);
@@ -320,8 +319,8 @@ describe('a new payment link', () => {
   });
 
   it('works on Solana', async () => {
-    openForm({ options: { openReader: () => createSolanaFixtureReader() } }, everythingOpen());
-    choose('Network', 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp');
+    openForm(readingFrom(createSolanaFixtureReader()), everythingOpen());
+    choose('Network', SOLANA);
     type(addressField(), 'So11111111111111111111111111111111111111112');
     submit();
 
@@ -333,9 +332,7 @@ describe('registering a link', () => {
   const button = () => screen.queryByRole('button', { name: 'Register this link' });
 
   function register(): void {
-    const found = button();
-    if (found === null) throw new Error('Nothing to register');
-    fireEvent.click(found);
+    press('Register this link');
   }
 
   it('tells zkpay about it only when the merchant asks for it', async () => {
@@ -346,11 +343,9 @@ describe('registering a link', () => {
     expect(fetchFn).not.toHaveBeenCalled();
 
     register();
-    const done = (await screen.findByText('Registered')).closest('[data-slot=alert]');
+    await screen.findByText('Registered');
 
-    expect(done).not.toBeNull();
-    expect(document.activeElement?.contains(done)).toBe(true);
-    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.textContent).toMatch(/^Registered/);
     expect(button()).toBeNull();
     expect(fetchFn).toHaveBeenCalledOnce();
     const [url, init] = fetchFn.mock.calls[0] ?? [];
@@ -401,7 +396,7 @@ describe('registering a link', () => {
     await waitFor(() => {
       expect(button()).toBeNull();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create another link' }));
+    press('Create another link');
     await createLink();
 
     expect(button()).not.toBeNull();

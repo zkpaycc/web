@@ -2,10 +2,10 @@ import { parse } from '@zkpay/core';
 import { listWatchEntries, saveWatchEntries, toWatchEntry, type WatchEntry } from './watch-store.ts';
 
 const MAX_ROWS = 5_000;
-const MAX_BYTES = 5 * 1024 * 1024;
+export const MAX_BYTES = 5 * 1024 * 1024;
 const EXPORT_VERSION = 1;
 
-export type FileProblem = 'too_big' | 'too_many' | 'newer' | 'unreadable';
+type FileProblem = 'too_big' | 'too_many' | 'newer' | 'unreadable';
 export type RowProblem = 'damaged' | 'no_id';
 
 export type ImportReport =
@@ -130,7 +130,7 @@ export async function importWatchList(text: string): Promise<ImportReport> {
 }
 
 export function exportJson(entries: readonly WatchEntry[]): string {
-  const items = entries.map(({ id, label }) => ({ id, ...(label === undefined ? {} : { label }) }));
+  const items = entries.map(({ id, label }) => ({ id, label }));
   return JSON.stringify({ version: EXPORT_VERSION, items }, null, 2);
 }
 

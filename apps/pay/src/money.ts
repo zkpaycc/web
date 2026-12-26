@@ -32,14 +32,17 @@ export function formatMoney(amount: bigint, coin: Coin, language: Language): str
   return isUnlisted(coin) ? language.text.coins.baseUnits(display) : `${display} ${coinName(coin, language)}`;
 }
 
+export function describeAmount(amount: bigint | undefined, coin: Coin, language: Language): string {
+  return amount === undefined ? coinName(coin, language) : formatMoney(amount, coin, language);
+}
+
 export function describeRequest(
   amount: bigint | undefined,
   coin: Coin,
   networkName: string,
   language: Language,
 ): string {
-  const what = amount === undefined ? coinName(coin, language) : formatMoney(amount, coin, language);
-  return language.text.amount.pay(what, networkName);
+  return language.text.amount.pay(describeAmount(amount, coin, language), networkName);
 }
 
 export function listedCoin(caip19: string): Coin | undefined {

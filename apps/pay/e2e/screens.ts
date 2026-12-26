@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { Messages } from '@zkpay/i18n';
+import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { paymentAnswer, settlementAnswer, transferAnswer } from '../test/payment-answer.ts';
 import { MERCHANT, SOLANA, SUI, mint } from '../test/payments.ts';
@@ -17,8 +18,8 @@ export const PAYMENTS = {
 };
 const { usdc, eth, open, solana, sui } = PAYMENTS;
 
-export const DAMAGED_ID = usdc.id.slice(0, -1) + (usdc.id.endsWith('q') ? 'p' : 'q');
-export const UNKNOWN_HASH = `0x${'cd'.repeat(32)}`;
+const DAMAGED_ID = usdc.id.slice(0, -1) + (usdc.id.endsWith('q') ? 'p' : 'q');
+const HASH_ON_ETHEREUM = `0x${'cd'.repeat(32)}`;
 
 type Step = (page: Page, messages: Messages) => Promise<void>;
 
@@ -41,7 +42,9 @@ const address = (page: Page): Locator => page.locator('[data-slot="address-block
 const heading = (page: Page): Locator => page.getByRole('heading', { level: 1 });
 const alert = (page: Page): Locator => page.getByRole('alert');
 const testId = (name: string) => (page: Page): Locator => page.getByTestId(name);
-const button = (page: Page, name: string): Locator => page.getByRole('button', { name, exact: true });
+
+export const button = (page: Page, name: string): Locator => page.getByRole('button', { name, exact: true });
+export const shownAddress = (page: Page): Locator => page.locator('[data-slot="address-groups"]');
 
 /** A dialog can't be judged while it fades in. */
 const expectOpen = (page: Page, title: string): Promise<void> =>
@@ -71,7 +74,7 @@ const checkout = (name: string, payment: MintedId, setup: Partial<ScreenSetup> =
 const registered = (
   name: string,
   payment: MintedId,
-  answer: Parameters<typeof paymentAnswer>[1],
+  answer: Partial<Payment>,
   ready: ScreenSetup['ready'] = (page) => page.locator('[data-slot="status-card"]'),
 ): Screen =>
   screen(name, {
@@ -87,7 +90,7 @@ const lookUp = (text: string): Step => async (page, { pay }) => {
   await expect(page.getByTestId('tx-lookup-result')).toBeVisible();
 };
 
-const confirmed = (amount: string): Parameters<typeof paymentAnswer>[1] => ({
+const confirmed = (amount: string): Partial<Payment> => ({
   received: { confirmed: amount, pending: '0' },
   transfers: [transferAnswer(amount)],
 });
@@ -134,11 +137,11 @@ export const SCREENS: readonly Screen[] = [
     },
   }),
   checkout('the problem solver with an answer', usdc, {
-    transactions: { [UNKNOWN_HASH]: { source: 'ethereum', to: usdc.deposit.address } },
+    transactions: { [HASH_ON_ETHEREUM]: { source: 'ethereum', to: usdc.deposit.address } },
     then: async (page, { pay }) => {
       await button(page, pay.problem.title).click();
       await button(page, pay.problem.missing).click();
-      await page.getByRole('textbox', { name: pay.problem.hash }).fill(UNKNOWN_HASH);
+      await page.getByRole('textbox', { name: pay.problem.hash }).fill(HASH_ON_ETHEREUM);
       await button(page, pay.problem.check).click();
       await expect(page.getByTestId('tx-lookup-result')).toBeVisible();
     },
@@ -200,8 +203,8 @@ export const SCREENS: readonly Screen[] = [
   screen('the explorer', { path: '/x' }),
   screen('the explorer with an answer', {
     path: '/x',
-    transactions: { [UNKNOWN_HASH]: { source: 'ethereum', to: usdc.deposit.address } },
-    then: lookUp(UNKNOWN_HASH),
+    transactions: { [HASH_ON_ETHEREUM]: { source: 'ethereum', to: usdc.deposit.address } },
+    then: lookUp(HASH_ON_ETHEREUM),
   }),
   screen('the watch list of a merchant', {
     path: '/x#mode=merchant',

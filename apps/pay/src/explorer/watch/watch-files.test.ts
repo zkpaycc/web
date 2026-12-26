@@ -1,29 +1,23 @@
-import { mintId } from '@zkpay/sdk/mint';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { buildActiveSnapshot } from '../../../test/chain-fixtures.ts';
+import { mint } from '../../../test/payments.ts';
 import { exportCsv, exportJson, importWatchList } from './watch-files.ts';
 import { listWatchEntries, removeWatchEntry, watchPayment } from './watch-store.ts';
 
-const [FIRST, SECOND] = ['1', '2'];
+async function emptyWatchList(): Promise<void> {
+  for (const { key } of await listWatchEntries()) await removeWatchEntry(key);
+}
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await emptyWatchList();
+});
 
 describe('the files of the watch list', () => {
   let first: string;
   let second: string;
 
   beforeAll(async () => {
-    const mint = async (amount: string | undefined): Promise<string> => {
-      const { id } = await mintId(
-        { network: 'eip155:8453', asset: 'eip155:8453/slip44:60', ...(amount === undefined ? {} : { amount }) },
-        { destination: '0x1111111111111111111111111111111111111111', snapshot: buildActiveSnapshot() },
-      );
-      return id;
-    };
-    [first, second] = await Promise.all([mint(FIRST), mint(SECOND)]);
-  });
-
-  afterEach(async () => {
-    vi.restoreAllMocks();
-    for (const { key } of await listWatchEntries()) await removeWatchEntry(key);
+    [{ id: first }, { id: second }] = await Promise.all([mint(), mint()]);
   });
 
   const listed = async (): Promise<ReadonlyMap<string, string | undefined>> =>
@@ -130,7 +124,7 @@ describe('the files of the watch list', () => {
     await watchPayment(second, { source: 'record' });
     const before = await listed();
     const file = write(await listWatchEntries());
-    for (const { key } of await listWatchEntries()) await removeWatchEntry(key);
+    await emptyWatchList();
 
     expect(await importWatchList(file)).toEqual({ kind: 'imported', added: 2, known: 0, refused: [] });
     expect(await listed()).toEqual(before);
@@ -139,15 +133,11 @@ describe('the files of the watch list', () => {
 
 describe('watchPayment', () => {
   it('only changes the label of a payment that is already on the list', async () => {
-    const { id } = await mintId(
-      { network: 'eip155:8453', asset: 'eip155:8453/slip44:60' },
-      { destination: '0x1111111111111111111111111111111111111111', snapshot: buildActiveSnapshot() },
-    );
+    const { id } = await mint();
     const first = await watchPayment(id, { label: 'Old', source: 'kit' });
 
     expect(await watchPayment(id, { source: 'record' })).toEqual(first);
     expect(await watchPayment(id, { label: '  New ', source: 'record' })).toEqual({ ...first, label: 'New' });
     expect(await listWatchEntries()).toHaveLength(1);
-    await removeWatchEntry(first.key);
   });
 });

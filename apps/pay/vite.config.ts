@@ -111,6 +111,8 @@ export default defineConfig({
                     name: 'build-mode',
                     test: /[/\\]src[/\\]buildMode\.ts$/,
                   },
+                  { name: 'libraries', test: /[/\\]node_modules[/\\]/, tags: ['$initial'] },
+                  { name: 'first-load', tags: ['$initial'] },
                 ],
               },
             },

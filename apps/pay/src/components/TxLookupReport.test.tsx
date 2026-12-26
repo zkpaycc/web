@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { hears } from '../../test/page.ts';
 import { renderScreen } from '../../test/render.tsx';
 import type { TxLookupResult } from '../tx-lookup.ts';
 import type { TxLookup } from '../use-tx-lookup.ts';
@@ -22,10 +23,8 @@ function show(changes: Partial<TxLookupResult> = {}, isLooking = false): void {
     lookUp: () => Promise.resolve(undefined),
     clear: () => undefined,
   };
-  renderScreen(<TxLookupReport lookup={lookup} />, {});
+  renderScreen(<TxLookupReport lookup={lookup} />);
 }
-
-afterEach(cleanup);
 
 describe('the report on a transaction', () => {
   it.each([
@@ -51,9 +50,7 @@ describe('the report on a transaction', () => {
 
     const looking = 'Looking for this transaction on public networks...';
     expect(screen.getByText(looking)).toBeDefined();
-    await waitFor(() => {
-      expect(screen.getAllByRole('status').at(-1)?.textContent).toBe(looking);
-    });
+    await hears(looking);
   });
 
   it('shows the payment address to somebody who has to compare it', () => {

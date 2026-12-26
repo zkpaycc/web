@@ -3,6 +3,7 @@ import { decodeId } from '@zkpay/core';
 import { scanQrCode, test } from '@zkpay/ui/browser-checks';
 import { MERCHANT } from '../test/payments.ts';
 import { mockNetworks } from './network.ts';
+import { shownAddress } from './screens.ts';
 
 test('a new link is in view on a phone, although its form ended further down', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 620 });
@@ -25,12 +26,12 @@ test('the QR code of a new link opens a checkout that asks for what the merchant
   await page.getByRole('button', { name: 'Create payment link' }).click();
 
   await expect(page.getByRole('heading', { name: 'Your payment link is ready' })).toBeFocused();
-  const address = await page.locator('[data-slot="address-groups"]').textContent();
+  const address = await shownAddress(page).textContent();
   const link = await scanQrCode(page.getByRole('img', { name: 'The payment link as a QR code' }));
 
   await page.goto(link ?? '');
   await expect(page.getByRole('heading', { level: 1, name: 'Send 12.50 USDC' })).toBeVisible();
-  await expect(page.locator('[data-slot="address-groups"]')).toHaveText(address ?? '');
+  await expect(shownAddress(page)).toHaveText(address ?? '');
   await page.getByRole('button', { name: 'Payment details' }).click();
   await expect(page.getByRole('dialog').getByRole('group', { name: "Recipient's address" })).toContainText(MERCHANT);
 

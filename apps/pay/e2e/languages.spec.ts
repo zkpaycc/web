@@ -4,7 +4,7 @@ import { getSnapshot } from '@zkpay/registry';
 import { doubleLetters, findMisfits, test } from '@zkpay/ui/browser-checks';
 import { paymentAnswer } from '../test/payment-answer.ts';
 import { mockNetworks } from './network.ts';
-import { PAYMENTS, SCREENS, WITH_ZKPAY } from './screens.ts';
+import { PAYMENTS, SCREENS, WITH_ZKPAY, shownAddress } from './screens.ts';
 
 const NARROW_PHONE = { width: 320, height: 740 };
 
@@ -106,7 +106,7 @@ test.describe('in Arabic', () => {
       await mockNetworks(page);
       await page.goto(path + usdc.id);
 
-      const address = page.locator('[data-slot="address-groups"]').first();
+      const address = shownAddress(page).first();
       await expect(address).toHaveText(usdc.deposit.address);
       const [first = 0, second = 0] = await address
         .locator('> *')

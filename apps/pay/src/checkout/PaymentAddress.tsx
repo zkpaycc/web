@@ -1,7 +1,8 @@
 import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { AddressBlock, AddressPlaceholder } from '@zkpay/ui/payment/address-block';
 import type { Ref } from 'react';
-import { AddressNotes, Note, addressLength } from '../components/AddressNotes.tsx';
+import { AddressNotes, addressLength } from '../components/AddressNotes.tsx';
+import { Note } from '../components/Note.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useLanguage } from '../language.tsx';
 import { formatMoney } from '../money.ts';

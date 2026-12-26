@@ -32,16 +32,17 @@ interface RecordProps extends AddressGate {
 function Record({ terms, payment, isAddressHidden, addressRef, isTechnical, onReveal, retry }: RecordProps) {
   const { record: text } = useText();
   const choice = useFasterHistory();
-  const history = useZkpayHistory(terms.id, choice.isOn);
+  const history = useZkpayHistory(terms.id, choice.apiBaseUrl);
   usePageTitle(text.title);
-  const known = history?.kind === 'payment' ? history.payment : undefined;
+  const known = payment !== undefined && history?.kind === 'payment' ? history.payment : undefined;
+  const progress = progressOf({
+    asked: terms.decoded.terms.amount,
+    payment: known ?? null,
+    highestBalance: sumOf(payment?.balances ?? []),
+  });
   const checked: CheckedRecord | undefined = payment && {
     payment,
-    progress: progressOf({
-      asked: terms.decoded.terms.amount,
-      payment: known ?? null,
-      highestBalance: sumOf(payment.balances),
-    }),
+    progress,
     summary: summarise(payment, known),
     isAddressHidden,
     onReveal,
@@ -51,16 +52,22 @@ function Record({ terms, payment, isAddressHidden, addressRef, isTechnical, onRe
     <div className="flex flex-col gap-6">
       <RecordSummary terms={terms} checked={checked} addressRef={addressRef} />
       <History choice={choice} history={history} />
-      {isAddressHidden ? null : <ReceiveCard terms={terms} payment={payment} progress={checked?.progress} />}
+      {isAddressHidden ? null : <ReceiveCard terms={terms} payment={payment} progress={progress} />}
       <WatchPayment terms={terms} />
       <TechnicalDetails decoded={terms.decoded} anchor={payment?.anchor} isOpen={isTechnical} />
     </div>
   );
 }
 
-function StoppedRecord({ stop }: { readonly stop: FinalStop }) {
+interface StoppedRecordProps {
+  readonly stop: FinalStop;
+  readonly terms?: PaymentTerms;
+}
+
+function StoppedRecord({ stop, terms }: StoppedRecordProps) {
   const { explorer: text } = useText();
   const { href } = usePayEnvironment();
+  if (stop.kind === 'unsupported' || stop.kind === 'anchor_failed') return <ReadOnlyRecord stop={stop} terms={terms} />;
   return (
     <PaymentStop stop={stop}>
       <Link href={href('/x')} className={buttonVariants({ variant: 'outline' })}>
@@ -87,11 +94,7 @@ function CheckedScreen({ terms, state: { area, open, view } }: CheckedScreenProp
   if (result?.ok === false) {
     const { stop } = result;
     if (stop.kind === 'rpc_unreachable') return <UnreachableRecord terms={terms} retry={retry} />;
-    return stop.kind === 'mismatch' || stop.kind === 'damaged' || stop.kind === 'mixed_case' ? (
-      <StoppedRecord stop={stop} />
-    ) : (
-      <ReadOnlyRecord stop={stop} terms={terms} />
-    );
+    return <StoppedRecord stop={stop} terms={terms} />;
   }
   if (view === 'export') {
     return <ExportRecord terms={terms} address={isAddressHidden ? undefined : payment?.deposit.address} />;
@@ -121,11 +124,6 @@ interface RecordScreenProps {
 
 export function RecordScreen({ id, state }: RecordScreenProps) {
   const reading = useMemo(() => readPaymentTerms(id, 'explorer'), [id]);
-  if (reading.ok) return <CheckedScreen key={reading.terms.id} terms={reading.terms} state={state} />;
-  const { stop } = reading;
-  return stop.kind === 'damaged' || stop.kind === 'mixed_case' ? (
-    <StoppedRecord stop={stop} />
-  ) : (
-    <ReadOnlyRecord stop={stop} />
-  );
+  if (!reading.ok) return <StoppedRecord stop={reading.stop} />;
+  return <CheckedScreen key={reading.terms.id} terms={reading.terms} state={state} />;
 }

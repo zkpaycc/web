@@ -1,7 +1,6 @@
-import { buttonVariants } from '@zkpay/ui/components/button';
-import { Link } from '@zkpay/ui/components/link';
 import { useMemo } from 'react';
 import { PaymentStop, type FinalStop } from '../components/PaymentStop.tsx';
+import { RecordLink } from '../components/RecordLink.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useText } from '../language.tsx';
 import { readPaymentTerms, type PaymentTerms } from '../pipeline.ts';
@@ -12,13 +11,12 @@ const KINDS_WITH_RECORD: readonly FinalStop['kind'][] = ['unsupported', 'unknown
 
 function StoppedCheckout({ stop, id }: { readonly stop: FinalStop; readonly id: string }) {
   const { stops: text } = useText();
-  const { href } = usePayEnvironment();
   return (
     <PaymentStop stop={stop}>
       {KINDS_WITH_RECORD.includes(stop.kind) ? (
-        <Link href={href(`/x/${id}`)} className={buttonVariants({ variant: 'outline' })}>
+        <RecordLink id={id} variant="outline">
           {text.openRecord}
-        </Link>
+        </RecordLink>
       ) : null}
     </PaymentStop>
   );

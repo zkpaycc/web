@@ -35,11 +35,11 @@ export interface DraftReading {
   readonly amountText: string;
   readonly amount: bigint | undefined;
   readonly coin: Coin | undefined;
-  readonly problems: Readonly<Partial<Record<LinkField, string>>>;
+  readonly problems: Readonly<Record<LinkField, string | undefined>>;
   readonly terms: LinkTerms | undefined;
 }
 
-export interface NetworkChoices {
+interface NetworkChoices {
   readonly open: readonly Network[];
   readonly closed: readonly Network[];
 }
@@ -117,14 +117,14 @@ export function readDraft(draft: LinkDraft, registry: RegistryClient, language: 
   const amountText = draft.amount ?? suggestedAmount(coin?.symbol);
   const { amount, problem: amountProblem } = coin === undefined ? {} : readTypedAmount(amountText, coin, {}, language);
 
+  const addressProblem = typedAddress === '' ? text.addressMissing : text.addressInvalid(network.name);
   const problems = {
-    ...(isToken ? {} : { tokenAddress: text.tokenInvalid }),
-    ...(coin === undefined ? { tokenDecimals: text.decimalsInvalid } : {}),
-    ...(destination === undefined
-      ? { address: typedAddress === '' ? text.addressMissing : text.addressInvalid(network.name) }
-      : {}),
-    ...(amountProblem === undefined ? {} : { amount: amountProblem }),
+    tokenAddress: isToken ? undefined : text.tokenInvalid,
+    tokenDecimals: coin === undefined ? text.decimalsInvalid : undefined,
+    address: destination === undefined ? addressProblem : undefined,
+    amount: amountProblem,
   };
+  const hasProblem = Object.values(problems).some((problem) => problem !== undefined);
   return {
     network,
     amountText,
@@ -132,7 +132,7 @@ export function readDraft(draft: LinkDraft, registry: RegistryClient, language: 
     coin,
     problems,
     terms:
-      destination === undefined || Object.keys(problems).length > 0
+      destination === undefined || hasProblem
         ? undefined
         : { network, asset: listed?.id ?? token, destination, amount },
   };

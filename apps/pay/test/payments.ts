@@ -1,5 +1,6 @@
+import { FAMILY_CODES, decodeId, encodeId, type Eip155Reader, type Term } from '@zkpay/core';
 import { mintId, type MintParams, type MintedId } from '@zkpay/sdk/mint';
-import { SOL_DEST, SUI_DEST, buildActiveSnapshot } from './chain-fixtures.ts';
+import { SOL_DEST, SUI_DEST, buildActiveSnapshot, createEip155FixtureReader } from './chain-fixtures.ts';
 
 export const BASE = 'eip155:8453';
 export const SOLANA = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
@@ -21,4 +22,22 @@ export function mint({ network = BASE, asset = 'USDC', amount = 25_000_000n, ...
     { network, asset, ...(amount === null ? {} : { amount }), ...rest },
     { destination: RECIPIENTS[network] ?? MERCHANT, snapshot: SNAPSHOT },
   );
+}
+
+export const NEAR_PAYMENT_ID = encodeId({
+  family: FAMILY_CODES.near,
+  scheme: 1,
+  networkRef: new TextEncoder().encode('mainnet'),
+  anchor: new Uint8Array(32).fill(0xa8),
+  destination: new TextEncoder().encode('shop.near'),
+  nonce: new Uint8Array(16).fill(0x42),
+});
+
+export function withTerm({ id }: Pick<MintedId, 'id'>, term: Term): string {
+  const { fields } = decodeId(id);
+  return encodeId({ ...fields, terms: [...fields.terms, term] });
+}
+
+export function evmNetworkOf({ deposit }: MintedId, balance = 0n): Eip155Reader {
+  return createEip155FixtureReader({ deposit: deposit.address, balance });
 }

@@ -11,7 +11,7 @@ export interface WatchEntry {
 
 const DATABASE = 'zkpay-explorer';
 const STORE = 'watch';
-const MAX_LABEL_LENGTH = 100;
+export const MAX_LABEL_LENGTH = 100;
 
 const memoryStore = new Map<string, WatchEntry>();
 
@@ -90,7 +90,7 @@ export function toWatchEntry({ fields, payload }: DecodedId, { label = '', sourc
 export async function watchPayment(id: string, details: WatchDetails): Promise<WatchEntry> {
   const entry = toWatchEntry(decodeId(id), details);
   const known = (await listWatchEntries()).find(({ key }) => key === entry.key);
-  const { label = known?.label } = entry;
+  const { label } = entry;
   const saved = { ...(known ?? entry), ...(label === undefined ? {} : { label }) };
   await saveWatchEntries([saved]);
   return saved;

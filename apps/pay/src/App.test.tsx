@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -24,10 +24,8 @@ const goTo = (href: string): void => {
 };
 
 afterEach(() => {
-  cleanup();
   localStorage.clear();
   vi.unstubAllGlobals();
-  window.history.replaceState(null, '', '/');
 });
 
 describe('the header', () => {
@@ -129,8 +127,8 @@ describe('another source for a network', () => {
   });
 
   const chooseSource = async (url: string): Promise<void> => {
-    fireEvent.click(await screen.findByRole('button', { name: 'Change network source' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Another source' }));
+    await pressOnceThere('Change network source');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Another source' }));
     fireEvent.change(screen.getByLabelText('URL of the source'), { target: { value: url } });
     press('Use this source');
   };

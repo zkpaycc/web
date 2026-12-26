@@ -94,6 +94,8 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
   const hasOnlyOldArrivals = status === 'arrivals' && received === receivedAtOpen;
   const isWaiting = status === 'waiting' || hasOnlyOldArrivals;
   const isOnItsWay = sent?.receivedBefore === received;
+  const isAskingToPay = isWaiting && !isOnItsWay;
+  const isReusable = asked === undefined || (live !== null && live.kind !== 'single');
   const answers: StatusAnswers =
     payment === undefined
       ? { happened: statusText.checking, next: statusText.checkingNext }
@@ -126,10 +128,10 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
       }}
       due={due}
       isRemainder={missing > 0n && received > 0n}
-      isReusable={asked === undefined || (live !== null && live.kind !== 'single')}
-      isPageHeading={isWaiting && !isOnItsWay}
+      isReusable={isReusable}
+      isPageHeading={isAskingToPay}
       footer={
-        isWaiting && !isOnItsWay ? (
+        isAskingToPay ? (
           <StatusLine title={answers.happened} isChecking={payment === undefined} blindSpot={answers.blindSpot}>
             {answers.next}
           </StatusLine>
@@ -144,24 +146,27 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
         <Warnings payment={payment} isRetired={live !== null && live.destination_retired_at !== null} retry={retry} />
       )}
       {isOnItsWay ? (
-        <SentCard
-          heading={walletText.sent(sent.wallet)}
-          next={walletText.sentNext}
-          caip2={display.caip2}
-          hash={sent.hash}
-        />
-      ) : null}
-      {payment === undefined || isOnItsWay || isWaiting ? null : (
-        <PaymentStatus payment={payment} live={live} progress={progress} answers={answers} />
+        <>
+          <SentCard
+            heading={walletText.sent(sent.wallet)}
+            next={walletText.sentNext}
+            caip2={display.caip2}
+            hash={sent.hash}
+          />
+          <PayAgain label={walletText.payAgain} hint={walletText.payAgainHint}>
+            {payCard}
+          </PayAgain>
+        </>
+      ) : (
+        <>
+          {payment === undefined || isWaiting ? null : (
+            <PaymentStatus payment={payment} live={live} progress={progress} answers={answers} />
+          )}
+          {controls === 'open' ? payCard : null}
+          {controls === 'folded' ? <PayAgain label={statusText.payAgain}>{payCard}</PayAgain> : null}
+        </>
       )}
-      {isOnItsWay ? (
-        <PayAgain label={walletText.payAgain} hint={walletText.payAgainHint}>
-          {payCard}
-        </PayAgain>
-      ) : null}
-      {!isOnItsWay && controls === 'open' ? payCard : null}
-      {!isOnItsWay && controls === 'folded' ? <PayAgain label={statusText.payAgain}>{payCard}</PayAgain> : null}
-      {live !== null && (asked === undefined || live.kind !== 'single') ? <Arrivals transfers={live.transfers} /> : null}
+      {live !== null && isReusable ? <Arrivals transfers={live.transfers} /> : null}
       <LoadBoundary loading={null}>
         <CheckoutFooter payment={payment} hasRef={live === null || isWaiting || isOnItsWay} />
       </LoadBoundary>

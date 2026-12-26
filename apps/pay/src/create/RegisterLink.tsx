@@ -22,16 +22,13 @@ export function RegisterLink({ apiBaseUrl, link: { minted, terms }, asset, forwa
   const { create: text } = language.text;
   const { fetchFn } = usePayEnvironment();
   const panel = useRef<HTMLDivElement>(null);
-  const [isSending, setIsSending] = useState(false);
-  const [answer, setAnswer] = useState<RegisterAnswer>();
+  const [answer, setAnswer] = useState<RegisterAnswer | { readonly kind: 'sending' }>();
   const minimum = formatMoney(BigInt(asset.sweepThreshold), terms.coin, language);
 
   const register = async (): Promise<void> => {
-    setIsSending(true);
-    setAnswer(undefined);
+    setAnswer({ kind: 'sending' });
     const payment = { id: minted.id, deposit_address: minted.deposit.address };
     const next = await registerPayment(apiBaseUrl, payment, fetchFn);
-    setIsSending(false);
     setAnswer(next);
     if (next.kind === 'registered' && panel.current !== null) focusTarget(panel.current);
   };
@@ -56,13 +53,13 @@ export function RegisterLink({ apiBaseUrl, link: { minted, terms }, asset, forwa
             <p className="text-muted-foreground">{text.registerPrivacy}</p>
           </AlertDescription>
           <AlertActions>
-            <Button variant="outline" busy={isSending} onClick={() => void register()}>
+            <Button variant="outline" busy={answer?.kind === 'sending'} onClick={() => void register()}>
               {text.register}
             </Button>
           </AlertActions>
         </Alert>
       )}
-      {answer === undefined || answer.kind === 'registered' ? null : (
+      {answer?.kind === 'refused' || answer?.kind === 'failed' ? (
         <Alert role="alert" variant="destructive">
           <OctagonXIcon />
           <AlertTitle>{answer.kind === 'refused' ? text.registerRefused : text.registerFailed}</AlertTitle>
@@ -78,7 +75,7 @@ export function RegisterLink({ apiBaseUrl, link: { minted, terms }, asset, forwa
             <p>{text.registerNext}</p>
           </AlertDescription>
         </Alert>
-      )}
+      ) : null}
     </div>
   );
 }

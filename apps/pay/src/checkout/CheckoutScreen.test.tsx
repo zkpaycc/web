@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { CORE_TERM_TAGS, FAMILY_CODES, decodeId, encodeId, type Eip155Reader } from '@zkpay/core';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { CORE_TERM_TAGS, type Eip155Reader } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { encodeSolanaAssetTerm } from '@zkpay/sdk/solana';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
   SOL_DEST,
@@ -24,7 +24,16 @@ import {
   pressOnceThere,
 } from '../../test/page.ts';
 import { paymentAnswer, transferAnswer, zkpayKnowing } from '../../test/payment-answer.ts';
-import { BASE, MERCHANT, SOLANA, SUI, mint } from '../../test/payments.ts';
+import {
+  BASE,
+  MERCHANT,
+  NEAR_PAYMENT_ID,
+  SOLANA,
+  SUI,
+  evmNetworkOf,
+  mint,
+  withTerm,
+} from '../../test/payments.ts';
 import { openCheckout, openPage } from '../../test/render.tsx';
 import { asksSanctionsList } from '../../test/sanctions-list.ts';
 import { REPLACED_PAYMENTS } from '../../test/testnet-payments.ts';
@@ -32,22 +41,12 @@ import { REPLACED_PAYMENTS } from '../../test/testnet-payments.ts';
 const API = 'https://api.example.test';
 const SOMEBODY_ELSE = '0x000000000000000000000000000000000000dEaD';
 
-const onBase = ({ deposit }: MintedId, balance = 0n): Eip155Reader =>
-  createEip155FixtureReader({ deposit: deposit.address, balance });
-
 const ACCOUNT_COST = /^Your wallet also pays about 0\.00076 SOL to open this address's USDC account/;
 
 const REUSABLE_NOTE = "Always copy this address from the seller's page, not from your wallet history.";
 
 const qrCode = () => document.querySelector<HTMLElement>('[data-qr-ecc]');
 const addressGroup = () => screen.getByRole('group', { name: /payment address$/ });
-
-afterEach(() => {
-  cleanup();
-  localStorage.clear();
-  vi.unstubAllGlobals();
-  window.history.replaceState(null, '', '/');
-});
 
 describe('the checkout of a payment that asks for 25 USDC on Base', () => {
   let payment: MintedId;
@@ -57,7 +56,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
 
   it('shows the amount, one address and a QR code, and asks nobody but the network', async () => {
     const fetchFn = vi.fn<typeof fetch>();
-    openCheckout(payment, onBase(payment), { options: { fetchFn } });
+    openCheckout(payment, evmNetworkOf(payment), { options: { fetchFn } });
 
     expect(await screen.findByText('Waiting for your payment')).toBeDefined();
     expect(screen.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeDefined();
@@ -72,7 +71,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
   });
 
   it('shows the amount at once, but the address only after checking it', () => {
-    openCheckout(payment, { ...onBase(payment), getCode: () => new Promise(() => undefined) });
+    openCheckout(payment, { ...evmNetworkOf(payment), getCode: () => new Promise(() => undefined) });
 
     expect(screen.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeDefined();
     expect(screen.getByText('Your browser compares it with the network before it shows it here.')).toBeDefined();
@@ -80,7 +79,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
   });
 
   it('keeps open what the payer opened while it still checked the address', async () => {
-    const { reader, answer } = slowNetwork(onBase(payment));
+    const { reader, answer } = slowNetwork(evmNetworkOf(payment));
     openCheckout(payment, reader);
     const help = () => screen.getByText('Paying from an exchange?').closest('details');
     help()?.setAttribute('open', '');
@@ -92,7 +91,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
   });
 
   it("keeps the recipient's address in the details, as one that nobody should send to", async () => {
-    openCheckout(payment, onBase(payment));
+    openCheckout(payment, evmNetworkOf(payment));
     await screen.findByText('Waiting for your payment');
     expect(pageText()).not.toContain(MERCHANT);
 
@@ -106,7 +105,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
   });
 
   it('says in the details when no node could check the recipient', async () => {
-    const reader = onBase(payment);
+    const reader = evmNetworkOf(payment);
     openCheckout(payment, {
       ...reader,
       call: (request: Parameters<Eip155Reader['call']>[0]) =>
@@ -120,7 +119,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
   });
 
   it('prepares the payer for the warnings of their wallet', async () => {
-    openCheckout(payment, onBase(payment));
+    openCheckout(payment, evmNetworkOf(payment));
 
     expect(await screen.findByText(/every payment gets a fresh address/)).toBeDefined();
     expect(screen.getByText(/looks similar to one you used before, stop/)).toBeDefined();
@@ -128,14 +127,14 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
 
   describe('when only the balance tells what has arrived', () => {
     it('calls the whole amount seen, and never paid', async () => {
-      openCheckout(payment, onBase(payment, 25_000_000n));
+      openCheckout(payment, evmNetworkOf(payment, 25_000_000n));
 
       expect(await screen.findByRole('heading', { level: 1, name: 'We see your payment: 25.00 USDC' })).toBeDefined();
       expect(pageText()).not.toMatch(/\bPaid\b/);
     });
 
     it('shows the way to pay again only to somebody who asks for it', async () => {
-      openCheckout(payment, onBase(payment, 25_000_000n));
+      openCheckout(payment, evmNetworkOf(payment, 25_000_000n));
       const again = await screen.findByRole('button', { name: 'How to pay again' });
       expect(addressesInView()).toEqual([]);
 
@@ -145,7 +144,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
     });
 
     it('asks for the rest of an amount that came in part', async () => {
-      openCheckout(payment, onBase(payment, 20_000_000n));
+      openCheckout(payment, evmNetworkOf(payment, 20_000_000n));
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Received 20.00 USDC of 25.00 USDC' })).toBeDefined();
       expect(screen.getByRole('heading', { level: 2, name: 'Left to pay 5.00 USDC' })).toBeDefined();
@@ -154,10 +153,6 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
   });
 
   describe('when nobody can compare the address', () => {
-    beforeAll(() => {
-      vi.stubGlobal('scrollTo', () => undefined);
-    });
-
     it('holds it back until the payer wants it anyway', async () => {
       openCheckout(payment, SILENT_READER);
 
@@ -176,7 +171,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
     });
 
     it('asks the network again when the payer presses "Try again"', async () => {
-      const { reader, repair } = brokenNetwork(onBase(payment));
+      const { reader, repair } = brokenNetwork(evmNetworkOf(payment));
       openCheckout(payment, reader);
       await screen.findByText('Not cross-checked yet');
       repair();
@@ -232,7 +227,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
       ['a text that is no address', 'not-an-address'],
     ])('stops the payer when zkpay names %s', async (_what, depositAddress) => {
       const fetchFn = zkpayKnowing(paymentAnswer(payment, { deposit_address: depositAddress }));
-      openCheckout(payment, onBase(payment), { apiBaseUrl: API, options: { fetchFn } });
+      openCheckout(payment, evmNetworkOf(payment), { apiBaseUrl: API, options: { fetchFn } });
 
       expect((await screen.findByRole('alert')).textContent).toContain(
         "The address from zkpay doesn't match the one computed from this link.",
@@ -243,7 +238,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
   });
 
   describe('before the payer sends', () => {
-    const openWith = (fetchFn: typeof fetch, reader = onBase(payment)): void => {
+    const openWith = (fetchFn: typeof fetch, reader = evmNetworkOf(payment)): void => {
       openCheckout(payment, reader, { apiBaseUrl: API, options: { fetchFn } });
     };
     const answeringTheList =
@@ -281,7 +276,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
     });
 
     it("warns when the recipient's address refuses the money", async () => {
-      const reader = onBase(payment);
+      const reader = evmNetworkOf(payment);
       openWith(zkpayKnowing(paymentAnswer(payment)), {
         ...reader,
         call: (request) =>
@@ -301,7 +296,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
         transfers: [transferAnswer('25000000')],
         ...changes,
       });
-      openCheckout(payment, onBase(payment), { apiBaseUrl: API, options: { fetchFn: zkpayKnowing(paid) } });
+      openCheckout(payment, evmNetworkOf(payment), { apiBaseUrl: API, options: { fetchFn: zkpayKnowing(paid) } });
     };
 
     it('is a receipt without any way to pay', async () => {
@@ -422,7 +417,7 @@ describe('the checkout of a payment on a network that tells whether an address c
   it.each(REPLACED_PAYMENTS)(
     'tells the payer not to pay when the contract on $network is not the one of zkpay',
     async ({ id, deposit, reader }) => {
-      openPage(`/p/${id}`, { options: { openReader: () => reader } });
+      openCheckout({ id }, reader);
 
       expect(await screen.findByRole('heading', { level: 1, name: "Don't pay" })).toBeDefined();
       expect(screen.getByText(/^This link doesn't use the zkpay contract\./)).toBeDefined();
@@ -455,11 +450,9 @@ describe('the checkout of a payment on a network that tells whether an address c
     });
 
     it('knows that the account of a Token-2022 token costs more', async () => {
-      const { fields } = decodeId((await mint({ network: SOLANA })).id);
-      const asset = encodeSolanaAssetTerm('token-2022', '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo');
-      openPage(`/p/${encodeId({ ...fields, terms: [{ tag: CORE_TERM_TAGS.asset, value: asset }] })}`, {
-        options: { openReader: () => createSolanaFixtureReader() },
-      });
+      const value = encodeSolanaAssetTerm('token-2022', '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo');
+      const inSol = await mint({ network: SOLANA, asset: 'SOL', amount: null });
+      openCheckout({ id: withTerm(inSol, { tag: CORE_TERM_TAGS.asset, value }) }, createSolanaFixtureReader());
 
       expect(await screen.findByText(/^Your wallet also pays about 0\.00077 SOL to open this address's/)).toBeDefined();
     });
@@ -495,7 +488,7 @@ describe('the checkout of a payment on a network that tells whether an address c
 describe('the checkout of a payment that takes any amount', () => {
   it('lets the payer type while it still checks the address', async () => {
     const payment = await mint({ amount: null });
-    const { reader, answer } = slowNetwork(onBase(payment));
+    const { reader, answer } = slowNetwork(evmNetworkOf(payment));
     openCheckout(payment, reader);
     const field = screen.getByLabelText<HTMLInputElement>('How much are you paying?');
     field.focus();
@@ -510,7 +503,7 @@ describe('the checkout of a payment that takes any amount', () => {
 
   it('puts the amount that the payer types into the QR code', async () => {
     const payment = await mint({ amount: null });
-    openCheckout(payment, onBase(payment));
+    openCheckout(payment, evmNetworkOf(payment));
     await screen.findByText('Waiting for your payment');
     expect(screen.getByRole('heading', { level: 1, name: 'Send any amount of USDC' })).toBeDefined();
 
@@ -535,7 +528,7 @@ describe('the checkout of a payment that takes any amount', () => {
       received: { confirmed: '30000000', pending: '0' },
       transfers: [transferAnswer('10000000'), transferAnswer('20000000'), transferAnswer('1', { status: 'dropped' })],
     });
-    openCheckout(payment, onBase(payment), { apiBaseUrl: API, options: { fetchFn: zkpayKnowing(answer) } });
+    openCheckout(payment, evmNetworkOf(payment), { apiBaseUrl: API, options: { fetchFn: zkpayKnowing(answer) } });
 
     const heading = await screen.findByRole('heading', { name: 'Arrivals at this address' });
     const arrivals = within(heading.closest('[data-slot="card"]') as HTMLElement).getAllByRole('listitem');
@@ -543,17 +536,15 @@ describe('the checkout of a payment that takes any amount', () => {
     expect(addressesInView()).toEqual([payment.deposit.address]);
   });
 
-  describe('of the native coin', () => {
-    it.each([
-      ['ETH', true],
-      ['USDC', false],
-    ])('says for %s whether a service may send with too little gas: %s', async (asset, isNoted) => {
-      const payment = await mint({ asset, amount: null });
-      openCheckout(payment, onBase(payment));
-      await screen.findByText('Waiting for your payment');
+  it.each([
+    ['ETH', true],
+    ['USDC', false],
+  ])('says for %s whether a service may send with too little gas: %s', async (asset, isNoted) => {
+    const payment = await mint({ asset, amount: null });
+    openCheckout(payment, evmNetworkOf(payment));
+    await screen.findByText('Waiting for your payment');
 
-      expect(pageText().includes('A few services send with too little gas.')).toBe(isNoted);
-    });
+    expect(pageText().includes('A few services send with too little gas.')).toBe(isNoted);
   });
 });
 
@@ -561,7 +552,7 @@ describe('the checkout of a link with something this page does not know', () => 
   it('shows base units and the address of a token that the registry does not list', async () => {
     const token = '0x1111111111111111111111111111111111111111';
     const payment = await mint({ asset: { address: token, decimals: 6 }, amount: 42_000_000n });
-    openCheckout(payment, onBase(payment));
+    openCheckout(payment, evmNetworkOf(payment));
 
     await screen.findByText('Waiting for your payment');
     expect(screen.getByRole('heading', { level: 1, name: 'Send 42,000,000 base units' })).toBeDefined();
@@ -571,8 +562,7 @@ describe('the checkout of a link with something this page does not know', () => 
   });
 
   it('refuses to say what to send when the link has terms that it does not understand', async () => {
-    const { fields } = decodeId((await mint()).id);
-    const id = encodeId({ ...fields, terms: [...fields.terms, { tag: 0x80, value: Uint8Array.of(1) }] });
+    const id = withTerm(await mint(), { tag: 0x80, value: Uint8Array.of(1) });
     openPage(`/p/${id}`);
 
     expect(screen.getByRole('heading', { name: "This payment has terms this page doesn't understand" })).toBeDefined();
@@ -581,16 +571,7 @@ describe('the checkout of a link with something this page does not know', () => 
   });
 
   it('leads to the record of a payment whose network it cannot compute an address for', () => {
-    const id = encodeId({
-      family: FAMILY_CODES.near,
-      scheme: 1,
-      networkRef: new TextEncoder().encode('mainnet'),
-      anchor: new Uint8Array(32).fill(0xa8),
-      destination: new TextEncoder().encode('shop.near'),
-      nonce: new Uint8Array(16).fill(0x42),
-      terms: [],
-    });
-    openPage(`/p/${id}`);
+    openPage(`/p/${NEAR_PAYMENT_ID}`);
 
     expect(screen.getByRole('heading', { name: "This page can't compute the address of this payment yet" })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Read-only record' })).toBeDefined();
@@ -619,11 +600,9 @@ it.each([
 });
 
 it('never ends the price hold of a payment that has none, however far away it is', async () => {
-  const { fields } = decodeId((await mint()).id);
   const farAway = { tag: CORE_TERM_TAGS.quoteExpiry, value: new Uint8Array(8).fill(0xff) };
-  const id = encodeId({ ...fields, terms: [...fields.terms, farAway].toSorted((a, b) => a.tag - b.tag) });
 
-  openPage(`/p/${id}`);
+  openPage(`/p/${withTerm(await mint(), farAway)}`);
 
   expect(screen.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeDefined();
   expect(pageText()).not.toMatch(/Price held until|price hold has ended/);

@@ -61,9 +61,7 @@ export function LinkReady({ link, onAnother }: LinkReadyProps) {
       >
         <div className="flex flex-col gap-2">
           <PageHeading takesFocus>{text.ready}</PageHeading>
-          <p>
-            {describe(terms, language)}
-          </p>
+          <p>{describe(terms, language)}</p>
         </div>
         {isContract ? (
           <Alert variant="warning">
@@ -109,11 +107,9 @@ export function LinkReady({ link, onAnother }: LinkReadyProps) {
           </ExternalLink>
         </CardContent>
       </Card>
-      <div>
-        <Button variant="outline" onClick={onAnother}>
-          {text.another}
-        </Button>
-      </div>
+      <Button variant="outline" className="self-start" onClick={onAnother}>
+        {text.another}
+      </Button>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import type { MintedId } from '@zkpay/sdk/mint';
 import { pressTab, scanQrCode, test } from '@zkpay/ui/browser-checks';
 import { paymentAnswer, transferAnswer } from '../test/payment-answer.ts';
 import { mockNetworks, type NetworkOptions } from './network.ts';
-import { PAYMENTS, WITH_ZKPAY } from './screens.ts';
+import { PAYMENTS, WITH_ZKPAY, button, shownAddress } from './screens.ts';
 import { SENT_HASH, installWallet } from './wallet.ts';
 
 const { usdc, solana, sui } = PAYMENTS;
@@ -14,7 +14,6 @@ async function openCheckout(page: Page, payment: MintedId, options: NetworkOptio
   await page.goto(`/p/${payment.id}`);
 }
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const qrCode = (page: Page) => page.locator('[data-slot="qr-image"]');
 
 test('a wallet is asked for one plain transfer to the payment address, and never for a signature', async ({ page }) => {
@@ -112,7 +111,7 @@ test('a payer whose network source is down can choose another one', async ({ pag
   await page.getByRole('textbox', { name: 'URL of the source' }).fill(OWN_SOURCE);
   await button(page, 'Use this source').click();
 
-  await expect(page.locator('[data-slot="address-groups"]')).toHaveText(usdc.deposit.address);
+  await expect(shownAddress(page)).toHaveText(usdc.deposit.address);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

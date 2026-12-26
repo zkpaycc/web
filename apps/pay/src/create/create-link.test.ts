@@ -1,6 +1,7 @@
 import type { Eip155Reader } from '@zkpay/core';
 import { describe, expect, it } from 'vitest';
 import {
+  SILENT_READER,
   SOL_DEST,
   SOL_PROGRAM_ID,
   SUI_DEST,
@@ -61,9 +62,7 @@ describe('createLink', () => {
   });
 
   it('makes none when nobody could check the address', async () => {
-    const isDown = (): Promise<never> => Promise.reject(new Error('timeout'));
-
-    expect(await create(BASE, MERCHANT, evmReader({ call: isDown, getCode: isDown }))).toEqual({ kind: 'unchecked' });
+    expect(await create(BASE, MERCHANT, { openReader: () => SILENT_READER })).toEqual({ kind: 'unchecked' });
   });
 
   it('says when the address is a contract', async () => {

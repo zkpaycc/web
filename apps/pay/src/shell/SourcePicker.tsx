@@ -11,6 +11,7 @@ import {
 } from '@zkpay/ui/components/dialog';
 import { TextField } from '@zkpay/ui/components/text-field';
 import { useState } from 'react';
+import { Note } from '../components/Note.tsx';
 import { useText } from '../language.tsx';
 import { PAY_REGISTRY } from '../registry.ts';
 import { isRpcUrl } from '../rpc.ts';
@@ -67,7 +68,7 @@ function SourceForm({ networkName, urls, onChoose }: SourceFormProps) {
           }}
         />
       ) : null}
-      <p className="text-sm text-pretty text-muted-foreground">{text.privacy}</p>
+      <Note>{text.privacy}</Note>
       <Button type="submit">{text.use}</Button>
     </form>
   );

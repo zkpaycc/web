@@ -10,15 +10,15 @@ import { focusTarget } from '@zkpay/ui/lib/focus-target';
 import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
 import { AddressBlock } from '@zkpay/ui/payment/address-block';
 import { NetworkBadge } from '@zkpay/ui/payment/network-badge';
-import { cn } from 'cn';
 import { CircleCheckIcon, ShieldAlertIcon } from 'lucide-react';
 import { useRef, useState, type Ref } from 'react';
-import { Note } from '../../components/AddressNotes.tsx';
 import { BackLink } from '../../components/BackLink.tsx';
 import { Bill } from '../../components/Bill.tsx';
 import { Command } from '../../components/Command.tsx';
 import { DisclosureCard } from '../../components/DisclosureCard.tsx';
 import { NetworkDown } from '../../components/NetworkDown.tsx';
+import { Note } from '../../components/Note.tsx';
+import { PageHeading } from '../../components/PageHeading.tsx';
 import { SentCard } from '../../components/SentCard.tsx';
 import { TransactionLink } from '../../components/TransactionLink.tsx';
 import { usePayEnvironment } from '../../environment.ts';
@@ -112,26 +112,9 @@ function TokenAccount({ payment, wallets }: ToolProps) {
   const { tokenAccountRent } = useSolanaCosts(payment) ?? {};
   const panel = useRef<HTMLDivElement>(null);
   const [createdIn, setCreatedIn] = useState<string>();
-  if (createdIn === undefined && (tokenAccountRent === undefined || wallets.length === 0)) return null;
-  return (
-    <div ref={panel}>
-      {createdIn === undefined ? (
-        <DisclosureCard title={text.account(coinName(payment.coin, language))}>
-          <p>{text.accountHint(formatSol(tokenAccountRent ?? 0n, 5, language))}</p>
-          <div className="text-foreground">
-            <WalletAction
-              payment={payment}
-              wallets={wallets}
-              label={text.createAccount}
-              send={createTokenAccount}
-              onSent={(hash) => {
-                setCreatedIn(hash);
-                if (panel.current !== null) focusTarget(panel.current);
-              }}
-            />
-          </div>
-        </DisclosureCard>
-      ) : (
+  if (createdIn !== undefined) {
+    return (
+      <div ref={panel}>
         <Alert variant="success">
           <CircleCheckIcon />
           <AlertDescription className="text-foreground">
@@ -140,7 +123,25 @@ function TokenAccount({ payment, wallets }: ToolProps) {
             </p>
           </AlertDescription>
         </Alert>
-      )}
+      </div>
+    );
+  }
+  if (tokenAccountRent === undefined || wallets.length === 0) return null;
+  return (
+    <div ref={panel}>
+      <DisclosureCard title={text.account(coinName(payment.coin, language))}>
+        <p>{text.accountHint(formatSol(tokenAccountRent, 5, language))}</p>
+        <WalletAction
+          payment={payment}
+          wallets={wallets}
+          label={text.createAccount}
+          send={createTokenAccount}
+          onSent={(hash) => {
+            setCreatedIn(hash);
+            if (panel.current !== null) focusTarget(panel.current);
+          }}
+        />
+      </DisclosureCard>
     </div>
   );
 }
@@ -204,7 +205,7 @@ export function ForwardScreen({ terms, payment, recipientRef, retry }: ForwardSc
   if (sentAs !== undefined) {
     return (
       <SentCard heading={text.sent} next={text.sentNext} caip2={terms.display.caip2} hash={sentAs}>
-        <Link href={recordHref} className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}>
+        <Link href={recordHref} className={buttonVariants({ variant: 'outline', className: 'self-start' })}>
           {text.back}
         </Link>
       </SentCard>
@@ -214,7 +215,7 @@ export function ForwardScreen({ terms, payment, recipientRef, retry }: ForwardSc
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <BackLink href={recordHref}>{text.back}</BackLink>
-        <h1 className="text-2xl font-semibold text-balance">{text.title}</h1>
+        <PageHeading>{text.title}</PageHeading>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <NetworkBadge name={terms.display.networkName} testnet={terms.display.testnet} className="text-foreground" />
           <span>

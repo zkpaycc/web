@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-export const WALLET_ACCOUNT = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
+const WALLET_ACCOUNT = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
 export const SENT_HASH = `0x${'11'.repeat(32)}`;
 
 export interface WalletCall {

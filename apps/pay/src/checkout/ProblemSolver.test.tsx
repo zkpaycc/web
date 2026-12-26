@@ -2,8 +2,8 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEip155FixtureReader } from '../../test/chain-fixtures.ts';
-import { BASE, mint } from '../../test/payments.ts';
+import { pressOnceThere } from '../../test/page.ts';
+import { BASE, evmNetworkOf, mint } from '../../test/payments.ts';
 import { openCheckout } from '../../test/render.tsx';
 
 const API = 'https://api.example.test';
@@ -20,9 +20,7 @@ function press(name: string): void {
   fireEvent.click(dialog().getByRole('button', { name }));
 }
 
-async function openSolver(): Promise<void> {
-  fireEvent.click(await screen.findByRole('button', { name: 'Problem with your payment?' }));
-}
+const openSolver = (): Promise<void> => pressOnceThere('Problem with your payment?');
 
 function check(hash: string): void {
   fireEvent.change(dialog().getByRole('textbox', { name: 'Transaction hash (TxID)' }), { target: { value: hash } });
@@ -36,17 +34,12 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   fetchFn.mockReset().mockImplementation(knowsNothing);
-  openCheckout(payment, createEip155FixtureReader({ deposit: payment.deposit.address }), {
-    apiBaseUrl: API,
-    options: { fetchFn },
-  });
+  openCheckout(payment, evmNetworkOf(payment), { apiBaseUrl: API, options: { fetchFn } });
   await openSolver();
 });
 
 afterEach(() => {
-  cleanup();
   Reflect.deleteProperty(navigator, 'clipboard');
-  window.history.replaceState(null, '', '/');
 });
 
 it('answers without a wallet and leads to the record of the payment', () => {
@@ -165,7 +158,7 @@ describe('the check of a transaction', () => {
   it('asks the source that the payer has chosen for the network', async () => {
     const chosen = 'https://chosen.example.test';
     cleanup();
-    openCheckout(payment, createEip155FixtureReader({ deposit: payment.deposit.address }), {
+    openCheckout(payment, evmNetworkOf(payment), {
       options: { fetchFn, rpcOverrideUrls: { [BASE]: [chosen] } },
     });
     await openSolver();

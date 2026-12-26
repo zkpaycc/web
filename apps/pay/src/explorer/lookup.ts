@@ -1,8 +1,8 @@
-import { encodeId, parse, type Candidate } from '@zkpay/core';
+import { encodeId, parse, type Candidate, type IdErrorCode } from '@zkpay/core';
 import { parsePayLocation } from '../router.ts';
 import { classifyTxHash } from '../tx-lookup.ts';
 
-export type RefusalReason = 'orderLink' | 'refOnly' | 'mixedCase' | 'tooLong' | 'damaged' | 'notRecognised';
+type RefusalReason = 'orderLink' | 'refOnly' | 'mixedCase' | 'tooLong' | 'damaged' | 'notRecognised';
 
 export type LookupTarget =
   | { readonly kind: 'open'; readonly path: string }
@@ -15,7 +15,7 @@ export type LookupTarget =
   | { readonly kind: 'wallet_request'; readonly address: string }
   | { readonly kind: 'refused'; readonly reason: RefusalReason };
 
-const PARSE_REFUSALS: Readonly<Record<string, RefusalReason>> = {
+const PARSE_REFUSALS: Readonly<Partial<Record<IdErrorCode, RefusalReason>>> = {
   ID_TEXT_CASE: 'mixedCase',
   PARSE_INPUT_TOO_LONG: 'tooLong',
 };

@@ -5,7 +5,7 @@ import { useUiStrings } from '@zkpay/ui/components/ui-provider';
 import { ChainMark } from '@zkpay/ui/brand/chain-mark';
 import { formatLocalTime } from '@zkpay/i18n';
 import { useLanguage } from '../language.tsx';
-import { coinName, formatAmount, formatMoney, isUnlisted } from '../money.ts';
+import { coinName, describeAmount, formatAmount, isUnlisted } from '../money.ts';
 import type { PaymentTerms } from '../pipeline.ts';
 import { readPriceHold } from '../price-hold.ts';
 import { MainAmount } from './MainAmount.tsx';
@@ -46,7 +46,6 @@ export function AmountToPay({ terms, due, isRemainder, isPageHeading }: AmountTo
   const { quoteExpiry } = decoded.terms;
   const Heading = isPageHeading ? 'h1' : 'h2';
   const amount = due === undefined ? undefined : formatAmount(due, coin, language);
-  const headline = due === undefined ? coinName(coin, language) : formatMoney(due, coin, language);
   const leadWithAmount = isRemainder ? text.leftToPay : text.send;
 
   return (
@@ -57,7 +56,7 @@ export function AmountToPay({ terms, due, isRemainder, isPageHeading }: AmountTo
           <span className="block text-sm font-medium text-muted-foreground">
             {due === undefined ? text.sendAnyAmountOf : leadWithAmount}
           </span>{' '}
-          <MainAmount>{headline}</MainAmount>
+          <MainAmount>{describeAmount(due, coin, language)}</MainAmount>
         </Heading>
         {amount === undefined ? null : <CopyButton size="sm" value={amount.copyValue} label={text.copy} />}
       </div>

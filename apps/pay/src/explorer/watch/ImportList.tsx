@@ -8,7 +8,7 @@ import { useRef, useState } from 'react';
 import { SpokenNote } from '../../components/SpokenNote.tsx';
 import { useLanguage, useText } from '../../language.tsx';
 import type { WatchedPayments } from './use-watch-list.ts';
-import { importWatchList, type ImportReport, type RowProblem } from './watch-files.ts';
+import { MAX_BYTES, importWatchList, type ImportReport, type RowProblem } from './watch-files.ts';
 
 const ROW_PROBLEMS: readonly RowProblem[] = ['damaged', 'no_id'];
 
@@ -49,9 +49,13 @@ export function ImportList({ change }: Pick<WatchedPayments, 'change'>) {
     setReport(answer);
     if (answer?.kind === 'imported' && answer.refused.length === 0) setPasted('');
   };
+  const importFile = async (chosen: File): Promise<void> => {
+    if (chosen.size > MAX_BYTES) setReport({ kind: 'refused', problem: 'too_big' });
+    else await importText(await chosen.text());
+  };
 
   return (
-    <Disclosure title={text.importHeading}>
+    <Disclosure title={text.importHeading} className="w-full">
       <p>{text.importHint}</p>
       <input
         ref={file}
@@ -60,7 +64,7 @@ export function ImportList({ change }: Pick<WatchedPayments, 'change'>) {
         accept=".json,.jsonl,.csv"
         onChange={({ target }) => {
           const [chosen] = target.files ?? [];
-          if (chosen !== undefined) void chosen.text().then(importText);
+          if (chosen !== undefined) void importFile(chosen);
           target.value = '';
         }}
       />

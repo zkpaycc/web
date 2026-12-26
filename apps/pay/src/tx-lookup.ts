@@ -29,7 +29,7 @@ export interface TxLookupOptions {
   /** The only payment to show of those that zkpay knows in the transaction. Any, when undefined. */
   readonly paymentRef?: string;
   readonly apiBaseUrl?: string | null;
-  readonly rpcOverrideUrls?: RpcOverrides;
+  readonly rpcOverrideUrls?: RpcOverrides | undefined;
   readonly fetchFn?: typeof fetch;
 }
 

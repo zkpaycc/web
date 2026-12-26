@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { focusMovesTo, hears, press } from '../../test/page.ts';
 import { SOLANA, mint } from '../../test/payments.ts';
@@ -45,10 +45,8 @@ const report = () => screen.findByTestId('tx-lookup-result');
 const addressLink = () => screen.getByRole('link', { name: 'Open it as an address' }).getAttribute('href');
 
 afterEach(async () => {
-  cleanup();
   localStorage.clear();
   vi.unstubAllGlobals();
-  window.history.replaceState(null, '', '/');
   for (const { key } of await listWatchEntries()) await removeWatchEntry(key);
 });
 
@@ -352,6 +350,19 @@ describe('the watch list', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/^This file was made by a newer version of this page/);
   });
 
+  it('refuses a file that is too large before it reads it', async () => {
+    const { container } = await openExplorer();
+    const file = new File(['x'.repeat(5 * 1024 * 1024 + 1)], 'ids.jsonl');
+    const read = vi.spyOn(file, 'text');
+
+    fireEvent.change(container.querySelector('input[type="file"]') as Element, { target: { files: [file] } });
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This file is larger than 5 MB. Split it and import the parts.',
+    );
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it('says so when the browser refuses to keep a list', async () => {
     const refusal = new DOMException('The operation is insecure.', 'SecurityError');
     vi.stubGlobal('indexedDB', {
@@ -362,6 +373,5 @@ describe('the watch list', () => {
     await openExplorer();
 
     expect(await screen.findByText(/^This browser doesn't let the page save a watch list/)).toBeDefined();
-    vi.unstubAllGlobals();
   });
 });

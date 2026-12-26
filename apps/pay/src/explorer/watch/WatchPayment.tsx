@@ -8,7 +8,7 @@ import { useRef, useState } from 'react';
 import { useText } from '../../language.tsx';
 import type { PaymentTerms } from '../../pipeline.ts';
 import { useWatchList } from './use-watch-list.ts';
-import { removeWatchEntry, watchPayment } from './watch-store.ts';
+import { MAX_LABEL_LENGTH, removeWatchEntry, watchPayment } from './watch-store.ts';
 
 export function WatchPayment({ terms: { id, digestHex: key } }: { readonly terms: PaymentTerms }) {
   const { record: text, watchList } = useText();
@@ -53,7 +53,7 @@ export function WatchPayment({ terms: { id, digestHex: key } }: { readonly terms
             void save();
           }}
         >
-          <TextField label={text.watchLabel} maxLength={100} value={label} onValueChange={setTyped} />
+          <TextField label={text.watchLabel} maxLength={MAX_LABEL_LENGTH} value={label} onValueChange={setTyped} />
           <div className="flex shrink-0 flex-wrap gap-2">
             <Button ref={watchButton} type="submit" variant="outline">
               <BookmarkIcon className={entry === undefined ? undefined : 'fill-current'} />

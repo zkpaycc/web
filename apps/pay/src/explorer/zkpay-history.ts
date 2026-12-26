@@ -8,17 +8,17 @@ const HISTORY_KEY = 'zkpay.explorer.history';
 
 export interface FasterHistory {
   readonly isAvailable: boolean;
-  readonly isOn: boolean;
+  /** Null until the visitor turns it on. Before that, zkpay must not learn what they look up. */
+  readonly apiBaseUrl: string | null;
   readonly turn: (isOn: boolean) => void;
 }
 
 export function useFasterHistory(): FasterHistory {
   const { apiBaseUrl } = usePayEnvironment();
   const [isChosen, setIsChosen] = useState(() => readSetting(HISTORY_KEY) === 'on');
-  const isAvailable = apiBaseUrl !== null;
   return {
-    isAvailable,
-    isOn: isAvailable && isChosen,
+    isAvailable: apiBaseUrl !== null,
+    apiBaseUrl: isChosen ? apiBaseUrl : null,
     turn: (isOn) => {
       saveSetting(HISTORY_KEY, isOn ? 'on' : null);
       setIsChosen(isOn);
@@ -30,12 +30,12 @@ export type ZkpayHistory =
   | { readonly kind: 'loading' | 'not_registered' | 'failed' }
   | { readonly kind: 'payment'; readonly payment: Payment };
 
-export function useZkpayHistory(id: string, isOn: boolean): ZkpayHistory | undefined {
-  const { apiBaseUrl, fetchFn } = usePayEnvironment();
+export function useZkpayHistory(id: string, apiBaseUrl: string | null): ZkpayHistory | undefined {
+  const { fetchFn } = usePayEnvironment();
   const [history, setHistory] = useState<ZkpayHistory>();
 
   useEffect(() => {
-    if (!isOn || apiBaseUrl === null) {
+    if (apiBaseUrl === null) {
       setHistory(undefined);
       return undefined;
     }
@@ -47,7 +47,7 @@ export function useZkpayHistory(id: string, isOn: boolean): ZkpayHistory | undef
     return () => {
       isWanted = false;
     };
-  }, [id, isOn, apiBaseUrl, fetchFn]);
+  }, [id, apiBaseUrl, fetchFn]);
 
   return history;
 }

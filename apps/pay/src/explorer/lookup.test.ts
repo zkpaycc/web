@@ -1,6 +1,5 @@
-import { mintId } from '@zkpay/sdk/mint';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { buildActiveSnapshot } from '../../test/chain-fixtures.ts';
+import { mint } from '../../test/payments.ts';
 import { readLookup } from './lookup.ts';
 
 const EVM_ADDRESS = '0x9f3a6c1e5b7d2048aa61c3f09e4d7b12aa61c3f0';
@@ -11,11 +10,7 @@ const NEAR_ADDRESS = 'ab'.repeat(32);
 describe('readLookup', () => {
   let id: string;
   beforeAll(async () => {
-    const minted = await mintId(
-      { network: 'eip155:8453', asset: 'eip155:8453/slip44:60', amount: '1' },
-      { destination: '0x1111111111111111111111111111111111111111', snapshot: buildActiveSnapshot() },
-    );
-    ({ id } = minted);
+    ({ id } = await mint());
   });
 
   it.each([

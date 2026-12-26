@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { findMisfits, test } from '@zkpay/ui/browser-checks';
 import { mockNetworks } from './network.ts';
-import { PAYMENTS } from './screens.ts';
+import { PAYMENTS, shownAddress } from './screens.ts';
 
 const { usdc } = PAYMENTS;
 const { address } = usdc.deposit;
@@ -34,7 +34,7 @@ test.beforeEach(async ({ page, context, browserName }) => {
 test('one click on the payment address selects all of it, and it is copied in one piece', async ({ page }) => {
   await page.goto(`/p/${usdc.id}`);
 
-  await page.locator('[data-slot="address-groups"]').click();
+  await shownAddress(page).click();
   await page.keyboard.press('ControlOrMeta+C');
 
   expect(await readClipboard(page)).toBe(address);

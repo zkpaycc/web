@@ -2,11 +2,12 @@ import { markedGroup } from '@zkpay/core';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { CircleCheckIcon, WalletIcon } from 'lucide-react';
 import { useState } from 'react';
+import { Note } from '../components/Note.tsx';
 import { SpokenNote } from '../components/SpokenNote.tsx';
 import { shorten } from '../components/TransactionLink.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useLanguage, type Language } from '../language.tsx';
-import { coinName, formatMoney } from '../money.ts';
+import { describeAmount } from '../money.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import type { BrowserWallet } from '../wallets/browser-wallets.ts';
 import { explainWalletError, type WalletProblem } from '../wallets/wallet-problem.ts';
@@ -22,7 +23,7 @@ function actionOf(
 ): string {
   const { wallet: text } = language.text;
   if (connection?.isOnNetwork === false) return text.switchTo(name, display.networkName);
-  return text.pay(amount === undefined ? coinName(coin, language) : formatMoney(amount, coin, language), name);
+  return text.pay(describeAmount(amount, coin, language), name);
 }
 
 type Notice =
@@ -61,7 +62,7 @@ interface WalletPayProps {
   readonly wallets: readonly BrowserWallet[];
   readonly payment: VerifiedPayment | undefined;
   readonly amount: bigint | undefined;
-  readonly obstacle?: string | undefined;
+  readonly obstacle: string | undefined;
   readonly onSent: (transfer: SentTransfer) => void;
 }
 
@@ -100,7 +101,7 @@ export function WalletPay({ terms, wallets, payment, amount, obstacle, onSent }:
         busy={notice?.kind === 'confirm' ? notice.wallet : undefined}
         onChoose={(wallet) => void pay(wallet)}
       />
-      {hint === undefined ? null : <p className="text-sm text-pretty text-muted-foreground">{hint}</p>}
+      {hint === undefined ? null : <Note>{hint}</Note>}
       {notice === undefined || payment === undefined ? null : <WalletNotice notice={notice} payment={payment} />}
       <div className="flex flex-col gap-1 text-sm text-pretty text-muted-foreground">
         {main.connection === undefined ? (

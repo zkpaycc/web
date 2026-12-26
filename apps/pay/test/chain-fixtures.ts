@@ -20,7 +20,7 @@ export const SOL_MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d
 export const SOL_PROGRAM_ID = '7zkPay11111111111111111111111111111111111111';
 export const SOL_PROGRAM_DATA_ID = 'BPFLoaderUpgradeab1e11111111111111111111112';
 export const SOL_DEST = 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m';
-export const SUI_MAINNET_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
+const SUI_MAINNET_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
 export const SUI_PACKAGE_ID = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 export const SUI_REGISTRY_ID = '0x1111111111111111111111111111111111111111111111111111111111111111';
 export const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
@@ -176,7 +176,7 @@ export function createSolanaFixtureReader({
   };
 }
 
-export function publishedSuiModule(packageId: string = SUI_PACKAGE_ID): Uint8Array {
+export function publishedSuiModule(): Uint8Array {
   const publish = buildImmutablePublishTx(SUI_DEST)
     .getData()
     .commands.find((command) => command.$kind === 'Publish');
@@ -185,11 +185,11 @@ export function publishedSuiModule(packageId: string = SUI_PACKAGE_ID): Uint8Arr
     throw new Error('@zkpay/sdk/sui/sweep has no sui/1 module to publish');
   }
   const module = Uint8Array.from(atob(moduleBase64), (ch) => ch.charCodeAt(0));
-  return patchMoveModuleSelfAddress(module, parseSuiAddress(packageId));
+  return patchMoveModuleSelfAddress(module, parseSuiAddress(SUI_PACKAGE_ID));
 }
 
 /** BCS bytes of `Registry { id: UID, treasury: address }`. */
-export function suiRegistryContents(registryId: string = SUI_REGISTRY_ID): Uint8Array {
+function suiRegistryContents(registryId: string = SUI_REGISTRY_ID): Uint8Array {
   return Uint8Array.from([
     ...parseSuiAddress(registryId),
     ...parseSuiAddress(suiSchemeConstants().treasury),

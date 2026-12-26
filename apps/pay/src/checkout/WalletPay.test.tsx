@@ -1,16 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
 import { decodeSolanaTransaction } from '@zkpay/wallets';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  createEip155FixtureReader,
-  createSolanaFixtureReader,
-  createSuiFixtureReader,
-} from '../../test/chain-fixtures.ts';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { createSolanaFixtureReader, createSuiFixtureReader } from '../../test/chain-fixtures.ts';
 import { focusMovesTo } from '../../test/page.ts';
-import { SOLANA, SOLANA_DEVNET, SUI, mint } from '../../test/payments.ts';
+import { SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../test/payments.ts';
 import { openCheckout } from '../../test/render.tsx';
 import { solanaNode } from '../../test/solana-rpc.ts';
 import { SOLANA_DEVNET_PAYMENT } from '../../test/testnet-payments.ts';
@@ -43,23 +39,12 @@ async function pressPay(name: string | RegExp): Promise<void> {
   fireEvent.click(button);
 }
 
-beforeEach(() => {
-  vi.stubGlobal('scrollTo', () => undefined);
-});
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-  window.history.replaceState(null, '', '/');
-});
-
 describe('paying from an EVM wallet', () => {
   let payment: MintedId;
   beforeAll(async () => {
     payment = await mint();
   });
-  const open = (balance = 0n) =>
-    openCheckout(payment, createEip155FixtureReader({ deposit: payment.deposit.address, balance }));
+  const open = (balance = 0n) => openCheckout(payment, evmNetworkOf(payment, balance));
 
   it('offers no wallet button in a browser without a wallet', async () => {
     open();
@@ -192,8 +177,8 @@ describe('paying from an EVM wallet', () => {
   it('waits for the amount of a payment that takes any', async () => {
     const send = vi.fn(() => HASH);
     installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, send));
-    const open25 = await mint({ asset: 'ETH', amount: null });
-    openCheckout(open25, createEip155FixtureReader({ deposit: open25.deposit.address }));
+    const anyAmount = await mint({ asset: 'ETH', amount: null });
+    openCheckout(anyAmount, evmNetworkOf(anyAmount));
     const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Pay ETH with MetaMask' });
     await screen.findByText('Waiting for your payment');
     expect(button.disabled).toBe(true);
@@ -204,7 +189,7 @@ describe('paying from an EVM wallet', () => {
 
     await screen.findByRole('heading', { name: 'Sent from MetaMask' });
     expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({ to: open25.deposit.address, value: `0x${(5n * 10n ** 17n).toString(16)}` }),
+      expect.objectContaining({ to: anyAmount.deposit.address, value: `0x${(5n * 10n ** 17n).toString(16)}` }),
     );
   });
 });

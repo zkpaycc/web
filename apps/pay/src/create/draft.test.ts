@@ -1,22 +1,22 @@
 import { parseExactDecimal } from '@zkpay/i18n';
-import { getSnapshot } from '@zkpay/registry';
+import { NETWORKS, getSnapshot } from '@zkpay/registry';
 import { suggestedAmount } from '@zkpay/ui/lib/suggested-amount';
 import { bytesToHex } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { SOL_DEST, SUI_DEST } from '../../test/chain-fixtures.ts';
 import { IN_ENGLISH } from '../../test/english.ts';
-import { MERCHANT, SOLANA } from '../../test/payments.ts';
+import { BASE, MERCHANT, SOLANA, SUI } from '../../test/payments.ts';
 import { everythingOpen, testnetsOnly } from '../../test/registries.ts';
 import { OTHER_TOKEN, networkChoices, newDraft, onNetwork, readDraft, type LinkDraft } from './draft.ts';
 
 const UNLISTED = '0x9999999999999999999999999999999999999999';
-const BNB_CHAIN = 'eip155:56';
 const BNB_CHAIN_USDC = '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d';
-const BNB_CHAIN_TESTNET = 'eip155:97';
 
 const registry = everythingOpen();
 const draftWith = (changes: Partial<LinkDraft>): LinkDraft => ({ ...newDraft(registry), address: MERCHANT, ...changes });
 const read = (changes: Partial<LinkDraft>) => readDraft(draftWith(changes), registry, IN_ENGLISH);
+const readOn = (network: string, address: string) =>
+  readDraft({ ...onNetwork(registry, newDraft(registry), network), address }, registry, IN_ENGLISH);
 
 describe('a new draft', () => {
   it.each([
@@ -47,7 +47,7 @@ describe('a new draft', () => {
 describe('the amount of a draft', () => {
   it('is a suggestion for a dollar coin until the merchant types one', () => {
     expect(read({}).amountText).toBe('10.00');
-    expect(readDraft(onNetwork(registry, newDraft(registry), BNB_CHAIN_TESTNET), registry, IN_ENGLISH).amountText).toBe('');
+    expect(readOn(NETWORKS.BSC_TESTNET, MERCHANT).amountText).toBe('');
     expect(read({ amount: '0.5' }).amountText).toBe('0.5');
     expect(read({ amount: '' }).amountText).toBe('');
   });
@@ -65,7 +65,10 @@ describe('the amount of a draft', () => {
     ['25.5', 25_500_000n],
     ['', undefined],
   ])('reads "%s" in the smallest units of the coin', (amount, units) => {
-    expect(read({ amount })).toMatchObject({ problems: {}, terms: { amount: units } });
+    const reading = read({ amount });
+
+    expect(reading.problems).toEqual({});
+    expect(reading).toMatchObject({ terms: { amount: units } });
   });
 
   it.each([
@@ -79,7 +82,7 @@ describe('the amount of a draft', () => {
 
 describe('the token of a draft', () => {
   const onBnbChain = (changes: Partial<LinkDraft>): Partial<LinkDraft> => ({
-    network: BNB_CHAIN,
+    network: NETWORKS.BSC,
     asset: OTHER_TOKEN,
     ...changes,
   });
@@ -126,13 +129,13 @@ describe('the address of a draft', () => {
   });
 
   it.each([
-    ['an address of another network', 'eip155:8453', SOL_DEST, 'Base'],
-    ['a wrong checksum', 'eip155:8453', MERCHANT.replace('3C44', '3c44'), 'Base'],
-    ['the zero address on EVM', 'eip155:8453', `0x${'0'.repeat(40)}`, 'Base'],
+    ['an address of another network', BASE, SOL_DEST, 'Base'],
+    ['a wrong checksum', BASE, MERCHANT.replace('3C44', '3c44'), 'Base'],
+    ['the zero address on EVM', BASE, `0x${'0'.repeat(40)}`, 'Base'],
     ['the system program on Solana', SOLANA, '1'.repeat(32), 'Solana'],
-    ['the zero address on Sui', 'sui:mainnet', `0x${'0'.repeat(64)}`, 'Sui'],
+    ['the zero address on Sui', SUI, `0x${'0'.repeat(64)}`, 'Sui'],
   ])('is wrong as %s', (_what, network, address, name) => {
-    const { problems, terms } = readDraft({ ...onNetwork(registry, newDraft(registry), network), address }, registry, IN_ENGLISH);
+    const { problems, terms } = readOn(network, address);
 
     expect(problems).toEqual({ address: `This isn't a valid address on ${name}. Copy it again from your wallet.` });
     expect(terms).toBeUndefined();
@@ -140,8 +143,8 @@ describe('the address of a draft', () => {
 
   it.each([
     [SOLANA, SOL_DEST],
-    ['sui:mainnet', SUI_DEST],
+    [SUI, SUI_DEST],
   ])('is right on %s', (network, address) => {
-    expect(readDraft({ ...onNetwork(registry, newDraft(registry), network), address }, registry, IN_ENGLISH).problems).toEqual({});
+    expect(readOn(network, address).problems).toEqual({});
   });
 });

@@ -11,9 +11,11 @@ import { isPaymentStatus, statusLook } from '@zkpay/ui/lib/payment-status';
 import { AddressBlock, AddressPlaceholder } from '@zkpay/ui/payment/address-block';
 import { CopyIcon } from 'lucide-react';
 import type { Ref } from 'react';
-import { Note, addressLength } from '../../components/AddressNotes.tsx';
+import { addressLength } from '../../components/AddressNotes.tsx';
 import { ContractStatus } from '../../components/ContractStatus.tsx';
 import { Money } from '../../components/Money.tsx';
+import { Note } from '../../components/Note.tsx';
+import { RecipientAddress } from '../../components/RecipientAddress.tsx';
 import { UncheckedAddress, type AddressGate } from '../../components/UncheckedAddress.tsx';
 import { usePayEnvironment } from '../../environment.ts';
 import { useLanguage, useText } from '../../language.tsx';
@@ -43,7 +45,7 @@ function BalanceForms({ payment: { balances, coin } }: { readonly payment: Verif
   return (
     <ul className="text-muted-foreground">
       {forms.map(({ amount, form = '' }) => (
-        <li key={form} data-balance-form={form}>
+        <li key={form}>
           {names[form] ?? form}: <Money amount={amount} coin={coin} />
         </li>
       ))}
@@ -53,9 +55,7 @@ function BalanceForms({ payment: { balances, coin } }: { readonly payment: Verif
 
 function BalanceNow({ payment }: { readonly payment: VerifiedPayment | undefined }) {
   const { record: text } = useText();
-  if (payment?.rpcDegraded === true && payment.balances.length === 0) {
-    return text.noAnswer(payment.display.networkName);
-  }
+  if (payment?.balances.length === 0) return text.noAnswer(payment.display.networkName);
   return (
     <>
       {payment === undefined ? (
@@ -148,22 +148,15 @@ function PaymentAddress({ terms, checked, addressRef }: RecordSummaryProps) {
 
 function Addresses(props: RecordSummaryProps) {
   const { details } = useText();
-  const { caseSensitive, destination, display } = props.terms;
   return (
     <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
       <div data-testid="explorer-record-payment-address" data-source="local">
         <PaymentAddress {...props} />
       </div>
       <div data-testid="explorer-record-bound-destination" data-source="local">
-        <AddressBlock
-          label={details.recipient}
-          address={destination}
-          network={display.networkName}
-          caseSensitive={caseSensitive}
-          copyable={false}
-        >
+        <RecipientAddress terms={props.terms} label={details.recipient}>
           <p className="text-sm font-medium text-warning">{details.doNotSend}</p>
-        </AddressBlock>
+        </RecipientAddress>
       </div>
     </div>
   );

@@ -5,7 +5,7 @@ import { test } from '@zkpay/ui/browser-checks';
 import { formatPayHref, type PayStateParams } from '../src/router.ts';
 import { MERCHANT } from '../test/payments.ts';
 import { mockNetworks } from './network.ts';
-import { PAYMENTS, WITH_ZKPAY } from './screens.ts';
+import { PAYMENTS, WITH_ZKPAY, shownAddress } from './screens.ts';
 
 const { usdc, solana, sui } = PAYMENTS;
 const SINGLE_FILE = pathToFileURL(path.resolve(import.meta.dirname, '../dist-mirror/index.html')).href;
@@ -30,7 +30,7 @@ for (const { artifact, root, isMirror, isZkpayDown } of ARTIFACTS) {
       test(`works without zkpay for a payment on ${network}`, async ({ page }) => {
         const tokenAccount = String(deposit.extras['depositAta']);
         const { zkpayRequests } = await mockNetworks(page, { isZkpayDown, balance: 20_000_000n, tokenAccount });
-        const address = page.locator('[data-slot="address-groups"]').first();
+        const address = shownAddress(page).first();
 
         await page.goto(hrefOf(`/p/${id}`));
         await expect(address).toHaveText(deposit.address);

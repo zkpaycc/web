@@ -29,13 +29,13 @@ function useRefusal(target: LookupTarget | undefined): ReactNode {
 
 export function LookupCard({ isPageHeading }: { readonly isPageHeading: boolean }) {
   const { explorer: text } = useText();
-  const { apiBaseUrl, fetchFn, options, href } = usePayEnvironment();
+  const { fetchFn, options, href } = usePayEnvironment();
   const navigate = useNavigate();
   const history = useFasterHistory();
   const lookup = useTxLookup({
-    apiBaseUrl: history.isOn ? apiBaseUrl : null,
+    apiBaseUrl: history.apiBaseUrl,
     fetchFn,
-    ...(options.rpcOverrideUrls === undefined ? {} : { rpcOverrideUrls: options.rpcOverrideUrls }),
+    rpcOverrideUrls: options.rpcOverrideUrls,
   });
   const [typed, setTyped] = useState('');
   const [target, setTarget] = useState<LookupTarget>();

@@ -3,6 +3,7 @@ import { CopyButton } from '@zkpay/ui/components/copy-button';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { ExternalLink } from '@zkpay/ui/components/link';
 import { BackLink } from '../components/BackLink.tsx';
+import { PageHeading } from '../components/PageHeading.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { usePageTitle, useText } from '../language.tsx';
 import { PAY_REGISTRY, addressUrl } from '../registry.ts';
@@ -15,7 +16,7 @@ interface AddressScreenProps {
 export function AddressScreen({ family, address }: AddressScreenProps) {
   const { explorer: text } = useText();
   const { href } = usePayEnvironment();
-  const networks = PAY_REGISTRY.getSnapshot().networks.filter((network) => network.family === family);
+  const networks = PAY_REGISTRY.listNetworks({ family });
   usePageTitle(text.addressHeading);
   return (
     <div className="flex flex-col gap-2">
@@ -23,7 +24,7 @@ export function AddressScreen({ family, address }: AddressScreenProps) {
       <Card>
         <CardContent className="gap-6">
           <div className="flex flex-col gap-2">
-            <h1 className="text-2xl font-semibold">{text.addressHeading}</h1>
+            <PageHeading>{text.addressHeading}</PageHeading>
             <p className="max-w-2xl text-pretty text-muted-foreground">{text.addressNext}</p>
           </div>
           <div className="flex flex-col items-start gap-3 rounded-xl border bg-muted p-4">

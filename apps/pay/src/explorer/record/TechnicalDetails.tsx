@@ -112,7 +112,6 @@ export function TechnicalDetails({ decoded, anchor, failure, isOpen }: Technical
   const { record: text } = useText();
   const { fields, terms, familyName, format } = decoded;
   const scheme = `${familyName ?? toHexTag(fields.family)}/${String(fields.scheme)}`;
-  const schemeFile = `${familyName ?? 'unknown'}-${String(fields.scheme)}.json`;
   return (
     <DisclosureCard
       data-testid="explorer-record-anatomy"
@@ -147,7 +146,7 @@ export function TechnicalDetails({ decoded, anchor, failure, isOpen }: Technical
         <p>
           <ExternalLink
             standalone
-            href={`https://github.com/zkpaycc/spec/blob/${SPEC_REF.commit}/schemes/${schemeFile}`}
+            href={`https://github.com/zkpaycc/spec/blob/${SPEC_REF.commit}/schemes/${scheme.replace('/', '-')}.json`}
           >
             {text.schemeRecord}
           </ExternalLink>

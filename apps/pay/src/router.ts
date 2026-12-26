@@ -81,38 +81,38 @@ function readRoute(path: string, state: PayStateParams): PayRoute {
 interface PageAddress {
   readonly path: string;
   readonly query: string;
-  readonly isMirrorFragment: boolean;
+  readonly isFragmentRoute: boolean;
 }
 
 /** A mirror keeps the whole address in the fragment, such as `#/x/<id>?area=forward`. */
 function readAddress(pathname: string, hash: string): PageAddress {
-  if (!hash.startsWith('#/')) return { path: pathname, query: hash.slice(1), isMirrorFragment: false };
+  if (!hash.startsWith('#/')) return { path: pathname, query: hash.slice(1), isFragmentRoute: false };
   const [path = '', ...query] = hash.slice(1).split('?');
-  return { path, query: query.join('?'), isMirrorFragment: true };
+  return { path, query: query.join('?'), isFragmentRoute: true };
 }
 
 /** A mirror can sit in any folder, such as `/ipfs/<cid>/`, so its links hold only the fragment. */
 export function formatPayHref(
   path: string,
   state: Partial<PayStateParams> | undefined,
-  isMirrorFragment: boolean,
+  isFragmentRoute: boolean,
 ): string {
   const query = writeState(state ?? {});
-  if (isMirrorFragment) return query === '' ? `#${path}` : `#${path}?${query}`;
+  if (isFragmentRoute) return query === '' ? `#${path}` : `#${path}?${query}`;
   return query === '' ? path : `${path}#${query}`;
 }
 
 export interface ParsedLocation {
   readonly route: PayRoute;
-  readonly isMirrorFragment: boolean;
+  readonly isFragmentRoute: boolean;
   readonly canonicalHref?: string;
 }
 
 export function parsePayLocation(pathname: string, hash: string): ParsedLocation {
-  const { path, query, isMirrorFragment } = readAddress(pathname, hash);
+  const { path, query, isFragmentRoute } = readAddress(pathname, hash);
   const route = readRoute(path, readState(query));
   const isShortForm = /^\/[PX]\//.test(path) || query === 'forward';
-  if (!isShortForm || !('id' in route)) return { route, isMirrorFragment };
+  if (!isShortForm || !('id' in route)) return { route, isFragmentRoute };
   const page = route.kind === 'pay' ? '/p' : '/x';
-  return { route, isMirrorFragment, canonicalHref: formatPayHref(`${page}/${route.id}`, route.state, isMirrorFragment) };
+  return { route, isFragmentRoute, canonicalHref: formatPayHref(`${page}/${route.id}`, route.state, isFragmentRoute) };
 }

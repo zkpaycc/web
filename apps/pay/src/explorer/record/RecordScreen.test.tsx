@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { CORE_TERM_TAGS, FAMILY_CODES, decodeId, encodeId, type Term } from '@zkpay/core';
+import { CORE_TERM_TAGS, decodeId, encodeId } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -16,9 +16,25 @@ import {
   createSuiFixtureReader,
   slowNetwork,
 } from '../../../test/chain-fixtures.ts';
-import { addressesInView, focusMovesTo, hears, pageText, payControls, press } from '../../../test/page.ts';
+import {
+  addressesInView,
+  focusMovesTo,
+  hears,
+  pageText,
+  payControls,
+  press,
+  pressOnceThere,
+} from '../../../test/page.ts';
 import { paymentAnswer, settlementAnswer, transferAnswer, zkpayKnowing } from '../../../test/payment-answer.ts';
-import { MERCHANT, SOLANA, SUI, mint } from '../../../test/payments.ts';
+import {
+  MERCHANT,
+  NEAR_PAYMENT_ID,
+  SOLANA,
+  SUI,
+  evmNetworkOf,
+  mint,
+  withTerm,
+} from '../../../test/payments.ts';
 import { openPage } from '../../../test/render.tsx';
 import { REPLACED_PAYMENTS } from '../../../test/testnet-payments.ts';
 import { evmWallet, installEvmWallet } from '../../../test/wallets.ts';
@@ -28,8 +44,6 @@ const API = 'https://api.example.test';
 const LOCAL_PARTS = ['summary', 'payment-address', 'bound-destination', 'balances', 'history', 'receive-card', 'anatomy'];
 const SOMEBODY_ELSE = '0x000000000000000000000000000000000000dEaD';
 
-const onBase = ({ deposit }: MintedId, balance = 0n) =>
-  createEip155FixtureReader({ deposit: deposit.address, balance });
 const part = (name: string) => screen.getByTestId(`explorer-record-${name}`);
 const isOpen = (name: string) => part(name).querySelector('details')?.open;
 const addressGroup = () => screen.getByRole('group', { name: /payment address$/ });
@@ -43,27 +57,20 @@ function openWithZkpay(id: string, reader: unknown, fetchFn: typeof fetch): void
   openPage(`/x/${id}`, { apiBaseUrl: API, options: { openReader: () => reader, fetchFn } });
 }
 
-const withTerm = ({ id }: MintedId, term: Term): string => {
-  const { fields } = decodeId(id);
-  return encodeId({ ...fields, terms: [...fields.terms, term].toSorted((a, b) => a.tag - b.tag) });
-};
-
 let payment: MintedId;
 beforeAll(async () => {
   payment = await mint();
 });
 
 afterEach(async () => {
-  cleanup();
   localStorage.clear();
   vi.unstubAllGlobals();
-  window.history.replaceState(null, '', '/');
   for (const { key } of await listWatchEntries()) await removeWatchEntry(key);
 });
 
 describe('the record of a payment', () => {
   it('shows what was asked for, both addresses and what the payment address holds', async () => {
-    openRecord(payment.id, onBase(payment, 10_000_000n));
+    openRecord(payment.id, evmNetworkOf(payment, 10_000_000n));
 
     expect(await screen.findByText('zkpay contract verified')).toBeDefined();
     expect(screen.getByRole('heading', { level: 1, name: 'Payment record 25.00 USDC' })).toBeDefined();
@@ -75,7 +82,7 @@ describe('the record of a payment', () => {
   });
 
   it('has everything that the link itself tells in place before the network answers', async () => {
-    const { reader, answer } = slowNetwork(onBase(payment));
+    const { reader, answer } = slowNetwork(evmNetworkOf(payment));
     openRecord(payment.id, reader);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Payment record 25.00 USDC' })).toBeDefined();
@@ -95,7 +102,7 @@ describe('the record of a payment', () => {
   it('never asks for a wallet', async () => {
     const wallet = evmWallet(8453, () => '');
     installEvmWallet('MetaMask', wallet);
-    openRecord(payment.id, onBase(payment));
+    openRecord(payment.id, evmNetworkOf(payment));
 
     await screen.findByText('zkpay contract verified');
     expect(screen.queryByRole('button', { name: /MetaMask/ })).toBeNull();
@@ -106,7 +113,7 @@ describe('the record of a payment', () => {
   it('has everything in one JSON text to copy', async () => {
     const written = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
     vi.stubGlobal('navigator', { clipboard: { writeText: written } });
-    openRecord(payment.id, onBase(payment, 10_000_000n));
+    openRecord(payment.id, evmNetworkOf(payment, 10_000_000n));
     await screen.findByText('zkpay contract verified');
 
     press('Copy summary');
@@ -130,7 +137,7 @@ describe('the record of a payment', () => {
     const written = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
     vi.stubGlobal('navigator', { clipboard: { writeText: written } });
     const held = await mint({ quoteExpiry: new Date('2099-12-31T12:00:00Z') });
-    openRecord(held.id, onBase(held));
+    openRecord(held.id, evmNetworkOf(held));
     await screen.findByText('zkpay contract verified');
 
     press('Copy summary');
@@ -142,10 +149,10 @@ describe('the record of a payment', () => {
   });
 
   it('helps to pay as long as money is missing', async () => {
-    openRecord(payment.id, onBase(payment, 10_000_000n));
+    openRecord(payment.id, evmNetworkOf(payment, 10_000_000n));
 
     const receive = within(await screen.findByTestId('explorer-record-receive-card'));
-    expect(receive.getByRole('heading', { name: 'Left to pay 15.00 USDC' })).toBeDefined();
+    expect(await receive.findByRole('heading', { name: 'Left to pay 15.00 USDC' })).toBeDefined();
     expect(isOpen('receive-card')).toBe(true);
     expect(receive.getByRole('link', { name: 'Open the checkout' }).getAttribute('href')).toBe(`/p/${payment.id}`);
     expect(within(part('payment-address')).getByRole('button', { name: /^Copy/ })).toBeDefined();
@@ -154,7 +161,7 @@ describe('the record of a payment', () => {
   it('lets nobody copy the address of a payment that zkpay calls paid', async () => {
     localStorage.setItem('zkpay.explorer.history', 'on');
     const answer = paymentAnswer(payment, { status: 'paid', received: { confirmed: '25000000', pending: '0' } });
-    openWithZkpay(payment.id, onBase(payment), zkpayKnowing(answer));
+    openWithZkpay(payment.id, evmNetworkOf(payment), zkpayKnowing(answer));
 
     expect(await screen.findByText('Paid', { selector: '[data-source="api"]' })).toBeDefined();
     expect(fact('Received in total')).toBe('25.00 USDC');
@@ -178,8 +185,11 @@ describe('the record of a payment', () => {
     });
 
     await screen.findByText('zkpay contract verified');
-    const forms = Array.from(document.querySelectorAll('[data-balance-form]'), ({ textContent }) => textContent);
-    expect(forms).toEqual(['Coin objects: 15.00 USDC', 'Address balance: 10.00 USDC']);
+    const forms = within(part('balances')).getAllByRole('listitem');
+    expect(forms.map(({ textContent }) => textContent)).toEqual([
+      'Coin objects: 15.00 USDC',
+      'Address balance: 10.00 USDC',
+    ]);
     expect(fact('At the payment address now')).toMatch(/^25\.00 USDC/);
     expect(pageText()).not.toContain('sui:pay');
   });
@@ -201,7 +211,7 @@ describe('the address in the record', () => {
   });
 
   it('takes the focus when another attempt could check it', async () => {
-    const { reader, repair } = brokenNetwork(onBase(payment));
+    const { reader, repair } = brokenNetwork(evmNetworkOf(payment));
     openRecord(payment.id, reader);
     await screen.findByText('Not cross-checked yet');
     repair();
@@ -267,18 +277,13 @@ describe('the record of a payment that this page reads only in part', () => {
   });
 
   it.each([
-    ['whose address it cannot compute', FAMILY_CODES.near, 'near/1'],
-    ['that it has never heard of', 0x7e, '0x7e/1'],
-  ])('shows the parts of the id of a network %s', async (_network, family, scheme) => {
-    const id = encodeId({
-      family,
-      scheme: 1,
-      networkRef: new TextEncoder().encode('mainnet'),
-      anchor: new Uint8Array(32).fill(0xa8),
-      destination: new TextEncoder().encode('shop.near'),
-      nonce: new Uint8Array(16).fill(0x42),
-      terms: [],
-    });
+    ['whose address it cannot compute', NEAR_PAYMENT_ID, 'near/1'],
+    [
+      'that it has never heard of',
+      encodeId({ ...decodeId(NEAR_PAYMENT_ID).fields, family: 0x7e }),
+      '0x7e/1',
+    ],
+  ])('shows the parts of the id of a network %s', async (_network, id, scheme) => {
     openRecord(id, undefined);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Payment record' })).toBeDefined();
@@ -328,12 +333,12 @@ describe('the technical details', () => {
   });
 
   it('are open for a link that points at them', async () => {
-    openRecord(payment.id, onBase(payment), '#open=anatomy');
+    openRecord(payment.id, evmNetworkOf(payment), '#open=anatomy');
     await screen.findByText('zkpay contract verified');
     expect(isOpen('anatomy')).toBe(true);
 
     cleanup();
-    openRecord(payment.id, onBase(payment));
+    openRecord(payment.id, evmNetworkOf(payment));
     await screen.findByText('zkpay contract verified');
     expect(isOpen('anatomy')).toBe(false);
   });
@@ -350,7 +355,7 @@ describe('the history from zkpay', () => {
 
   it('is asked for only when the visitor wants it, and everything else works without', async () => {
     const fetchFn = vi.fn<typeof fetch>();
-    openWithZkpay(payment.id, onBase(payment), fetchFn);
+    openWithZkpay(payment.id, evmNetworkOf(payment), fetchFn);
 
     await screen.findByText('zkpay contract verified');
     expectLocalParts();
@@ -368,7 +373,7 @@ describe('the history from zkpay', () => {
       ],
       settlements: [settlementAnswer(), settlementAnswer({ kind: 'deferred', merchant_amount: '5000000', fee_amount: '0' })],
     });
-    openWithZkpay(payment.id, onBase(payment), zkpayKnowing(answer));
+    openWithZkpay(payment.id, evmNetworkOf(payment), zkpayKnowing(answer));
     await turnOn();
 
     expect(await screen.findByRole('region', { name: 'Transfers, from zkpay' })).toBeDefined();
@@ -392,7 +397,7 @@ describe('the history from zkpay', () => {
         transferAnswer('20000000000000000', { asset: 'eip155:8453/slip44:60', match: 'wrong_asset' }),
       ],
     });
-    openWithZkpay(payment.id, onBase(payment), zkpayKnowing(answer));
+    openWithZkpay(payment.id, evmNetworkOf(payment), zkpayKnowing(answer));
     await turnOn();
 
     expect(await screen.findByRole('region', { name: 'Transfers, from zkpay' })).toBeDefined();
@@ -414,7 +419,7 @@ describe('the history from zkpay', () => {
       'No transfers recorded yet.',
     ],
   ])('says so, aloud too, when zkpay %s', async (_case, answer, line) => {
-    openWithZkpay(payment.id, onBase(payment), answer());
+    openWithZkpay(payment.id, evmNetworkOf(payment), answer());
     await screen.findByText('zkpay contract verified');
     await turnOn();
 
@@ -428,7 +433,7 @@ describe('the history from zkpay', () => {
 
 describe('watching a payment', () => {
   it('keeps it on this device under a name, until the visitor stops', async () => {
-    openRecord(payment.id, onBase(payment));
+    openRecord(payment.id, evmNetworkOf(payment));
     await screen.findByRole('heading', { name: 'Watch this payment' });
 
     fireEvent.change(screen.getByLabelText('Label (optional)'), { target: { value: 'Order 1042' } });
@@ -455,12 +460,12 @@ describe('exporting a record', () => {
     const files: Blob[] = [];
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (file: Blob) => `blob:${String(files.push(file))}` }));
     openRecord(payment.id, reader, '#view=export');
-    fireEvent.click(await screen.findByRole('button', { name: 'Download the record' }));
+    await pressOnceThere('Download the record');
     return JSON.parse((await files[0]?.text()) ?? '');
   };
 
   it('draws the id as a code, and downloads what a later import needs', async () => {
-    const file = await exported(onBase(payment));
+    const file = await exported(evmNetworkOf(payment));
 
     expect(screen.getByRole('img', { name: 'QR code of the payment id' })).toBeDefined();
     expect(file).toEqual({

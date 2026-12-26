@@ -44,7 +44,8 @@ export function describeStatus(
 
   if (source === 'zkpay') return answers;
   const reasons = [...(apiDegraded ? [text.zkpayDown] : []), ...(status === 'waiting' ? [text.balanceOnly] : [])];
-  const seen = reasons.length === 0 ? answers : { ...answers, blindSpot: reasons.join(' ') };
-  if (status === 'seen') return { ...seen, next: text.seenOnNetworkNext };
-  return status === 'arrivals' ? { ...seen, next: text.arrivedOnNetworkNext } : seen;
+  const withBlindSpot = reasons.length === 0 ? answers : { ...answers, blindSpot: reasons.join(' ') };
+  if (status === 'seen') return { ...withBlindSpot, next: text.seenOnNetworkNext };
+  if (status === 'arrivals') return { ...withBlindSpot, next: text.arrivedOnNetworkNext };
+  return withBlindSpot;
 }

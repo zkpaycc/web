@@ -1,18 +1,14 @@
 import type { DecodedId } from '@zkpay/core';
-import type { ReactNode } from 'react';
 import { useLanguage, useText } from '../language.tsx';
 import { coinName } from '../money.ts';
 import type { PaymentTerms } from '../pipeline.ts';
 import { formatSol, type SolanaCosts } from '../solana-costs.ts';
+import { Note } from './Note.tsx';
 
 const ADDRESS_LENGTHS: Readonly<Record<string, number>> = { eip155: 42, solana: 44, sui: 66 };
 
 export function addressLength({ familyName = '' }: DecodedId): number {
   return ADDRESS_LENGTHS[familyName] ?? 42;
-}
-
-export function Note({ children }: { readonly children: ReactNode }) {
-  return <p className="text-sm text-pretty text-muted-foreground">{children}</p>;
 }
 
 function CostNote({ costs, coin }: { readonly costs: SolanaCosts; readonly coin: PaymentTerms['coin'] }) {

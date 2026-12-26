@@ -20,8 +20,8 @@ describe('parsePayLocation', () => {
     ['/o', { kind: 'unsupported_order', state: NO_STATE }],
     ['/o/01H9X3Y5Z7K2', { kind: 'unsupported_order', state: NO_STATE }],
   ])('reads %s the same way from the path and from the fragment of a mirror', (path, route) => {
-    expect(parsePayLocation(path, '')).toEqual({ route, isMirrorFragment: false });
-    expect(parsePayLocation('/ipfs/bafy/', `#${path}`)).toEqual({ route, isMirrorFragment: true });
+    expect(parsePayLocation(path, '')).toEqual({ route, isFragmentRoute: false });
+    expect(parsePayLocation('/ipfs/bafy/', `#${path}`)).toEqual({ route, isFragmentRoute: true });
   });
 
   it.each([

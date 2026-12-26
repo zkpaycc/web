@@ -36,7 +36,7 @@ export interface TxLookupExpectedContext {
   /** The one token account of the payment address that zkpay counts on Solana. */
   readonly depositAta?: string;
   /** Undefined for the native coin of the network. */
-  readonly expectedAssetContract?: string;
+  readonly expectedAssetContract?: string | undefined;
   readonly coin: Coin;
 }
 
@@ -49,7 +49,7 @@ export function expectedOf({ decoded, display, deposit, coin }: VerifiedPayment)
     testnet: display.testnet,
     depositAddress: deposit.address,
     ...(typeof depositAta === 'string' ? { depositAta } : {}),
-    ...(display.contractAddress === undefined ? {} : { expectedAssetContract: display.contractAddress }),
+    expectedAssetContract: display.contractAddress,
     coin,
   };
 }

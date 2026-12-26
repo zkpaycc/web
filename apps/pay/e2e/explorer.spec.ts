@@ -3,13 +3,11 @@ import { expect, type Page } from '@playwright/test';
 import { scanQrCode, test } from '@zkpay/ui/browser-checks';
 import { BASE } from '../test/payments.ts';
 import { NEWEST_BLOCK, mockNetworks } from './network.ts';
-import { PAYMENTS } from './screens.ts';
+import { PAYMENTS, button } from './screens.ts';
 
 const { usdc, solana, open } = PAYMENTS;
 const HASH_OR_SUI_ADDRESS = `0x${'ab'.repeat(32)}`;
 const DIGEST_OR_SOLANA_ADDRESS = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
-
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 async function saveFile(page: Page, buttonName: string): Promise<{ readonly name: string; readonly path: string }> {
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, buttonName).click()]);

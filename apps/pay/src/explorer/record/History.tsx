@@ -61,21 +61,20 @@ function UnknownTokenEvent({ transfer }: { readonly transfer: Transfer }) {
   );
 }
 
-interface EventsProps<Event extends { readonly tx_hash: string }> {
+interface EventsProps {
   readonly heading: string;
-  readonly events: readonly Event[];
-  readonly show: (event: Event) => ReactNode;
+  readonly children: readonly ReactNode[];
 }
 
-function Events<Event extends { readonly tx_hash: string }>({ heading, events, show }: EventsProps<Event>) {
+function Events({ heading, children }: EventsProps) {
   const id = useId();
-  if (events.length === 0) return null;
+  if (children.length === 0) return null;
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2 border-t pt-4">
       <h3 id={id} className="text-sm font-medium text-muted-foreground">
         {heading}
       </h3>
-      <ul className="divide-y">{events.map(show)}</ul>
+      <ul className="divide-y">{children}</ul>
     </section>
   );
 }
@@ -102,22 +101,22 @@ function RecordedHistory({ events: { known, unknown, settlements } }: { readonly
   const { record: text } = useText();
   return (
     <>
-      <Events
-        heading={text.transfers}
-        events={known}
-        show={(transfer) => <TransferEvent key={keyOf(transfer, known.indexOf(transfer))} transfer={transfer} />}
-      />
-      <Events
-        heading={text.forwards}
-        events={settlements}
-        show={(settlement) => <ForwardEvent key={keyOf(settlement, settlements.indexOf(settlement))} settlement={settlement} />}
-      />
+      <Events heading={text.transfers}>
+        {known.map((transfer, index) => (
+          <TransferEvent key={keyOf(transfer, index)} transfer={transfer} />
+        ))}
+      </Events>
+      <Events heading={text.forwards}>
+        {settlements.map((settlement, index) => (
+          <ForwardEvent key={keyOf(settlement, index)} settlement={settlement} />
+        ))}
+      </Events>
       <div data-testid="explorer-record-unknown-tokens" data-source="api" className="contents">
-        <Events
-          heading={text.unknownTokens}
-          events={unknown}
-          show={(transfer) => <UnknownTokenEvent key={keyOf(transfer, unknown.indexOf(transfer))} transfer={transfer} />}
-        />
+        <Events heading={text.unknownTokens}>
+          {unknown.map((transfer, index) => (
+            <UnknownTokenEvent key={keyOf(transfer, index)} transfer={transfer} />
+          ))}
+        </Events>
       </div>
     </>
   );

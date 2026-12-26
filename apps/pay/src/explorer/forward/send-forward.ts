@@ -1,4 +1,6 @@
 import type { SuiReader } from '@zkpay/core';
+import type { EvmUnsignedSweepPayload } from '@zkpay/sdk/evm/sweep';
+import type { SuiUnsignedSweepPayload } from '@zkpay/sdk/sui/sweep';
 import {
   buildCreateAtaIdempotentInstruction,
   connectEvmWallet,
@@ -12,7 +14,6 @@ import {
   type SolanaWireInstruction,
   type SuiWalletAdapter,
 } from '@zkpay/wallets';
-import type { Address, Hex } from 'viem';
 import { networkUrlOf, sumOf, type PipelineOptions, type VerifiedPayment } from '../../pipeline.ts';
 import { buildEvmAddChainParams } from '../../rpc.ts';
 import { evmChainId, type BrowserWallet } from '../../wallets/browser-wallets.ts';
@@ -25,15 +26,15 @@ export interface Forward {
 async function forwardOnEvm(provider: Eip1193Provider, { payment, options }: Forward): Promise<string> {
   const { anchor, balances, decoded, display } = payment;
   const { assetRef, caip19, caip2 } = display;
-  const [{ buildSweep }, { address }] = await Promise.all([
-    import('@zkpay/sdk/evm/sweep'),
+  const [buildSweep, { address }] = await Promise.all([
+    import('@zkpay/sdk/evm/sweep').then((sdk) => sdk.buildSweep),
     connectEvmWallet(provider),
   ]);
   const sweep = await buildSweep(decoded, anchor, [assetRef], {
     sender: address,
     balances: { [caip19]: sumOf(balances) },
   });
-  const { to, data } = sweep.payload as { readonly to: Address; readonly data: Hex };
+  const { to, data } = sweep.payload as EvmUnsignedSweepPayload;
   return sendEvmSweepTx(
     provider,
     { chainId: evmChainId(caip2), from: address, to, data },
@@ -41,42 +42,51 @@ async function forwardOnEvm(provider: Eip1193Provider, { payment, options }: For
   );
 }
 
-async function sendOnSolana(
+interface SolanaTransaction {
+  readonly feePayer: string;
+  readonly instructions: readonly SolanaWireInstruction[];
+  readonly requireV0: boolean;
+}
+
+function sendOnSolana(
   wallet: SolanaWalletAdapter,
   { payment, options: { fetchFn = globalThis.fetch } }: Forward,
-  build: (sender: string) => readonly SolanaWireInstruction[],
-  requireV0: boolean,
+  transaction: SolanaTransaction,
 ): Promise<string> {
-  const { publicKey } = await wallet.connect();
-  const sender = publicKey.toBase58();
   return sendSolanaOperatorInstructions({
+    ...transaction,
     wallet,
     rpcUrl: networkUrlOf(payment),
     chain: payment.display.testnet ? 'solana:devnet' : 'solana:mainnet',
-    feePayer: sender,
-    instructions: build(sender),
-    requireV0,
     fetchFn,
   });
 }
 
 async function forwardOnSolana(wallet: SolanaWalletAdapter, forward: Forward): Promise<string> {
   const { anchor, balances, decoded, display } = forward.payment;
-  const { buildSweep } = await import('@zkpay/sdk/solana/sweep');
-  const build = (sender: string): readonly SolanaWireInstruction[] => {
-    const { payload } = buildSweep(decoded, anchor, [display.assetRef], {
-      sender,
-      assetDetails: [{ asset: display.assetRef, amount: sumOf(balances) }],
-    });
-    return (payload as { readonly instructions: readonly KitLikeInstruction[] }).instructions.map(kitInstructionToWire);
-  };
-  return sendOnSolana(wallet, forward, build, true);
+  const [buildSweep, { publicKey }] = await Promise.all([
+    import('@zkpay/sdk/solana/sweep').then((sdk) => sdk.buildSweep),
+    wallet.connect(),
+  ]);
+  const sender = publicKey.toBase58();
+  const sweep = buildSweep(decoded, anchor, [display.assetRef], {
+    sender,
+    assetDetails: [{ asset: display.assetRef, amount: sumOf(balances) }],
+  });
+  const { instructions } = sweep.payload as { readonly instructions: readonly KitLikeInstruction[] };
+  return sendOnSolana(wallet, forward, {
+    feePayer: sender,
+    instructions: instructions.map(kitInstructionToWire),
+    requireV0: true,
+  });
 }
 
 async function forwardOnSui(wallet: SuiWalletAdapter, { payment }: Forward): Promise<string> {
   const { anchor, balances, decoded, display, reader } = payment;
-  const { buildSweep } = await import('@zkpay/sdk/sui/sweep');
-  const [account] = await wallet.connect();
+  const [buildSweep, [account]] = await Promise.all([
+    import('@zkpay/sdk/sui/sweep').then((sdk) => sdk.buildSweep),
+    wallet.connect(),
+  ]);
   if (account === undefined) throw new Error(`${wallet.name} returned no account`);
   const sweep = await buildSweep(decoded, anchor, [display.assetRef], {
     sender: account.address,
@@ -89,7 +99,7 @@ async function forwardOnSui(wallet: SuiWalletAdapter, { payment }: Forward): Pro
     wallet,
     chain: display.caip2,
     address: account.address,
-    transaction: (sweep.payload as { readonly transaction: unknown }).transaction,
+    transaction: (sweep.payload as SuiUnsignedSweepPayload).transaction,
   });
 }
 
@@ -116,8 +126,11 @@ export async function createTokenAccount(wallet: BrowserWallet, forward: Forward
   ) {
     throw new Error('Only a token payment on Solana has a token account');
   }
-  const build = (payer: string): readonly SolanaWireInstruction[] => [
-    buildCreateAtaIdempotentInstruction({ payer, ata, owner: address, mint, tokenProgramId }),
-  ];
-  return sendOnSolana(wallet.adapter, forward, build, false);
+  const { publicKey } = await wallet.adapter.connect();
+  const payer = publicKey.toBase58();
+  return sendOnSolana(wallet.adapter, forward, {
+    feePayer: payer,
+    instructions: [buildCreateAtaIdempotentInstruction({ payer, ata, owner: address, mint, tokenProgramId })],
+    requireV0: false,
+  });
 }

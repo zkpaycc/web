@@ -1,4 +1,4 @@
-import { Button, buttonVariants } from '@zkpay/ui/components/button';
+import { Button } from '@zkpay/ui/components/button';
 import { CopyButton } from '@zkpay/ui/components/copy-button';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import {
@@ -10,12 +10,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@zkpay/ui/components/dialog';
-import { Link } from '@zkpay/ui/components/link';
 import { PasteButton } from '@zkpay/ui/components/paste-button';
 import { TextField } from '@zkpay/ui/components/text-field';
 import { focusTarget } from '@zkpay/ui/lib/focus-target';
 import { ChevronLeftIcon, ChevronRightIcon, LifeBuoyIcon } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { RecordLink } from '../components/RecordLink.tsx';
 import { TxLookupReport } from '../components/TxLookupReport.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useText } from '../language.tsx';
@@ -23,9 +23,8 @@ import type { VerifiedPayment } from '../pipeline.ts';
 import { expectedOf } from '../tx-verdict.ts';
 import { useTxLookup, type TxLookup } from '../use-tx-lookup.ts';
 
-type Problem = 'missing' | 'stuck' | 'refund';
-
-const PROBLEMS: readonly Problem[] = ['missing', 'stuck', 'refund'];
+const PROBLEMS = ['missing', 'stuck', 'refund'] as const;
+type Problem = (typeof PROBLEMS)[number];
 
 function Menu({ onChoose }: { readonly onChoose: (problem: Problem) => void }) {
   const { problem: text } = useText();
@@ -121,9 +120,13 @@ function RefundQuestion() {
   );
 }
 
-function Contact({ payment, transaction }: { readonly payment: VerifiedPayment; readonly transaction?: string | undefined }) {
+interface ContactProps {
+  readonly payment: VerifiedPayment;
+  readonly transaction: string | undefined;
+}
+
+function Contact({ payment, transaction }: ContactProps) {
   const { problem: text } = useText();
-  const { href } = usePayEnvironment();
   const { id, paymentRef } = payment;
   const forSeller = [
     `${text.copiedRef}: ${paymentRef}`,
@@ -140,9 +143,9 @@ function Contact({ payment, transaction }: { readonly payment: VerifiedPayment; 
       </p>
       <div className="flex flex-wrap gap-2">
         <CopyButton value={forSeller} label={text.copyForSeller} />
-        <Link href={href(`/x/${id}`)} className={buttonVariants({ variant: 'ghost' })}>
+        <RecordLink id={id} variant="ghost">
           {text.openRecord}
-        </Link>
+        </RecordLink>
       </div>
     </section>
   );
@@ -158,13 +161,12 @@ function Conversation({ payment, onClose }: ConversationProps) {
   const { apiBaseUrl, fetchFn, options, changeSource } = usePayEnvironment();
   const [problem, setProblem] = useState<Problem>();
   const title = useRef<HTMLHeadingElement>(null);
-  const expected = useMemo(() => expectedOf(payment), [payment]);
   const lookup = useTxLookup({
-    expected,
+    expected: expectedOf(payment),
     paymentRef: payment.paymentRef,
     apiBaseUrl,
+    rpcOverrideUrls: options.rpcOverrideUrls,
     fetchFn,
-    ...(options.rpcOverrideUrls === undefined ? {} : { rpcOverrideUrls: options.rpcOverrideUrls }),
   });
   const { result } = lookup;
   const transaction = result === null || result.status === 'invalid_hash' ? undefined : result.txHash;

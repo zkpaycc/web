@@ -1,4 +1,3 @@
-import { buttonVariants } from '@zkpay/ui/components/button';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import {
   Dialog,
@@ -10,11 +9,11 @@ import {
 } from '@zkpay/ui/components/dialog';
 import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { Fact, FactList } from '@zkpay/ui/components/fact-list';
-import { Link } from '@zkpay/ui/components/link';
-import { AddressBlock } from '@zkpay/ui/payment/address-block';
 import { IdText } from '@zkpay/ui/payment/id-text';
 import { ContractStatus } from '../components/ContractStatus.tsx';
-import { usePayEnvironment } from '../environment.ts';
+import { Note } from '../components/Note.tsx';
+import { RecipientAddress } from '../components/RecipientAddress.tsx';
+import { RecordLink } from '../components/RecordLink.tsx';
 import { useText } from '../language.tsx';
 import type { VerifiedPayment } from '../pipeline.ts';
 
@@ -25,13 +24,12 @@ function DestinationCheck({ check: { status } }: { readonly check: VerifiedPayme
     refused: warnings.refused,
     unchecked: details.destinationUnchecked,
   };
-  return <p className="text-sm text-pretty text-muted-foreground">{sentences[status]}</p>;
+  return <Note>{sentences[status]}</Note>;
 }
 
 export function PaymentDetails({ payment }: { readonly payment: VerifiedPayment }) {
   const { details: text } = useText();
-  const { href } = usePayEnvironment();
-  const { id, destination, display, caseSensitive, destinationCheck, paymentRef } = payment;
+  const { id, display, destinationCheck, paymentRef } = payment;
   return (
     <Dialog>
       <DialogTrigger className="-my-3 inline-flex min-h-11 items-center rounded-md font-medium text-primary underline decoration-1 underline-offset-4 hover:decoration-2">
@@ -43,16 +41,10 @@ export function PaymentDetails({ payment }: { readonly payment: VerifiedPayment 
         </DialogHeader>
         <DialogBody className="gap-6">
           <ContractStatus isVerified />
-          <AddressBlock
-            label={text.recipient}
-            address={destination}
-            network={display.networkName}
-            caseSensitive={caseSensitive}
-            copyable={false}
-          >
+          <RecipientAddress terms={payment} label={text.recipient}>
             <p className="text-sm font-medium text-warning">{text.doNotSend}</p>
             <DestinationCheck check={destinationCheck} />
-          </AddressBlock>
+          </RecipientAddress>
           <FactList>
             {display.contractAddress === undefined ? null : (
               <Fact name={text.tokenAddress}>
@@ -70,9 +62,9 @@ export function PaymentDetails({ payment }: { readonly payment: VerifiedPayment 
           <Disclosure title={text.exchangeAsks} className="border-y">
             {text.exchangeAnswer}
           </Disclosure>
-          <Link href={href(`/x/${id}`)} className={buttonVariants({ variant: 'outline' })}>
+          <RecordLink id={id} variant="outline">
             {text.openRecord}
-          </Link>
+          </RecordLink>
         </DialogBody>
       </DialogContent>
     </Dialog>
