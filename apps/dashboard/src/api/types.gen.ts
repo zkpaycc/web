@@ -749,7 +749,7 @@ export type components = {
         };
         readonly ApiErrorBodyDto: {
             /**
-             * @description Known values: `action_signature_invalid`, `action_signature_required`, `asset_not_supported`, `delivery_in_progress`, `deposit_mismatch`, `destination_already_active`, `destination_already_retired`, `destination_invalid`, `destination_not_pinned`, `destination_rejects_native`, `endpoint_inactive`, `endpoint_unreachable`, `forbidden`, `idempotency_conflict`, `internal_error`, `invalid_envelope_version`, `invalid_id`, `invalid_key`, `invalid_request`, `kind_not_supported`, `network_not_active`, `no_merchant`, `not_found`, `owner_not_removable`, `payment_already_registered`, `quote_expired`, `rate_limited`, `request_too_large`, `role_not_allowed`, `scheme_issuance_closed`, `service_unavailable`, `siwe_chain_unsupported`, `siwe_invalid`, `unauthorized`, `unknown_term`, `unsupported_anchor`, `unsupported_family`, `unsupported_scheme`, `wallet_already_linked`, `webhook_url_not_allowed`, `webhook_url_requires_endpoint`
+             * @description Known values: `action_signature_invalid`, `action_signature_required`, `asset_not_supported`, `delivery_in_progress`, `deposit_mismatch`, `destination_already_active`, `destination_already_retired`, `destination_invalid`, `destination_not_pinned`, `destination_rejects_native`, `endpoint_inactive`, `endpoint_unreachable`, `forbidden`, `idempotency_conflict`, `internal_error`, `invalid_id`, `invalid_key`, `invalid_request`, `kind_not_supported`, `network_not_active`, `no_merchant`, `not_found`, `owner_not_removable`, `payment_already_registered`, `quote_expired`, `rate_limited`, `request_too_large`, `role_not_allowed`, `scheme_issuance_closed`, `service_unavailable`, `siwe_chain_unsupported`, `siwe_invalid`, `too_many_endpoints`, `unauthorized`, `unknown_term`, `unsupported_anchor`, `unsupported_family`, `unsupported_scheme`, `wallet_already_linked`, `webhook_url_not_allowed`, `webhook_url_requires_endpoint`
              * @example invalid_id
              */
             readonly code: string;
@@ -998,7 +998,7 @@ export type components = {
              * @example 2
              */
             readonly envelope_version: number;
-            /** @example 1042:9e7d4a52-1c3b-4f0e-8d2a-5b6c7d8e9f01 */
+            /** @example evt_01KDSYWEJRNZNVM0JSY01JJQXD:9e7d4a52-1c3b-4f0e-8d2a-5b6c7d8e9f01 */
             readonly id: string;
             /**
              * @description Why the last attempt failed, such as `http_500` or `timeout`
@@ -1029,7 +1029,7 @@ export type components = {
              * @example 2
              */
             readonly envelope_version: number;
-            /** @example 1042:9e7d4a52-1c3b-4f0e-8d2a-5b6c7d8e9f01 */
+            /** @example evt_01KDSYWEJRNZNVM0JSY01JJQXD:9e7d4a52-1c3b-4f0e-8d2a-5b6c7d8e9f01 */
             readonly id: string;
             /**
              * @description Why the last attempt failed, such as `http_500` or `timeout`
@@ -1704,7 +1704,7 @@ export type components = {
             /**
              * @description The ids of the deliveries that started over
              * @example [
-             *       "1042:9e7d4a52-1c3b-4f0e-8d2a-5b6c7d8e9f01"
+             *       "evt_01KDSYWEJRNZNVM0JSY01JJQXD:9e7d4a52-1c3b-4f0e-8d2a-5b6c7d8e9f01"
              *     ]
              */
             readonly deliveries: readonly string[];
@@ -2459,6 +2459,8 @@ export interface operations {
                 readonly endpoint?: string;
                 /** @description How many to send at most */
                 readonly limit?: number;
+                /** @description `true` for mainnets only, `false` for testnets only. An API key always reads only its own kind */
+                readonly livemode?: boolean;
                 /** @description Only events of the payment with this id */
                 readonly payment?: string;
                 readonly type?: "payment.seen" | "payment.partial" | "payment.confirmed" | "payment.overpaid" | "payment.wrong_asset" | "payment.wrong_network" | "payment.forwarded" | "payment.deferred" | "destination.changed" | "webhook.ping";
@@ -2475,6 +2477,15 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["EventListDto"];
+                };
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
                 };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
@@ -2507,6 +2518,15 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["EventDetailDto"];
+                };
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
                 };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
@@ -2545,6 +2565,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["ResentEventDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -2575,7 +2604,7 @@ export interface operations {
         };
         readonly requestBody?: never;
         readonly responses: {
-            /** @description Every payment that was created in this time. Of a payment with many transactions, the file names the newest 20 and adds up all of them */
+            /** @description Every payment that was created in this time. Of a payment with many transactions, the file names the newest 20 and adds up all of them. You can ask for ten files a minute. One that takes longer than 15 minutes breaks off, so ask for fewer days at a time when you have millions of rows */
             readonly 200: {
                 headers: {
                     readonly [name: string]: unknown;
@@ -2634,7 +2663,7 @@ export interface operations {
         };
         readonly requestBody?: never;
         readonly responses: {
-            /** @description One entry for each transaction, asset and wallet. JSON comes in pages, and a CSV file has all of them */
+            /** @description One entry for each transaction, asset and wallet. JSON comes in pages, and a CSV file has all of them. You can ask for ten files a minute. One that takes longer than 15 minutes breaks off, so ask for fewer days at a time when you have millions of rows */
             readonly 200: {
                 headers: {
                     readonly [name: string]: unknown;
@@ -3424,6 +3453,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["WebhookEndpointListDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -3467,6 +3505,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["WebhookEndpointDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -3501,6 +3548,15 @@ export interface operations {
                     readonly [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
@@ -3547,6 +3603,15 @@ export interface operations {
                     readonly "application/json": components["schemas"]["WebhookEndpointDto"];
                 };
             };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
+                };
+            };
             /** @description Every error has this body. 429 and 503 also say when to try again */
             readonly default: {
                 headers: {
@@ -3577,6 +3642,15 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["TestPingDto"];
+                };
+            };
+            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
                 };
             };
             /** @description Every error has this body. 429 and 503 also say when to try again */
