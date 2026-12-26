@@ -1,6 +1,7 @@
+import { expectAccessible } from '@zkpay/ui/browser-checks';
 import { transferOf } from '../test/payments.ts';
 import { EvmTestWallet } from '../test/wallets.ts';
-import { expect, expectAccessible, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
 
 const NEW_ADDRESS = '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65';
 

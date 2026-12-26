@@ -1,6 +1,5 @@
 import { Buffer } from 'node:buffer';
-import AxeBuilder from '@axe-core/playwright';
-import { test as base, expect, type Page, type Route } from '@playwright/test';
+import { test as base, expect, type Route } from '@playwright/test';
 import { API_URL, FakeApi } from '../test/fake-api.ts';
 import { EvmTestWallet } from '../test/wallets.ts';
 
@@ -110,11 +109,4 @@ function offerTestWallet(): void {
       new CustomEvent('eip6963:announceProvider', { detail: { info, provider } }),
     );
   });
-}
-
-export async function expectAccessible(page: Page): Promise<void> {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map(({ id, nodes }) => ({ id, where: nodes.map(({ html }) => html) }))).toEqual(
-    [],
-  );
 }
