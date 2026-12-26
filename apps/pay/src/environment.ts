@@ -1,0 +1,20 @@
+import { createContext, useContext } from 'react';
+import type { PipelineOptions } from './pipeline.ts';
+import type { PayStateParams } from './router.ts';
+
+export interface PayEnvironment {
+  readonly apiBaseUrl: string | null;
+  readonly realtimeBaseUrl: string | null;
+  readonly fetchFn: typeof fetch;
+  readonly options: PipelineOptions;
+  readonly href: (path: string, state?: Partial<PayStateParams>) => string;
+  readonly changeSource: (caip2: string) => void;
+}
+
+export const PayEnvironmentContext = createContext<PayEnvironment | null>(null);
+
+export function usePayEnvironment(): PayEnvironment {
+  const environment = useContext(PayEnvironmentContext);
+  if (environment === null) throw new Error('This component needs a <PayEnvironmentContext> around it');
+  return environment;
+}

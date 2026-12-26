@@ -1,15 +1,7 @@
-export type RouteMode = 'hosted' | 'mirror';
+const IS_MIRROR =
+  import.meta.env['VITE_ROUTE_MODE'] === 'mirror' || import.meta.env['VITE_MIRROR_SINGLEFILE'] === '1';
 
-const RAW_MODE: unknown = import.meta.env['VITE_ROUTE_MODE'];
-const IS_SINGLEFILE: boolean = import.meta.env['VITE_MIRROR_SINGLEFILE'] === '1';
-
-export const ROUTE_MODE: RouteMode =
-  RAW_MODE === 'mirror' || IS_SINGLEFILE ? 'mirror' : 'hosted';
-
+/** Anybody can run a mirror, which must never ask zkpay. */
 export function isHosted(): boolean {
-  return ROUTE_MODE === 'hosted';
-}
-
-export function isMirror(): boolean {
-  return ROUTE_MODE === 'mirror';
+  return !IS_MIRROR;
 }

@@ -1,7 +1,14 @@
+import { loadMessages } from '@zkpay/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PAY_REGISTRY, getRpcUrlsForNetwork } from './rpc.ts';
+import { createSolanaFixtureReader } from '../test/chain-fixtures.ts';
+import { IN_ENGLISH } from '../test/english.ts';
+import { SOLANA, mint } from '../test/payments.ts';
+import type { Coin } from './money.ts';
+import { runPaymentPipeline } from './pipeline.ts';
+import { PAY_REGISTRY } from './registry.ts';
+import { getRpcUrlsForNetwork } from './rpc.ts';
 import { classifyTxHash, lookupTransaction, type TxLookupOptions, type TxLookupResult } from './tx-lookup.ts';
-import type { TxLookupExpectedContext } from './tx-verdict.ts';
+import { expectedOf, type TxLookupExpectedContext } from './tx-verdict.ts';
 
 const EVM_HASH = `0x${'ab'.repeat(32)}`;
 const SOLANA_SIGNATURE = '5'.repeat(88);
@@ -20,6 +27,11 @@ const TRANSFER_BLOCK = 100;
 const NODE = 'https://node.test';
 const SECOND_NODE = 'https://second.test';
 const API = 'https://api.example.test';
+
+const ETH: Coin = { symbol: 'ETH', decimals: 18, isNative: true };
+const USDC: Coin = { symbol: 'USDC', decimals: 6, isNative: false };
+const SOL: Coin = { symbol: 'SOL', decimals: 9, isNative: true };
+const SUI: Coin = { symbol: 'SUI', decimals: 9, isNative: true };
 
 interface Question {
   readonly method: string;
@@ -98,25 +110,31 @@ function payment(over: Partial<TxLookupExpectedContext> = {}): TxLookupExpectedC
     networkName: 'Base',
     testnet: false,
     depositAddress: DEPOSIT,
-    expectedSymbol: 'ETH',
+    coin: ETH,
     ...over,
   };
 }
 
-const USDC_PAYMENT = payment({ expectedAssetContract: BASE_USDC, expectedSymbol: 'USDC' });
+const USDC_PAYMENT = payment({ expectedAssetContract: BASE_USDC, coin: USDC });
 
-function lookUp(
+interface EnglishResult extends Omit<TxLookupResult, 'headline' | 'explanation'> {
+  readonly headline: string;
+  readonly explanation: string;
+}
+
+async function lookUp(
   hash: string,
   expected: TxLookupExpectedContext | undefined,
   nodes: Nodes,
   over: TxLookupOptions = {},
-): Promise<TxLookupResult> {
-  return lookupTransaction(hash, {
+): Promise<EnglishResult> {
+  const { headline, explanation, ...rest } = await lookupTransaction(hash, {
     ...(expected === undefined ? {} : { expected, rpcOverrideUrls: { [expected.caip2]: [NODE] } }),
     apiBaseUrl: null,
     fetchFn: fetchFrom(nodes),
     ...over,
   });
+  return { ...rest, headline: headline(IN_ENGLISH), explanation: explanation.map((say) => say(IN_ENGLISH)).join(' ') };
 }
 
 function twoNodes(caip2: string): TxLookupOptions {
@@ -243,6 +261,18 @@ describe('an EVM transaction', () => {
     });
   });
 
+  it('lists several coins the way the language of the page does', async () => {
+    const { pay: text } = await loadMessages('ar');
+    const { explanation } = await lookupTransaction(EVM_HASH, {
+      expected: USDC_PAYMENT,
+      rpcOverrideUrls: { [USDC_PAYMENT.caip2]: [NODE] },
+      apiBaseUrl: null,
+      fetchFn: fetchFrom(evmNode({ receipt: { logs: [log({ address: CONTRACT })] } })),
+    });
+
+    expect(explanation[0]?.({ locale: 'ar', text })).toContain(`ETH و${text.lookup.unknownCoin}`);
+  });
+
   it('is not described with what a node calls the coin, because that can be any text', async () => {
     const nodes = evmNode(contractCall(log({ address: 'Your refund is ready at zkpay-refund.example' })));
 
@@ -259,7 +289,8 @@ describe('an EVM transaction', () => {
     expect(await lookUp(EVM_HASH, USDC_PAYMENT, evmNode(scene))).toMatchObject({
       status: 'not_seen',
       headline: "We don't see your payment in this transaction",
-      explanation: expect.stringContaining(`We see no money in it going to the payment address ${DEPOSIT}. `) as string,
+      explanation: expect.stringContaining('We see no money in it going to the payment address. ') as string,
+      paymentAddress: DEPOSIT,
       explorerTxUrl: `https://basescan.org/tx/${EVM_HASH}`,
     });
   });
@@ -281,7 +312,8 @@ describe('the coin of the network that a contract sends, such as a Safe or the b
   ])('leaves no trace that we can read, and the page says so when the payment asks for %s', async (_coin, expected) => {
     expect(await lookUp(EVM_HASH, expected, evmNode(sentByContract))).toMatchObject({
       status: 'not_seen',
-      explanation: `We see no money in it going to the payment address ${DEPOSIT}. ETH sent through a contract, as a Safe and some exchanges do it, doesn't show here. Open it in the block explorer to see where the money went. If it went to another address, zkpay can't move it.`,
+      explanation:
+        "We see no money in it going to the payment address. ETH sent through a contract, as a Safe and some exchanges do it, doesn't show here. Open it in the block explorer to see where the money went. If it went to another address, zkpay can't move it.",
     });
   });
 
@@ -296,7 +328,7 @@ describe('the coin of the network that a contract sends, such as a Safe or the b
     const nodes = evmNode({ ...sentByContract, blocks: { finalized: TRANSFER_BLOCK } });
 
     expect((await lookUp(EVM_HASH, onSepolia, nodes)).explanation).toBe(
-      `We see no money in it going to the payment address ${DEPOSIT}. Open it in the block explorer to see where the money went. If it went to another address, zkpay can't move it.`,
+      "We see no money in it going to the payment address. Open it in the block explorer to see where the money went. If it went to another address, zkpay can't move it.",
     );
   });
 
@@ -335,7 +367,7 @@ describe('a transaction on another network than the payment', () => {
 
   it('promises nothing on Solana, where every network has its own contract', async () => {
     const devnet = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
-    const expected = payment({ family: 'solana', caip2: devnet, networkName: 'Solana Devnet', testnet: true, depositAddress: 'Deposit', expectedSymbol: 'SOL' });
+    const expected = payment({ family: 'solana', caip2: devnet, networkName: 'Solana Devnet', testnet: true, depositAddress: 'Deposit', coin: SOL });
     const transfer = { meta: { preBalances: [0], postBalances: [5] }, transaction: { message: { accountKeys: [{ pubkey: 'Deposit' }] } } };
     const nodes: Nodes = (url, { method }) => {
       if (url.startsWith(NODE)) return result(method === 'getTransaction' ? null : { value: [null] });
@@ -363,11 +395,28 @@ describe('a transaction on another network than the payment', () => {
   });
 });
 
+it('expects the coin and the token account that the payment id names', async () => {
+  const { id, deposit } = await mint({ network: SOLANA });
+  const opened = await runPaymentPipeline(id, { openReader: () => createSolanaFixtureReader() });
+  if (!opened.ok) throw new Error(opened.stop.kind);
+
+  expect(expectedOf(opened)).toEqual({
+    family: 'solana',
+    caip2: SOLANA,
+    networkName: 'Solana',
+    testnet: false,
+    depositAddress: deposit.address,
+    depositAta: deposit.extras['depositAta'],
+    expectedAssetContract: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+    coin: USDC,
+  });
+});
+
 describe('a Solana signature', () => {
   const caip2 = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
   const mint = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
-  const sol = payment({ family: 'solana', caip2, networkName: 'Solana', depositAddress: 'Deposit', expectedSymbol: 'SOL' });
-  const usdc = { ...sol, depositAta: 'DepositTokenAccount', expectedAssetContract: mint, expectedSymbol: 'USDC' };
+  const sol = payment({ family: 'solana', caip2, networkName: 'Solana', depositAddress: 'Deposit', coin: SOL });
+  const usdc = { ...sol, depositAta: 'DepositTokenAccount', expectedAssetContract: mint, coin: USDC };
   const solTransfer = {
     meta: { preBalances: [10, 0], postBalances: [4, 5] },
     transaction: { message: { accountKeys: [{ pubkey: 'Payer' }, { pubkey: 'Deposit' }] } },
@@ -504,9 +553,9 @@ describe('a Sui digest', () => {
     caip2: 'sui:mainnet',
     networkName: 'Sui',
     depositAddress: deposit,
-    expectedSymbol: 'SUI',
+    coin: SUI,
   });
-  const usdc = { ...sui, expectedAssetContract: coin, expectedSymbol: 'USDC' };
+  const usdc = { ...sui, expectedAssetContract: coin, coin: USDC };
   const change = (over = {}) => ({ address: deposit, coinType: coin, amount: '25000000', ...over });
   const transaction = (balanceChangesJson: readonly unknown[] | null, over = {}) => ({
     effects: { status: 'SUCCESS', checkpoint: { sequenceNumber: 42 }, balanceChangesJson, ...over },

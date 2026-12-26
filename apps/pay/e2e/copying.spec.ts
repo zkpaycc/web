@@ -1,62 +1,95 @@
-import { expect, test, type Page } from '@playwright/test';
-import { assertAccessible, getE2eGoldenIds, installLocalFirstNetwork, pixelsCutOff } from './fixtures.ts';
+import { expect, type Page } from '@playwright/test';
+import { findMisfits, test } from '@zkpay/ui/browser-checks';
+import { mockNetworks } from './network.ts';
+import { PAYMENTS, shownAddress } from './screens.ts';
 
-function readClipboard(page: Page): Promise<string> {
-  return page.evaluate(() => navigator.clipboard.readText());
+const { usdc } = PAYMENTS;
+const { address } = usdc.deposit;
+
+const copyButton = (page: Page) => page.getByRole('button', { name: 'Copy Base address' });
+
+/** Only Chromium lets a test read the clipboard, so this pastes it into a field instead. */
+async function readClipboard(page: Page): Promise<string> {
+  const field = page.locator('#clipboard');
+  await page.evaluate(() => {
+    document.body.append(Object.assign(document.createElement('textarea'), { id: 'clipboard' }));
+  });
+  await field.press('ControlOrMeta+V');
+  await expect(field).not.toHaveValue('');
+  return field.inputValue();
 }
 
-function refuseToCopy(page: Page): Promise<void> {
-  return page.evaluate(() => {
+async function refuseToCopy(page: Page): Promise<void> {
+  await page.addInitScript(() => {
     navigator.clipboard.writeText = () => Promise.reject(new DOMException('Denied', 'NotAllowedError'));
   });
 }
 
-test.describe('copying', () => {
-  let address: string;
-  let id: string;
+test.beforeEach(async ({ page, context, browserName }) => {
+  // Without a window, Chromium refuses what every real one allows after a click. The others don't know the permission.
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-write']);
+  await mockNetworks(page);
+});
 
-  test.beforeEach(async ({ page, context }) => {
-    const { evmBaseUsdc } = await getE2eGoldenIds();
-    id = evmBaseUsdc.id;
-    address = evmBaseUsdc.deposit.address;
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await installLocalFirstNetwork(page, { evmDepositAddress: address });
+test('one click on the payment address selects all of it, and it is copied in one piece', async ({ page }) => {
+  await page.goto(`/p/${usdc.id}`);
+
+  await shownAddress(page).click();
+  await page.keyboard.press('ControlOrMeta+C');
+
+  expect(await readClipboard(page)).toBe(address);
+});
+
+test('one click on a command selects all of it, and it is copied on one line', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`/x/${usdc.id}#area=forward`);
+  const command = page.getByRole('code');
+  await expect(command).toContainText('--key');
+
+  await command.click();
+  await page.keyboard.press('ControlOrMeta+C');
+
+  expect(await readClipboard(page)).toBe(await command.textContent());
+});
+
+test('the button copies the payment address', async ({ page }) => {
+  await page.goto(`/p/${usdc.id}`);
+
+  await copyButton(page).click();
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+
+  expect(await readClipboard(page)).toBe(address);
+});
+
+test('a click on a link or on a choice selects nothing', async ({ page }) => {
+  await page.goto(`/p/${usdc.id}`);
+  await page.getByRole('button', { name: 'Payment details' }).click();
+
+  await page.getByRole('link', { name: 'Read-only record' }).click({ modifiers: ['ControlOrMeta'] });
+
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe('');
+});
+
+test.describe('when the browser refuses to copy', () => {
+  test.beforeEach(({ page }) => refuseToCopy(page));
+
+  test('the page selects the address, and the payer copies it with the keyboard', async ({ page }) => {
+    await page.goto(`/p/${usdc.id}`);
+
+    await copyButton(page).click();
+    await expect(page.getByRole('textbox', { name: 'Copy Base address' })).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+C');
+
+    expect(await readClipboard(page)).toBe(address);
   });
 
-  test.describe('the payment address', () => {
-    test.beforeEach(async ({ page }) => {
-      await page.goto(`/p/${id}`);
-      await page.evaluate(() => navigator.clipboard.writeText('an older address'));
-    });
+  test('a long text stays inside the screen of a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto(`/x/${usdc.id}`);
 
-    test('gives the whole address in one piece to a payer who selects it by hand', async ({ page }) => {
-      await page.locator('.zk-address__groups').evaluate((groups) => getSelection()?.selectAllChildren(groups));
-      await page.keyboard.press('ControlOrMeta+C');
+    await page.getByRole('button', { name: 'Copy summary' }).click();
+    await expect(page.getByRole('textbox', { name: 'Copy summary' })).toBeFocused();
 
-      expect(await readClipboard(page)).toBe(address);
-    });
-
-    test('selects the address for the payer when the browser refuses to copy', async ({ page }) => {
-      await refuseToCopy(page);
-      await page.getByRole('button', { name: 'Copy Base address' }).first().click();
-      await expect(page.getByRole('textbox', { name: 'Copy Base address' })).toBeFocused();
-      await assertAccessible(page, 'copy refused');
-      await page.keyboard.press('ControlOrMeta+C');
-
-      expect(await readClipboard(page)).toBe(address);
-    });
-  });
-
-  test.describe('on a phone', () => {
-    test.use({ viewport: { width: 360, height: 740 } });
-
-    test('keeps the page as wide as the screen when the browser refuses to copy a long text', async ({ page }) => {
-      await page.goto(`/x/${id}`);
-      await refuseToCopy(page);
-      await page.getByRole('button', { name: 'Copy structured summary' }).click();
-      await expect(page.getByRole('textbox', { name: 'Copy structured summary' })).toBeFocused();
-
-      expect(await pixelsCutOff(page)).toBe(0);
-    });
+    expect(await findMisfits(page)).toEqual([]);
   });
 });

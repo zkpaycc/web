@@ -1,27 +1,17 @@
-import process from 'node:process';
-import { defineConfig, devices } from '@playwright/test';
+import { devices } from '@playwright/test';
+import { browserTestConfig } from '@zkpay/ui/browser-config';
+import { ZKPAY_API, ZKPAY_REALTIME } from './e2e/network.ts';
 
-export default defineConfig({
-  testDir: './e2e',
-  fullyParallel: true,
-  forbidOnly: Boolean(process.env['CI']),
-  retries: process.env['CI'] !== undefined ? 1 : 0,
-  ...(process.env['CI'] !== undefined ? { workers: 2 } : {}),
-  reporter: process.env['CI'] !== undefined ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: {
-    baseURL: 'http://127.0.0.1:4173',
-    trace: 'retain-on-failure',
-  },
+const config = browserTestConfig([
+  { port: 4173 },
+  { port: 4273, outDir: 'dist-with-zkpay', env: { VITE_API_URL: ZKPAY_API, VITE_REALTIME_URL: ZKPAY_REALTIME } },
+  { port: 4373, outDir: 'dist-mirror', env: { VITE_ROUTE_MODE: 'mirror', VITE_MIRROR_SINGLEFILE: '1' } },
+]);
+
+export default {
+  ...config,
   projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
+    ...(config.projects ?? []),
+    { name: 'firefox', testMatch: 'copying.spec.ts', use: { ...devices['Desktop Firefox'] } },
   ],
-  webServer: {
-    command: '../../node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: !process.env['CI'],
-    timeout: 30_000,
-  },
-});
+};

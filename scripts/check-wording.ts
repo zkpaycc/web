@@ -7,6 +7,7 @@ const IGNORED_DIRS = new Set([
   'dist',
   'dist-ipfs',
   'dist-mirror',
+  'dist-with-zkpay',
   'node_modules',
   'playwright-report',
   'test-results',

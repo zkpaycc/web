@@ -14,12 +14,13 @@ import {
 } from '@zkpay/sdk/sui';
 import { buildImmutablePublishTx } from '@zkpay/sdk/sui/sweep';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
+import { numberToBytes } from 'viem';
 
 export const SOL_MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
 export const SOL_PROGRAM_ID = '7zkPay11111111111111111111111111111111111111';
 export const SOL_PROGRAM_DATA_ID = 'BPFLoaderUpgradeab1e11111111111111111111112';
 export const SOL_DEST = 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m';
-export const SUI_MAINNET_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
+const SUI_MAINNET_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
 export const SUI_PACKAGE_ID = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 export const SUI_REGISTRY_ID = '0x1111111111111111111111111111111111111111111111111111111111111111';
 export const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
@@ -49,11 +50,67 @@ export function buildActiveSnapshot(): Snapshot {
   return snapshot;
 }
 
-export function createEip155FixtureReader(): Eip155Reader {
+export interface Eip155ReaderOptions {
+  readonly deposit?: string;
+  readonly balance?: bigint;
+}
+
+export function createEip155FixtureReader({ deposit, balance = 0n }: Eip155ReaderOptions = {}): Eip155Reader {
+  const { factory } = evmSchemeConstants();
+  const isFactory = (address: string): boolean =>
+    deposit !== undefined && address.toLowerCase() === factory.toLowerCase();
+  const word = (value: bigint): Uint8Array => numberToBytes(value, { size: 32 });
   return {
-    getCode: () => Promise.resolve(new Uint8Array(0)),
-    getBalance: () => Promise.resolve(0n),
-    call: () => Promise.resolve(Uint8Array.of(1)),
+    getCode: (address) => Promise.resolve(isFactory(address) ? Uint8Array.of(0x60) : new Uint8Array(0)),
+    getBalance: () => Promise.resolve(balance),
+    call: ({ to, stateOverride }) => {
+      const isRecipientTest = stateOverride !== undefined;
+      if (isRecipientTest) return Promise.resolve(Uint8Array.of(1));
+      return Promise.resolve(word(deposit !== undefined && isFactory(to) ? BigInt(deposit) : balance));
+    },
+  };
+}
+
+const noAnswer = (): Promise<never> => Promise.reject(new TypeError('Failed to fetch'));
+
+export const SILENT_READER: Eip155Reader & SolanaReader & SuiReader = {
+  call: noAnswer,
+  chainIdentifier: noAnswer,
+  getAccountInfo: noAnswer,
+  getBalance: noAnswer,
+  getCode: noAnswer,
+  getGenesisHash: noAnswer,
+  getObject: noAnswer,
+  getPackage: noAnswer,
+  getSignaturesForAddress: noAnswer,
+  getTokenAccountBalance: noAnswer,
+  listCoins: noAnswer,
+};
+
+/** Holds every answer back until the test calls `answer`. */
+export function slowNetwork(prepared: object): { readonly reader: object; readonly answer: () => void } {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  return {
+    reader: new Proxy(prepared, {
+      get: (target, name) => {
+        const method = Reflect.get(target, name) as unknown;
+        if (typeof method !== 'function') return method;
+        return (...args: unknown[]) => promise.then(() => Reflect.apply(method, target, args) as unknown);
+      },
+    }),
+    answer: () => {
+      resolve(undefined);
+    },
+  };
+}
+
+export function brokenNetwork(repaired: object): { readonly reader: object; readonly repair: () => void } {
+  let current: object = SILENT_READER;
+  return {
+    reader: new Proxy({}, { get: (_target, method) => Reflect.get(current, method) as unknown }),
+    repair: () => {
+      current = repaired;
+    },
   };
 }
 
@@ -119,7 +176,7 @@ export function createSolanaFixtureReader({
   };
 }
 
-export function publishedSuiModule(packageId: string = SUI_PACKAGE_ID): Uint8Array {
+export function publishedSuiModule(): Uint8Array {
   const publish = buildImmutablePublishTx(SUI_DEST)
     .getData()
     .commands.find((command) => command.$kind === 'Publish');
@@ -128,11 +185,11 @@ export function publishedSuiModule(packageId: string = SUI_PACKAGE_ID): Uint8Arr
     throw new Error('@zkpay/sdk/sui/sweep has no sui/1 module to publish');
   }
   const module = Uint8Array.from(atob(moduleBase64), (ch) => ch.charCodeAt(0));
-  return patchMoveModuleSelfAddress(module, parseSuiAddress(packageId));
+  return patchMoveModuleSelfAddress(module, parseSuiAddress(SUI_PACKAGE_ID));
 }
 
 /** BCS bytes of `Registry { id: UID, treasury: address }`. */
-export function suiRegistryContents(registryId: string = SUI_REGISTRY_ID): Uint8Array {
+function suiRegistryContents(registryId: string = SUI_REGISTRY_ID): Uint8Array {
   return Uint8Array.from([
     ...parseSuiAddress(registryId),
     ...parseSuiAddress(suiSchemeConstants().treasury),
@@ -193,12 +250,13 @@ const IMMUTABLE_PUBLISH_COMMANDS = {
 export interface SuiGraphqlOptions {
   readonly module?: Uint8Array;
   readonly publishTransactionPruned?: boolean;
+  readonly balance?: bigint;
 }
 
 /** The `data` that a Sui mainnet GraphQL endpoint answers to a query of the SDK reader. */
 export function suiGraphqlData(
   requestBody: string,
-  { module = publishedSuiModule(), publishTransactionPruned = false }: SuiGraphqlOptions = {},
+  { module = publishedSuiModule(), publishTransactionPruned = false, balance = 0n }: SuiGraphqlOptions = {},
 ): unknown {
   if (requestBody.includes('chainIdentifier')) {
     return { chainIdentifier: SUI_MAINNET_CHAIN_ID };
@@ -241,7 +299,7 @@ export function suiGraphqlData(
   }
   return {
     address: {
-      balance: { totalBalance: '0', coinBalance: '0', addressBalance: '0' },
+      balance: { totalBalance: String(balance), coinBalance: String(balance), addressBalance: '0' },
       objects: { nodes: [] },
     },
   };

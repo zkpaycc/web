@@ -1,0 +1,262 @@
+// @vitest-environment jsdom
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { MintedId } from '@zkpay/sdk/mint';
+import { TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
+import { decodeSolanaTransaction } from '@zkpay/wallets';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { createSolanaFixtureReader, createSuiFixtureReader } from '../../test/chain-fixtures.ts';
+import { focusMovesTo } from '../../test/page.ts';
+import { SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../test/payments.ts';
+import { openCheckout } from '../../test/render.tsx';
+import { solanaNode } from '../../test/solana-rpc.ts';
+import { SOLANA_DEVNET_PAYMENT } from '../../test/testnet-payments.ts';
+import {
+  EVM_ACCOUNT,
+  evmWallet,
+  installEvmWallet,
+  installStandardWallet,
+  solanaWallet,
+  suiWallet,
+  type EvmWalletStub,
+} from '../../test/wallets.ts';
+
+const BASE_CHAIN = 8453;
+const ANOTHER_CHAIN = 1;
+const HASH = `0x${'ab'.repeat(32)}`;
+
+const payButton = () => screen.findByRole<HTMLButtonElement>('button', { name: 'Pay 25.00 USDC with MetaMask' });
+
+/** The visitor has never connected this wallet to the page. */
+const strangerTo = (wallet: EvmWalletStub): Pick<EvmWalletStub, 'request'> => ({
+  request: (asked) => (asked.method === 'eth_accounts' ? Promise.resolve([]) : wallet.request(asked)),
+});
+
+async function pressPay(name: string | RegExp): Promise<void> {
+  const button = await screen.findByRole<HTMLButtonElement>('button', { name });
+  await waitFor(() => {
+    expect(button.disabled).toBe(false);
+  });
+  fireEvent.click(button);
+}
+
+describe('paying from an EVM wallet', () => {
+  let payment: MintedId;
+  beforeAll(async () => {
+    payment = await mint();
+  });
+  const open = (balance = 0n) => openCheckout(payment, evmNetworkOf(payment, balance));
+
+  it('offers no wallet button in a browser without a wallet', async () => {
+    open();
+
+    await screen.findByText('Waiting for your payment');
+    expect(screen.queryByRole('region', { name: 'Pay with your wallet' })).toBeNull();
+  });
+
+  it('switches the network with one press and sends with the next', async () => {
+    const send = vi.fn(() => HASH);
+    const wallet = evmWallet(ANOTHER_CHAIN, send);
+    installEvmWallet('MetaMask', wallet);
+    open();
+
+    await pressPay('Switch MetaMask to Base');
+
+    expect(await screen.findByText('Switched MetaMask to Base. Press Pay again to confirm your transfer.')).toBeDefined();
+    expect(wallet.asked).toContain('wallet_switchEthereumChain');
+    expect(send).not.toHaveBeenCalled();
+
+    await pressPay('Pay 25.00 USDC with MetaMask');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sent from MetaMask' })).toBeDefined();
+    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: EVM_ACCOUNT,
+        data: expect.stringContaining(payment.deposit.address.slice(2).toLowerCase()) as unknown,
+      }),
+    );
+  });
+
+  it('shows the transfer, and how to pay only to somebody who has to pay again', async () => {
+    installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, () => HASH));
+    open();
+
+    await pressPay('Pay 25.00 USDC with MetaMask');
+
+    await focusMovesTo(() => screen.getByRole('heading', { name: 'Sent from MetaMask' }));
+    const link = screen.getByRole('link', { name: /0xabab\.\.\.abab/ });
+    expect(link.getAttribute('href')).toBe(`https://basescan.org/tx/${HASH}`);
+    expect(link.closest('dd')?.previousElementSibling?.textContent).toBe('Your transaction');
+    expect(screen.queryByRole('region', { name: 'Pay with your wallet' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pay again' }));
+
+    expect(await payButton()).toBeDefined();
+  });
+
+  it('keeps the pressed button in reach of the keyboard while the wallet asks', async () => {
+    let answer: (hash: string) => void = () => undefined;
+    const wallet = evmWallet(BASE_CHAIN, () => HASH);
+    installEvmWallet('MetaMask', {
+      request: (request) =>
+        request.method === 'eth_sendTransaction'
+          ? new Promise((resolve) => {
+              answer = resolve;
+            })
+          : wallet.request(request),
+    });
+    installEvmWallet('Rabby', evmWallet(BASE_CHAIN, () => HASH));
+    open();
+    const button = await payButton();
+    await waitFor(() => {
+      expect(button.disabled).toBe(false);
+    });
+    button.focus();
+
+    fireEvent.click(button);
+
+    expect(await screen.findByText(/^Confirm in MetaMask\. Check that \w{4} appears in the middle/)).toBeDefined();
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    const others = within(screen.getByRole('group', { name: 'Or with another wallet' }));
+    expect(others.getByRole<HTMLButtonElement>('button', { name: 'Pay 25.00 USDC with Rabby' }).disabled).toBe(true);
+
+    answer(HASH);
+    expect(await screen.findByRole('heading', { name: 'Sent from MetaMask' })).toBeDefined();
+  });
+
+  it('says that nothing was sent after the payer cancelled, and lets them try again', async () => {
+    const send = vi.fn((): string => {
+      throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
+    });
+    installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, send));
+    open();
+
+    await pressPay('Pay 25.00 USDC with MetaMask');
+
+    expect(await screen.findByText('You cancelled this in MetaMask. Nothing was sent.')).toBeDefined();
+    expect((await payButton()).disabled).toBe(false);
+  });
+
+  it('says beforehand that a wallet asks to connect first', async () => {
+    installEvmWallet('MetaMask', strangerTo(evmWallet(BASE_CHAIN, () => HASH)));
+    open();
+    await payButton();
+
+    expect(screen.getByText('Your wallet asks you to connect first.')).toBeDefined();
+  });
+
+  it('puts the connected wallet first and shows the account it pays from', async () => {
+    installEvmWallet('Rabby', strangerTo(evmWallet(BASE_CHAIN, () => HASH)));
+    installEvmWallet('MetaMask', evmWallet(ANOTHER_CHAIN, () => HASH));
+    open();
+
+    const region = within(await screen.findByRole('region', { name: 'Pay with your wallet' }));
+    await region.findByRole('button', { name: 'Switch MetaMask to Base' });
+    expect(region.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
+      'Switch MetaMask to Base',
+      'Rabby',
+    ]);
+    expect(region.getByText('0x7099...79C8')).toBeDefined();
+    expect(region.queryByText('Your wallet asks you to connect first.')).toBeNull();
+    expect(region.getByText(/On another network/)).toBeDefined();
+  });
+
+  it('asks for the rest only, when a part has arrived', async () => {
+    const send = vi.fn(() => HASH);
+    installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, send));
+    open(20_000_000n);
+
+    await pressPay('Pay 5.00 USDC with MetaMask');
+
+    await screen.findByRole('heading', { name: 'Sent from MetaMask' });
+    const amount = 5_000_000n.toString(16).padStart(64, '0');
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ data: expect.stringMatching(`${amount}$`) as unknown }));
+  });
+
+  it('waits for the amount of a payment that takes any', async () => {
+    const send = vi.fn(() => HASH);
+    installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, send));
+    const anyAmount = await mint({ asset: 'ETH', amount: null });
+    openCheckout(anyAmount, evmNetworkOf(anyAmount));
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Pay ETH with MetaMask' });
+    await screen.findByText('Waiting for your payment');
+    expect(button.disabled).toBe(true);
+    expect(screen.getByText('Enter an amount first.')).toBeDefined();
+
+    fireEvent.change(screen.getByLabelText('How much are you paying?'), { target: { value: '0.5' } });
+    await pressPay('Pay 0.50 ETH with MetaMask');
+
+    await screen.findByRole('heading', { name: 'Sent from MetaMask' });
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ to: anyAmount.deposit.address, value: `0x${(5n * 10n ** 17n).toString(16)}` }),
+    );
+  });
+});
+
+describe('paying from the wallets of the other networks', () => {
+  const signer = () =>
+    vi.fn(({ transaction }: { readonly transaction: Uint8Array }) => Promise.resolve([{ signedTransaction: transaction }]));
+
+  it('sends SOL through the node of the payment, after the wallet has signed', async () => {
+    const payment = await mint({ network: SOLANA, asset: 'SOL', amount: 10_000_000n });
+    const sign = signer();
+    installStandardWallet(solanaWallet('Phantom', sign));
+    openCheckout(payment, createSolanaFixtureReader(), { options: { fetchFn: solanaNode('SolanaSignature777') } });
+
+    await pressPay('Pay 0.01 SOL with Phantom');
+
+    expect(await screen.findByRole('heading', { name: 'Sent from Phantom' })).toBeDefined();
+    expect(sign).toHaveBeenCalledOnce();
+    expect(screen.getByRole('link', { name: /Solana\.\.\.e777/ }).getAttribute('href')).toBe(
+      'https://solscan.io/tx/SolanaSignature777',
+    );
+  });
+
+  it.each([
+    ['of the registry', 'USDC', 6],
+    ['that only the network knows', { address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', decimals: 0 }, 5],
+  ])('sends a token %s with its own number of decimals', async (_token, asset, decimals) => {
+    const payment = await mint({ network: SOLANA, asset, amount: 25_000_000n });
+    const sign = signer();
+    installStandardWallet(solanaWallet('Phantom', sign));
+    const mintAccount = new Uint8Array(82).fill(decimals, 44, 45);
+    const getAccountInfo = { value: { owner: TOKEN_PROGRAM_ID, data: [btoa(String.fromCharCode(...mintAccount)), 'base64'] } };
+    openCheckout(payment, createSolanaFixtureReader(), {
+      options: { fetchFn: solanaNode('SolanaSignature777', { getAccountInfo }) },
+    });
+
+    await pressPay(/^Pay .+ with Phantom$/);
+
+    expect(await screen.findByRole('heading', { name: 'Sent from Phantom' })).toBeDefined();
+    const { instructions } = decodeSolanaTransaction(sign.mock.calls[0]?.[0].transaction ?? new Uint8Array());
+    const transfer = instructions.find(({ programId, data }) => programId === TOKEN_PROGRAM_ID && data[0] === 12);
+    expect(transfer?.data.at(-1)).toBe(decimals);
+  });
+
+  it('asks a Solana wallet to sign for the network of the payment', async () => {
+    const sign = signer();
+    installStandardWallet(solanaWallet('Phantom', sign));
+    openCheckout(await mint({ network: SOLANA_DEVNET }), SOLANA_DEVNET_PAYMENT.reader, {
+      options: { fetchFn: solanaNode('SolanaSignature777') },
+    });
+
+    await pressPay('Pay 25.00 USDC with Phantom');
+
+    expect(await screen.findByRole('heading', { name: 'Sent from Phantom' })).toBeDefined();
+    expect(sign).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ chain: 'solana:devnet' }));
+  });
+
+  it('leaves the sending to a Sui wallet', async () => {
+    const payment = await mint({ network: SUI });
+    const send = vi.fn(() => Promise.resolve({ digest: 'SuiPaymentDigest999' }));
+    installStandardWallet(suiWallet('Slush', send));
+    openCheckout(payment, createSuiFixtureReader());
+
+    await pressPay('Pay 25.00 USDC with Slush');
+
+    expect(await screen.findByRole('heading', { name: 'Sent from Slush' })).toBeDefined();
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ chain: 'sui:mainnet' }));
+    expect(screen.getByRole('link', { name: /SuiPay\.\.\.t999/ })).toBeDefined();
+  });
+});

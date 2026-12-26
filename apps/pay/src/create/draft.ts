@@ -1,0 +1,139 @@
+import { NETWORKS, type Asset, type Network, type RegistryClient } from '@zkpay/registry';
+import { resolveAssetInput, type AssetInput } from '@zkpay/sdk/mint';
+import { suggestedAmount } from '@zkpay/ui/lib/suggested-amount';
+import type { Language } from '../language.tsx';
+import type { Coin } from '../money.ts';
+import { PAY_ADAPTERS } from '../registry.ts';
+import { readTypedAmount } from '../typed-amount.ts';
+
+export const OTHER_TOKEN = 'other';
+
+const PREFERRED_NETWORKS: readonly string[] = [NETWORKS.BASE, NETWORKS.BASE_SEPOLIA];
+const MAX_DECIMALS = 18;
+
+export interface LinkDraft {
+  readonly network: string;
+  /** A CAIP-19 name from the registry, or `OTHER_TOKEN`. */
+  readonly asset: string;
+  readonly tokenAddress: string;
+  readonly tokenDecimals: string;
+  readonly address: string;
+  readonly amount: string | undefined;
+}
+
+export type LinkField = 'tokenAddress' | 'tokenDecimals' | 'address' | 'amount';
+
+export interface LinkTerms {
+  readonly network: Network;
+  readonly asset: AssetInput;
+  readonly destination: Uint8Array;
+  readonly amount: bigint | undefined;
+}
+
+export interface DraftReading {
+  readonly network: Network;
+  readonly amountText: string;
+  readonly amount: bigint | undefined;
+  readonly coin: Coin | undefined;
+  readonly problems: Readonly<Record<LinkField, string | undefined>>;
+  readonly terms: LinkTerms | undefined;
+}
+
+interface NetworkChoices {
+  readonly open: readonly Network[];
+  readonly closed: readonly Network[];
+}
+
+export function networkChoices(registry: RegistryClient): NetworkChoices {
+  const active = new Set(registry.listNetworks({ status: 'active' }).map(({ caip2 }) => caip2));
+  const supported = registry.listNetworks().filter(({ family }) => PAY_ADAPTERS.has(family));
+  return {
+    open: supported.filter(({ caip2 }) => active.has(caip2)),
+    closed: supported.filter(({ caip2 }) => !active.has(caip2)),
+  };
+}
+
+export function assetsOn(registry: RegistryClient, network: string): readonly Asset[] {
+  return registry.getSnapshot().assets.filter((asset) => asset.network === network);
+}
+
+function firstAsset(assets: readonly Asset[]): string {
+  return (assets.find(({ symbol }) => symbol === 'USDC') ?? assets[0])?.id ?? OTHER_TOKEN;
+}
+
+export function newDraft(registry: RegistryClient): LinkDraft {
+  const open = networkChoices(registry).open.map(({ caip2 }) => caip2);
+  const network = PREFERRED_NETWORKS.find((caip2) => open.includes(caip2)) ?? open[0];
+  if (network === undefined) throw new Error('The registry has no open network');
+  return {
+    network,
+    asset: firstAsset(assetsOn(registry, network)),
+    tokenAddress: '',
+    tokenDecimals: '6',
+    address: '',
+    amount: undefined,
+  };
+}
+
+export function onNetwork(registry: RegistryClient, draft: LinkDraft, network: string): LinkDraft {
+  return { ...draft, network, asset: firstAsset(assetsOn(registry, network)) };
+}
+
+function listedAsset({ network, asset, tokenAddress }: LinkDraft, registry: RegistryClient): Asset | undefined {
+  if (asset !== OTHER_TOKEN) return registry.getAsset(asset);
+  const typed = tokenAddress.trim().toLowerCase();
+  return assetsOn(registry, network).find(({ contract }) => contract?.toLowerCase() === typed);
+}
+
+function readDecimals(typed: string): number | undefined {
+  const decimals = /^\d{1,2}$/.test(typed.trim()) ? Number(typed) : undefined;
+  return decimals !== undefined && decimals <= MAX_DECIMALS ? decimals : undefined;
+}
+
+function tryRead<Value>(read: () => Value): Value | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+}
+
+export function readDraft(draft: LinkDraft, registry: RegistryClient, language: Language): DraftReading {
+  const { create: text } = language.text;
+  const network = registry.getNetwork(draft.network);
+  const adapter = network && PAY_ADAPTERS.getByFamily(network.family);
+  if (network === undefined || adapter === undefined) throw new Error(`Unknown network ${draft.network}`);
+
+  const listed = listedAsset(draft, registry);
+  const decimals = listed?.decimals ?? readDecimals(draft.tokenDecimals);
+  const coin = decimals === undefined
+    ? undefined
+    : { symbol: listed?.symbol, decimals, isNative: listed?.standard === 'native' };
+  const token = { address: draft.tokenAddress.trim(), decimals: decimals ?? 0 };
+  const isToken = listed !== undefined || tryRead(() => resolveAssetInput(network, token, registry, adapter)) !== undefined;
+
+  const typedAddress = draft.address.trim();
+  const destination = tryRead(() => adapter.parseAddress(typedAddress));
+  const amountText = draft.amount ?? suggestedAmount(coin?.symbol);
+  const { amount, problem: amountProblem } = coin === undefined ? {} : readTypedAmount(amountText, coin, {}, language);
+
+  const addressProblem = typedAddress === '' ? text.addressMissing : text.addressInvalid(network.name);
+  const problems = {
+    tokenAddress: isToken ? undefined : text.tokenInvalid,
+    tokenDecimals: coin === undefined ? text.decimalsInvalid : undefined,
+    address: destination === undefined ? addressProblem : undefined,
+    amount: amountProblem,
+  };
+  const hasProblem = Object.values(problems).some((problem) => problem !== undefined);
+  return {
+    network,
+    amountText,
+    amount,
+    coin,
+    problems,
+    terms:
+      destination === undefined || hasProblem
+        ? undefined
+        : { network, asset: listed?.id ?? token, destination, amount },
+  };
+}
