@@ -1,5 +1,5 @@
-import { focusTarget } from '@zkpay/ui/lib/focus-target';
 import { useEffect, useRef, type RefObject } from 'react';
+import { focusTarget } from '@zkpay/ui/lib/focus-target';
 
 /**
  * A button that goes away with the alert around it takes the focus along, and a keyboard starts over at the top of

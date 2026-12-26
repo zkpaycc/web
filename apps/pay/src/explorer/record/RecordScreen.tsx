@@ -1,9 +1,9 @@
 import { buttonVariants } from '@zkpay/ui/components/button';
 import { Link } from '@zkpay/ui/components/link';
+import { useFocusAfterAlert } from '@zkpay/ui/lib/use-focus-after-alert';
 import { useMemo, useState, type Ref } from 'react';
 import { PaymentStop, type FinalStop } from '../../components/PaymentStop.tsx';
 import type { AddressGate } from '../../components/UncheckedAddress.tsx';
-import { useFocusAfterAlert } from '../../components/use-focus-after-alert.ts';
 import { usePayEnvironment } from '../../environment.ts';
 import { usePageTitle, useText } from '../../language.tsx';
 import { progressOf } from '../../payment-progress.ts';

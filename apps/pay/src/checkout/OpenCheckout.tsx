@@ -1,12 +1,12 @@
 import type { StatusText } from '@zkpay/i18n';
 import { Button } from '@zkpay/ui/components/button';
 import { useAnnounce } from '@zkpay/ui/components/ui-provider';
+import { useFocusAfterAlert } from '@zkpay/ui/lib/use-focus-after-alert';
 import { ChevronDownIcon } from 'lucide-react';
 import { lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NetworkDown } from '../components/NetworkDown.tsx';
 import { SentCard } from '../components/SentCard.tsx';
 import { UncheckedAddress } from '../components/UncheckedAddress.tsx';
-import { useFocusAfterAlert } from '../components/use-focus-after-alert.ts';
 import { usePageTitle, useLanguage } from '../language.tsx';
 import { describeRequest } from '../money.ts';
 import { progressOf } from '../payment-progress.ts';

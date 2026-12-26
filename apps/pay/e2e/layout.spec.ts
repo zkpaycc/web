@@ -1,13 +1,11 @@
 import { expect, type Locator } from '@playwright/test';
 import { SUPPORTED_LOCALES, englishMessages } from '@zkpay/i18n';
-import { findMisfits, measureLayoutShift, test } from '@zkpay/ui/browser-checks';
+import { expectToFitEveryWidth, measureLayoutShift, test } from '@zkpay/ui/browser-checks';
 import { paymentAnswer } from '../test/payment-answer.ts';
 import { mockNetworks } from './network.ts';
 import { PAYMENTS, SCREENS, WITH_ZKPAY } from './screens.ts';
 
 const { usdc } = PAYMENTS;
-/** Phones, the first width of each layout, and a large monitor. */
-const WIDTHS = [320, 375, 430, 640, 768, 1024, 1280, 1920];
 /** Its status comes first and pushes the pay card down, which nobody can know before zkpay has answered. */
 const OPENS_WITH_NEWS = 'a payment that is partly paid';
 
@@ -15,10 +13,7 @@ for (const { name, show } of SCREENS) {
   test(`everything fits in windows of every width: ${name}`, async ({ page }) => {
     await show(page, englishMessages);
 
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 800 });
-      expect(await findMisfits(page), `${String(width)}px`).toEqual([]);
-    }
+    await expectToFitEveryWidth(page);
   });
 }
 

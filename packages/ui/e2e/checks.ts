@@ -28,6 +28,16 @@ export const test = base.extend<{ readonly browserReports: undefined }>({
 
 export const FOCUS_RING = 'solid 2px 2px';
 
+const THEMES = [
+  { name: 'light', colorScheme: 'light', contrast: 'no-preference' },
+  { name: 'dark', colorScheme: 'dark', contrast: 'no-preference' },
+  { name: 'light with more contrast', colorScheme: 'light', contrast: 'more' },
+  { name: 'dark with more contrast', colorScheme: 'dark', contrast: 'more' },
+] as const;
+
+/** Phones, the first width of each layout, and a large monitor. */
+const WIDTHS = [320, 375, 430, 640, 768, 1024, 1280, 1920];
+
 /** Base UI makes its focus guards buttons for VoiceOver only, whose cursor they send back into the dialog. */
 const FOCUS_GUARDS = '[data-base-ui-focus-guard]';
 
@@ -51,6 +61,17 @@ export async function expectAccessible(page: Page): Promise<void> {
     nodes.map(({ html, any }) => `${id}: ${html} ${any[0]?.message ?? ''}`),
   );
   expect(found).toEqual([]);
+}
+
+/** On a phone and on a desktop. */
+export async function expectAccessibleInEveryTheme(page: Page): Promise<void> {
+  for (const { name, ...media } of THEMES) {
+    await page.emulateMedia(media);
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await test.step(`${name}, ${String(width)}px`, () => expectAccessible(page));
+    }
+  }
 }
 
 interface LayoutShift extends PerformanceEntry {
@@ -140,6 +161,13 @@ export function findMisfits(page: Page): Promise<readonly string[]> {
       ),
     ];
   });
+}
+
+export async function expectToFitEveryWidth(page: Page): Promise<void> {
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await findMisfits(page), `${String(width)}px`).toEqual([]);
+  }
 }
 
 function findControls(page: Page): Promise<JSHandle<readonly HTMLElement[]>> {
