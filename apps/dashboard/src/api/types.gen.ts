@@ -198,7 +198,7 @@ export type paths = {
             readonly path?: never;
             readonly cookie?: never;
         };
-        /** Read one event, with the exact bodies we sent and every delivery attempt */
+        /** Read one event, with the exact bodies we sent and its delivery attempts */
         readonly get: operations["EventsController_getEvent"];
         readonly put?: never;
         readonly post?: never;
@@ -989,7 +989,7 @@ export type components = {
              * @example 1
              */
             readonly attempt_count: number;
-            /** @description Oldest first */
+            /** @description The last 50, oldest first */
             readonly attempts: readonly components["schemas"]["DeliveryAttemptDto"][];
             /** @example 9e7d4a52-1c3b-4f0e-8d2a-5b6c7d8e9f01 */
             readonly endpoint_id: string;
