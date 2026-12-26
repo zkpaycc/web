@@ -1,8 +1,10 @@
-import { addCopyButtons } from '@zkpay/site/copy-buttons';
+import { listenForCopies } from '@zkpay/site/copy-code';
 import { closeMenuOnWideScreens } from '@zkpay/site/menu';
+import { followSections } from '@zkpay/site/section-in-view';
 
-addCopyButtons(document);
+listenForCopies();
 closeMenuOnWideScreens();
+followSections();
 
 const apiReference = document.getElementById('api-reference');
 if (apiReference !== null) {

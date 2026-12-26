@@ -1,5 +1,5 @@
 import { createRegistryClient, getSnapshot, type Snapshot } from '@zkpay/registry';
-import { DOLLAR_COINS } from '@zkpay/ui';
+import { DOLLAR_COINS } from '@zkpay/ui/lib/suggested-amount';
 
 export interface Coin {
   readonly symbol: string;
