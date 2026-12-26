@@ -4,12 +4,7 @@ import { Button } from '@zkpay/ui/components/button';
 import { FieldDescription } from '@zkpay/ui/components/field';
 import { useAnnounce, useUiStrings } from '@zkpay/ui/components/ui-provider';
 
-interface PasteButtonProps {
-  readonly onPaste: (text: string) => void;
-  readonly className?: string;
-}
-
-function PasteButton({ onPaste, className }: PasteButtonProps) {
+function PasteButton({ onPaste }: { readonly onPaste: (text: string) => void }) {
   const strings = useUiStrings();
   const announce = useAnnounce();
   const [isRefused, setIsRefused] = useState(false);
@@ -29,7 +24,7 @@ function PasteButton({ onPaste, className }: PasteButtonProps) {
 
   return (
     <>
-      <Button data-slot="paste-button" variant="outline" className={className} onClick={() => void paste()}>
+      <Button data-slot="paste-button" variant="outline" onClick={() => void paste()}>
         <ClipboardPasteIcon />
         {strings.paste}
       </Button>

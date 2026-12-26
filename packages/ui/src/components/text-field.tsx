@@ -1,4 +1,4 @@
-import { cn } from 'cn';
+import { clsx, cn } from 'cn';
 import { useId, type ComponentProps, type HTMLInputTypeAttribute, type ReactNode } from 'react';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@zkpay/ui/components/field';
 import { Input } from '@zkpay/ui/components/input';
@@ -54,7 +54,7 @@ function TextField({
     id,
     value,
     'aria-invalid': hasError || undefined,
-    'aria-describedby': cn(hint !== undefined && hintId, hasError && errorId) || undefined,
+    'aria-describedby': clsx(hint !== undefined && hintId, hasError && errorId) || undefined,
     className: cn(
       (kind === 'code' || kind === 'amount') && 'font-mono placeholder:font-sans',
       suffix !== undefined && 'pe-20',

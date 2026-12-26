@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { UiProvider } from '@zkpay/ui/components/ui-provider';
 import { PaymentQr } from '@zkpay/ui/payment/payment-qr';
 import { uiEn } from '../../../i18n/src/ui.en.ts';
+import { renderInEnglish } from '../../test/render.tsx';
 import { scanQr } from '../../test/scan-qr.ts';
 
 const ADDRESS = '0x9F3a6c1e5B7D2048aA61c3f09E4D7B12AA61C3F0';
@@ -15,12 +15,8 @@ function scan(): string | undefined {
   return scanQr(image.querySelector('path')?.getAttribute('d') ?? '', size);
 }
 
-function renderQr(address: string, requestUri?: string): void {
-  render(
-    <UiProvider strings={uiEn}>
-      <PaymentQr address={address} caption="Scan" {...(requestUri !== undefined ? { requestUri } : {})} />
-    </UiProvider>,
-  );
+function renderQr(requestUri?: string): void {
+  renderInEnglish(<PaymentQr address={ADDRESS} requestUri={requestUri} caption="Scan" />);
 }
 
 const readErrorCorrection = (): string | null => screen.getByRole('img').getAttribute('data-qr-ecc');
@@ -29,7 +25,7 @@ describe('PaymentQr', () => {
   afterEach(cleanup);
 
   it('holds the bare address, with the most error correction, when there is no request', () => {
-    renderQr(ADDRESS);
+    renderQr();
 
     expect(scan()).toBe(ADDRESS);
     expect(readErrorCorrection()).toBe('H');
@@ -37,7 +33,7 @@ describe('PaymentQr', () => {
   });
 
   it('holds the request, and the bare address for a wallet that does not understand it', () => {
-    renderQr(ADDRESS, REQUEST);
+    renderQr(REQUEST);
     expect(scan()).toBe(REQUEST);
     expect(readErrorCorrection()).toBe('M');
 
@@ -50,13 +46,13 @@ describe('PaymentQr', () => {
   });
 
   it('shows in words what the code holds', () => {
-    renderQr(ADDRESS, REQUEST);
+    renderQr(REQUEST);
 
     expect(screen.getByText(REQUEST).closest('details')?.textContent).toContain(uiEn.qrContents);
   });
 
   it('says so when no code can hold the request, and still offers the address', () => {
-    renderQr(ADDRESS, 'x'.repeat(5000));
+    renderQr('x'.repeat(5000));
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByText(uiEn.qrTooLarge)).not.toBeNull();
 

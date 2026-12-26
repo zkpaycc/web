@@ -26,7 +26,7 @@ export function StatusCard({ look: { variant, Icon }, heading, lines, takesFocus
       <CardContent className="gap-6">
         <div className="flex flex-col gap-4 sm:flex-row">
           <span className={cn('flex size-12 shrink-0 items-center justify-center rounded-full', ICON_CLASSES[variant])}>
-            <Icon aria-hidden="true" className="size-6" />
+            <Icon className="size-6" />
           </span>
           <div className="flex min-w-0 flex-col gap-2 text-pretty">
             <PageHeading takesFocus={takesFocus}>{heading}</PageHeading>

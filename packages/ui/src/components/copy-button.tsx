@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, type ButtonProps } from '@zkpay/ui/components/button';
@@ -10,7 +11,7 @@ const CONFIRMATION_MS = 2200;
 interface CopyButtonProps extends Pick<ButtonProps, 'variant' | 'size' | 'className'> {
   readonly value: string;
   readonly label: string;
-  readonly announcement?: string;
+  readonly announcement?: string | undefined;
 }
 
 function CopyByHand({ value, label }: Pick<CopyButtonProps, 'value' | 'label'>) {
@@ -81,7 +82,6 @@ function CopyButton({ value, label, announcement, variant = 'outline', size, cla
       {result === 'refused' ? <CopyByHand key={presses} value={value} label={label} /> : null}
       <Button
         data-slot="copy-button"
-        data-copied={isCopied || undefined}
         variant={variant}
         size={size}
         className={className}
@@ -91,7 +91,7 @@ function CopyButton({ value, label, announcement, variant = 'outline', size, cla
         {isCopied ? <CheckIcon className="text-success" /> : <CopyIcon />}
         {isIconOnly ? null : (
           <span className="grid justify-items-start">
-            <span className={isCopied ? 'invisible col-start-1 row-start-1' : 'col-start-1 row-start-1'}>{label}</span>
+            <span className={cn('col-start-1 row-start-1', isCopied && 'invisible')}>{label}</span>
             {isCopied ? <span className="col-start-1 row-start-1">{strings.copied}</span> : null}
           </span>
         )}

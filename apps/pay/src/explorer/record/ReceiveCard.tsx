@@ -17,7 +17,7 @@ function UnknownTerms() {
   return (
     <Alert variant="warning">
       <TriangleAlertIcon />
-      <AlertDescription className="text-foreground">{text.unknownTerms}</AlertDescription>
+      <AlertDescription>{text.unknownTerms}</AlertDescription>
     </Alert>
   );
 }

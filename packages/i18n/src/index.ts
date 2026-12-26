@@ -3,5 +3,5 @@ export * from './domain.ts';
 export * from './load-messages.ts';
 export * from './locales.ts';
 export * from './messages.ts';
-export { payEn, type PayMessages, type StatusFacts, type StatusText } from './pay.en.ts';
-export { uiEn, type UiMessages } from './ui.en.ts';
+export type { PayMessages, StatusFacts, StatusText } from './pay.en.ts';
+export { uiEn } from './ui.en.ts';

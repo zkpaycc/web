@@ -1,49 +1,24 @@
-/**
- * Locale detection, RTL direction rules, Intl formatters, and screen-reader address spelling (`DS-03`).
- */
-
 export const SUPPORTED_LOCALES = ['en', 'ar'] as const;
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 
-const RTL_LANGS = new Set(['ar', 'fa', 'he', 'ur']);
+export const localeDirection = (locale: SupportedLocale): 'ltr' | 'rtl' => (locale === 'ar' ? 'rtl' : 'ltr');
 
-export function isRtlLocale(locale: string): boolean {
-  const base = locale.toLowerCase().split('-')[0] ?? 'en';
-  return RTL_LANGS.has(base);
+interface WantedLocales {
+  readonly saved: string | null;
+  readonly browserLocales: readonly string[];
 }
 
-export function localeDirection(locale: string): 'ltr' | 'rtl' {
-  return isRtlLocale(locale) ? 'rtl' : 'ltr';
-}
-
-export function resolveLocale(options: {
-  readonly forced?: string;
-  readonly saved?: string | null;
-  readonly browserLocales?: readonly string[];
-}): SupportedLocale {
-  const candidates: string[] = [];
-  if (options.forced !== undefined && options.forced.length > 0) {
-    candidates.push(options.forced);
-  }
-  if (options.saved !== undefined && options.saved !== null && options.saved.length > 0) {
-    candidates.push(options.saved);
-  }
-  if (options.browserLocales !== undefined) {
-    candidates.push(...options.browserLocales);
-  }
-
-  for (const cand of candidates) {
-    const base = cand.toLowerCase().split('-')[0];
-    if (base === 'en' || base === 'ar') {
-      return base;
-    }
+/** The first of these languages that the app speaks, with the one the reader chose here before all others. */
+export function resolveLocale({ saved, browserLocales }: WantedLocales): SupportedLocale {
+  for (const wanted of [saved ?? '', ...browserLocales]) {
+    const language = wanted.toLowerCase().split('-')[0];
+    const spoken = SUPPORTED_LOCALES.find((locale) => locale === language);
+    if (spoken !== undefined) return spoken;
   }
   return 'en';
 }
 
-/**
- * Formats an exact atomic bigint into plain ASCII dot-decimal copy form (`25.00`, never grouped).
- */
+/** In the form that wallets accept, such as `1250.00`: without separators, and with a point in every language. */
 export function formatExactDecimal(atomic: bigint, decimals: number, minFractionDigits = 0): string {
   const negative = atomic < 0n;
   const abs = negative ? -atomic : atomic;
@@ -97,11 +72,7 @@ export function parseExactDecimal(text: string, decimals: number): bigint {
  */
 const DIGITS = { numberingSystem: 'latn' } as const;
 
-/**
- * Formats an atomic amount for locale display using `Intl.NumberFormat` without floating-point precision loss.
- * Also returns whether the localised representation differs from the plain ASCII copy string (`D-172`:
- * avoids duplicating `"25.00"` when display already equals exact copy form).
- */
+/** `differsFromCopy` says whether a payer has to see the exact amount next to the one in their own format. */
 export function formatDisplayAmount(
   atomic: bigint,
   decimals: number,
@@ -132,10 +103,7 @@ export function formatLocalTime(date: Date, locale: string): string {
   }).format(date);
 }
 
-/**
- * Produces screen-reader text spelling each character of each address group, announcing
- * `marked group` and character case for case-sensitive encodings (`DS-03`, `DS-04`).
- */
+/** For a screen reader, which would read an address as words. */
 export function spellAddress(
   groups: readonly string[],
   markedIndex: number,

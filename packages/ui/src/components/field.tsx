@@ -18,7 +18,7 @@ function Field({
       data-slot="field"
       data-orientation={orientation}
       className={cn(
-        'group/field flex w-full min-w-0 gap-2 data-horizontal:items-start data-horizontal:gap-3 data-vertical:flex-col',
+        'flex w-full min-w-0 gap-2 data-horizontal:items-start data-horizontal:gap-3 data-vertical:flex-col',
         className,
       )}
       {...props}
@@ -38,14 +38,7 @@ function FieldContent({ className, ...props }: ComponentProps<'div'>) {
 
 function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
   return (
-    <Label
-      data-slot="field-label"
-      className={cn(
-        'w-fit has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:cursor-pointer has-[>[data-slot=field]]:rounded-lg has-[>[data-slot=field]]:border has-[>[data-slot=field]]:bg-card has-[>[data-slot=field]]:transition-colors has-[>[data-slot=field]]:hover:border-input has-[>[data-slot=field]]:has-data-checked:border-primary has-[>[data-slot=field]]:has-data-checked:bg-info-subtle has-[>[data-slot=field]]:has-data-disabled:cursor-not-allowed has-[>[data-slot=field]]:has-data-disabled:opacity-60 *:data-[slot=field]:p-3.5',
-        className,
-      )}
-      {...props}
-    />
+    <Label data-slot="field-label" className={cn('w-fit', className)} {...props} />
   );
 }
 

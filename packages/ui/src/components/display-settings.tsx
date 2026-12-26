@@ -11,7 +11,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@zkpay/ui/components/dialog';
-import { Field, FieldError } from '@zkpay/ui/components/field';
 import { useUiStrings } from '@zkpay/ui/components/ui-provider';
 import {
   TEXT_SIZES,
@@ -53,15 +52,13 @@ function DisplaySettings<Locale extends string>({ language }: DisplaySettingsPro
         </DialogHeader>
         <DialogBody>
           {language !== undefined ? (
-            <Field>
-              <SegmentedField
-                label={strings.language}
-                value={language.current}
-                choices={language.choices}
-                onValueChange={language.onChange}
-              />
-              {language.problem !== undefined ? <FieldError>{language.problem}</FieldError> : null}
-            </Field>
+            <SegmentedField
+              label={strings.language}
+              value={language.current}
+              choices={language.choices}
+              onValueChange={language.onChange}
+              error={language.problem}
+            />
           ) : null}
           <SegmentedField
             label={strings.theme}

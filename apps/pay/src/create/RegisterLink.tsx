@@ -30,7 +30,7 @@ export function RegisterLink({ apiBaseUrl, link: { minted, terms }, asset, forwa
     const payment = { id: minted.id, deposit_address: minted.deposit.address };
     const next = await registerPayment(apiBaseUrl, payment, fetchFn);
     setAnswer(next);
-    if (next.kind === 'registered' && panel.current !== null) focusTarget(panel.current);
+    if (next.kind === 'registered') focusTarget(panel.current);
   };
 
   return (
@@ -39,13 +39,13 @@ export function RegisterLink({ apiBaseUrl, link: { minted, terms }, asset, forwa
         <Alert variant="success">
           <CircleCheckIcon />
           <AlertTitle>{text.registered}</AlertTitle>
-          <AlertDescription className="text-foreground">{text.registeredNext(asset.symbol, minimum)}</AlertDescription>
+          <AlertDescription>{text.registeredNext(asset.symbol, minimum)}</AlertDescription>
         </Alert>
       ) : (
         <Alert variant="info">
           <InfoIcon />
           <AlertTitle>{text.registerHeading}</AlertTitle>
-          <AlertDescription className="text-foreground">
+          <AlertDescription>
             <p>{text.registerWhy(asset.symbol, minimum)}</p>
             <p>
               {text.registerOtherwise} {forwardLink}
@@ -63,7 +63,7 @@ export function RegisterLink({ apiBaseUrl, link: { minted, terms }, asset, forwa
         <Alert role="alert" variant="destructive">
           <OctagonXIcon />
           <AlertTitle>{answer.kind === 'refused' ? text.registerRefused : text.registerFailed}</AlertTitle>
-          <AlertDescription className="text-foreground">
+          <AlertDescription>
             {answer.kind === 'refused' ? (
               <p>
                 {text.zkpaySays}:{' '}

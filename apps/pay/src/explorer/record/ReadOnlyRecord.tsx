@@ -58,7 +58,7 @@ export function ReadOnlyRecord({ stop, terms }: ReadOnlyRecordProps) {
       <Alert role="alert" variant="warning">
         <TriangleAlertIcon />
         <AlertTitle>{title}</AlertTitle>
-        <AlertDescription className="text-foreground">{body}</AlertDescription>
+        <AlertDescription>{body}</AlertDescription>
       </Alert>
     </Layout>
   );

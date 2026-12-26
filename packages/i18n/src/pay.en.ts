@@ -21,6 +21,8 @@ export interface StatusText {
 
 const CONFIRMED_AND_BOUND = 'Confirmed at the payment address, which can only pay the recipient.';
 const WITH_RECIPIENT = "It's with the recipient.";
+const RECEIPT = 'Nothing else to do. The link to this page stays your receipt.';
+const CHANGEABLE_CONTRACT = 'The contract that this record names can still be changed.';
 
 /**
  * An address, id, ref or transaction hash never comes in here: the page shows it next to the text, where it
@@ -176,12 +178,12 @@ export const payEn = {
       paid: ({ isWithRecipient }: StatusFacts): StatusText => ({
         happened: 'Paid in full',
         safe: isWithRecipient ? WITH_RECIPIENT : CONFIRMED_AND_BOUND,
-        next: 'Nothing else to do. The link to this page stays your receipt.',
+        next: RECEIPT,
       }),
       paid_within_tolerance: ({ isWithRecipient }: StatusFacts): StatusText => ({
         happened: "Paid, within the seller's allowance",
         safe: isWithRecipient ? WITH_RECIPIENT : CONFIRMED_AND_BOUND,
-        next: 'Nothing else to do. The link to this page stays your receipt.',
+        next: RECEIPT,
       }),
       paid_late: ({ isWithRecipient }: StatusFacts): StatusText => ({
         happened: 'Paid after the price window',
@@ -555,8 +557,8 @@ export const payEn = {
       'anchor-mismatch': "This record names a contract that isn't zkpay's.",
       'code-mismatch': "The contract that this record names isn't zkpay's.",
       'network-mismatch': 'The network source answers for another network. Choose another one.',
-      upgradeable: 'The contract that this record names can still be changed.',
-      'not-immutable': 'The contract that this record names can still be changed.',
+      upgradeable: CHANGEABLE_CONTRACT,
+      'not-immutable': CHANGEABLE_CONTRACT,
       'not-deployed': "The contract that this record names isn't on this network.",
     } as Readonly<Record<string, string>>,
     contractUnknown: "This page can't check the contract that this record names. Try its latest version.",

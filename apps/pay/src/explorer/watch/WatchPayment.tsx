@@ -35,7 +35,7 @@ export function WatchPayment({ terms: { id, digestHex: key } }: { readonly terms
     return (
       <Alert role="alert" variant="warning">
         <TriangleAlertIcon />
-        <AlertDescription className="text-foreground">{watchList.unavailable}</AlertDescription>
+        <AlertDescription>{watchList.unavailable}</AlertDescription>
       </Alert>
     );
   }

@@ -13,10 +13,7 @@ function NativeSelect({ className, ...props }: ComponentProps<'select'>) {
         className="min-h-11 w-full min-w-0 appearance-none rounded-lg border border-input bg-card py-2 ps-3 pe-10 text-base text-foreground shadow-xs transition-colors disabled:cursor-not-allowed aria-invalid:border-destructive md:text-sm"
         {...props}
       />
-      <ChevronDownIcon
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-e-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-      />
+      <ChevronDownIcon className="pointer-events-none absolute inset-e-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
     </div>
   );
 }

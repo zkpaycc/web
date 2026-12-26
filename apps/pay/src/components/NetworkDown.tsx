@@ -56,7 +56,7 @@ export function NetworkDown({ caip2, networkName, retry, children }: NetworkDown
     <Alert role="alert" variant="warning">
       <TriangleAlertIcon />
       <AlertTitle>{problem}</AlertTitle>
-      <AlertDescription className="text-foreground">{children}</AlertDescription>
+      <AlertDescription>{children}</AlertDescription>
       <AlertActions>
         <NetworkActions caip2={caip2} problem={problem} retry={retry} />
       </AlertActions>

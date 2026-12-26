@@ -33,7 +33,7 @@ function Answer({ result }: { readonly result: TxLookupResult }) {
     <Alert variant={variant} data-testid="tx-lookup-result" data-tx-status={status}>
       <Icon />
       <AlertTitle>{headline(language)}</AlertTitle>
-      <AlertDescription className="text-foreground">
+      <AlertDescription>
         <p>{explain(result, language)}</p>
         {paymentAddress === undefined ? null : (
           <p>

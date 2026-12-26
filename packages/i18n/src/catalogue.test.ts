@@ -30,7 +30,7 @@ type Texts = ReadonlyMap<string, string>;
 type Say = (...values: unknown[]) => unknown;
 
 /** Each value of a text is replaced by its number, such as "<1>". */
-function textsOf(node: unknown, place: string): Texts {
+function textsOf(node: unknown, place = ''): Texts {
   if (typeof node === 'string') return new Map([[place, node]]);
   if (typeof node === 'function') {
     const say = node as Say;
@@ -86,7 +86,7 @@ function breachesOf(texts: Texts): string[] {
   );
 }
 
-const english = textsOf(englishMessages, '');
+const english = textsOf(englishMessages);
 
 describe('the English texts', () => {
   it('follow the copy rules', () => {
@@ -130,7 +130,7 @@ describe('the English texts', () => {
 });
 
 describe.each(SUPPORTED_LOCALES)('the texts in "%s"', (locale) => {
-  const load = async (): Promise<Texts> => textsOf(await loadMessages(locale), '');
+  const load = async (): Promise<Texts> => textsOf(await loadMessages(locale));
   const valuesIn = (text = ''): string[] => [...new Set(text.match(/<\w+>/g))].sort();
 
   it('say something everywhere', async () => {

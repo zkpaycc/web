@@ -42,7 +42,7 @@ function RecipientWarning({ heading, advice, payment }: RecipientWarningProps) {
     <Alert role="alert" variant="destructive">
       <TriangleAlertIcon />
       <AlertTitle>{heading}</AlertTitle>
-      <AlertDescription className="text-foreground">
+      <AlertDescription>
         <p>{advice}</p>
         <RecipientAddress terms={payment} label={text.recipientAddress} />
       </AlertDescription>

@@ -20,12 +20,12 @@ function StopScreen({ heading, body, children }: StopScreenProps) {
       data-slot="stop-screen"
       className="flex flex-col items-start gap-4 rounded-2xl border border-destructive/40 bg-destructive-subtle p-5 contrast-more:border-destructive sm:p-8"
     >
-      <OctagonXIcon aria-hidden="true" className="size-9 text-destructive" />
+      <OctagonXIcon className="size-9 text-destructive" />
       <div className="flex flex-col gap-2">
         <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold text-balance outline-none">
           {heading}
         </h1>
-        <p className="max-w-prose text-base text-pretty">{body}</p>
+        <p className="max-w-prose text-pretty">{body}</p>
       </div>
       {children}
     </section>

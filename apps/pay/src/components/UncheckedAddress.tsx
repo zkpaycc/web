@@ -24,7 +24,7 @@ export function UncheckedAddress({ payment: { crossCheck, display }, gate }: Unc
     <Alert role={gate === undefined ? undefined : 'alert'} variant="warning">
       <ShieldAlertIcon />
       <AlertTitle>{text.unchecked}</AlertTitle>
-      <AlertDescription className="text-foreground">{reason}</AlertDescription>
+      <AlertDescription>{reason}</AlertDescription>
       {gate === undefined ? null : (
         <AlertActions>
           <NetworkActions caip2={display.caip2} problem={`${text.unchecked}. ${reason}`} retry={gate.retry} />

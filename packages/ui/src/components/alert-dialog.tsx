@@ -2,6 +2,7 @@ import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog
 import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 import { Button } from '@zkpay/ui/components/button';
+import { DialogOverlay } from '@zkpay/ui/components/dialog';
 import { LiveRegion } from '@zkpay/ui/components/ui-provider';
 
 const AlertDialog = AlertDialogPrimitive.Root;
@@ -13,10 +14,7 @@ function AlertDialogTrigger(props: AlertDialogPrimitive.Trigger.Props) {
 function AlertDialogContent({ className, children, ...props }: AlertDialogPrimitive.Popup.Props) {
   return (
     <AlertDialogPrimitive.Portal>
-      <AlertDialogPrimitive.Backdrop
-        data-slot="alert-dialog-overlay"
-        className="fixed inset-0 z-50 bg-overlay transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0"
-      />
+      <DialogOverlay data-slot="alert-dialog-overlay" />
       <AlertDialogPrimitive.Popup
         data-slot="alert-dialog-content"
         className={cn(

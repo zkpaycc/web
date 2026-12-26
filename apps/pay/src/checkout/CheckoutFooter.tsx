@@ -20,14 +20,14 @@ export default function CheckoutFooter({ payment, hasRef }: CheckoutFooterProps)
         <div className="-mx-4 flex flex-wrap">
           <ProblemSolver payment={payment} />
           <RecordLink id={payment.id} variant="ghost">
-            <FileTextIcon aria-hidden="true" />
+            <FileTextIcon />
             {text.openRecord}
           </RecordLink>
         </div>
         {hasRef ? <PaymentRef>{payment.paymentRef}</PaymentRef> : null}
       </div>
       <div className="flex items-start gap-2 border-t pt-4">
-        <ShieldCheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+        <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-success" />
         <p className="text-pretty">
           {text.contractVerified}. {text.trust} <PaymentDetails payment={payment} />
         </p>

@@ -13,7 +13,7 @@ const FRAME_CLASSES = 'flex flex-col gap-3 rounded-xl border bg-muted p-3 sm:p-4
 const GROUP_CLASSES = 'me-2 inline-block last:me-0';
 /** Padding and borders come out of the gaps, so that every address wraps like its placeholder. */
 const MARK_CLASSES =
-  'data-marked:-ms-1.25 data-marked:me-0.75 data-marked:rounded-sm data-marked:border-s data-marked:border-e data-marked:border-b-2 data-marked:border-mark-line data-marked:bg-mark data-marked:px-1 data-marked:leading-normal data-marked:font-semibold';
+  '-ms-1.25 me-0.75 rounded-sm border-s border-e border-b-2 border-mark-line bg-mark px-1 leading-normal font-semibold';
 
 interface AddressBlockProps extends ComponentProps<'div'> {
   readonly address: string;
@@ -56,7 +56,11 @@ function AddressBlock({
       <div className={FRAME_CLASSES}>
         <CopyValue data-slot="address-groups" aria-hidden="true" className="text-base/loose">
           {groups.map((group, index) => (
-            <span key={index} data-marked={index === marked || undefined} className={cn(GROUP_CLASSES, MARK_CLASSES)}>
+            <span
+              key={index}
+              data-marked={index === marked || undefined}
+              className={cn(GROUP_CLASSES, index === marked && MARK_CLASSES)}
+            >
               {group}
             </span>
           ))}
@@ -68,7 +72,7 @@ function AddressBlock({
             label={strings.copyAddress(network)}
             variant={copyVariant}
             className="w-full"
-            {...(check !== undefined ? { announcement: `${strings.copied}. ${check}` } : {})}
+            announcement={check === undefined ? undefined : `${strings.copied}. ${check}`}
           />
         ) : null}
       </div>
@@ -83,15 +87,14 @@ function AddressBlock({
 interface AddressPlaceholderProps {
   readonly network: string;
   readonly characters: number;
-  readonly className?: string;
 }
 
 /** Keeps the place of an address that is still being checked, and so must not be in the page yet. */
-function AddressPlaceholder({ network, characters, className }: AddressPlaceholderProps) {
+function AddressPlaceholder({ network, characters }: AddressPlaceholderProps) {
   const strings = useUiStrings();
   const { groups } = markedGroup('0'.repeat(characters));
   return (
-    <div data-slot="address-placeholder" aria-busy="true" className={cn(BLOCK_CLASSES, className)}>
+    <div data-slot="address-placeholder" aria-busy="true" className={BLOCK_CLASSES}>
       <span className="text-sm font-medium">{strings.addressLabel(network)}</span>
       <div className={FRAME_CLASSES}>
         <div dir="ltr" aria-hidden="true" className="font-mono text-base/loose">

@@ -6,13 +6,13 @@ const VITE = '../../node_modules/.bin/vite';
 const PREVIEW = `${VITE} preview --bypass-lock --host 127.0.0.1 --strictPort`;
 const isCi = process.env['CI'] !== undefined;
 
-export interface TestedBuild {
+interface TestedBuild {
   readonly port: number;
   readonly outDir?: string;
   readonly env?: Readonly<Record<string, string>>;
 }
 
-export const originOf = ({ port }: TestedBuild): string => `http://127.0.0.1:${String(port)}`;
+const originOf = (port: number): string => `http://127.0.0.1:${String(port)}`;
 
 /**
  * Every run builds anew and refuses to use a server that is already there, so no test ever looks at an old
@@ -27,20 +27,17 @@ export function browserTestConfig(builds: readonly [TestedBuild, ...TestedBuild[
     retries: isCi ? 1 : 0,
     ...(isCi ? { workers: 2 } : {}),
     reporter: 'list',
-    use: { baseURL: originOf(builds[0]), trace: 'retain-on-failure' },
+    use: { baseURL: originOf(builds[0].port), trace: 'retain-on-failure' },
     projects: [
       { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
       { name: 'webkit', use: { ...devices['Desktop Safari'] } },
     ],
-    webServer: builds.map((build) => {
-      const { port, outDir = 'dist', env = {} } = build;
-      return {
-        command: `${VITE} build --outDir ${outDir} && ${PREVIEW} --outDir ${outDir} --port ${String(port)}`,
-        env: { ...env },
-        url: originOf(build),
-        reuseExistingServer: false,
-        timeout: 60_000,
-      };
-    }),
+    webServer: builds.map(({ port, outDir = 'dist', env = {} }) => ({
+      command: `${VITE} build --outDir ${outDir} && ${PREVIEW} --outDir ${outDir} --port ${String(port)}`,
+      env: { ...env },
+      url: originOf(port),
+      reuseExistingServer: false,
+      timeout: 60_000,
+    })),
   });
 }

@@ -19,7 +19,7 @@ function Report({ report }: { readonly report: ImportReport }) {
     return (
       <Alert role="alert" variant="warning">
         <TriangleAlertIcon />
-        <AlertDescription className="text-foreground">{text.refusedFiles[report.problem]}</AlertDescription>
+        <AlertDescription>{text.refusedFiles[report.problem]}</AlertDescription>
       </Alert>
     );
   }

@@ -32,8 +32,8 @@ export function RequestCode({ terms: { coin, display }, payment, amount }: Reque
   return (
     <PaymentQr
       address={request.address}
+      requestUri={request.kind === 'uri' ? request.uri : undefined}
       caption={caption}
-      {...(request.kind === 'uri' ? { requestUri: request.uri } : {})}
     />
   );
 }

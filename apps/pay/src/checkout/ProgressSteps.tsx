@@ -23,7 +23,7 @@ export function ProgressSteps({ done }: { readonly done: number }) {
                 )}
               />
               <span className={cn('flex items-start gap-1.5 text-sm', !isDone && 'text-muted-foreground')}>
-                {isDone ? <CheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" /> : null}
+                {isDone ? <CheckIcon className="mt-0.5 size-4 shrink-0 text-success" /> : null}
                 <span className="min-w-0">{label}</span>
                 {isDone ? <span className="sr-only">({text.done})</span> : null}
               </span>

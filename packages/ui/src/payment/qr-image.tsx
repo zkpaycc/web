@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 import type { QrDrawing } from '@zkpay/ui/lib/draw-qr';
 
@@ -7,7 +8,7 @@ interface QrImageProps extends ComponentProps<'svg'> {
 }
 
 /** Dark on light in every theme, because many scanners can't read it the other way round. */
-function QrImage({ drawing: { size, path }, label, ...props }: QrImageProps) {
+function QrImage({ drawing: { size, path }, label, className, ...props }: QrImageProps) {
   return (
     <svg
       data-slot="qr-image"
@@ -15,6 +16,7 @@ function QrImage({ drawing: { size, path }, label, ...props }: QrImageProps) {
       role="img"
       aria-label={label}
       shapeRendering="crispEdges"
+      className={cn('w-full max-w-60 rounded-xl border', className)}
       {...props}
     >
       <rect width={size} height={size} fill="#ffffff" />

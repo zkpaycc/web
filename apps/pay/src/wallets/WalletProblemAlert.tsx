@@ -22,7 +22,7 @@ export function WalletProblemAlert({ problem: { kind, detail }, wallet, networkN
   return (
     <Alert role="alert" variant="warning">
       <TriangleAlertIcon />
-      <AlertDescription className="text-foreground">
+      <AlertDescription>
         <p>{sentences[kind]}</p>
         {detail === undefined ? null : (
           <p className="text-muted-foreground">

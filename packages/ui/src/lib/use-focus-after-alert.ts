@@ -10,7 +10,7 @@ export function useFocusAfterAlert(hasAlert: boolean): RefObject<HTMLDivElement 
   const hadAlert = useRef(hasAlert);
   useEffect(() => {
     const isFocusLost = document.activeElement === document.body;
-    if (hadAlert.current && !hasAlert && isFocusLost && successor.current !== null) focusTarget(successor.current);
+    if (hadAlert.current && !hasAlert && isFocusLost) focusTarget(successor.current);
     hadAlert.current = hasAlert;
   }, [hasAlert]);
   return successor;

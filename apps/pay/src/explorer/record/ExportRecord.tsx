@@ -35,9 +35,7 @@ export function ExportRecord({ terms, address }: ExportRecordProps) {
             <p className="max-w-2xl text-pretty text-muted-foreground">{text.exportCaption}</p>
           </div>
           <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
-            <div className="mx-auto w-full max-w-60 overflow-hidden rounded-xl border">
-              <QrImage drawing={drawing} label={text.exportCode} className="block h-auto w-full" />
-            </div>
+            <QrImage drawing={drawing} label={text.exportCode} className="mx-auto" />
             <FactList>
               <Fact name={text.ref}>
                 <CopyValue>{ref}</CopyValue>

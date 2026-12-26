@@ -245,7 +245,7 @@ export function LinkForm({ registry, draft, takesFocus, onChange, onCreated }: L
             ) : (
               <Alert role="alert" variant="destructive">
                 <OctagonXIcon />
-                <AlertDescription className="text-foreground">{text.failed}</AlertDescription>
+                <AlertDescription>{text.failed}</AlertDescription>
               </Alert>
             )
           }

@@ -21,10 +21,8 @@ const badgeVariants = cva(
   },
 );
 
-type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>['variant']>;
-
 function Badge({ className, variant, ...props }: ComponentProps<'span'> & VariantProps<typeof badgeVariants>) {
   return <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props} />;
 }
 
-export { Badge, type BadgeVariant };
+export { Badge };

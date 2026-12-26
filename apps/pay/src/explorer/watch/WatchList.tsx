@@ -118,8 +118,8 @@ export function WatchList({ canForward }: { readonly canForward: boolean }) {
 
   const remove = useCallback(
     async (digestHex: string, row: HTMLLIElement | null): Promise<void> => {
-      const neighbour = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector('a') ?? heading.current;
-      if (neighbour !== null) focusTarget(neighbour);
+      const neighbour = row?.nextElementSibling ?? row?.previousElementSibling;
+      focusTarget(neighbour?.querySelector('a') ?? heading.current);
       await change(() => removeWatchEntry(digestHex));
       announce(text.removed);
     },
@@ -130,7 +130,7 @@ export function WatchList({ canForward }: { readonly canForward: boolean }) {
     return (
       <Alert variant="warning">
         <TriangleAlertIcon />
-        <AlertDescription className="text-foreground">{text.unavailable}</AlertDescription>
+        <AlertDescription>{text.unavailable}</AlertDescription>
       </Alert>
     );
   }

@@ -10,7 +10,7 @@ function SkipLink({ targetId = 'main-content' }: { readonly targetId?: string })
       onClick={(event) => {
         const target = document.getElementById(targetId);
         if (target === null) return;
-        // Following the link would replace the fragment, where the pay app keeps its screen.
+        // Following the link would replace the fragment, where an app can keep its screen.
         event.preventDefault();
         focusTarget(target);
         target.scrollIntoView();

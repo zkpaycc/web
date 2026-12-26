@@ -26,9 +26,9 @@ export const test = base.extend<{ readonly browserReports: undefined }>({
   ],
 });
 
-export const FOCUS_RING = 'solid 2px 2px';
+const FOCUS_RING = 'solid 2px 2px';
 
-const THEMES = [
+export const THEMES = [
   { name: 'light', colorScheme: 'light', contrast: 'no-preference' },
   { name: 'dark', colorScheme: 'dark', contrast: 'no-preference' },
   { name: 'light with more contrast', colorScheme: 'light', contrast: 'more' },
@@ -80,18 +80,18 @@ interface LayoutShift extends PerformanceEntry {
   readonly sources: readonly { readonly node: Node | null }[];
 }
 
-export interface MeasuredShift {
+interface MeasuredShift {
   /** The sum of all shifts nobody caused by a click or a key. Browsers call a page good up to 0.1. */
   readonly score: number;
   readonly moved: readonly string[];
 }
 
 /** Call it before the page opens. Every answer comes late, so that the page is seen without them first. */
-export async function measureLayoutShift(page: Page, answersAfterMs = 300): Promise<() => Promise<MeasuredShift>> {
-  await page.addInitScript((delay) => {
+export async function measureLayoutShift(page: Page): Promise<() => Promise<MeasuredShift>> {
+  await page.addInitScript(() => {
     const { fetch: ask } = globalThis;
     globalThis.fetch = async (...args) => {
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      await new Promise((resolve) => setTimeout(resolve, 300));
       return ask(...args);
     };
 
@@ -100,7 +100,7 @@ export async function measureLayoutShift(page: Page, answersAfterMs = 300): Prom
     new PerformanceObserver((list) => {
       shifts.push(...(list.getEntries() as LayoutShift[]));
     }).observe({ type: 'layout-shift', buffered: true });
-  }, answersAfterMs);
+  });
 
   return async () => {
     await page.waitForLoadState('networkidle');
@@ -275,7 +275,7 @@ export async function pressTab(page: Page): Promise<void> {
   await page.keyboard.press(isSafariOnMac ? 'Alt+Tab' : 'Tab');
 }
 
-export function focusRing(element: Locator): Promise<string> {
+function focusRing(element: Locator): Promise<string> {
   return element.evaluate((node) => {
     const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(node);
     return `${outlineStyle} ${outlineWidth} ${outlineOffset}`;
@@ -303,8 +303,8 @@ export async function scanQrCode(code: Locator): Promise<string | undefined> {
     await image.decode();
     const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
     context?.drawImage(image, 0, 0);
-    const seen = context?.getImageData(0, 0, image.width, image.height).data ?? [];
-    return { pixels: [...seen], width: image.width, height: image.height };
+    const pixels = context?.getImageData(0, 0, image.width, image.height).data ?? new Uint8ClampedArray();
+    return { pixels, width: image.width, height: image.height };
   }, photo.toString('base64'));
-  return jsQR(new Uint8ClampedArray(pixels), width, height)?.data;
+  return jsQR(pixels, width, height)?.data;
 }

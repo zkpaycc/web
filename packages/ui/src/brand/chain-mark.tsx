@@ -53,8 +53,8 @@ const SUI = (
 
 const UNKNOWN = <circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" strokeWidth="2.5" />;
 
-/** In the order they are tried, so that Base Sepolia is Base and Ethereum Sepolia is Ethereum. */
-const MARKS: readonly (readonly [firstWords: string, mark: ReactNode])[] = [
+/** By the first word of the name, which a test network shares with its main network. */
+const MARKS: readonly (readonly [firstWord: string, mark: ReactNode])[] = [
   ['Ethereum', ETHEREUM],
   ['Base', BASE],
   ['BNB', BNB],
@@ -62,18 +62,14 @@ const MARKS: readonly (readonly [firstWords: string, mark: ReactNode])[] = [
   ['Sui', SUI],
 ];
 
-interface MarkProps extends ComponentProps<'svg'> {
-  readonly children: ReactNode;
-}
-
-function Mark({ className, ...props }: MarkProps) {
+function Mark({ className, ...props }: ComponentProps<'svg'>) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className={cn('size-5 shrink-0', className)} {...props} />
   );
 }
 
-function ChainMark({ network, ...props }: Omit<MarkProps, 'children'> & { readonly network: string }) {
-  const mark = MARKS.find(([firstWords]) => network.startsWith(firstWords))?.[1] ?? UNKNOWN;
+function ChainMark({ network, ...props }: ComponentProps<'svg'> & { readonly network: string }) {
+  const mark = MARKS.find(([firstWord]) => network.startsWith(firstWord))?.[1] ?? UNKNOWN;
   return <Mark {...props}>{mark}</Mark>;
 }
 

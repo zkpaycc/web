@@ -51,7 +51,7 @@ function ExternalLink({ className, standalone, children, ...props }: LinkProps) 
       {...props}
     >
       {children}
-      <ExternalLinkIcon aria-hidden="true" className="ms-1 inline-block size-[0.9em] shrink-0 align-[-0.1em]" />
+      <ExternalLinkIcon className="ms-1 inline-block size-[0.9em] shrink-0 align-[-0.1em]" />
       <span className="sr-only select-none"> ({strings.opensInNewTab})</span>
     </a>
   );

@@ -47,10 +47,7 @@ function AlertDescription({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="alert-description"
-      className={cn(
-        'flex flex-col gap-2 text-pretty text-muted-foreground group-has-[>svg]/alert:col-start-2',
-        className,
-      )}
+      className={cn('flex flex-col gap-2 text-pretty group-has-[>svg]/alert:col-start-2', className)}
       {...props}
     />
   );

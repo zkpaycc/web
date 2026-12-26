@@ -1,4 +1,3 @@
-import { decodeId, encodeId } from '@zkpay/core';
 import { encode } from 'uqr';
 import { describe, expect, it } from 'vitest';
 import { scanQr } from '../../test/scan-qr.ts';
@@ -16,22 +15,10 @@ function paint(path: string, size: number): boolean[][] {
   return grid;
 }
 
-function idOfLength(length: number): string {
-  for (let padding = 0; ; padding += 1) {
-    const id = encodeId({
-      family: 1,
-      scheme: 1,
-      networkRef: Uint8Array.of(0x21, 0x05),
-      anchor: new Uint8Array(20).fill(7),
-      destination: new Uint8Array(20).fill(9),
-      nonce: new Uint8Array(16).fill(5),
-      terms: [padding, padding - 255]
-        .filter((bytes) => bytes > 0)
-        .map((bytes, index) => ({ tag: 0x10 + index, value: new Uint8Array(Math.min(bytes, 255)).fill(1) })),
-    });
-    if (id.length === length) return encodeId(decodeId(id).fields);
-  }
-}
+/** Every character that an id can have, as often as the longest id needs. */
+const ID_CHARACTERS = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'.repeat(26);
+
+const idOfLength = (length: number): string => `zkpay1${ID_CHARACTERS}`.slice(0, length);
 
 describe('drawQr', () => {
   it.each(['L', 'M', 'H'] as const)('draws every dark square of the code and no other at level %s', (ecc) => {

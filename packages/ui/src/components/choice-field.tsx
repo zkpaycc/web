@@ -4,10 +4,14 @@ import {
   Field,
   FieldContent,
   FieldDescription,
+  FieldError,
   FieldLabel,
   FieldTitle,
 } from '@zkpay/ui/components/field';
 import { RadioGroup, RadioGroupItem } from '@zkpay/ui/components/radio-group';
+
+const CHOICE_CLASSES =
+  'w-full cursor-pointer rounded-lg border bg-card transition-colors hover:border-input has-data-checked:border-primary has-data-checked:bg-info-subtle';
 
 interface Choice<Value> {
   readonly value: Value;
@@ -29,8 +33,8 @@ function ChoiceField<Value extends string>({ label, value, choices, onValueChang
       <FieldTitle id={id}>{label}</FieldTitle>
       <RadioGroup aria-labelledby={id} value={value} onValueChange={onValueChange}>
         {choices.map((choice) => (
-          <FieldLabel key={choice.value}>
-            <Field orientation="horizontal">
+          <FieldLabel key={choice.value} className={CHOICE_CLASSES}>
+            <Field orientation="horizontal" className="p-3.5">
               <RadioGroupItem value={choice.value} />
               <FieldContent>
                 <FieldTitle>{choice.label}</FieldTitle>
@@ -44,12 +48,17 @@ function ChoiceField<Value extends string>({ label, value, choices, onValueChang
   );
 }
 
+interface SegmentedFieldProps<Value> extends ChoiceFieldProps<Value> {
+  readonly error?: ReactNode;
+}
+
 function SegmentedField<Value extends string | number>({
   label,
   value,
   choices,
   onValueChange,
-}: ChoiceFieldProps<Value>) {
+  error,
+}: SegmentedFieldProps<Value>) {
   const id = useId();
   return (
     <Field>
@@ -70,8 +79,9 @@ function SegmentedField<Value extends string | number>({
           </RadioPrimitive.Root>
         ))}
       </RadioGroup>
+      {error !== undefined ? <FieldError>{error}</FieldError> : null}
     </Field>
   );
 }
 
-export { ChoiceField, SegmentedField, type Choice };
+export { ChoiceField, SegmentedField };

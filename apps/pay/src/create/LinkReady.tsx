@@ -66,7 +66,7 @@ export function LinkReady({ link, onAnother }: LinkReadyProps) {
         {isContract ? (
           <Alert variant="warning">
             <TriangleAlertIcon />
-            <AlertDescription className="text-foreground">{text.contractWarning}</AlertDescription>
+            <AlertDescription>{text.contractWarning}</AlertDescription>
           </Alert>
         ) : null}
         <AddressBlock
@@ -79,7 +79,7 @@ export function LinkReady({ link, onAnother }: LinkReadyProps) {
           <Alert variant="info">
             <InfoIcon />
             <AlertTitle>{text.notForwarded}</AlertTitle>
-            <AlertDescription className="text-foreground">
+            <AlertDescription>
               <p>
                 {text.notForwardedNext} {forwardLink}
               </p>

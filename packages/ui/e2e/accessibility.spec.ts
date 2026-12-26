@@ -1,12 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { expectAccessible, findMisfits, findSmallTargets, test } from './checks.ts';
-
-const THEMES = [
-  { name: 'light', colorScheme: 'light', contrast: 'no-preference' },
-  { name: 'dark', colorScheme: 'dark', contrast: 'no-preference' },
-  { name: 'light with more contrast', colorScheme: 'light', contrast: 'more' },
-  { name: 'dark with more contrast', colorScheme: 'dark', contrast: 'more' },
-] as const;
+import { doubleLetters, expectAccessibleInEveryTheme, findMisfits, findSmallTargets, test } from './checks.ts';
 
 const OVERLAYS = ['Open the dialog', 'Open the confirm dialog', 'Menu', 'Display settings'];
 
@@ -16,27 +9,18 @@ async function speakArabic(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
 }
 
-for (const { name, colorScheme, contrast } of THEMES) {
-  test.describe(`in ${name}`, () => {
-    test.use({ colorScheme, contrast });
+test('every component is accessible', async ({ page }) => {
+  await page.goto('/');
 
-    for (const width of [320, 1280]) {
-      test(`every component is accessible at ${String(width)}px`, async ({ page }) => {
-        await page.setViewportSize({ width, height: 800 });
-        await page.goto('/');
+  await expectAccessibleInEveryTheme(page);
+});
 
-        await expectAccessible(page);
-      });
-    }
+for (const opener of OVERLAYS) {
+  test(`what "${opener}" shows is accessible`, async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: opener, exact: true }).click();
 
-    for (const opener of OVERLAYS) {
-      test(`what "${opener}" shows is accessible`, async ({ page }) => {
-        await page.goto('/');
-        await page.getByRole('button', { name: opener, exact: true }).click();
-
-        await expectAccessible(page);
-      });
-    }
+    await expectAccessibleInEveryTheme(page);
   });
 }
 
@@ -52,9 +36,7 @@ for (const language of ['English', 'Arabic']) {
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto('/');
     if (language === 'Arabic') await speakArabic(page);
-    await page.locator('html').evaluate((html) => {
-      html.style.fontSize = '200%';
-    });
+    await doubleLetters(page);
 
     expect(await findMisfits(page)).toEqual([]);
   });

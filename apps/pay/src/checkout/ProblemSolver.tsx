@@ -172,7 +172,7 @@ function Conversation({ payment, onClose }: ConversationProps) {
   const transaction = result === null || result.status === 'invalid_hash' ? undefined : result.txHash;
 
   const show = (next: Problem | undefined): void => {
-    if (title.current !== null) focusTarget(title.current);
+    focusTarget(title.current);
     lookup.clear();
     setProblem(next);
   };

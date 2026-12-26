@@ -17,7 +17,7 @@ function NetworkBadge({ name, testnet = false, className, ...props }: NetworkBad
       className={cn('inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium', className)}
       {...props}
     >
-      <ChainMark network={name} className="size-5" />
+      <ChainMark network={name} />
       <span>{name}</span>
       {testnet ? <Badge variant="warning">{strings.testnet}</Badge> : null}
     </span>

@@ -37,8 +37,7 @@ export const uiEn = {
   checkMarkedGroup: (group: string) =>
     `When your wallet shows the confirm screen, check that ${group} appears in the middle of the address.`,
   checkingAddress: 'Checking the payment address',
-  spellAddress: (groups: readonly string[], markedIndex: number, caseSensitive: boolean) =>
-    spellAddress(groups, markedIndex, caseSensitive),
+  spellAddress,
   idLength: (characters: number) => `${String(characters)} characters`,
   qrContents: 'What this QR code contains',
   qrTrouble: "Wallet won't scan this?",

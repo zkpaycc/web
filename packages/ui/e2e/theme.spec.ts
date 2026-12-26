@@ -1,16 +1,12 @@
 import { expect, type Page } from '@playwright/test';
-import { test } from './checks.ts';
+import { test, THEMES } from './checks.ts';
 import { contrastRatio } from './contrast.ts';
 
 const SURFACES = ['background', 'card', 'popover', 'muted'];
 const TINTS = ['info-subtle', 'success-subtle', 'warning-subtle', 'destructive-subtle'];
 
 const TEXT_PAIRS: readonly (readonly [text: string, on: readonly string[]])[] = [
-  ['foreground', [...SURFACES, ...TINTS, 'mark']],
-  ['card-foreground', ['card']],
-  ['popover-foreground', ['popover']],
-  ['secondary-foreground', ['secondary']],
-  ['accent-foreground', ['accent']],
+  ['foreground', [...SURFACES, ...TINTS, 'secondary', 'accent', 'mark']],
   ['muted-foreground', [...SURFACES, ...TINTS, 'secondary', 'accent']],
   ['primary', [...SURFACES, ...TINTS]],
   ['primary-foreground', ['primary', 'primary-hover']],
@@ -26,13 +22,6 @@ const LINE_PAIRS: readonly (readonly [line: string, on: readonly string[]])[] = 
   ['ring', SURFACES],
   ['mark-line', ['card', 'muted', 'mark']],
 ];
-
-const THEMES = [
-  { name: 'light', colorScheme: 'light', contrast: 'no-preference', textRatio: 4.5, lineRatio: 3 },
-  { name: 'dark', colorScheme: 'dark', contrast: 'no-preference', textRatio: 4.5, lineRatio: 3 },
-  { name: 'light with more contrast', colorScheme: 'light', contrast: 'more', textRatio: 7, lineRatio: 4.5 },
-  { name: 'dark with more contrast', colorScheme: 'dark', contrast: 'more', textRatio: 7, lineRatio: 4.5 },
-] as const;
 
 const NAMES = [...new Set([...TEXT_PAIRS, ...LINE_PAIRS].flatMap(([colour, on]) => [colour, ...on]))];
 
@@ -56,27 +45,24 @@ function tooFaint(
   );
 }
 
-for (const { name, colorScheme, contrast, textRatio, lineRatio } of THEMES) {
-  test.describe(name, () => {
-    test.use({ colorScheme, contrast });
+for (const { name, colorScheme, contrast } of THEMES) {
+  test(`every text and every line can be told from what is behind it: ${name}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, contrast });
+    await page.goto('/');
 
-    test('every text and every line can be told from what is behind it', async ({ page }) => {
-      await page.goto('/');
+    const colours = await readColours(page);
 
-      const colours = await readColours(page);
-
-      expect([...tooFaint(colours, TEXT_PAIRS, textRatio), ...tooFaint(colours, LINE_PAIRS, lineRatio)]).toEqual([]);
-    });
+    const [textRatio, lineRatio] = contrast === 'more' ? [7, 4.5] : [4.5, 3];
+    expect([...tooFaint(colours, TEXT_PAIRS, textRatio), ...tooFaint(colours, LINE_PAIRS, lineRatio)]).toEqual([]);
   });
 
-  test(`the display settings give the same colours as the system does: ${name}`, async ({ browser }) => {
-    const bySystem = await browser.newPage({ colorScheme, contrast });
-    await bySystem.goto('/');
-    const opposite = colorScheme === 'dark' ? 'light' : 'dark';
-    const bySetting = await browser.newPage({ colorScheme: opposite, contrast: 'no-preference' });
-    await bySetting.goto('/');
+  test(`the display settings give the same colours as the system does: ${name}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, contrast });
+    await page.goto('/');
+    const bySystem = await readColours(page);
 
-    await bySetting.locator('html').evaluate(
+    await page.emulateMedia({ colorScheme: colorScheme === 'dark' ? 'light' : 'dark', contrast: 'no-preference' });
+    await page.locator('html').evaluate(
       (html, settings) => {
         html.dataset['theme'] = settings.colorScheme;
         if (settings.contrast === 'more') html.dataset['contrast'] = 'more';
@@ -84,29 +70,25 @@ for (const { name, colorScheme, contrast, textRatio, lineRatio } of THEMES) {
       { colorScheme, contrast },
     );
 
-    expect(await readColours(bySetting)).toEqual(await readColours(bySystem));
-    await bySystem.close();
-    await bySetting.close();
+    expect(await readColours(page)).toEqual(bySystem);
   });
 }
 
-for (const { page: outer, section } of [
-  { page: 'light', section: 'dark' },
-  { page: 'dark', section: 'light' },
+for (const [outer, inner] of [
+  ['light', 'dark'],
+  ['dark', 'light'],
 ] as const) {
-  test(`a ${section} section on a ${outer} page keeps its own colours`, async ({ browser }) => {
-    const reference = await browser.newPage({ colorScheme: section });
-    await reference.goto('/');
-    const mixed = await browser.newPage({ colorScheme: outer });
-    await mixed.goto('/');
+  test(`a ${inner} section on a ${outer} page keeps its own colours`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: inner });
+    await page.goto('/');
+    const alone = await readColours(page);
 
-    await mixed.locator('main').evaluate((main, theme) => {
+    await page.emulateMedia({ colorScheme: outer });
+    await page.locator('main').evaluate((main, theme) => {
       main.dataset['theme'] = theme;
-    }, section);
+    }, inner);
 
-    expect(await readColours(mixed, 'main')).toEqual(await readColours(reference));
-    expect(await readColours(mixed)).not.toEqual(await readColours(reference));
-    await reference.close();
-    await mixed.close();
+    expect(await readColours(page, 'main')).toEqual(alone);
+    expect(await readColours(page)).not.toEqual(alone);
   });
 }

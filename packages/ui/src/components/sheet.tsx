@@ -2,6 +2,7 @@ import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { cn } from 'cn';
 import { XIcon } from 'lucide-react';
 import { Button } from '@zkpay/ui/components/button';
+import { DialogOverlay } from '@zkpay/ui/components/dialog';
 import { LiveRegion, useUiStrings } from '@zkpay/ui/components/ui-provider';
 
 const Sheet = SheetPrimitive.Root;
@@ -14,10 +15,7 @@ function SheetContent({ className, children, ...props }: SheetPrimitive.Popup.Pr
   const strings = useUiStrings();
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Backdrop
-        data-slot="sheet-overlay"
-        className="fixed inset-0 z-50 bg-overlay transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0"
-      />
+      <DialogOverlay data-slot="sheet-overlay" />
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         className={cn(

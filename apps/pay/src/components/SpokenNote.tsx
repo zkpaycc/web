@@ -13,7 +13,7 @@ export function SpokenNote({ variant, Icon, lines }: SpokenNoteProps) {
   return (
     <Alert variant={variant}>
       <Icon />
-      <AlertDescription className="text-foreground">
+      <AlertDescription>
         {lines.map((line) => (
           <p key={line}>{line}</p>
         ))}

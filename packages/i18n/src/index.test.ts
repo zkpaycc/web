@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SUPPORTED_LOCALES,
   createUiStrings,
   displayDomain,
   formatCount,
   formatDisplayAmount,
   formatExactDecimal,
   formatLocalTime,
-  isRtlLocale,
   localeDirection,
   parseExactDecimal,
   resolveLocale,
@@ -27,6 +27,20 @@ describe.each(['ar', 'ar-EG', 'fa'])('the digits 0 to 9 for a reader in "%s"', (
 
   it('are in a time', () => {
     expect(digitsOf(formatLocalTime(new Date(2026, 6, 15, 10, 45), locale))).toContain('1045');
+  });
+});
+
+describe('the language of a visitor', () => {
+  it.each([
+    ['the one they chose here before', 'ar', ['en-US'], 'ar'],
+    ["the first of their browser's that this app speaks", null, ['fr-FR', 'AR-SA', 'en'], 'ar'],
+    ['English when the app speaks none of them', 'xx', ['fr-FR', 'english'], 'en'],
+  ])('is %s', (_which, saved, browserLocales, expected) => {
+    expect(resolveLocale({ saved, browserLocales })).toBe(expected);
+  });
+
+  it('decides which way the page is read', () => {
+    expect(SUPPORTED_LOCALES.map(localeDirection)).toEqual(['ltr', 'rtl']);
   });
 });
 
@@ -128,13 +142,7 @@ describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
     }
   });
 
-  it('resolves locales, RTL direction, exact decimals, and screen-reader address spelling', () => {
-    expect(isRtlLocale('ar-EG')).toBe(true);
-    expect(localeDirection('ar')).toBe('rtl');
-    expect(localeDirection('en-US')).toBe('ltr');
-    expect(resolveLocale({ browserLocales: ['fr-FR', 'ar-SA'] })).toBe('ar');
-    expect(resolveLocale({ forced: 'en', saved: 'ar' })).toBe('en');
-
+  it('formats exact decimals and spells addresses for a screen reader', () => {
     expect(formatExactDecimal(25_000_000n, 6, 2)).toBe('25.00');
     expect(formatExactDecimal(100_500_000_000_000_000n, 18, 2)).toBe('0.1005');
 

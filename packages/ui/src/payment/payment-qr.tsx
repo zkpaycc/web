@@ -1,4 +1,3 @@
-import { cn } from 'cn';
 import { useState } from 'react';
 import { Button } from '@zkpay/ui/components/button';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
@@ -8,19 +7,18 @@ import { QrCode } from '@zkpay/ui/payment/qr-code';
 
 interface PaymentQrProps {
   readonly address: string;
-  readonly requestUri?: string;
+  readonly requestUri?: string | undefined;
   readonly caption: string;
-  readonly className?: string;
 }
 
-function PaymentQr({ address, requestUri, caption, className }: PaymentQrProps) {
+function PaymentQr({ address, requestUri, caption }: PaymentQrProps) {
   const strings = useUiStrings();
   const [wantsAddress, setWantsAddress] = useState(false);
   const isUri = requestUri !== undefined && !wantsAddress;
   const payload = isUri ? requestUri : address;
 
   return (
-    <div data-slot="payment-qr" className={cn('flex w-full flex-col items-center gap-3', className)}>
+    <div data-slot="payment-qr" className="flex w-full flex-col items-center gap-3">
       <QrCode payload={payload} ecc={isUri ? 'M' : 'H'} caption={caption} />
       {requestUri !== undefined ? (
         <div className="flex flex-col items-center text-sm text-muted-foreground">

@@ -69,7 +69,7 @@ export function PayApp({
   const hasFragmentLinks = !isHosted() || isFragmentRoute;
 
   useEffect(() => {
-    if (opened === 0 || main.current === null) return;
+    if (opened === 0) return;
     focusTarget(main.current);
     window.scrollTo(0, 0);
   }, [opened]);

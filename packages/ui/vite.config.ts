@@ -10,7 +10,6 @@ const HEADERS = {
 export default defineConfig({
   root: 'gallery',
   plugins: [react(), tailwindcss()],
-  server: { port: 5177 },
-  preview: { port: 4177, headers: HEADERS },
-  build: { target: 'es2024', outDir: '../dist', emptyOutDir: true },
+  preview: { headers: HEADERS },
+  build: { target: 'es2024' },
 });

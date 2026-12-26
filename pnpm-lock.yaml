@@ -451,9 +451,6 @@ importers:
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
-      tw-animate-css:
-        specifier: 1.5.0
-        version: 1.5.0
       uqr:
         specifier: 0.1.3
         version: 0.1.3
@@ -2390,9 +2387,6 @@ packages:
   turndown@7.2.5:
     resolution: {integrity: sha512-EKZvCCFHh8sWttpAMs10U6niZFJ2cpz8LkCPlylxoG4JcHF50J7EHnnBW3AY1qXtUMu7kDjCp7dnggB1sIbqEQ==}
     engines: {node: '>=18', npm: '>=9'}
-
-  tw-animate-css@1.5.0:
-    resolution: {integrity: sha512-t3zACF31P7/cJrlEHJH+aDuUQi36PoSWOlzZ4Purw+omgPcLBFOxa50ZCnflMVvcHPNajI7C/UGE1u6e/cRzWA==}
 
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
@@ -4438,8 +4432,6 @@ snapshots:
   turndown@7.2.5:
     dependencies:
       '@mixmark-io/domino': 2.3.0
-
-  tw-animate-css@1.5.0: {}
 
   type-check@0.4.0:
     dependencies:

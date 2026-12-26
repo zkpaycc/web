@@ -25,6 +25,14 @@ describe('focusTarget', () => {
     expect(element('h1').hasAttribute('tabindex')).toBe(false);
   });
 
+  it('leaves the focus where it is when the element has left the page', () => {
+    element('button').focus();
+
+    focusTarget(null);
+
+    expect(document.activeElement).toBe(element('button'));
+  });
+
   it('leaves an element that a keyboard stops at as it is', () => {
     focusTarget(element('div'));
     expect(document.activeElement).toBe(element('div'));

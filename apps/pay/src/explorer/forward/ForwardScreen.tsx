@@ -117,7 +117,7 @@ function TokenAccount({ payment, wallets }: ToolProps) {
       <div ref={panel}>
         <Alert variant="success">
           <CircleCheckIcon />
-          <AlertDescription className="text-foreground">
+          <AlertDescription>
             <p>
               {text.accountCreated} <TransactionLink caip2={payment.display.caip2} hash={createdIn} />
             </p>
@@ -138,7 +138,7 @@ function TokenAccount({ payment, wallets }: ToolProps) {
           send={createTokenAccount}
           onSent={(hash) => {
             setCreatedIn(hash);
-            if (panel.current !== null) focusTarget(panel.current);
+            focusTarget(panel.current);
           }}
         />
       </DisclosureCard>
@@ -225,7 +225,7 @@ export function ForwardScreen({ terms, payment, recipientRef, retry }: ForwardSc
       </div>
       <Alert data-testid="explorer-forward-header" data-source="local" variant="warning">
         <ShieldAlertIcon />
-        <AlertDescription className="text-foreground">{text.audience}</AlertDescription>
+        <AlertDescription>{text.audience}</AlertDescription>
       </Alert>
       {payment === undefined ? (
         <Skeleton aria-busy="true" className="h-80 rounded-2xl" />

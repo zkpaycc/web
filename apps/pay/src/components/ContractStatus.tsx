@@ -7,7 +7,7 @@ export function ContractStatus({ isVerified }: { readonly isVerified: boolean })
   return (
     <div className="flex gap-3 text-sm">
       {isVerified ? (
-        <ShieldCheckIcon aria-hidden="true" className="size-5 shrink-0 text-success" />
+        <ShieldCheckIcon className="size-5 shrink-0 text-success" />
       ) : (
         <Spinner className="size-5 shrink-0 text-muted-foreground" />
       )}

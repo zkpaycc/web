@@ -12,10 +12,7 @@ function Disclosure({ title, className, children, ...props }: DisclosureProps) {
     <details data-slot="disclosure" className={cn('min-w-0', className)} {...props}>
       <summary className="flex min-h-11 list-none items-center justify-between gap-3 rounded-md py-2 text-sm font-medium select-none hover:text-primary [&::-webkit-details-marker]:hidden">
         {title}
-        <ChevronDownIcon
-          aria-hidden="true"
-          className="size-4 shrink-0 text-muted-foreground transition-transform [[open]>summary>&]:rotate-180"
-        />
+        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform [[open]>summary>&]:rotate-180" />
       </summary>
       <div data-slot="disclosure-content" className="flex flex-col gap-3 pt-1 pb-3 text-sm text-pretty text-muted-foreground">
         {children}

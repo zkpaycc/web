@@ -1,5 +1,4 @@
 @import 'tailwindcss' source(none);
-@import 'tw-animate-css';
 
 @source '../';
 @source not '../**/*.test.tsx';
@@ -30,18 +29,6 @@
 }
 
 /* The states that shadcn/ui components style, from shadcn/tailwind.css. */
-@custom-variant data-open {
-  &:where([data-open]:not([data-open='false'])) {
-    @slot;
-  }
-}
-
-@custom-variant data-closed {
-  &:where([data-closed]:not([data-closed='false'])) {
-    @slot;
-  }
-}
-
 @custom-variant data-checked {
   &:where([data-checked]:not([data-checked='false'])) {
     @slot;
@@ -79,24 +66,21 @@
 }
 
 @theme inline {
-  --color-transparent: transparent;
-  --color-current: currentColor;
-
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
+  --color-card-foreground: var(--foreground);
   --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
+  --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-foreground: var(--foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -132,18 +116,14 @@
   --background: #f6f8fa;
   --foreground: #090d16;
   --card: #ffffff;
-  --card-foreground: #090d16;
   --popover: #ffffff;
-  --popover-foreground: #090d16;
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
   --primary-foreground: #ffffff;
   --secondary: #f1f5f9;
-  --secondary-foreground: #090d16;
   --muted: #f1f5f9;
   --muted-foreground: #475569;
   --accent: #f1f5f9;
-  --accent-foreground: #090d16;
   --border: #e2e8f0;
   --input: #7c8aa0;
   --ring: #2563eb;
@@ -168,18 +148,14 @@
     --background: #090b10;
     --foreground: #f8fafc;
     --card: #11151f;
-    --card-foreground: #f8fafc;
     --popover: #161b28;
-    --popover-foreground: #f8fafc;
     --primary: #60a5fa;
     --primary-hover: #93c5fd;
     --primary-foreground: #0b1220;
     --secondary: #1c2436;
-    --secondary-foreground: #f8fafc;
     --muted: #192030;
     --muted-foreground: #b8c2d4;
     --accent: #1f283b;
-    --accent-foreground: #f8fafc;
     --border: #28324a;
     --input: #6b768a;
     --ring: #93c5fd;
@@ -203,18 +179,14 @@
     --background: #ffffff;
     --foreground: #000000;
     --card: #ffffff;
-    --card-foreground: #000000;
     --popover: #ffffff;
-    --popover-foreground: #000000;
     --primary: #0037b3;
     --primary-hover: #002985;
     --primary-foreground: #ffffff;
     --secondary: #e8edf4;
-    --secondary-foreground: #000000;
     --muted: #f1f5f9;
     --muted-foreground: #1e293b;
     --accent: #e8edf4;
-    --accent-foreground: #000000;
     --border: #334155;
     --input: #000000;
     --ring: #000000;
@@ -236,18 +208,14 @@
       --background: #000000;
       --foreground: #ffffff;
       --card: #000000;
-      --card-foreground: #ffffff;
       --popover: #0b0e14;
-      --popover-foreground: #ffffff;
       --primary: #a5ccff;
       --primary-hover: #cfe3ff;
       --primary-foreground: #000000;
       --secondary: #1f2738;
-      --secondary-foreground: #ffffff;
       --muted: #151b27;
       --muted-foreground: #e2e8f0;
       --accent: #263045;
-      --accent-foreground: #ffffff;
       --border: #b3bfd1;
       --input: #ffffff;
       --ring: #ffffff;
@@ -286,7 +254,7 @@
   }
 
   body {
-    @apply min-h-dvh bg-background text-start font-sans text-foreground antialiased wrap-break-word;
+    @apply min-h-dvh bg-background text-foreground antialiased wrap-break-word;
   }
 
   :focus-visible {
