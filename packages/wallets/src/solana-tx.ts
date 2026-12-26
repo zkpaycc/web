@@ -554,6 +554,9 @@ interface JsonRpcResponse<T> {
   readonly error?: { readonly code: number; readonly message: string };
 }
 
+/** A node said this, not the wallet, so nobody should read it as the wallet's words. */
+export class SolanaNodeError extends Error {}
+
 async function solanaRpcPost<T>(
   rpcUrl: string,
   method: string,
@@ -566,14 +569,14 @@ async function solanaRpcPost<T>(
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   });
   if (!res.ok) {
-    throw new Error(`Solana RPC HTTP ${String(res.status)}`);
+    throw new SolanaNodeError(`Solana RPC HTTP ${String(res.status)}`);
   }
   const body = (await res.json()) as JsonRpcResponse<T>;
   if (body.error !== undefined) {
-    throw new Error(`Solana RPC ${String(body.error.code)}: ${body.error.message}`);
+    throw new SolanaNodeError(`Solana RPC ${String(body.error.code)}: ${body.error.message}`);
   }
   if (!('result' in body) || body.result === undefined) {
-    throw new Error('Solana RPC response missing result');
+    throw new SolanaNodeError('Solana RPC response missing result');
   }
   return body.result;
 }

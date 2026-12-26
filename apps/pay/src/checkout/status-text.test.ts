@@ -119,6 +119,10 @@ describe('what the payer reads when only the network answers', () => {
     expect(answersFor(verified, null).blindSpot).toMatch(/^This page only sees money that is still at the payment address\./);
   });
 
+  it('says the same about a part, because the rest may have been paid and forwarded', () => {
+    expect(answersFor(verified, null, 15_000_000n).blindSpot).toMatch(/^This page only sees money that is still /);
+  });
+
   it('adds that zkpay is down when it should have answered', () => {
     const { blindSpot } = answersFor({ ...verified, apiDegraded: true }, null);
 

@@ -43,9 +43,10 @@ interface FactsProps {
   readonly payment: VerifiedPayment;
   readonly live: Payment;
   readonly received: bigint;
+  readonly isReusable: boolean;
 }
 
-function Facts({ payment, live, received }: FactsProps) {
+function Facts({ payment, live, received, isReusable }: FactsProps) {
   const { locale, text: messages } = useLanguage();
   const { receipt: text } = messages;
   const transfers = live.transfers.filter(({ status }) => status !== 'dropped');
@@ -63,7 +64,7 @@ function Facts({ payment, live, received }: FactsProps) {
           ) : null}
         </>
       ) : null}
-      <Transactions name={text.payment} transactions={transfers} />
+      {isReusable ? null : <Transactions name={text.payment} transactions={transfers} />}
       <Transactions name={text.forward} transactions={live.settlements.filter(({ kind }) => kind === 'swept')} />
       <Fact name={text.ref}>
         <CopyValue>{payment.paymentRef}</CopyValue>
@@ -97,9 +98,10 @@ interface PaymentStatusProps {
   readonly live: Payment | null;
   readonly progress: PaymentProgress;
   readonly answers: StatusAnswers;
+  readonly isReusable: boolean;
 }
 
-export function PaymentStatus({ payment, live, progress, answers }: PaymentStatusProps) {
+export function PaymentStatus({ payment, live, progress, answers, isReusable }: PaymentStatusProps) {
   const { status, received } = progress;
   const done = live === null ? undefined : stepsDone(status, live);
   const { happened, safe, next, blindSpot } = answers;
@@ -111,7 +113,7 @@ export function PaymentStatus({ payment, live, progress, answers }: PaymentStatu
     >
       {done === undefined ? null : <ProgressSteps done={done} />}
       {live !== null && (isPaid(live) || status === 'arrivals') ? <NextSteps live={live} /> : null}
-      {live === null ? null : <Facts payment={payment} live={live} received={received} />}
+      {live === null ? null : <Facts payment={payment} live={live} received={received} isReusable={isReusable} />}
     </StatusCard>
   );
 }

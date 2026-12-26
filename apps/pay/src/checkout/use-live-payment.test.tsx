@@ -7,7 +7,7 @@ import { createEip155FixtureReader } from '../../test/chain-fixtures.ts';
 import { FakeSocket } from '../../test/fake-socket.ts';
 import { paymentAnswer, settlementAnswer, transferAnswer, zkpayKnowing } from '../../test/payment-answer.ts';
 import { hears } from '../../test/page.ts';
-import { mint } from '../../test/payments.ts';
+import { evmNetworkOf, mint } from '../../test/payments.ts';
 import { openCheckout } from '../../test/render.tsx';
 
 const API = 'https://api.example.test';
@@ -110,6 +110,15 @@ describe('an address that takes many payments', () => {
 
     expect(screen.getByRole('link', { name: RETURN_LINK })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Copy receipt link' })).toBeNull();
+    expect(screen.queryByText('Your transaction')).toBeNull();
+  });
+
+  it('asks for a payment when it already holds the money of others', async () => {
+    const open = await mint({ amount: null });
+    openCheckout(open, evmNetworkOf(open, 5_000_000n));
+
+    expect(await screen.findByText('Waiting for your payment')).toBeDefined();
+    expect(statusHeading()).toBe('Send any amount of USDC');
   });
 });
 

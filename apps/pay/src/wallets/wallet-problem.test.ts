@@ -1,4 +1,4 @@
-import { EvmNetworkMismatchError } from '@zkpay/wallets';
+import { EvmNetworkMismatchError, SolanaNodeError } from '@zkpay/wallets';
 import { describe, expect, it } from 'vitest';
 import { explainWalletError } from './wallet-problem.ts';
 
@@ -33,6 +33,13 @@ describe('explainWalletError', () => {
       detail: 'Internal JSON-RPC error.',
     });
   });
+
+  it.each(['Transaction cancelled, request denied', 'Your wallet is locked. Enter your recovery phrase'])(
+    'takes nothing that a node says for the words of the wallet: %s',
+    (message) => {
+      expect(explainWalletError(new SolanaNodeError(message))).toEqual({ kind: 'failed' });
+    },
+  );
 
   it.each([undefined, null, {}, { message: 42 }, new Error('  ')])('has nothing to pass on from %o', (error) => {
     expect(explainWalletError(error)).toEqual({ kind: 'failed' });

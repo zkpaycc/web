@@ -93,6 +93,13 @@ describe('progressOf, from what zkpay says', () => {
     });
   });
 
+  it.each(['wrong_network', 'wrong_asset', 'held', 'a_status_from_next_year'])(
+    'keeps the way to pay open on a reusable address whose last payment is "%s", because it was somebody else\'s',
+    (status) => {
+      expect(progress({ payment: atZkpay(status, '0', '0', { kind: 'reusable' }) }).controls).toBe('open');
+    },
+  );
+
   it('decides for every status whether the payer can still pay', () => {
     const controls = PAYMENT_STATUSES.map((status) => progress({ payment: atZkpay(status) }).controls);
 

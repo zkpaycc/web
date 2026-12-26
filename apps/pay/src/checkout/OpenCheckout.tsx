@@ -160,7 +160,13 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
       ) : (
         <>
           {payment === undefined || isWaiting ? null : (
-            <PaymentStatus payment={payment} live={live} progress={progress} answers={answers} />
+            <PaymentStatus
+              payment={payment}
+              live={live}
+              progress={progress}
+              answers={answers}
+              isReusable={isReusable}
+            />
           )}
           {controls === 'open' ? payCard : null}
           {controls === 'folded' ? <PayAgain label={statusText.payAgain}>{payCard}</PayAgain> : null}

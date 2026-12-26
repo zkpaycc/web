@@ -1,4 +1,4 @@
-import { EvmNetworkMismatchError } from '@zkpay/wallets';
+import { EvmNetworkMismatchError, SolanaNodeError } from '@zkpay/wallets';
 
 export interface WalletProblem {
   readonly kind: 'cancelled' | 'stayed' | 'not_enough' | 'changed' | 'failed';
@@ -24,6 +24,7 @@ function messageOf(error: unknown): string {
 export function explainWalletError(error: unknown): WalletProblem {
   const detail = messageOf(error);
   if (error instanceof EvmNetworkMismatchError) return { kind: 'stayed' };
+  if (error instanceof SolanaNodeError) return { kind: NOT_ENOUGH_RE.test(detail) ? 'not_enough' : 'failed' };
   if (codeOf(error) === REJECTED_CODE || REJECTED_RE.test(detail)) return { kind: 'cancelled' };
   if (NOT_ENOUGH_RE.test(detail)) return { kind: 'not_enough' };
   if (CHANGED_RE.test(detail)) return { kind: 'changed' };

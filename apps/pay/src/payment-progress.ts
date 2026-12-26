@@ -69,6 +69,7 @@ export function progressOf({ asked, payment, highestBalance }: Evidence): Paymen
   const missing = isOnePayment ? missingFrom(asked, received, payment?.tolerance_bps ?? 0) : 0n;
   const reported = payment === null ? statusFromBalance(asked, highestBalance) : payment.status;
   const status = statusForPayer(reported, isOnePayment, missing, received);
+  const controlsOfOnePayment = isPaymentStatus(status) ? CONTROLS[status] : 'folded';
 
   return {
     status,
@@ -76,6 +77,6 @@ export function progressOf({ asked, payment, highestBalance }: Evidence): Paymen
     received,
     missing,
     due: missing > 0n ? missing : asked,
-    controls: isPaymentStatus(status) ? CONTROLS[status] : 'folded',
+    controls: isOnePayment ? controlsOfOnePayment : 'open',
   };
 }

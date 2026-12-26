@@ -16,11 +16,12 @@ export interface LivePayment {
 export function useLivePayment(verified: VerifiedPayment | undefined): LivePayment {
   const { apiBaseUrl, realtimeBaseUrl, fetchFn } = usePayEnvironment();
   const [news, setNews] = useState<Payment>();
-  const [highestBalance, setHighestBalance] = useState(0n);
+  const [highestSeen, setHighestSeen] = useState(0n);
 
   const payment = news ?? verified?.apiPayment ?? null;
   const checkedBalance = sumOf(verified?.balances ?? []);
-  if (checkedBalance > highestBalance) setHighestBalance(checkedBalance);
+  const highestBalance = checkedBalance > highestSeen ? checkedBalance : highestSeen;
+  if (highestBalance !== highestSeen) setHighestSeen(highestBalance);
 
   const id = verified?.id;
   const canAskZkpay = payment !== null || verified?.apiDegraded === true;
@@ -36,7 +37,7 @@ export function useLivePayment(verified: VerifiedPayment | undefined): LivePayme
     let isWanted = true;
     const stop = repeatWhileVisible(() => {
       void readReceivedBalance(verified).then((balance) => {
-        if (isWanted && balance !== undefined) setHighestBalance((highest) => (balance > highest ? balance : highest));
+        if (isWanted && balance !== undefined) setHighestSeen((highest) => (balance > highest ? balance : highest));
       });
     }, READ_BALANCE_EVERY_MS);
     return () => {

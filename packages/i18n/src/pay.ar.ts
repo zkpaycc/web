@@ -16,7 +16,7 @@ export const payAr: PayMessages = {
     title: (page) => `${page} - zkpay`,
     loading: 'جار تحميل الصفحة',
     loadFailed: 'لم يكتمل تحميل هذه الصفحة',
-    loadFailedNext: 'لم يرسل أي شيء. تحقق من اتصالك وأعد التحميل.',
+    loadFailedNext: 'تحقق من اتصالك وأعد التحميل.',
     reload: 'إعادة التحميل',
     languageFailed: 'تعذر تحميل هذه اللغة. تحقق من اتصالك وحاول مرة أخرى.',
   },

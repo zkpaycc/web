@@ -43,7 +43,8 @@ export function describeStatus(
   });
 
   if (source === 'zkpay') return answers;
-  const reasons = [...(apiDegraded ? [text.zkpayDown] : []), ...(status === 'waiting' ? [text.balanceOnly] : [])];
+  const canMissMoney = status === 'waiting' || status === 'partial';
+  const reasons = [...(apiDegraded ? [text.zkpayDown] : []), ...(canMissMoney ? [text.balanceOnly] : [])];
   const withBlindSpot = reasons.length === 0 ? answers : { ...answers, blindSpot: reasons.join(' ') };
   if (status === 'seen') return { ...withBlindSpot, next: text.seenOnNetworkNext };
   if (status === 'arrivals') return { ...withBlindSpot, next: text.arrivedOnNetworkNext };

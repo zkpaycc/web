@@ -36,7 +36,7 @@ export const payEn = {
     title: (page: string) => `${page} - zkpay`,
     loading: 'Loading the page',
     loadFailed: "This page didn't load completely",
-    loadFailedNext: 'Nothing was sent. Check your connection and load it again.',
+    loadFailedNext: 'Check your connection and load it again.',
     reload: 'Load again',
     languageFailed: "This language didn't load. Check your connection and try again.",
   },
