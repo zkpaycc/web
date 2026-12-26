@@ -64,7 +64,7 @@ function SegmentedField<Value extends string | number>({
           <RadioPrimitive.Root
             key={choice.value}
             value={choice.value}
-            className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-transparent px-2 text-center text-sm font-medium text-muted-foreground transition-colors select-none hover:text-foreground data-checked:border-border data-checked:bg-card data-checked:text-foreground data-checked:shadow-xs contrast-more:data-checked:border-foreground dark:data-checked:bg-accent"
+            className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-transparent px-2 text-center text-sm font-medium text-muted-foreground transition-colors select-none hover:text-foreground data-checked:border-border data-checked:bg-card data-checked:text-foreground data-checked:shadow-xs contrast-more:data-checked:border-foreground dark:data-checked:bg-accent forced-colors:data-checked:border-[Highlight] forced-colors:data-checked:bg-[Highlight] forced-colors:data-checked:text-[HighlightText] forced-colors:data-checked:forced-color-adjust-none"
           >
             {choice.label}
           </RadioPrimitive.Root>

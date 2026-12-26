@@ -2,18 +2,6 @@ import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 import { Label } from '@zkpay/ui/components/label';
 
-function FieldSet({ className, ...props }: ComponentProps<'fieldset'>) {
-  return (
-    <fieldset data-slot="field-set" className={cn('flex min-w-0 flex-col gap-2', className)} {...props} />
-  );
-}
-
-function FieldLegend({ className, ...props }: ComponentProps<'legend'>) {
-  return (
-    <legend data-slot="field-legend" className={cn('mb-2 text-sm font-medium', className)} {...props} />
-  );
-}
-
 function FieldGroup({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div data-slot="field-group" className={cn('flex w-full min-w-0 flex-col gap-5', className)} {...props} />
@@ -96,7 +84,5 @@ export {
   FieldError,
   FieldGroup,
   FieldLabel,
-  FieldLegend,
-  FieldSet,
   FieldTitle,
 };

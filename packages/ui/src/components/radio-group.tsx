@@ -20,7 +20,7 @@ function RadioGroupItem<Value>({ className, ...props }: RadioPrimitive.Root.Prop
     >
       <RadioPrimitive.Indicator
         data-slot="radio-group-indicator"
-        className="size-2 rounded-full bg-primary-foreground"
+        className="size-2 rounded-full bg-primary-foreground forced-colors:bg-[CanvasText]"
       />
     </RadioPrimitive.Root>
   );

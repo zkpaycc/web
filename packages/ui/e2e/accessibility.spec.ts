@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { expectAccessible, findMisfits, findSmallTargets, test } from './checks.ts';
 
 const THEMES = [
@@ -82,6 +82,22 @@ test('the marked group and the QR code survive a forced colour scheme', async ({
   const qr = page.locator('[data-slot="qr-image"]');
   await expect(qr.locator('rect')).toHaveCSS('fill', 'rgb(255, 255, 255)');
   await expect(qr.locator('path')).toHaveCSS('fill', 'rgb(9, 13, 22)');
+});
+
+test('a chosen option can be told from the others in a forced colour scheme', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can pretend to be in a forced colour scheme');
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/');
+  const groundOf = (part: Locator): Promise<string> => part.evaluate((node) => getComputedStyle(node).backgroundColor);
+
+  const button = page.locator('[data-slot="radio-group-item"][data-checked]');
+  expect(await groundOf(button.locator('[data-slot="radio-group-indicator"]'))).not.toBe(await groundOf(button));
+
+  await page.getByRole('button', { name: 'Display settings' }).click();
+  const chosen = page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'System' });
+  await expect(chosen).toBeChecked();
+  expect(await groundOf(chosen)).not.toBe(await groundOf(page.locator('body')));
+  await expect(chosen, 'the browser puts no plate of its own behind the text').toHaveCSS('forced-color-adjust', 'none');
 });
 
 test('an address and an id that are selected by hand come out in one piece', async ({ page }) => {

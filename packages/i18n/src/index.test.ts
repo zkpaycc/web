@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  I18N_PACKAGE_NAME,
   createUiStrings,
   displayDomain,
   formatCount,
@@ -56,8 +55,6 @@ describe('parseExactDecimal', () => {
 
 describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
   it('normalizes domains and flags punycode without a PSL bundle', () => {
-    expect(I18N_PACKAGE_NAME).toBe('@zkpay/i18n');
-
     const plain = displayDomain('https://Shop.Example.com./return?x=1');
     expect(plain).toMatchObject({
       hostname: 'shop.example.com',
