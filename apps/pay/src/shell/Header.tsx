@@ -9,13 +9,13 @@ import { LoadBoundary } from './LoadBoundary.tsx';
 const Settings = lazy(() => import('./Settings.tsx'));
 
 const TAB_CLASSES =
-  'inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground sm:px-3 sm:aria-[current=page]:bg-secondary';
+  'inline-flex min-h-11 items-center rounded-lg px-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground sm:px-3 sm:aria-[current=page]:bg-secondary';
 
 function Navigation({ route }: { readonly route: PayRoute['kind'] }) {
   const { pages: text } = useText();
   const { href } = usePayEnvironment();
   return (
-    <nav aria-label={text.navigation} className="-ms-2 flex flex-wrap items-center sm:-ms-3">
+    <nav aria-label={text.navigation} className="-ms-1.5 flex flex-wrap items-center sm:-ms-3">
       <Link href={href('/x')} aria-current={route === 'create' ? undefined : 'page'} className={TAB_CLASSES}>
         {text.explorer}
       </Link>
@@ -37,7 +37,7 @@ export function Header({ route }: { readonly route: PayRoute['kind'] }) {
           <ZkpayLogo />
         ) : (
           <>
-            <Link href={href('/x')} className="me-4 inline-flex min-h-11 items-center rounded-md sm:me-9">
+            <Link href={href('/x')} className="me-2.5 inline-flex min-h-11 items-center rounded-md sm:me-9">
               <ZkpayLogo />
             </Link>
             <Navigation route={route} />
