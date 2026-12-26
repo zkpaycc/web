@@ -2,7 +2,7 @@ import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { describe, expect, it } from 'vitest';
 import { listNetworkFacts } from './networks.ts';
 
-function openNames(snapshot?: Snapshot): string[] {
+function openNames(snapshot: Snapshot): string[] {
   return listNetworkFacts(snapshot)
     .filter(({ isOpen }) => isOpen)
     .map(({ name }) => name);
@@ -26,14 +26,14 @@ describe('listNetworkFacts', () => {
 
   it('counts a network as open once its contract is active', () => {
     const snapshot = getSnapshot();
-    const opened: Snapshot = {
+    const onlyBase: Snapshot = {
       ...snapshot,
-      schemeDeployments: snapshot.schemeDeployments.map((deployment) =>
-        deployment.caip2 === 'eip155:8453' ? { ...deployment, status: 'active' } : deployment,
-      ),
+      schemeDeployments: snapshot.schemeDeployments.map((deployment) => ({
+        ...deployment,
+        status: deployment.caip2 === 'eip155:8453' ? 'active' : 'planned',
+      })),
     };
 
-    expect(openNames()).not.toContain('Base');
-    expect(openNames(opened)).toEqual(['Base', ...openNames()]);
+    expect(openNames(onlyBase)).toEqual(['Base']);
   });
 });

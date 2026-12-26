@@ -69,6 +69,7 @@ describe('signIn', () => {
     signIn(new ApiClient({ baseUrl: API_URL }), walletOf(family), registry);
 
   describe('with an EVM wallet', () => {
+    const onlyBaseSepolia = registryWithOpen(NETWORKS.BASE_SEPOLIA);
     let wallet: EvmTestWallet;
 
     beforeEach(() => {
@@ -107,7 +108,7 @@ describe('signIn', () => {
       wallet.chainId = 1;
       wallet.knownChains = [1];
 
-      expect(await start('eip155', registryWithOpen(NETWORKS.BASE_SEPOLIA))).toMatchObject({ chainId: 84532 });
+      expect(await start('eip155', onlyBaseSepolia)).toMatchObject({ chainId: 84532 });
       expect(wallet.added).toEqual([
         {
           chainId: '0x14a34',
@@ -144,7 +145,7 @@ describe('signIn', () => {
         wallet.chooseAccount(`0x${'22'.repeat(32)}`);
       };
 
-      const { address } = await start('eip155');
+      const { address } = await start('eip155', onlyBaseSepolia);
 
       expect(address).toBe(wallet.address);
       expect(address).not.toBe(before);
@@ -161,7 +162,7 @@ describe('signIn', () => {
     ])('asks for no nonce and no signature when %s', async (_, behavior, message) => {
       Object.assign(wallet, { chainId: 1, ...behavior });
 
-      await expect(start('eip155')).rejects.toThrow(message);
+      await expect(start('eip155', onlyBaseSepolia)).rejects.toThrow(message);
       expect(answer).not.toHaveBeenCalled();
       expect(wallet.signed).toEqual([]);
     });

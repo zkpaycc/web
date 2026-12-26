@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/react';
+import { NETWORKS } from '@zkpay/registry';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { accountWith, closeBrowser, offerWallet, openApp, type World } from '../../test/open-app.tsx';
 import { button, click, clickWhenReady } from '../../test/page.ts';
+import { registryWithOpen } from '../../test/registries.ts';
 import { readSession } from '../session/session.ts';
 
 describe('SignInScreen', () => {
@@ -91,7 +93,7 @@ describe('SignInScreen', () => {
   it('asks a wallet on a network that is not open for one signature, on one that is', async () => {
     offerWallet(world.owner);
     world.owner.chainId = 1;
-    openApp(world.api, '/');
+    openApp(world.api, '/', registryWithOpen(NETWORKS.BASE_SEPOLIA));
 
     click('Sign in with EVM wallet');
 
