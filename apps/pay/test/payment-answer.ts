@@ -1,12 +1,17 @@
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
+import type { ZkpayPayment } from '../src/zkpay-api.ts';
 import { BASE, MERCHANT } from './payments.ts';
 import { asksSanctionsList } from './sanctions-list.ts';
 
 const USDC_ON_BASE = `${BASE}/erc20:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`;
 
-export function paymentAnswer({ id, digest, ref, deposit }: MintedId, changes: Partial<Payment> = {}): Payment {
+export function paymentAnswer(
+  { id, digest, ref, deposit }: MintedId,
+  changes: Partial<ZkpayPayment> = {},
+): ZkpayPayment {
   return {
+    sequence: 1,
     id,
     digest,
     ref,
