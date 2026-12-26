@@ -12,7 +12,6 @@ esac
 
 REPO="${GITHUB_REPO:-zkpaycc/web}"
 WRANGLER_PROFILE="${WRANGLER_PROFILE:-zkpay}"
-WRANGLER_PKG="${WRANGLER_PKG:-wrangler@4.176.2}"
 ROOT_DOMAIN="${ROOT_DOMAIN:-zkpay.cc}"
 API_URL="${VITE_API_URL:-https://api.${ROOT_DOMAIN}}"
 REALTIME_URL="${VITE_REALTIME_URL:-https://rt.${ROOT_DOMAIN}}"
@@ -27,7 +26,7 @@ WEB_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd -P)"
 
 cd "$WEB_ROOT"
 
-for cmd in git gh pnpm npx curl node; do
+for cmd in git gh pnpm curl node; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "ERROR: Required command '${cmd}' not found in PATH." >&2
     exit 1
@@ -60,8 +59,8 @@ if [ "${CI_OK:-0}" -lt 1 ]; then
   exit 1
 fi
 
-if ! WRANGLER_HIDE_BANNER=true npx --yes "$WRANGLER_PKG" auth token --profile "$WRANGLER_PROFILE" >/dev/null 2>&1; then
-  echo "ERROR: Cloudflare profile '${WRANGLER_PROFILE}' is not authenticated. Run: npx ${WRANGLER_PKG} auth create ${WRANGLER_PROFILE}" >&2
+if ! WRANGLER_HIDE_BANNER=true pnpm exec wrangler auth token --profile "$WRANGLER_PROFILE" >/dev/null 2>&1; then
+  echo "ERROR: Cloudflare profile '${WRANGLER_PROFILE}' is not authenticated. Run: pnpm exec wrangler auth create ${WRANGLER_PROFILE}" >&2
   exit 1
 fi
 
@@ -122,10 +121,10 @@ verify_live_headers() {
 deploy_realtime() {
   echo "=== Verifying & deploying zkpay-realtime (${REALTIME_URL}, ${VERSION}) ==="
   (cd "$WEB_ROOT" && pnpm --filter @zkpay/realtime typecheck)
-  (cd "$WEB_ROOT" && pnpm exec vitest run apps/realtime/src/index.test.ts)
+  (cd "$WEB_ROOT" && pnpm exec vitest run apps/realtime)
   (
     cd "${WEB_ROOT}/apps/realtime"
-    WRANGLER_HIDE_BANNER=true npx --yes "$WRANGLER_PKG" deploy \
+    WRANGLER_HIDE_BANNER=true pnpm exec wrangler deploy \
       --profile "$WRANGLER_PROFILE" \
       --var "REALTIME_VERSION:${VERSION}" \
       --var "REALTIME_OIDC_AUDIENCE:${REALTIME_URL}" \
@@ -149,7 +148,7 @@ deploy_pages_app() {
     > "${WEB_ROOT}/apps/${app_name}/dist/version.json"
   (
     cd "${WEB_ROOT}/apps/${app_name}"
-    WRANGLER_HIDE_BANNER=true npx --yes "$WRANGLER_PKG" pages deploy dist \
+    WRANGLER_HIDE_BANNER=true pnpm exec wrangler pages deploy dist \
       --project-name="$project_name" \
       --branch=main \
       --profile "$WRANGLER_PROFILE"
