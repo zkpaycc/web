@@ -16,6 +16,18 @@ export interface SiteScreen {
   readonly show: (page: Page) => Promise<unknown>;
 }
 
+/** A page hears about its new size when the browser draws it, which takes WebKit seconds on a busy machine. */
+function nextFrame(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      }),
+  );
+}
+
 function testMenu(): void {
   const openMenu = (page: Page): Promise<void> => page.getByRole('button', { name: 'Menu' }).click();
 
@@ -26,6 +38,7 @@ function testMenu(): void {
     await expect(page.locator('#menu:popover-open')).toHaveCount(1);
 
     await page.setViewportSize({ width: 1100, height: 800 });
+    await nextFrame(page);
     await expect(page.locator('#menu:popover-open')).toHaveCount(0);
   });
 

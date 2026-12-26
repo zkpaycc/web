@@ -18,7 +18,7 @@ export function TextTable({ label, columns, hasFigures = false, children }: Text
       <Table
         label={label}
         className={cn(
-          'max-sm:[&_:is(td,th)]:px-2 [&_code]:wrap-normal [&_tbody_:is(td,th)]:align-top',
+          'max-sm:[&_:is(td,th)]:px-1.5 [&_code]:wrap-normal [&_tbody_:is(td,th)]:align-top',
           hasFigures && 'tabular-nums [&_:is(td,th):not(:first-child)]:text-end',
         )}
       >
