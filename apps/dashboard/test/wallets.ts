@@ -16,19 +16,33 @@ export interface SentTransaction {
 }
 
 export class EvmTestWallet implements Eip1193Provider {
-  readonly address: string;
   readonly signed: string[] = [];
   readonly sent: SentTransaction[] = [];
   isDeclining = false;
   /** Transactions are sent, but the page never hears of it. */
   isSilent = false;
-  chainId = 8453;
-  readonly #account: ReturnType<typeof privateKeyToAccount>;
+  chainId = 84532;
+  /** Leaves it to the user to change the network in the wallet. */
+  isStayingOnNetwork = false;
+  /** Every network, unless a test says which ones the wallet has. */
+  knownChains: readonly number[] | undefined;
+  /** What the wallet does as soon as it is on another network. */
+  onSwitched: () => void = () => undefined;
+  /** What the page said about the networks that it added. */
+  readonly added: unknown[] = [];
+  #account: ReturnType<typeof privateKeyToAccount>;
   readonly #listeners = new Map<string, Set<(...args: unknown[]) => void>>();
 
   constructor(privateKey: Hex) {
     this.#account = privateKeyToAccount(privateKey);
-    this.address = this.#account.address;
+  }
+
+  get address(): string {
+    return this.#account.address;
+  }
+
+  chooseAccount(privateKey: Hex): void {
+    this.#account = privateKeyToAccount(privateKey);
   }
 
   async request({ method, params }: Parameters<Eip1193Provider['request']>[0]): Promise<unknown> {
@@ -41,8 +55,22 @@ export class EvmTestWallet implements Eip1193Provider {
         return numberToHex(this.chainId);
       case 'net_version':
         return String(this.chainId);
-      case 'wallet_switchEthereumChain':
-        this.chainId = Number((first as { chainId: string }).chainId);
+      case 'wallet_switchEthereumChain': {
+        const chainId = chainIdIn(first);
+        if (this.knownChains?.includes(chainId) === false) {
+          throw Object.assign(new Error('Unrecognized chain ID.'), { code: 4902 });
+        }
+        this.#throwIfDeclining();
+        if (this.isStayingOnNetwork) {
+          throw Object.assign(new Error('Unsupported method.'), { code: 4200 });
+        }
+        this.chainId = chainId;
+        this.onSwitched();
+        return null;
+      }
+      case 'wallet_addEthereumChain':
+        this.added.push(first);
+        this.chainId = chainIdIn(first);
         return null;
       case 'personal_sign': {
         this.#throwIfDeclining();
@@ -82,6 +110,10 @@ export class EvmTestWallet implements Eip1193Provider {
       throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
     }
   }
+}
+
+function chainIdIn(param: unknown): number {
+  return Number((param as { readonly chainId: string }).chainId);
 }
 
 export function announceEvmWallet(

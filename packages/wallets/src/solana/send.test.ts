@@ -33,7 +33,7 @@ import type { SolanaWalletAdapter } from './types.ts';
 
 const PAYMENT_IN_SOL = {
   rpcUrl: 'https://node.example.test',
-  chain: 'solana:mainnet',
+  testnet: false,
   depositAddress: keyOf(2),
   amountAtomic: 25_000_000n,
   referenceAddress: keyOf(3),
@@ -104,6 +104,17 @@ describe('sending a payment from a Solana wallet', () => {
       expect.objectContaining({ chain: 'solana:mainnet', address: PAYER }),
     );
     expect(node.callsTo('sendTransaction')).toEqual([]);
+  });
+
+  it('names the test network as Wallet Standard does', async () => {
+    const signTransaction = vi.fn<NonNullable<SolanaWalletAdapter['signTransaction']>>(({ transaction }) =>
+      Promise.resolve({ signedTransaction: withSignature(transaction) }),
+    );
+    const wallet = solanaTestWallet({ signTransaction });
+
+    await sendSolanaPayerTransfer({ ...PAYMENT, testnet: true, wallet, fetchFn: node.fetchFn });
+
+    expect(signTransaction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ chain: 'solana:devnet' }));
   });
 
   it('asks no node for a wallet that can do neither', async () => {
@@ -386,7 +397,7 @@ describe('a payment that the wallet has changed', () => {
 });
 
 describe('sending other instructions from a Solana wallet', () => {
-  const { rpcUrl, chain } = PAYMENT;
+  const { rpcUrl, testnet } = PAYMENT;
   const instructions = [
     buildCreateAtaIdempotentInstruction({
       payer: PAYER,
@@ -399,7 +410,7 @@ describe('sending other instructions from a Solana wallet', () => {
 
   it('sends them as they are', async () => {
     const node = solanaTestNodes(() => HEALTHY_NODE);
-    const request = { wallet: signingWallet(), rpcUrl, chain, feePayer: PAYER, instructions };
+    const request = { wallet: signingWallet(), rpcUrl, testnet, feePayer: PAYER, instructions };
 
     expect(await sendSolanaOperatorInstructions({ ...request, fetchFn: node.fetchFn })).toBe(
       encodeBase58(SIGNATURE),
@@ -415,7 +426,7 @@ describe('sending other instructions from a Solana wallet', () => {
     const { fetchFn, callsTo } = solanaTestNodes(() => HEALTHY_NODE);
     const withoutPayer = instructions.map((instruction) => ({ ...instruction, accounts: [] }));
     const wallet = signingWallet(rewrite);
-    const request = { wallet, rpcUrl, chain, feePayer: PAYER, instructions: withoutPayer, fetchFn };
+    const request = { wallet, rpcUrl, testnet, feePayer: PAYER, instructions: withoutPayer, fetchFn };
 
     await expect(sendSolanaOperatorInstructions(request)).rejects.toMatchObject({
       name: 'NotSentError',
@@ -428,7 +439,7 @@ describe('sending other instructions from a Solana wallet', () => {
   it('asks nothing of a wallet that can not sign the version they need', async () => {
     const { fetchFn, calls } = solanaTestNodes(() => HEALTHY_NODE);
     const wallet = { ...signingWallet(), supportedTransactionVersions: ['legacy'] as const };
-    const request = { wallet, rpcUrl, chain, feePayer: PAYER, instructions, requireV0: true, fetchFn };
+    const request = { wallet, rpcUrl, testnet, feePayer: PAYER, instructions, requireV0: true, fetchFn };
 
     await expect(sendSolanaOperatorInstructions(request)).rejects.toMatchObject({
       name: 'NotSentError',

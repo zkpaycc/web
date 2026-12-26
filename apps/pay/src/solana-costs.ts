@@ -7,14 +7,12 @@ import type { Language } from './language.tsx';
 import { formatMoney, type Coin } from './money.ts';
 import { sumOf, type PaymentTerms, type VerifiedPayment } from './pipeline.ts';
 
-const SOL: Coin = { symbol: 'SOL', decimals: 9, isNative: true };
-
 /** What Solana charged for an empty account, a token account and a Token-2022 account when this was written. */
 const EMPTY_ACCOUNT_LAMPORTS = 329_600n;
 const TOKEN_ACCOUNT_LAMPORTS = 754_000n;
 const TOKEN_2022_ACCOUNT_LAMPORTS = 770_000n;
 
-/** In lamports. */
+/** In lamports, the smallest unit of SOL. */
 export interface SolanaCosts {
   /** The network refuses a smaller payment to an address that holds nothing yet. */
   readonly minimum?: bigint;
@@ -23,9 +21,9 @@ export interface SolanaCosts {
 }
 
 /** Rounds up, because an amount that is a little too small would be refused. */
-export function formatSol(lamports: bigint, decimals: number, language: Language): string {
-  const step = 10n ** BigInt(SOL.decimals - decimals);
-  return formatMoney(((lamports + step - 1n) / step) * step, SOL, language);
+export function formatCost(lamports: bigint, coin: Coin, decimals: number, language: Language): string {
+  const step = 10n ** BigInt(coin.decimals - decimals);
+  return formatMoney(((lamports + step - 1n) / step) * step, coin, language);
 }
 
 async function rentFor(

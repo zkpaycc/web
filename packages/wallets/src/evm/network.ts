@@ -1,3 +1,4 @@
+import type { Snapshot } from '@zkpay/registry';
 import { NotSentError, beforeSending } from '../errors.ts';
 import type { Eip1193Provider } from './types.ts';
 
@@ -15,6 +16,23 @@ export interface EvmAddChainParams {
   };
   readonly rpcUrls: readonly string[];
   readonly blockExplorerUrls?: readonly string[];
+}
+
+export function describeEvmNetwork(
+  { networks, assets }: Snapshot,
+  caip2: string,
+  rpcUrls: readonly string[],
+): EvmAddChainParams | undefined {
+  const network = networks.find((listed) => listed.caip2 === caip2);
+  const coin = assets.find((asset) => asset.network === caip2 && asset.standard === 'native');
+  if (network?.family !== 'eip155' || coin === undefined || rpcUrls.length === 0) return undefined;
+  const { symbol, decimals, name = symbol } = coin;
+  return {
+    chainName: network.name,
+    nativeCurrency: { name, symbol, decimals },
+    rpcUrls,
+    blockExplorerUrls: network.explorers.map(({ base }) => base),
+  };
 }
 
 export class EvmNetworkMismatchError extends NotSentError {

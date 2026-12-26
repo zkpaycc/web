@@ -1,7 +1,13 @@
+import { NETWORKS, getSnapshot } from '@zkpay/registry';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { evmTestWallet, type EvmTestWallet, type EvmTestWalletOptions } from '../../test/evm-wallet.ts';
 import { NotSentError } from '../errors.ts';
-import { EvmNetworkMismatchError, readVerifiedEvmChainId, switchOrAddEvmChain } from './network.ts';
+import {
+  EvmNetworkMismatchError,
+  describeEvmNetwork,
+  readVerifiedEvmChainId,
+  switchOrAddEvmChain,
+} from './network.ts';
 
 const BASE = 8453;
 const BASE_FACTS = {
@@ -164,5 +170,28 @@ describe('reading the network of a wallet', () => {
     });
 
     expect(await readVerifiedEvmChainId(wallet)).toBe(1);
+  });
+});
+
+describe('describeEvmNetwork', () => {
+  const NODE = 'https://node.example.test';
+  const registry = getSnapshot();
+
+  it('takes the name, the coin and the explorer from the registry', () => {
+    expect(describeEvmNetwork(registry, NETWORKS.BSC_TESTNET, [NODE])).toEqual({
+      chainName: 'BNB Smart Chain Testnet',
+      nativeCurrency: { name: 'Testnet BNB', symbol: 'tBNB', decimals: 18 },
+      rpcUrls: [NODE],
+      blockExplorerUrls: ['https://testnet.bscscan.com'],
+    });
+  });
+
+  it.each([
+    ['a network that the registry does not list', registry, 'eip155:424242', [NODE]],
+    ['a network whose coin it does not list', { ...registry, assets: [] }, NETWORKS.BSC_TESTNET, [NODE]],
+    ['a network of another family', registry, NETWORKS.SUI_TESTNET, [NODE]],
+    ['a network without a node', registry, NETWORKS.BSC_TESTNET, []],
+  ])('has nothing to say about %s', (_, known, network, nodes) => {
+    expect(describeEvmNetwork(known, network, nodes)).toBeUndefined();
   });
 });

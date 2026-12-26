@@ -2,7 +2,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { closeBrowser, openApp, signedInOwner, type World } from '../../test/open-app.tsx';
-import { MY_ADDRESSES } from '../../test/payments.ts';
+import { MY_ADDRESSES, REGISTRY } from '../../test/payments.ts';
 import { click, confirm, fill, signShownText, valueOf } from '../../test/page.ts';
 
 describe('OnboardingScreen', () => {
@@ -23,6 +23,17 @@ describe('OnboardingScreen', () => {
     expect(valueOf('EVM address').toLowerCase()).toBe(world.owner.address.toLowerCase());
     expect(valueOf('Solana address')).toBe('');
     expect(screen.getByText(/we recommend replacing the prefilled address/)).toBeDefined();
+  });
+
+  it('names the networks of an EVM address as the registry has them', async () => {
+    const networks = REGISTRY.networks.map((network) =>
+      network.name === 'Base' ? { ...network, name: 'Renamed' } : network,
+    );
+    openApp(world.api, '/', { ...REGISTRY, networks });
+
+    expect(
+      await screen.findByText(/An EVM address receives on Ethereum, BNB Smart Chain and Renamed\.$/),
+    ).toBeDefined();
   });
 
   it('shows the whole text, and saves what was signed', async () => {

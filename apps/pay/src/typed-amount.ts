@@ -1,7 +1,7 @@
 import { AmountError, parseExactDecimal } from '@zkpay/i18n';
 import type { Language } from './language.tsx';
 import type { Coin } from './money.ts';
-import { formatSol, type SolanaCosts } from './solana-costs.ts';
+import { formatCost, type SolanaCosts } from './solana-costs.ts';
 
 export interface TypedAmount {
   readonly amount?: bigint;
@@ -10,16 +10,17 @@ export interface TypedAmount {
 
 export function readTypedAmount(
   typed: string,
-  { decimals }: Coin,
+  coin: Coin,
   { minimum }: SolanaCosts,
   language: Language,
 ): TypedAmount {
   const { amount: text, address } = language.text;
+  const { decimals } = coin;
   if (typed.trim() === '') return {};
   try {
     const amount = parseExactDecimal(typed.trim(), decimals);
     if (minimum === undefined || amount >= minimum) return { amount };
-    return { problem: address.accountMinimum(formatSol(minimum, 7, language)) };
+    return { problem: address.accountMinimum(formatCost(minimum, coin, 7, language)) };
   } catch (error) {
     if (!(error instanceof AmountError)) throw error;
     const problems = {

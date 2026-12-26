@@ -115,7 +115,7 @@ async function signInWith(...args: Parameters<typeof signIn>): Promise<Session> 
     if (isDeclined(cause)) {
       throw new Error('You declined it in your wallet. Try again when you are ready.', { cause });
     }
-    if (cause instanceof ApiError && cause.status === 401) {
+    if (cause instanceof ApiError && cause.status === 401 && cause.code !== 'siwe_chain_unsupported') {
       throw new Error('Sign-in failed. Try again.', { cause });
     }
     throw cause;

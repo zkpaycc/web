@@ -57,7 +57,7 @@ function sendOnSolana(
     ...transaction,
     wallet,
     rpcUrl: networkUrlOf(payment),
-    chain: payment.display.testnet ? 'solana:devnet' : 'solana:mainnet',
+    testnet: payment.display.testnet,
     fetchFn,
   });
 }

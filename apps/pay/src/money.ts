@@ -1,6 +1,7 @@
 import { formatDisplayAmount } from '@zkpay/i18n';
+import type { Asset } from '@zkpay/registry';
 import type { Language } from './language.tsx';
-import { PAY_REGISTRY } from './registry.ts';
+import { PAY_REGISTRY, nativeDecimals } from './registry.ts';
 
 export interface Coin {
   /** From the registry only. A token can call itself anything. */
@@ -45,7 +46,17 @@ export function describeRequest(
   return language.text.amount.pay(describeAmount(amount, coin, language), networkName);
 }
 
+function coinOf({ symbol, decimals, standard }: Asset): Coin {
+  return { symbol, decimals, isNative: standard === 'native' };
+}
+
 export function listedCoin(caip19: string): Coin | undefined {
   const asset = PAY_REGISTRY.getAsset(caip19);
-  return asset && { symbol: asset.symbol, decimals: asset.decimals, isNative: asset.standard === 'native' };
+  return asset && coinOf(asset);
+}
+
+export function nativeCoinOf(caip2: string): Coin {
+  const { assets } = PAY_REGISTRY.getSnapshot();
+  const asset = assets.find(({ network, standard }) => network === caip2 && standard === 'native');
+  return asset ? coinOf(asset) : { symbol: undefined, decimals: nativeDecimals(caip2.split(':')[0]), isNative: true };
 }

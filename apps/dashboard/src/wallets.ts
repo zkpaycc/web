@@ -2,6 +2,7 @@ import type { Snapshot } from '@zkpay/registry';
 import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
 import {
   connectEvmWallet,
+  describeEvmNetwork,
   discoverEip6963Wallets,
   discoverSolanaWallets,
   discoverSuiWallets,
@@ -12,13 +13,11 @@ import {
   switchOrAddEvmChain,
   watchEvmWalletEvents,
   type DetectedEvmWallet,
-  type EvmAddChainParams,
   type SolanaWalletAdapter,
   type SuiWalletAdapter,
 } from '@zkpay/wallets';
 import { getAddress, type Address } from 'viem';
 import type { Family } from './families.ts';
-import { assetsOn, findNetwork } from './payments/registry.ts';
 
 export interface WalletAccount {
   readonly address: string;
@@ -96,8 +95,11 @@ function watchEvmAccount(
 }
 
 function evmWallet({ rdns, name, provider }: DetectedEvmWallet): Wallet {
-  const switchNetwork = (network: string, registry: Snapshot): Promise<void> =>
-    switchOrAddEvmChain(provider, evmChainId(network), factsToAddChain(registry, network));
+  const switchNetwork = (network: string, registry: Snapshot): Promise<void> => {
+    const nodes = getPublicRpcs(network).filter((url) => url.startsWith('https://'));
+    const facts = describeEvmNetwork(registry, network, nodes);
+    return switchOrAddEvmChain(provider, evmChainId(network), facts);
+  };
   return {
     family: 'eip155',
     key: rdns,
@@ -127,7 +129,7 @@ function evmWallet({ rdns, name, provider }: DetectedEvmWallet): Wallet {
   };
 }
 
-function evmChainId(network: string): number {
+export function evmChainId(network: string): number {
   return Number(network.replace('eip155:', ''));
 }
 
@@ -137,19 +139,6 @@ function evmTokenIn(asset: string): Address | null {
   const token = /^eip155:\d+\/erc20:(0x[0-9a-f]{40})$/i.exec(asset)?.[1];
   if (token === undefined) throw new Error("This page can't send this token. Use your wallet.");
   return getAddress(token);
-}
-
-function factsToAddChain(registry: Snapshot, caip2: string): EvmAddChainParams | undefined {
-  const network = findNetwork(registry, caip2);
-  const coin = assetsOn(registry, caip2).find(({ standard }) => standard === 'native');
-  if (network === undefined || coin === undefined) return undefined;
-  const { symbol, decimals, name = symbol } = coin;
-  return {
-    chainName: network.name,
-    nativeCurrency: { name, symbol, decimals },
-    rpcUrls: getPublicRpcs(caip2).filter((url) => url.startsWith('https://')),
-    blockExplorerUrls: network.explorers.map(({ base }) => base),
-  };
 }
 
 function solanaWallet(wallet: SolanaWalletAdapter): Wallet {

@@ -23,10 +23,10 @@ import { SentCard } from '../../components/SentCard.tsx';
 import { TransactionLink } from '../../components/TransactionLink.tsx';
 import { usePayEnvironment } from '../../environment.ts';
 import { useLanguage, usePageTitle, useText } from '../../language.tsx';
-import { coinName, type Coin } from '../../money.ts';
+import { coinName, nativeCoinOf, type Coin } from '../../money.ts';
 import type { PaymentTerms, VerifiedPayment } from '../../pipeline.ts';
 import { getRecoverRpcUrl } from '../../rpc.ts';
-import { formatSol, useSolanaCosts } from '../../solana-costs.ts';
+import { formatCost, useSolanaCosts } from '../../solana-costs.ts';
 import { splitOf } from '../../split.ts';
 import type { Retry } from '../../use-verification.ts';
 import { useBrowserWallets, type BrowserWallet } from '../../wallets/browser-wallets.ts';
@@ -130,7 +130,7 @@ function TokenAccount({ payment, wallets }: ToolProps) {
   return (
     <div ref={panel}>
       <DisclosureCard title={text.account(coinName(payment.coin, language))}>
-        <p>{text.accountHint(formatSol(tokenAccountRent, 5, language))}</p>
+        <p>{text.accountHint(formatCost(tokenAccountRent, nativeCoinOf(payment.display.caip2), 5, language))}</p>
         <WalletAction
           payment={payment}
           wallets={wallets}

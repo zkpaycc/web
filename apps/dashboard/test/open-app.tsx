@@ -113,14 +113,14 @@ export function offerWallet(wallet: EvmTestWallet, info = WALLET): void {
   onTestFinished(announceEvmWallet(wallet, info));
 }
 
-export function openApp(api: FakeApi, path: string): RenderResult {
+export function openApp(api: FakeApi, path: string, registry = REGISTRY): RenderResult {
   cleanup();
   window.history.replaceState(null, '', path);
   vi.stubGlobal('fetch', api.fetch);
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   Element.prototype.scrollIntoView = () => undefined;
   return render(
-    <DashboardApp config={{ apiUrl: API_URL, payHost: PAY_HOST, registry: REGISTRY }} />,
+    <DashboardApp config={{ apiUrl: API_URL, payHost: PAY_HOST, registry }} />,
   );
 }
 

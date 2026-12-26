@@ -23,20 +23,11 @@ type ChainKind = 'ethereum' | 'base' | 'bsc' | 'solana' | 'sui' | 'generic';
 
 function detectChainKind(networkName: string): ChainKind {
   const lower = networkName.toLowerCase();
-  if (lower.includes('base') || lower.startsWith('eip155:8453')) return 'base';
-  if (lower.includes('bnb') || lower.includes('bsc') || lower === 'eip155:56' || lower === 'eip155:97') {
-    return 'bsc';
-  }
-  if (lower.includes('solana') || lower.startsWith('solana:')) return 'solana';
-  if (lower.includes('sui') || lower.startsWith('sui:')) return 'sui';
-  if (
-    lower.includes('ethereum') ||
-    lower.includes('sepolia') ||
-    lower === 'eip155:1' ||
-    lower === 'eip155:11155111'
-  ) {
-    return 'ethereum';
-  }
+  if (lower.includes('base')) return 'base';
+  if (lower.includes('bnb') || lower.includes('bsc')) return 'bsc';
+  if (lower.includes('solana')) return 'solana';
+  if (lower.includes('sui')) return 'sui';
+  if (lower.includes('ethereum') || lower.includes('sepolia')) return 'ethereum';
   return 'generic';
 }
 

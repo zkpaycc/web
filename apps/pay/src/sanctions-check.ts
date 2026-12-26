@@ -1,9 +1,9 @@
+import { NETWORKS } from '@zkpay/registry';
 import { getRpcUrlsForNetwork } from './rpc.ts';
 
 /** RedStone's sanctions list. It exists on Ethereum only, and an EVM address is the same on every chain. */
 export const SANCTIONS_CONTRACT = '0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4';
 
-const LIST_NETWORK = 'eip155:1';
 const IS_SANCTIONED_SELECTOR = '0xdf592f7d';
 const ABI_TRUE = `0x${'1'.padStart(64, '0')}`;
 const TIMEOUT_MS = 2_000;
@@ -25,7 +25,7 @@ export async function isSanctioned(address: string, fetchFn: typeof fetch): Prom
     method: 'eth_call',
     params: [{ to: SANCTIONS_CONTRACT, data }, 'latest'],
   });
-  for (const url of getRpcUrlsForNetwork(LIST_NETWORK)) {
+  for (const url of getRpcUrlsForNetwork(NETWORKS.ETHEREUM)) {
     const answer = await askNode(url, body, signal, fetchFn);
     if (answer !== undefined) return answer === ABI_TRUE;
   }
