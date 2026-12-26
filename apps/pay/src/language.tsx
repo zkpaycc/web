@@ -7,7 +7,7 @@ import {
   type PayMessages,
   type SupportedLocale,
 } from '@zkpay/i18n';
-import { readSetting, saveSetting } from '@zkpay/ui/lib/display-settings';
+import { readSetting, saveSetting } from '@zkpay/ui/lib/settings';
 import { UiProvider } from '@zkpay/ui/components/ui-provider';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 

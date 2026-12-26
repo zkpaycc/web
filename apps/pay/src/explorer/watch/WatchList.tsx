@@ -5,10 +5,11 @@ import { Button, buttonVariants } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@zkpay/ui/components/empty';
-import { Link } from '@zkpay/ui/components/link';
+import { Link, TEXT_LINK_CLASSES } from '@zkpay/ui/components/link';
 import { Skeleton } from '@zkpay/ui/components/skeleton';
 import { useAnnounce } from '@zkpay/ui/components/ui-provider';
 import { focusTarget } from '@zkpay/ui/lib/focus-target';
+import { cn } from 'cn';
 import { BookmarkIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { memo, useCallback, useId, useRef } from 'react';
 import { hexToBytes } from 'viem';
@@ -61,7 +62,7 @@ const WatchedPayment = memo(function WatchedPayment({ digestHex, id, label, canF
             <Link
               id={nameId}
               href={href(`/x/${id}`)}
-              className="font-medium wrap-anywhere text-primary underline decoration-1 underline-offset-4 after:absolute after:inset-0 hover:decoration-2"
+              className={cn(TEXT_LINK_CLASSES, 'wrap-anywhere after:absolute after:inset-0')}
             >
               {label ?? <CopyValue>{ref}</CopyValue>}
             </Link>

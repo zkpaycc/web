@@ -1,11 +1,10 @@
+import { loadMessages, uiEn } from '@zkpay/i18n';
 import { AppFooter } from '@zkpay/ui/components/app-footer';
 import { DisplaySettings } from '@zkpay/ui/components/display-settings';
 import { SkipLink } from '@zkpay/ui/components/skip-link';
 import { UiProvider } from '@zkpay/ui/components/ui-provider';
 import { ZkpayLogo } from '@zkpay/ui/brand/logo';
 import { useState } from 'react';
-import { uiAr } from '../../i18n/src/ui.ar.ts';
-import { uiEn } from '../../i18n/src/ui.en.ts';
 import {
   Alerts,
   Badges,
@@ -20,6 +19,7 @@ import {
   Texts,
 } from './sections.tsx';
 
+const { ui: uiAr } = await loadMessages('ar');
 const LANGUAGES = { en: { strings: uiEn, direction: 'ltr' }, ar: { strings: uiAr, direction: 'rtl' } } as const;
 
 export function Gallery() {

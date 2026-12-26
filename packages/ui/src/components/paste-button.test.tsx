@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { uiEn } from '@zkpay/i18n';
 import { PasteButton } from '@zkpay/ui/components/paste-button';
-import { uiEn } from '../../../i18n/src/ui.en.ts';
 import { stubClipboard } from '../../test/clipboard.ts';
 import { renderInEnglish } from '../../test/render.tsx';
 

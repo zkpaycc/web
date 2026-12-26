@@ -454,6 +454,10 @@ importers:
       uqr:
         specifier: 0.1.3
         version: 0.1.3
+    devDependencies:
+      '@zkpay/i18n':
+        specifier: workspace:*
+        version: link:../i18n
 
   packages/wallets:
     dependencies:

@@ -1,5 +1,5 @@
 import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
-import { readSetting, saveSetting } from '@zkpay/ui/lib/display-settings';
+import { readSetting, saveSetting } from '@zkpay/ui/lib/settings';
 import type { EvmAddChainParams } from '@zkpay/wallets';
 import { PAY_ADAPTERS, PAY_REGISTRY } from './registry.ts';
 

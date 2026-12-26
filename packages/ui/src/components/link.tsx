@@ -57,4 +57,4 @@ function ExternalLink({ className, standalone, children, ...props }: LinkProps) 
   );
 }
 
-export { ExternalLink, Link };
+export { ExternalLink, Link, TEXT_LINK_CLASSES };

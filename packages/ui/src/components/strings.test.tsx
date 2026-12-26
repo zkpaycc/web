@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { uiEn } from '@zkpay/i18n';
 import { AppFooter } from '@zkpay/ui/components/app-footer';
 import { CopyButton } from '@zkpay/ui/components/copy-button';
 import { DisplaySettings } from '@zkpay/ui/components/display-settings';
@@ -13,7 +14,6 @@ import { AddressBlock, AddressPlaceholder } from '@zkpay/ui/payment/address-bloc
 import { IdText } from '@zkpay/ui/payment/id-text';
 import { NetworkBadge } from '@zkpay/ui/payment/network-badge';
 import { PaymentQr } from '@zkpay/ui/payment/payment-qr';
-import { uiEn } from '../../../i18n/src/ui.en.ts';
 
 const ADDRESS = '0x9F3a6c1e5B7D2048aAc41b2E6f0D9b83C75e1A24';
 

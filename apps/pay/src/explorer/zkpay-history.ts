@@ -1,5 +1,5 @@
 import type { Payment } from '@zkpay/sdk';
-import { readSetting, saveSetting } from '@zkpay/ui/lib/display-settings';
+import { readSetting, saveSetting } from '@zkpay/ui/lib/settings';
 import { useEffect, useState } from 'react';
 import { usePayEnvironment } from '../environment.ts';
 import { readPayment } from '../zkpay-api.ts';

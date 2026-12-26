@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { uiEn } from '@zkpay/i18n';
 import { PaymentQr } from '@zkpay/ui/payment/payment-qr';
-import { uiEn } from '../../../i18n/src/ui.en.ts';
 import { renderInEnglish } from '../../test/render.tsx';
 import { scanQr } from '../../test/scan-qr.ts';
 

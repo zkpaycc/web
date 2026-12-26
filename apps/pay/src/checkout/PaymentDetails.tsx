@@ -9,7 +9,9 @@ import {
 } from '@zkpay/ui/components/dialog';
 import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { Fact, FactList } from '@zkpay/ui/components/fact-list';
+import { TEXT_LINK_CLASSES } from '@zkpay/ui/components/link';
 import { IdText } from '@zkpay/ui/payment/id-text';
+import { cn } from 'cn';
 import { ContractStatus } from '../components/ContractStatus.tsx';
 import { Note } from '../components/Note.tsx';
 import { RecipientAddress } from '../components/RecipientAddress.tsx';
@@ -32,7 +34,7 @@ export function PaymentDetails({ payment }: { readonly payment: VerifiedPayment 
   const { id, display, destinationCheck, paymentRef } = payment;
   return (
     <Dialog>
-      <DialogTrigger className="-my-3 inline-flex min-h-11 items-center rounded-md font-medium text-primary underline decoration-1 underline-offset-4 hover:decoration-2">
+      <DialogTrigger className={cn(TEXT_LINK_CLASSES, '-my-3 inline-flex min-h-11 items-center')}>
         {text.title}
       </DialogTrigger>
       <DialogContent>
