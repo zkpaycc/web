@@ -47,7 +47,7 @@ describe('the title of a shared payment link', () => {
 
   it.each([
     ['damaged', (link: string) => link.slice(0, -4)],
-    ['in mixed cases', (link: string) => link.slice(0, -4) + link.slice(-4).toUpperCase()],
+    ['in mixed cases', (link: string) => link.slice(0, -20) + link.slice(-20).toUpperCase()],
   ])('stays general for an id that is %s', (_what, spoil) => {
     expect(buildPaymentOgMetadata(spoil(id))).toEqual(DEFAULT_PAY_OG_METADATA);
   });
