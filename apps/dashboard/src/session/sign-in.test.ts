@@ -4,7 +4,7 @@ import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_URL } from '../../test/fake-api.ts';
 import { REGISTRY } from '../../test/payments.ts';
-import { registryWithOpen } from '../../test/registries.ts';
+import { registryWith, registryWithOpen } from '../../test/registries.ts';
 import {
   announceEvmWallet,
   EvmTestWallet,
@@ -119,11 +119,60 @@ describe('signIn', () => {
       ]);
     });
 
-    it('signs nothing while no EVM network is open', async () => {
+    it('stays on a network that is closed only for new payments', async () => {
+      const registry = registryWith({ [NETWORKS.BSC]: 'issuance-closed', [NETWORKS.BASE]: 'active' });
+      wallet.chainId = 56;
+
+      expect(await start('eip155', registry)).toMatchObject({ chainId: 56 });
+      expect(wallet.chainId).toBe(56);
+    });
+
+    it.each([
+      ['another one', { [NETWORKS.SEPOLIA]: 'active' }, 11155111],
+      ['no other', {}, 8453],
+    ])('moves the wallet to a network that is closed for new payments when %s is open', async (_, open, chainId) => {
+      const registry = registryWith({ [NETWORKS.BASE]: 'issuance-closed', ...open });
+      wallet.chainId = 1;
+
+      expect(await start('eip155', registry)).toMatchObject({ chainId });
+    });
+
+    it('signs with the account that is chosen when the wallet has moved', async () => {
+      const before = wallet.address;
+      wallet.chainId = 1;
+      wallet.onSwitched = () => {
+        wallet.chooseAccount(`0x${'22'.repeat(32)}`);
+      };
+
+      const { address } = await start('eip155');
+
+      expect(address).toBe(wallet.address);
+      expect(address).not.toBe(before);
+      expect(wallet.signed).toEqual([expect.stringContaining(`\n${address}\n`)]);
+    });
+
+    it.each([
+      ['the merchant declines the switch', { isDeclining: true }, 'User rejected the request.'],
+      [
+        'the wallet leaves the switch to the merchant',
+        { isStayingOnNetwork: true },
+        'Switch your wallet to Base Sepolia and try again.',
+      ],
+    ])('asks for no nonce and no signature when %s', async (_, behavior, message) => {
+      Object.assign(wallet, { chainId: 1, ...behavior });
+
+      await expect(start('eip155')).rejects.toThrow(message);
+      expect(answer).not.toHaveBeenCalled();
+      expect(wallet.signed).toEqual([]);
+    });
+
+    it('does not even open the wallet while no EVM network is open', async () => {
+      const asked = vi.spyOn(wallet, 'request');
+
       await expect(start('eip155', registryWithOpen(NETWORKS.SOLANA_DEVNET))).rejects.toThrow(
         'No EVM network is open for sign-in. Use a Solana or Sui wallet.',
       );
-      expect(wallet.signed).toEqual([]);
+      expect(asked).not.toHaveBeenCalled();
     });
   });
 

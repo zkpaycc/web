@@ -25,7 +25,10 @@ describe('the lint rules', { timeout: 30_000 }, () => {
     "export const usdc = 'eip155:8453/erc20:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';",
     "export const devnet = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';",
     "export const testnet = 'sui:testnet';",
+    'export const base = `eip155:8453`;',
     "import { NETWORKS } from '@zkpay/registry'; export const base = NETWORKS.BASE;",
+    "import * as registry from '@zkpay/registry'; export const base = registry.NETWORKS.BASE;",
+    "export { NETWORKS } from '@zkpay/registry';",
   ])('refuse %s, because the registry says which networks there are', async (code) => {
     expect(await listBrokenRules(code)).toEqual(['no-restricted-syntax']);
   });
@@ -34,9 +37,13 @@ describe('the lint rules', { timeout: 30_000 }, () => {
     expect(await listBrokenRules("export const feature = 'solana:signMessage';")).toEqual([]);
   });
 
-  it('let one file say which networks we suggest', async () => {
-    const code = "import { NETWORKS } from '@zkpay/registry'; export const suggested = [NETWORKS.BASE];";
+  it.each(['packages/ui/src/lib/suggested-networks.ts', 'apps/pay/src/sanctions-check.ts'])(
+    'let %s choose networks, but only by their names',
+    async (file) => {
+      const byName = "import { NETWORKS } from '@zkpay/registry'; export const chosen = [NETWORKS.BASE];";
 
-    expect(await listBrokenRules(code, 'packages/ui/src/lib/suggested-networks.ts')).toEqual([]);
-  });
+      expect(await listBrokenRules(byName, file)).toEqual([]);
+      expect(await listBrokenRules("export const chosen = ['eip155:8453'];", file)).toEqual(['no-restricted-syntax']);
+    },
+  );
 });

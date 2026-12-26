@@ -1,9 +1,10 @@
-import type { Snapshot } from '@zkpay/registry';
+import type { Network, Snapshot } from '@zkpay/registry';
 import { buildEvmSiweMessage } from '@zkpay/wallets';
 import { getAddress } from 'viem';
 import type { ApiClient } from '../api/client.ts';
+import { isDeclined } from '../error-message.ts';
 import type { Family } from '../families.ts';
-import { allOpenNetworks } from '../payments/registry.ts';
+import { servedNetworks } from '../payments/registry.ts';
 import { evmChainId, type Wallet, type WalletAccount } from '../wallets.ts';
 import type { Session } from './session.ts';
 import { signInText, valuesIn } from './sign-in-text.ts';
@@ -41,7 +42,7 @@ async function proveEvmAccount(
   wallet: Wallet,
   registry: Snapshot,
 ): Promise<ProvenAccount> {
-  const { address, chainId, sign } = await connectOnOpenNetwork(wallet, registry);
+  const { address, chainId, sign } = await connectOnServedNetwork(wallet, registry);
   const { nonce } = await client.get('/v2/auth/nonce', { query: { family: 'eip155' } });
   const message = buildEvmSiweMessage({
     domain: window.location.host,
@@ -55,20 +56,31 @@ async function proveEvmAccount(
 }
 
 /** zkpay asks a contract wallet about its signature on the network that the text names. */
-async function connectOnOpenNetwork(
+async function connectOnServedNetwork(
   wallet: Wallet,
   registry: Snapshot,
 ): Promise<WalletAccount & { readonly chainId: number }> {
-  const open = allOpenNetworks(registry).filter(({ family }) => family === wallet.family);
-  const account = await wallet.connect();
-  const current = open.find(({ caip2 }) => evmChainId(caip2) === account.chainId);
-  if (current !== undefined) return { ...account, chainId: evmChainId(current.caip2) };
-  const [suggested] = open;
+  const served = servedNetworks(registry).filter(({ family }) => family === wallet.family);
+  const [suggested] = served;
   if (suggested === undefined) {
     throw new Error('No EVM network is open for sign-in. Use a Solana or Sui wallet.');
   }
-  await wallet.switchNetwork?.(suggested.caip2, registry);
+  const account = await wallet.connect();
+  const current = served.find(({ caip2 }) => evmChainId(caip2) === account.chainId);
+  if (current !== undefined) return { ...account, chainId: evmChainId(current.caip2) };
+  await moveTo(suggested, wallet, registry);
   return { ...(await wallet.connect()), chainId: evmChainId(suggested.caip2) };
+}
+
+async function moveTo({ caip2, name }: Network, wallet: Wallet, registry: Snapshot): Promise<void> {
+  const byHand = `Switch your wallet to ${name} and try again.`;
+  if (wallet.switchNetwork === undefined) throw new Error(byHand);
+  try {
+    await wallet.switchNetwork(caip2, registry);
+  } catch (cause) {
+    if (isDeclined(cause)) throw cause;
+    throw new Error(byHand, { cause });
+  }
 }
 
 async function proveSolanaAccount(client: ApiClient, wallet: Wallet): Promise<ProvenAccount> {

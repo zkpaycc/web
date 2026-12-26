@@ -18,10 +18,9 @@ import { ownerBlock, paymentFromId, REGISTRY } from './payments.ts';
 
 export const API_URL = 'https://api.zkpay.test';
 
-const OPEN_NETWORKS = new Set(
-  createRegistryClient(REGISTRY)
-    .listNetworks({ status: 'active' })
-    .map(({ caip2 }) => caip2),
+/** Those that a wallet can sign in on. */
+const SERVED_NETWORKS = ['active', 'issuance-closed'].flatMap((status) =>
+  createRegistryClient(REGISTRY).listNetworks({ status, family: 'eip155' }),
 );
 
 interface WalletId {
@@ -350,8 +349,13 @@ export class FakeApi {
       throw new Refusal(401, 'siwe_invalid', 'The signature does not match.');
     }
     const chainId = /^Chain ID: (\d+)$/m.exec(message)?.[1] ?? '';
-    if (!OPEN_NETWORKS.has(`eip155:${chainId}`)) {
-      throw new Refusal(401, 'siwe_chain_unsupported', `Chain ${chainId} is not open for sign-in.`);
+    if (!SERVED_NETWORKS.some(({ caip2 }) => caip2 === `eip155:${chainId}`)) {
+      const open = SERVED_NETWORKS.map(({ name }) => name).join(', ');
+      throw new Refusal(
+        401,
+        'siwe_chain_unsupported',
+        `Chain ${chainId} is not open for sign-in. Open networks: ${open}.`,
+      );
     }
     const token = this.signIn({ family: 'eip155', address });
     return ok({

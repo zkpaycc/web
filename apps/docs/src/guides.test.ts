@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { createRegistryClient, getSnapshot } from '@zkpay/registry';
+import { createRegistryClient, getSnapshot, listNetworks } from '@zkpay/registry';
 import { resolveNetwork } from '@zkpay/sdk/mint';
 import { AGENT_PROMPT, openNetworkNames } from '@zkpay/site';
 import { compileErrors } from '@zkpay/site/samples';
@@ -20,6 +20,9 @@ describe('guides', () => {
   });
 
   it('starts with the networks that are open in the registry', () => {
+    const mainnets = listNetworks({ status: 'active' }).filter(({ testnet }) => !testnet);
+
+    expect(mainnets, 'The first guide still says that only testnets are open').toEqual([]);
     expect(guides[0]?.markdown).toContain(`Only testnets are open today: ${openNetworkNames()}.`);
   });
 

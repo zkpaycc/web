@@ -18,7 +18,6 @@ export interface EvmAddChainParams {
   readonly blockExplorerUrls?: readonly string[];
 }
 
-/** What a wallet has to know to add the network. */
 export function describeEvmNetwork(
   { networks, assets }: Snapshot,
   caip2: string,

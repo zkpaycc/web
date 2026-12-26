@@ -3,13 +3,16 @@ import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { useUnsavedKeys } from '../account/unsaved-keys.tsx';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
+import { useConfig } from '../config.ts';
 import { FAMILY_IDS, familyName, type Family } from '../families.ts';
 import { useAction } from '../hooks/use-action.ts';
 import { setUpAccount } from '../owner-actions/actions.ts';
+import { mainnetNames } from '../payments/registry.ts';
 import { useNavigate } from '../router.ts';
 import { DestinationGuideLink, NEW_LINKS_ONLY } from '../destinations/DestinationNotes.tsx';
 
 export function OnboardingScreen(): ReactElement {
+  const { registry } = useConfig();
   const { client, session, reload, signAsOwner } = useAccount();
   const { keep } = useUnsavedKeys();
   const navigate = useNavigate();
@@ -56,8 +59,8 @@ export function OnboardingScreen(): ReactElement {
         />
       ))}
       <p className="zk-field__hint">
-        One is enough. You can add the others later. An EVM address receives on Ethereum, Base and BNB
-        Smart Chain.
+        One is enough. You can add the others later. An EVM address receives on{' '}
+        {mainnetNames(registry, 'eip155')}.
       </p>
       <DestinationGuideLink />
       <Checkbox checked={wantsKeys} onChange={setWantsKeys}>

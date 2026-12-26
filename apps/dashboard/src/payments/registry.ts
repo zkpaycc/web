@@ -1,6 +1,6 @@
 import { createRegistryClient, type Asset, type Network, type Snapshot } from '@zkpay/registry';
 import { suggestedFirst } from '@zkpay/ui/lib/suggested-networks';
-import { isFamily } from '../families.ts';
+import { isFamily, type Family } from '../families.ts';
 
 const SUGGESTED_SYMBOL = 'USDC';
 
@@ -9,8 +9,22 @@ export function openNetworks(registry: Snapshot, testMode: boolean): readonly Ne
 }
 
 export function allOpenNetworks(registry: Snapshot): readonly Network[] {
-  const open = createRegistryClient(registry).listNetworks({ status: 'active' });
-  return suggestedFirst(open.filter(({ family }) => isFamily(family)));
+  return networksWith('active', registry);
+}
+
+/** Also those that take no new payments any more. Whoever has an account can still sign in there. */
+export function servedNetworks(registry: Snapshot): readonly Network[] {
+  return [...new Set([...allOpenNetworks(registry), ...networksWith('issuance-closed', registry)])];
+}
+
+function networksWith(status: string, registry: Snapshot): readonly Network[] {
+  const networks = createRegistryClient(registry).listNetworks({ status });
+  return suggestedFirst(networks.filter(({ family }) => isFamily(family)));
+}
+
+export function mainnetNames({ networks }: Snapshot, family: Family): string {
+  const mainnets = networks.filter((network) => network.family === family && !network.testnet);
+  return new Intl.ListFormat('en-GB').format(mainnets.map(({ name }) => name));
 }
 
 export function assetsOn({ assets }: Snapshot, network: string): readonly Asset[] {

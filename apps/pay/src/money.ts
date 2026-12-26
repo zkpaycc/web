@@ -55,7 +55,6 @@ export function listedCoin(caip19: string): Coin | undefined {
   return asset && coinOf(asset);
 }
 
-/** What the network takes its fees in. */
 export function nativeCoinOf(caip2: string): Coin {
   const { assets } = PAY_REGISTRY.getSnapshot();
   const asset = assets.find(({ network, standard }) => network === caip2 && standard === 'native');
