@@ -44,7 +44,7 @@ Match on `code`. The `message` is for people and can change. Send us the `reques
 
 ## Retrying a request
 
-Send an `Idempotency-Key` header with a POST. For 24 hours the same key and body give back the first answer, with `Idempotent-Replayed: true`. The same key with another body gives `409 idempotency_conflict`.
+Send an `Idempotency-Key` header when you create a payment. For 24 hours the same key and body give back that payment as it is now, with `Idempotent-Replayed: true`, instead of creating another one. The same key with another body gives `409 idempotency_conflict`. No other route takes the header.
 
 ## Limits
 
