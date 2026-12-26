@@ -3,8 +3,10 @@ import {
   I18N_PACKAGE_NAME,
   createUiStrings,
   displayDomain,
+  formatCount,
   formatDisplayAmount,
   formatExactDecimal,
+  formatLocalTime,
   isRtlLocale,
   localeDirection,
   parseExactDecimal,
@@ -12,6 +14,22 @@ import {
   spellAddress,
   validateReturnUrl,
 } from './index.ts';
+
+describe.each(['ar', 'ar-EG', 'fa'])('the digits 0 to 9 for a reader in "%s"', (locale) => {
+  const digitsOf = (text: string): string => text.replace(/\D/g, '');
+
+  it('are in an amount, as in the wallet that pays it', () => {
+    expect(digitsOf(formatDisplayAmount(1_234_567_890n, 6, locale).display)).toBe('123456789');
+  });
+
+  it('are in a count', () => {
+    expect(digitsOf(formatCount(1234, locale))).toBe('1234');
+  });
+
+  it('are in a time', () => {
+    expect(digitsOf(formatLocalTime(new Date(2026, 6, 15, 10, 45), locale))).toContain('1045');
+  });
+});
 
 describe('parseExactDecimal', () => {
   it.each([

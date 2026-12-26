@@ -1,3 +1,4 @@
+import { formatCount } from '@zkpay/i18n';
 import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
 import { Button } from '@zkpay/ui/components/button';
 import { Disclosure } from '@zkpay/ui/components/disclosure';
@@ -23,16 +24,16 @@ function Report({ report }: { readonly report: ImportReport }) {
     );
   }
   const { added, known, refused } = report;
-  const count = new Intl.NumberFormat(locale);
+  const count = (rows: number): string => formatCount(rows, locale);
   const problems = ROW_PROBLEMS.flatMap((problem) => {
     const rows = refused.filter((row) => row.problem === problem);
-    return rows.length === 0 ? [] : [text.refusedLines[problem](rows.map(({ line }) => count.format(line)).join(', '))];
+    return rows.length === 0 ? [] : [text.refusedLines[problem](rows.map(({ line }) => count(line)).join(', '))];
   });
   return (
     <SpokenNote
       variant={refused.length === 0 ? 'success' : 'warning'}
       Icon={refused.length === 0 ? CircleCheckIcon : TriangleAlertIcon}
-      lines={[text.imported(count.format(added), count.format(known), count.format(refused.length)), ...problems]}
+      lines={[text.imported(count(added), count(known), count(refused.length)), ...problems]}
     />
   );
 }

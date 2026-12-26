@@ -92,6 +92,12 @@ export function parseExactDecimal(text: string, decimals: number): bigint {
 }
 
 /**
+ * A payer compares an amount with the one in their wallet, so it has the digits 0 to 9 in every language. For Arabic
+ * the default of a browser depends on the age of its language data.
+ */
+const DIGITS = { numberingSystem: 'latn' } as const;
+
+/**
  * Formats an atomic amount for locale display using `Intl.NumberFormat` without floating-point precision loss.
  * Also returns whether the localised representation differs from the plain ASCII copy string (`D-172`:
  * avoids duplicating `"25.00"` when display already equals exact copy form).
@@ -103,28 +109,10 @@ export function formatDisplayAmount(
   minFractionDigits = 2,
 ): { readonly display: string; readonly copyValue: string; readonly differsFromCopy: boolean } {
   const copyValue = formatExactDecimal(atomic, decimals, minFractionDigits);
-  const [wholeStr = '0', fracStr = ''] = copyValue.split('.');
-  const wholeNum = BigInt(wholeStr);
-
-  // Format integer part with locale grouping via BigInt support in Intl.NumberFormat
-  const parts = new Intl.NumberFormat(locale, {
-    useGrouping: true,
-    maximumFractionDigits: 0,
-  }).formatToParts(wholeNum);
-  const wholeFormatted = parts.map((p) => p.value).join('');
-
-  const decimalSep =
-    new Intl.NumberFormat(locale, { minimumFractionDigits: 1 })
-      .formatToParts(1.1)
-      .find((p) => p.type === 'decimal')?.value ?? '.';
-
-  // Localise digits in fractional part if locale uses non-ASCII numerals
-  const digitMap = Array.from({ length: 10 }, (_, d) =>
-    new Intl.NumberFormat(locale, { useGrouping: false }).format(d),
-  );
-  const localFrac = fracStr.replace(/[0-9]/g, (ch) => digitMap[Number(ch)] ?? ch);
-
-  const display = localFrac.length > 0 ? `${wholeFormatted}${decimalSep}${localFrac}` : wholeFormatted;
+  const [whole = '0', fraction = ''] = copyValue.split('.');
+  const format = new Intl.NumberFormat(locale, { ...DIGITS, useGrouping: true });
+  const decimalSign = format.formatToParts(1.1).find(({ type }) => type === 'decimal')?.value ?? '.';
+  const display = [format.format(BigInt(whole)), fraction].filter((part) => part !== '').join(decimalSign);
   return {
     display,
     copyValue,
@@ -132,8 +120,13 @@ export function formatDisplayAmount(
   };
 }
 
+export function formatCount(count: number, locale: string): string {
+  return new Intl.NumberFormat(locale, DIGITS).format(count);
+}
+
 export function formatLocalTime(date: Date, locale: string): string {
   return new Intl.DateTimeFormat(locale, {
+    ...DIGITS,
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);
