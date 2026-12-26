@@ -50,10 +50,18 @@ interface Ui {
   readonly strings: UiStrings;
   readonly navigate: ((href: string) => void) | undefined;
   readonly announce: (message: string) => void;
-  readonly announced: string;
 }
 
+interface Announcement {
+  readonly number: number;
+  readonly message: string;
+}
+
+const NOTHING_SAID: Announcement = { number: 0, message: '' };
+
 const UiContext = createContext<Ui | null>(null);
+/** Apart from the rest, so that an announcement doesn't draw every link and button again. */
+const AnnouncementContext = createContext(NOTHING_SAID);
 
 function useUi(): Ui {
   const ui = useContext(UiContext);
@@ -66,9 +74,18 @@ function useUi(): Ui {
  * browsers hide the rest of the page from screen readers while a dialog is open.
  */
 function LiveRegion() {
+  const { number, message } = useContext(AnnouncementContext);
+  const [saidBefore] = useState(number);
   return (
-    <div role="status" aria-live="polite" aria-atomic="true" className="sr-only select-none">
-      {useUi().announced}
+    <div
+      data-slot="live-region"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      className="sr-only select-none"
+    >
+      {/* Every announcement is a new element, because a text that stays the same is not said again. */}
+      {number === saidBefore ? null : <span key={number}>{message}</span>}
     </div>
   );
 }
@@ -81,25 +98,21 @@ interface UiProviderProps {
 }
 
 function UiProvider({ strings, direction = 'ltr', navigate, children }: UiProviderProps) {
-  const [announced, setAnnounced] = useState('');
+  const [announcement, setAnnouncement] = useState(NOTHING_SAID);
 
   const announce = useCallback((message: string) => {
-    setAnnounced('');
-    queueMicrotask(() => {
-      setAnnounced(message);
-    });
+    setAnnouncement(({ number }) => ({ number: number + 1, message }));
   }, []);
 
-  const ui = useMemo(
-    () => ({ strings, navigate, announce, announced }),
-    [strings, navigate, announce, announced],
-  );
+  const ui = useMemo(() => ({ strings, navigate, announce }), [strings, navigate, announce]);
 
   return (
     <DirectionProvider direction={direction}>
       <UiContext value={ui}>
-        {children}
-        <LiveRegion />
+        <AnnouncementContext value={announcement}>
+          {children}
+          <LiveRegion />
+        </AnnouncementContext>
       </UiContext>
     </DirectionProvider>
   );

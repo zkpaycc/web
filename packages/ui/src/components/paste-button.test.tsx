@@ -1,24 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PasteButton } from '@zkpay/ui/components/paste-button';
-import { UiProvider } from '@zkpay/ui/components/ui-provider';
 import { uiEn } from '../../../i18n/src/ui.en.ts';
-
-function stubClipboard(clipboard: Partial<Clipboard> | undefined): void {
-  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: clipboard });
-}
+import { stubClipboard } from '../../test/clipboard.ts';
+import { renderInEnglish } from '../../test/render.tsx';
 
 describe('PasteButton', () => {
   const onPaste = vi.fn<(text: string) => void>();
 
   beforeEach(() => {
     onPaste.mockReset();
-    render(
-      <UiProvider strings={uiEn}>
-        <PasteButton onPaste={onPaste} />
-      </UiProvider>,
-    );
+    renderInEnglish(<PasteButton onPaste={onPaste} />);
   });
 
   afterEach(() => {
@@ -57,7 +50,7 @@ describe('PasteButton', () => {
     await vi.waitFor(() => {
       expect(screen.getByRole('status').textContent).toBe(uiEn.pasteByHand);
     });
-    expect(screen.getAllByText(uiEn.pasteByHand)).toHaveLength(2);
+    expect(screen.queryByText(uiEn.pasteByHand)).not.toBeNull();
     expect(onPaste).not.toHaveBeenCalled();
   });
 });

@@ -10,7 +10,7 @@ export default defineConfig({
       'packages/*/src/**/*.test.tsx',
     ],
     exclude: ['**/node_modules/**', '**/dist/**'],
-    setupFiles: ['./scripts/offline-tests.ts', './scripts/patient-page-tests.ts'],
+    setupFiles: ['./scripts/offline-tests.ts', './scripts/page-tests.ts'],
     testTimeout: 15_000,
   },
 });

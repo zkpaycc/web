@@ -1,27 +1,15 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, type RenderResult } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import { act, cleanup, fireEvent, screen, type RenderResult } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CopyButton } from '@zkpay/ui/components/copy-button';
-import { UiProvider } from '@zkpay/ui/components/ui-provider';
 import { uiEn } from '../../../i18n/src/ui.en.ts';
+import { stubClipboard } from '../../test/clipboard.ts';
+import { renderInEnglish } from '../../test/render.tsx';
 
 const CSV = 'id,amount\n1,25000000';
 
 const accept = (): Promise<void> => Promise.resolve();
 const refuse = (): Promise<void> => Promise.reject(new DOMException('Denied', 'NotAllowedError'));
-
-function stubClipboard(clipboard: Partial<Clipboard> | undefined): void {
-  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: clipboard });
-}
-
-function copyCsv(value = CSV): ReactElement {
-  return (
-    <UiProvider strings={uiEn}>
-      <CopyButton value={value} label="Copy CSV" />
-    </UiProvider>
-  );
-}
 
 function pressCopy(): Promise<void> {
   return act(async () => {
@@ -44,7 +32,7 @@ describe('CopyButton', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    view = render(copyCsv());
+    view = renderInEnglish(<CopyButton value={CSV} label="Copy CSV" />);
   });
 
   afterEach(() => {
@@ -81,7 +69,7 @@ describe('CopyButton', () => {
       stubClipboard({ writeText: refuse });
       await pressCopy();
       getField().blur();
-      view.rerender(copyCsv('id,amount\n2,5'));
+      view.rerender(<CopyButton value={'id,amount\n2,5'} label="Copy CSV" />);
       await pressCopy();
 
       expect(selectedText()).toBe('id,amount\n2,5');

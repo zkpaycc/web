@@ -42,7 +42,7 @@ describe('the report on a transaction', () => {
   it('says what it shows to a screen reader as well', async () => {
     show();
 
-    expect(await screen.findByText('Failed on Base. It moved no money. Check again.')).toBeDefined();
+    await hears('Failed on Base. It moved no money. Check again.');
   });
 
   it('says what it is doing until there is an answer', async () => {
