@@ -1,5 +1,5 @@
 export { NotSentError, type NotSentReason } from './errors.ts';
-export { EvmNetworkMismatchError, switchOrAddEvmChain, type EvmAddChainParams } from './evm/network.ts';
+export { switchOrAddEvmChain, type EvmAddChainParams } from './evm/network.ts';
 export { buildEvmSiweMessage, signEvmPersonalMessage } from './evm/sign-in.ts';
 export {
   buildEvmPayerTransferTx,
@@ -32,6 +32,7 @@ export {
   type SolanaWireInstruction,
 } from './solana/instructions.ts';
 export { resumeSolanaTransaction, type SignedSolanaTransaction } from './solana/delivery.ts';
+export { SolanaNodeError } from './solana/nodes.ts';
 export { sendSolanaOperatorInstructions, sendSolanaPayerTransfer } from './solana/send.ts';
 export { signSolanaCaip122 } from './solana/sign-in.ts';
 export { decodeSolanaTransaction } from './solana/transaction.ts';

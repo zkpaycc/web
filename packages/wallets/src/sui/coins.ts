@@ -1,5 +1,6 @@
 import type { ClientWithCoreApi, CoreClient } from '@mysten/sui/client';
 import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
+import { NotSentError, messageOf } from '../errors.ts';
 import { nodesOf, postJson, type RpcNode, type RpcNodeList, type RpcNodes } from '../rpc-nodes.ts';
 
 const BALANCE_QUERY = `query ($owner: SuiAddress!, $coinType: String!) {
@@ -44,7 +45,7 @@ interface CoinsAnswer {
 export function suiNodesOf(chain: string, { rpcUrl, ...nodes }: Partial<RpcNodes>): RpcNodeList {
   if (rpcUrl !== undefined) return nodesOf({ rpcUrl, ...nodes });
   const [publicUrl, ...fallbackRpcUrls] = getPublicRpcs(chain).filter((url) => url.endsWith('/graphql'));
-  if (publicUrl === undefined) throw new Error(`There is no public node for ${chain}`);
+  if (publicUrl === undefined) throw new NotSentError('no-node', `There is no public node for ${chain}`);
   return nodesOf({ ...nodes, rpcUrl: publicUrl, fallbackRpcUrls });
 }
 
@@ -87,7 +88,7 @@ async function ask<Data>([node, ...others]: RpcNodeList, query: string, variable
     return await askNode<Data>(node, query, variables);
   } catch (error: unknown) {
     const [next, ...rest] = others;
-    if (next === undefined) throw error;
+    if (next === undefined) throw new NotSentError('no-node', messageOf(error), { cause: error });
     return ask([next, ...rest], query, variables);
   }
 }

@@ -170,10 +170,10 @@ describe('a payment that a Sui wallet reads', () => {
   });
 
   it.each([
-    ['the payer holds too little', payerHolds([1n]), 'Insufficient balance'],
-    ['no node can answer', () => ({ data: null, errors: [{ message: 'Too busy' }] }), 'Too busy'],
-    ['no node lets the page in', () => Response.json({}, { status: 403 }), 'Sui GraphQL HTTP 403'],
-  ])('was not sent when %s, whatever the wallet says', async (_case, answer, message) => {
+    ['the payer holds too little', payerHolds([1n]), 'other', 'Insufficient balance'],
+    ['no node can answer', () => ({ data: null, errors: [{ message: 'Too busy' }] }), 'no-node', 'Too busy'],
+    ['no node lets the page in', () => Response.json({}, { status: 403 }), 'no-node', 'HTTP 403'],
+  ])('was not sent when %s, whatever the wallet says', async (_case, answer, reason, message) => {
     const { wallet } = readingWallet();
     const { fetchFn } = suiTestNodes(answer);
     const vagueWallet: SuiWalletAdapter = {
@@ -186,7 +186,11 @@ describe('a payment that a Sui wallet reads', () => {
 
     await expect(
       sendSuiPayerTransfer({ wallet: vagueWallet, ...TOKEN_PAYMENT, fetchFn }),
-    ).rejects.toMatchObject({ name: 'NotSentError', message: expect.stringContaining(message) as string });
+    ).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason,
+      message: expect.stringContaining(message) as string,
+    });
   });
 
   it('may have been sent when the wallet fails after it has read it', async () => {
@@ -256,6 +260,7 @@ describe('a payment that a Sui wallet reads', () => {
 
       await expect(payOn('sui:devnet', fetchFn)).rejects.toMatchObject({
         name: 'NotSentError',
+        reason: 'no-node',
         message: 'There is no public node for sui:devnet',
       });
     });
