@@ -1,5 +1,6 @@
 import { FAMILY_CODES, decodeId, encodeId, type Eip155Reader, type Term } from '@zkpay/core';
 import { mintId, type MintParams, type MintedId } from '@zkpay/sdk/mint';
+import { readPaymentTerms, type PaymentTerms } from '../src/terms.ts';
 import { SOL_DEST, SUI_DEST, buildActiveSnapshot, createEip155FixtureReader } from './chain-fixtures.ts';
 
 export const BASE = 'eip155:8453';
@@ -40,4 +41,10 @@ export function withTerm({ id }: Pick<MintedId, 'id'>, term: Term): string {
 
 export function evmNetworkOf({ deposit }: MintedId, balance = 0n): Eip155Reader {
   return createEip155FixtureReader({ deposit: deposit.address, balance });
+}
+
+export function termsOf(id: string): PaymentTerms {
+  const reading = readPaymentTerms(id);
+  if (!reading.ok) throw new Error(`This id has no terms: ${reading.stop.kind}`);
+  return reading.terms;
 }

@@ -1,67 +1,134 @@
-import { mintId, type MintedId } from '@zkpay/sdk/mint';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { buildActiveSnapshot } from '../test/chain-fixtures.ts';
-import { paymentAnswer } from '../test/payment-answer.ts';
-import { readPayment, registerPayment } from './zkpay-api.ts';
+import type { MintedId } from '@zkpay/sdk/mint';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { paymentAnswer, settlementAnswer, transferAnswer } from '../test/payment-answer.ts';
+import { mint } from '../test/payments.ts';
+import { isPayment, readPayment, registerPayment, type PaymentAnswer, type RegisterAnswer } from './zkpay-api.ts';
 
-const API = 'https://api.example.test/';
+const fetchFn = vi.fn<typeof fetch>();
+const API = { apiBaseUrl: 'https://api.example.test/', fetchFn };
+
+const answerWith = (response: Response | Error): void => {
+  fetchFn.mockImplementation(() => (response instanceof Error ? Promise.reject(response) : Promise.resolve(response)));
+};
 
 let minted: MintedId;
 
 beforeAll(async () => {
-  minted = await mintId(
-    { network: 'base', asset: 'USDC', amount: 25_000_000n },
-    { destination: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC', snapshot: buildActiveSnapshot() },
-  );
+  minted = await mint();
 });
 
-const answering = (response: Response | Error) =>
-  vi.fn<typeof fetch>(() => (response instanceof Error ? Promise.reject(response) : Promise.resolve(response)));
+beforeEach(() => {
+  fetchFn.mockReset();
+});
 
-describe('readPayment', () => {
-  it('reads a payment with the mark of its version', async () => {
-    const payment = paymentAnswer(minted);
-    const fetchFn = answering(Response.json(payment, { headers: { etag: '"7"' } }));
+const read = (left = new AbortController().signal): Promise<PaymentAnswer> => readPayment(API, minted.id, left);
+const register = (): Promise<RegisterAnswer> =>
+  registerPayment(API, { id: minted.id, deposit_address: minted.deposit.address });
 
-    expect(await readPayment(API, minted.id, { fetchFn })).toEqual({ kind: 'payment', payment, etag: '"7"' });
-    expect(fetchFn).toHaveBeenCalledExactlyOnceWith(`https://api.example.test/v2/payments/${minted.id}`, {
-      headers: { accept: 'application/json' },
-    });
+describe('isPayment', () => {
+  const complete = () =>
+    paymentAnswer(minted, { transfers: [transferAnswer('25000000')], settlements: [settlementAnswer()] });
+
+  it('knows a payment with everything that this page reads', () => {
+    expect(isPayment(complete())).toBe(true);
+    expect(isPayment({ ...complete(), something_new: 1 })).toBe(true);
   });
 
-  it('asks only for what is newer than the last answer', async () => {
-    const fetchFn = answering(new Response(null, { status: 304 }));
+  it.each([
+    'sequence',
+    'digest',
+    'deposit_address',
+    'kind',
+    'status',
+    'amount_status',
+    'settlement_status',
+    'tolerance_bps',
+    'received',
+    'destination_retired_at',
+    'redirect_url',
+    'transfers',
+    'settlements',
+  ])('knows no payment without "%s"', (name) => {
+    expect(isPayment({ ...complete(), [name]: undefined })).toBe(false);
+  });
 
-    expect(await readPayment(API, minted.id, { fetchFn, etag: '"7"' })).toEqual({ kind: 'unchanged' });
-    expect(fetchFn.mock.calls[0]?.[1]?.headers).toMatchObject({ 'if-none-match': '"7"' });
+  it.each(['network', 'tx_hash', 'asset', 'amount', 'from', 'status', 'match', 'block_time'])(
+    'knows no payment whose transfer has no "%s"',
+    (name) => {
+      const transfer = { ...transferAnswer('1'), [name]: undefined };
+      expect(isPayment({ ...complete(), transfers: [transferAnswer('1'), transfer] })).toBe(false);
+    },
+  );
+
+  it.each(['network', 'tx_hash', 'asset', 'merchant_amount', 'fee_amount', 'kind', 'block_time'])(
+    'knows no payment whose forward has no "%s"',
+    (name) => {
+      const settlement = { ...settlementAnswer(), [name]: undefined };
+      expect(isPayment({ ...complete(), settlements: [settlement] })).toBe(false);
+    },
+  );
+
+  it.each([
+    ['an amount with a decimal point', { received: { confirmed: '1.5', pending: '0' } }],
+    ['a negative amount', { received: { confirmed: '0', pending: '-1' } }],
+    ['a sequence that is not a whole number', { sequence: 1.5 }],
+    ['a time that is none', { destination_retired_at: 'yesterday' }],
+    ['transfers that are not a list', { transfers: {} }],
+  ])('knows no payment with %s', (_what, changes) => {
+    expect(isPayment({ ...complete(), ...changes })).toBe(false);
+  });
+
+  it.each([[null], ['payment'], [[]]])('takes %j for no payment', (body) => {
+    expect(isPayment(body)).toBe(false);
+  });
+});
+
+describe('readPayment', () => {
+  it('reads a payment by its id', async () => {
+    const payment = paymentAnswer(minted);
+    answerWith(Response.json(payment));
+
+    expect(await read()).toEqual({ kind: 'payment', payment });
+    expect(fetchFn.mock.calls[0]?.[0]).toBe(`https://api.example.test/v2/payments/${minted.id}`);
   });
 
   it('knows a payment that nobody registered', async () => {
-    const fetchFn = answering(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
+    answerWith(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
 
-    expect(await readPayment(API, minted.id, { fetchFn })).toEqual({ kind: 'not_registered' });
+    expect(await read()).toEqual({ kind: 'not_registered' });
   });
 
   it.each([
     ['a server in trouble', () => new Response('Bad gateway', { status: 502 })],
     ['something that is not JSON', () => new Response('<html>')],
     ['no answer', () => new TypeError('Failed to fetch')],
-    ['a payment without amounts', () => Response.json({ ...paymentAnswer(minted), received: undefined })],
-    ['amounts that are not whole numbers', () => Response.json(paymentAnswer(minted, { received: { confirmed: '1.5', pending: '0' } }))],
-    ['transfers that are not a list', () => Response.json({ ...paymentAnswer(minted), transfers: null })],
+    ['something that is no payment', () => Response.json({ status: 'paid' })],
   ])('fails on %s', async (_what, response) => {
-    expect(await readPayment(API, minted.id, { fetchFn: answering(response()) })).toEqual({ kind: 'failed' });
+    answerWith(response());
+
+    expect(await read()).toEqual({ kind: 'failed' });
+  });
+
+  it.each([
+    ['in seconds', '120', 120_000],
+    ['as a date', new Date(Date.UTC(2026, 11, 25, 12, 2)).toUTCString(), 120_000],
+    ['in the past', new Date(Date.UTC(2026, 11, 25, 11)).toUTCString(), 0],
+    ['for longer than an hour', '86400', 3_600_000],
+    ['in words', 'later', undefined],
+  ])('knows how long zkpay wants to be left alone, given %s', async (_form, header, retryAfterMs) => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 25, 12));
+    answerWith(new Response(null, { status: 429, headers: { 'retry-after': header } }));
+
+    expect(await read()).toEqual({ kind: 'failed', retryAfterMs });
+    vi.restoreAllMocks();
   });
 });
 
 describe('registerPayment', () => {
-  const register = (fetchFn: typeof fetch) =>
-    registerPayment(API, { id: minted.id, deposit_address: minted.deposit.address }, fetchFn);
-
   it('tells zkpay the id and the address that belongs to it', async () => {
-    const fetchFn = answering(Response.json(paymentAnswer(minted), { status: 201 }));
+    answerWith(Response.json(paymentAnswer(minted), { status: 201 }));
 
-    expect(await register(fetchFn)).toEqual({ kind: 'registered' });
+    expect(await register()).toEqual({ kind: 'registered' });
     const [url, init] = fetchFn.mock.calls[0] ?? [];
     expect(url).toBe('https://api.example.test/v2/payments');
     expect(init).toMatchObject({ method: 'POST', headers: { 'content-type': 'application/json' } });
@@ -70,11 +137,9 @@ describe('registerPayment', () => {
 
   it('passes on why zkpay refused it', async () => {
     const error = { code: 'network_not_active', message: 'Network "eip155:84532" is not enabled on this server.' };
+    answerWith(Response.json({ error }, { status: 422 }));
 
-    expect(await register(answering(Response.json({ error }, { status: 422 })))).toEqual({
-      kind: 'refused',
-      reason: error.message,
-    });
+    expect(await register()).toEqual({ kind: 'refused', reason: error.message });
   });
 
   it.each([
@@ -82,26 +147,46 @@ describe('registerPayment', () => {
     ['an error page', () => new Response('<html>', { status: 502 })],
     ['a refusal without a reason', () => Response.json({}, { status: 500 })],
   ])('fails on %s', async (_what, response) => {
-    expect(await register(answering(response()))).toEqual({ kind: 'failed' });
+    answerWith(response());
+
+    expect(await register()).toEqual({ kind: 'failed' });
+  });
+});
+
+describe('a server that never answers', () => {
+  const deadline = new AbortController();
+  const timeout = vi.fn(() => deadline.signal);
+
+  beforeEach(() => {
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(timeout);
+    fetchFn.mockImplementation((_url, init) => {
+      const { promise, reject } = Promise.withResolvers<Response>();
+      init?.signal?.addEventListener('abort', () => {
+        reject(new DOMException('Aborted', 'AbortError'));
+      });
+      return promise;
+    });
   });
 
-  it('gives up on a server that never answers', async () => {
-    const deadline = new AbortController();
-    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
-    const silent = vi.fn<typeof fetch>(
-      (_url, init) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () => {
-            reject(new DOMException('Timed out', 'TimeoutError'));
-          });
-        }),
-    );
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
-    const answer = register(silent);
+  it('gets ten seconds', async () => {
+    const answers = Promise.all([read(), register()]);
     deadline.abort();
 
+    expect(await answers).toEqual([{ kind: 'failed' }, { kind: 'failed' }]);
+    expect(timeout.mock.calls).toEqual([[10_000], [10_000]]);
+  });
+
+  it('is asked no longer once nobody waits for the payment', async () => {
+    timeout.mockReturnValue(new AbortController().signal);
+    const leaving = new AbortController();
+
+    const answer = read(leaving.signal);
+    leaving.abort();
+
     expect(await answer).toEqual({ kind: 'failed' });
-    expect(timeout).toHaveBeenCalledWith(10_000);
-    timeout.mockRestore();
   });
 });
