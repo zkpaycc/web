@@ -285,9 +285,10 @@ test('StopScreen interrupts the screen reader and puts it at the heading', async
 
 test('SkipLink moves the focus to the content and leaves the address of the page alone', async ({ page }) => {
   await page.goto('/#screen');
+  const link = page.getByRole('link', { name: 'Skip to main content' });
+  await expect(link).toBeAttached();
 
   await pressTab(page);
-  const link = page.getByRole('link', { name: 'Skip to main content' });
   await expect(link).toBeInViewport();
   await page.keyboard.press('Enter');
 
