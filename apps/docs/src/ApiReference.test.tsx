@@ -38,6 +38,17 @@ const DOCUMENT: OpenApiDocument = {
 };
 
 describe('groupOperations', () => {
+  it('gives statuses with the same answer one entry', () => {
+    const payment = { content: { 'application/json': { schema: { $ref: '#/components/schemas/Register' } } } };
+    const responses = { '200': payment, '201': payment, '204': { description: 'Nothing changed' } };
+    const [group] = groupOperations({ ...DOCUMENT, paths: { '/v2/payments': { post: { responses } } }, webhooks: {} });
+
+    expect(group?.operations[0]?.responses.map(({ statuses, description }) => [statuses, description])).toEqual([
+      [['200', '201'], ''],
+      [['204'], 'Nothing changed'],
+    ]);
+  });
+
   it('groups routes by tag and puts webhook events last', () => {
     expect(
       groupOperations(DOCUMENT).map((group) => [group.title, group.operations.map((op) => op.name)]),
@@ -110,7 +121,11 @@ describe('ApiReference', () => {
     fetchMock.mockResolvedValue(Response.json(DOCUMENT));
     render(<ApiReference url={OPENAPI_URL} />);
     expect(await screen.findByText('Register a payment')).toBeTruthy();
-    expect(screen.getByText('Webhook events')).toBeTruthy();
+    expect(screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent)).toEqual([
+      'Payments',
+      'System',
+      'Webhook events',
+    ]);
     expect(screen.getByText(/Known values: single, reusable\./)).toBeTruthy();
     expect(fetchMock.mock.calls[0]?.[0]).toBe(OPENAPI_URL);
   });
@@ -127,6 +142,35 @@ describe('ApiReference', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Register a payment')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the button while it tries again, and hands its focus to the page once that worked', async () => {
+    const answer = Promise.withResolvers<Response>();
+    fetchMock.mockRejectedValueOnce(new TypeError('network')).mockReturnValueOnce(answer.promise);
+    const { container } = render(<ApiReference url={OPENAPI_URL} />);
+    const button = await screen.findByRole('button', { name: 'Try again' });
+    button.focus();
+    fireEvent.click(button);
+
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+
+    answer.resolve(Response.json(DOCUMENT));
+    await screen.findByText('Register a payment');
+    expect(document.activeElement).toBe(container.firstElementChild);
+  });
+
+  it('says the problem again when a retry changed nothing', async () => {
+    fetchMock.mockImplementation(() => Promise.reject(new TypeError('network')));
+    render(<ApiReference url={OPENAPI_URL} />);
+    const message = await screen.findByText('The API document did not load');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await vi.waitFor(() => {
+      expect(screen.getByText('The API document did not load')).not.toBe(message);
+    });
+    expect(screen.getByRole('alert').contains(screen.getByText('The API document did not load'))).toBe(true);
   });
 
   it('says what each route needs, and nothing of the kind about an event', async () => {
@@ -169,7 +213,7 @@ describe('ApiReference', () => {
     );
     render(<ApiReference url={OPENAPI_URL} />);
 
-    expect((await screen.findByText('amount_status')).tagName).toBe('CODE');
+    expect((await screen.findByText('amount_status')).closest('code')?.textContent).toBe('amount_status');
     expect(screen.getByRole('link', { name: 'https://docs.example.test/amounts', hidden: true })).toHaveProperty(
       'href',
       'https://docs.example.test/amounts',
