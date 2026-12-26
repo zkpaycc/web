@@ -1,8 +1,17 @@
 // @vitest-environment jsdom
+import { NETWORKS } from '@zkpay/registry';
+import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_URL } from '../../test/fake-api.ts';
 import { REGISTRY } from '../../test/payments.ts';
-import { registerWallet, solanaTestWallet, suiTestWallet } from '../../test/wallets.ts';
+import { registryWithOpen } from '../../test/registries.ts';
+import {
+  announceEvmWallet,
+  EvmTestWallet,
+  registerWallet,
+  solanaTestWallet,
+  suiTestWallet,
+} from '../../test/wallets.ts';
 import { ApiClient } from '../api/client.ts';
 import type { Family } from '../families.ts';
 import { findWallets, type Wallet } from '../wallets.ts';
@@ -56,8 +65,67 @@ describe('signIn', () => {
 
   const sentProof = (): unknown => JSON.parse(answer.mock.lastCall?.[1].body as string);
 
-  const start = (family: Family): Promise<Session> =>
-    signIn(new ApiClient({ baseUrl: API_URL }), walletOf(family), REGISTRY);
+  const start = (family: Family, registry = REGISTRY): Promise<Session> =>
+    signIn(new ApiClient({ baseUrl: API_URL }), walletOf(family), registry);
+
+  describe('with an EVM wallet', () => {
+    let wallet: EvmTestWallet;
+
+    beforeEach(() => {
+      wallet = new EvmTestWallet(`0x${'11'.repeat(32)}`);
+      removeWallet = announceEvmWallet(wallet);
+      answerInOrder({ nonce: NONCE, expires_at: '2026-12-20T10:05:00Z' }, { token: 'a-token' });
+    });
+
+    it('signs on the network that the wallet is on when it is open', async () => {
+      wallet.chainId = 97;
+
+      expect(await start('eip155')).toEqual({
+        token: 'a-token',
+        family: 'eip155',
+        address: wallet.address,
+        chainId: 97,
+        walletKey: 'cc.zkpay.test',
+      });
+      expect(wallet.signed).toEqual([expect.stringContaining('\nChain ID: 97\n')]);
+      expect(sentProof()).toMatchObject({ family: 'eip155', message: wallet.signed[0] });
+    });
+
+    it.each([
+      ['Base', registryWithOpen(NETWORKS.SEPOLIA, NETWORKS.BASE_SEPOLIA, NETWORKS.BASE), 8453],
+      ['Base Sepolia', registryWithOpen(NETWORKS.SEPOLIA, NETWORKS.BASE_SEPOLIA), 84532],
+      ['the only one that is open', registryWithOpen(NETWORKS.SEPOLIA), 11155111],
+    ])('moves the wallet to %s before it signs when its network is not open', async (_, registry, chainId) => {
+      wallet.chainId = 1;
+
+      expect(await start('eip155', registry)).toMatchObject({ chainId });
+      expect(wallet.chainId).toBe(chainId);
+      expect(wallet.signed).toEqual([expect.stringContaining(`\nChain ID: ${String(chainId)}\n`)]);
+    });
+
+    it('adds the open network to a wallet that has never heard of it', async () => {
+      wallet.chainId = 1;
+      wallet.knownChains = [1];
+
+      expect(await start('eip155', registryWithOpen(NETWORKS.BASE_SEPOLIA))).toMatchObject({ chainId: 84532 });
+      expect(wallet.added).toEqual([
+        {
+          chainId: '0x14a34',
+          chainName: 'Base Sepolia',
+          nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+          rpcUrls: getPublicRpcs(NETWORKS.BASE_SEPOLIA),
+          blockExplorerUrls: ['https://sepolia.basescan.org'],
+        },
+      ]);
+    });
+
+    it('signs nothing while no EVM network is open', async () => {
+      await expect(start('eip155', registryWithOpen(NETWORKS.SOLANA_DEVNET))).rejects.toThrow(
+        'No EVM network is open for sign-in. Use a Solana or Sui wallet.',
+      );
+      expect(wallet.signed).toEqual([]);
+    });
+  });
 
   it('signs in with a Solana wallet, with a text that was made here', async () => {
     const wallet = await solanaTestWallet(SEED);

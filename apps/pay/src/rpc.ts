@@ -1,6 +1,6 @@
 import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
 import { readSetting, saveSetting } from '@zkpay/ui/lib/settings';
-import type { EvmAddChainParams } from '@zkpay/wallets';
+import { describeEvmNetwork, type EvmAddChainParams } from '@zkpay/wallets';
 import { PAY_ADAPTERS, PAY_REGISTRY } from './registry.ts';
 
 export type RpcOverrides = Readonly<Record<string, readonly string[]>>;
@@ -56,17 +56,5 @@ export function createReaderForFamily(family: string, rpcUrl: string | readonly 
 }
 
 export function buildEvmAddChainParams(caip2: string, overrides?: RpcOverrides): EvmAddChainParams | undefined {
-  const network = PAY_REGISTRY.getNetwork(caip2);
-  const rpcUrls = getRpcUrlsForNetwork(caip2, overrides);
-  if (network?.family !== 'eip155' || rpcUrls.length === 0) return undefined;
-
-  const { assets } = PAY_REGISTRY.getSnapshot();
-  const native = assets.find((asset) => asset.network === caip2 && asset.standard === 'native');
-  const { symbol, decimals } = native ?? { symbol: 'ETH', decimals: 18 };
-  return {
-    chainName: network.name,
-    nativeCurrency: { name: symbol === 'ETH' ? 'Ether' : symbol, symbol, decimals },
-    rpcUrls,
-    blockExplorerUrls: network.explorers.map(({ base }) => base),
-  };
+  return describeEvmNetwork(PAY_REGISTRY.getSnapshot(), caip2, getRpcUrlsForNetwork(caip2, overrides));
 }

@@ -22,7 +22,11 @@ export class EvmTestWallet implements Eip1193Provider {
   isDeclining = false;
   /** Transactions are sent, but the page never hears of it. */
   isSilent = false;
-  chainId = 8453;
+  chainId = 84532;
+  /** Every network, unless a test says which ones the wallet has. */
+  knownChains: readonly number[] | undefined;
+  /** What the page said about the networks that it added. */
+  readonly added: unknown[] = [];
   readonly #account: ReturnType<typeof privateKeyToAccount>;
   readonly #listeners = new Map<string, Set<(...args: unknown[]) => void>>();
 
@@ -41,8 +45,17 @@ export class EvmTestWallet implements Eip1193Provider {
         return numberToHex(this.chainId);
       case 'net_version':
         return String(this.chainId);
-      case 'wallet_switchEthereumChain':
-        this.chainId = Number((first as { chainId: string }).chainId);
+      case 'wallet_switchEthereumChain': {
+        const chainId = chainIdIn(first);
+        if (this.knownChains?.includes(chainId) === false) {
+          throw Object.assign(new Error('Unrecognized chain ID.'), { code: 4902 });
+        }
+        this.chainId = chainId;
+        return null;
+      }
+      case 'wallet_addEthereumChain':
+        this.added.push(first);
+        this.chainId = chainIdIn(first);
         return null;
       case 'personal_sign': {
         this.#throwIfDeclining();
@@ -82,6 +95,10 @@ export class EvmTestWallet implements Eip1193Provider {
       throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
     }
   }
+}
+
+function chainIdIn(param: unknown): number {
+  return Number((param as { readonly chainId: string }).chainId);
 }
 
 export function announceEvmWallet(

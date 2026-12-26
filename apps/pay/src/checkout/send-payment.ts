@@ -82,7 +82,7 @@ async function payFromSolanaWallet(
   const hash = await sendSolanaPayerTransfer({
     wallet,
     rpcUrl,
-    chain: display.testnet ? 'solana:devnet' : 'solana:mainnet',
+    testnet: display.testnet,
     depositAddress: deposit.address,
     amountAtomic: amount,
     referenceAddress: formatSolanaAddress(digest(decoded.payload)),

@@ -91,7 +91,7 @@ describe('what a wallet needs to add a network', () => {
   it('has its name, coin, sources and block explorer', () => {
     expect(buildEvmAddChainParams('eip155:97', { 'eip155:97': [OWN] })).toEqual({
       chainName: 'BNB Smart Chain Testnet',
-      nativeCurrency: { name: 'tBNB', symbol: 'tBNB', decimals: 18 },
+      nativeCurrency: { name: 'Testnet BNB', symbol: 'tBNB', decimals: 18 },
       rpcUrls: [OWN],
       blockExplorerUrls: ['https://testnet.bscscan.com'],
     });

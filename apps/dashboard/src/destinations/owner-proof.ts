@@ -27,10 +27,10 @@ export interface Reader {
 }
 
 interface SigningWallet extends WalletAddress {
-  readonly chainId: number;
+  /** Where a contract wallet can be asked about its signature. */
+  readonly chainId: number | undefined;
 }
 
-const ETHEREUM = 1;
 const NODE_TIMEOUT_MS = 5_000;
 
 export async function checkOwnerProof(
@@ -66,7 +66,7 @@ export async function checkOwnerProof(
   };
 }
 
-function ownWallet({ family, address, chainId = ETHEREUM }: Session): SigningWallet {
+function ownWallet({ family, address, chainId }: Session): SigningWallet {
   return { family, address, chainId };
 }
 
@@ -75,7 +75,7 @@ function walletOnRecord(
   { signed_by: signedBy }: Destination,
 ): SigningWallet | undefined {
   const [family = ''] = owner.split(':');
-  const chainId = Number(signedBy?.split(':')[1]) || ETHEREUM;
+  const chainId = Number(signedBy?.split(':')[1]) || undefined;
   return isFamily(family) ? { family, address: addressOf(owner), chainId } : undefined;
 }
 
@@ -138,6 +138,7 @@ async function isSignedByEvmWallet(
   if (!isHex(signature) || !isHex(address)) return false;
   const signer = await recoverMessageAddress({ message, signature }).catch(() => undefined);
   if (signer !== undefined && isSameAddress('eip155', signer, address)) return true;
+  if (chainId === undefined) throw new Error('Nothing says which network this wallet is on.');
   const nodes = getPublicRpcs(`eip155:${String(chainId)}`).map((url) =>
     http(url, { timeout: NODE_TIMEOUT_MS }),
   );

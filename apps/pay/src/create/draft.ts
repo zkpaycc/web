@@ -1,6 +1,7 @@
-import { NETWORKS, type Asset, type Network, type RegistryClient } from '@zkpay/registry';
+import type { Asset, Network, RegistryClient } from '@zkpay/registry';
 import { resolveAssetInput, type AssetInput } from '@zkpay/sdk/mint';
 import { suggestedAmount } from '@zkpay/ui/lib/suggested-amount';
+import { suggestedFirst } from '@zkpay/ui/lib/suggested-networks';
 import type { Language } from '../language.tsx';
 import type { Coin } from '../money.ts';
 import { PAY_ADAPTERS } from '../registry.ts';
@@ -8,7 +9,6 @@ import { readTypedAmount } from '../typed-amount.ts';
 
 export const OTHER_TOKEN = 'other';
 
-const PREFERRED_NETWORKS: readonly string[] = [NETWORKS.BASE, NETWORKS.BASE_SEPOLIA];
 const MAX_DECIMALS = 18;
 
 export interface LinkDraft {
@@ -62,12 +62,11 @@ function firstAsset(assets: readonly Asset[]): string {
 }
 
 export function newDraft(registry: RegistryClient): LinkDraft {
-  const open = networkChoices(registry).open.map(({ caip2 }) => caip2);
-  const network = PREFERRED_NETWORKS.find((caip2) => open.includes(caip2)) ?? open[0];
+  const [network] = suggestedFirst(networkChoices(registry).open);
   if (network === undefined) throw new Error('The registry has no open network');
   return {
-    network,
-    asset: firstAsset(assetsOn(registry, network)),
+    network: network.caip2,
+    asset: firstAsset(assetsOn(registry, network.caip2)),
     tokenAddress: '',
     tokenDecimals: '6',
     address: '',

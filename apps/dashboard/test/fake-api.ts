@@ -1,3 +1,4 @@
+import { createRegistryClient } from '@zkpay/registry';
 import { isHex, recoverMessageAddress } from 'viem';
 import { addressOf } from '../src/accounts.ts';
 import type {
@@ -13,9 +14,15 @@ import type {
   WebhookEndpoint,
 } from '../src/api/types.ts';
 import { actionText, ownerText, type Found } from './fake-texts.ts';
-import { ownerBlock, paymentFromId } from './payments.ts';
+import { ownerBlock, paymentFromId, REGISTRY } from './payments.ts';
 
 export const API_URL = 'https://api.zkpay.test';
+
+const OPEN_NETWORKS = new Set(
+  createRegistryClient(REGISTRY)
+    .listNetworks({ status: 'active' })
+    .map(({ caip2 }) => caip2),
+);
 
 interface WalletId {
   readonly family: string;
@@ -341,6 +348,10 @@ export class FakeApi {
     const address = await signerOf(message, body['signature']);
     if (address === undefined || !message.includes(address)) {
       throw new Refusal(401, 'siwe_invalid', 'The signature does not match.');
+    }
+    const chainId = /^Chain ID: (\d+)$/m.exec(message)?.[1] ?? '';
+    if (!OPEN_NETWORKS.has(`eip155:${chainId}`)) {
+      throw new Refusal(401, 'siwe_chain_unsupported', `Chain ${chainId} is not open for sign-in.`);
     }
     const token = this.signIn({ family: 'eip155', address });
     return ok({

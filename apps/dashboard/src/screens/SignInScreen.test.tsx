@@ -32,7 +32,7 @@ describe('SignInScreen', () => {
     expect(readSession()).toMatchObject({
       family: 'eip155',
       address: world.owner.address,
-      chainId: 8453,
+      chainId: 84532,
       walletKey: 'cc.zkpay.test',
     });
   });
@@ -88,21 +88,30 @@ describe('SignInScreen', () => {
     expect(await screen.findByText('Sign-in failed. Try again.')).toBeDefined();
   });
 
-  it('moves a wallet on an unknown network to Base, and signs a new text', async () => {
+  it('asks a wallet on a network that is not open for one signature, on one that is', async () => {
     offerWallet(world.owner);
-    world.owner.chainId = 1337;
-    world.api.failNext('POST', '/v2/auth/session', {
-      status: 401,
-      body: { error: { code: 'siwe_chain_unsupported', message: 'Chain 1337 is not enabled.' } },
-    });
+    world.owner.chainId = 1;
     openApp(world.api, '/');
 
     click('Sign in with EVM wallet');
 
     await screen.findByRole('heading', { name: 'Home' });
-    const nonces = world.owner.signed.map((text) => /^Nonce: (.*)$/m.exec(text)?.[1]);
-    expect(world.owner.chainId).toBe(8453);
-    expect(new Set(nonces).size).toBe(2);
+    expect(world.owner.chainId).toBe(84532);
+    expect(world.owner.signed).toHaveLength(1);
+  });
+
+  it('passes on which networks are open when zkpay refuses this one', async () => {
+    const message = 'Chain 84532 is not open for sign-in. Open networks: Ethereum Sepolia.';
+    offerWallet(world.owner);
+    world.api.failNext('POST', '/v2/auth/session', {
+      status: 401,
+      body: { error: { code: 'siwe_chain_unsupported', message } },
+    });
+    openApp(world.api, '/');
+
+    click('Sign in with EVM wallet');
+
+    expect(await screen.findByText(message)).toBeDefined();
   });
 
   it('tells an invited person which wallet to use', () => {

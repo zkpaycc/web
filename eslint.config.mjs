@@ -10,6 +10,12 @@ const CLASS_CONSTANTS = { kind: 'variable', name: '_CLASSES$', match: [{ type: '
 /** Up, down and sizes are the same in every language. Only left and right swap on a page read from the right. */
 const NOT_MIRRORED = '^(?:.*:)?-?(?:(?:scroll-)?[mp][tb]|top|bottom|border-[tb]|(?:min-|max-)?[hw]|size)(?:-|$)';
 
+const NETWORK_ID = '(?:eip155:\\d+|solana:[1-9A-HJ-NP-Za-km-z]{32}|sui:(?:mainnet|testnet|devnet))(?:$|[:\\/])';
+const FROM_THE_REGISTRY = 'Read networks from the registry, so that a new one needs no change here.';
+
+/** The networks we suggest, and the only one with a list of sanctioned addresses. */
+const FILES_THAT_CHOOSE_A_NETWORK = ['packages/ui/src/lib/suggested-networks.ts', 'apps/pay/src/sanctions-check.ts'];
+
 const DESIGN_SYSTEM_FILES = ['packages/ui/{src,gallery}/**/*.{ts,tsx}', 'apps/pay/src/**/*.{ts,tsx}'];
 const SITE_FILES = ['packages/site/src/**/*.{ts,tsx}', 'apps/{docs,homepage}/src/**/*.{ts,tsx}'];
 
@@ -41,6 +47,20 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         { patterns: [{ regex: '^(?:ethers|siwe)(?:/|$)', message: 'Use viem, our one library for EVM chains.' }] },
+      ],
+    },
+  },
+  {
+    files: ['{apps,packages}/*/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', ...FILES_THAT_CHOOSE_A_NETWORK],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: `Literal[value=/^${NETWORK_ID}/]`, message: FROM_THE_REGISTRY },
+        {
+          selector: "ImportDeclaration[source.value='@zkpay/registry'] > ImportSpecifier[imported.name='NETWORKS']",
+          message: FROM_THE_REGISTRY,
+        },
       ],
     },
   },

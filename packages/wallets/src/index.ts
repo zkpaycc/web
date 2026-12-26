@@ -1,5 +1,5 @@
 export { NotSentError, type NotSentReason } from './errors.ts';
-export { switchOrAddEvmChain, type EvmAddChainParams } from './evm/network.ts';
+export { describeEvmNetwork, switchOrAddEvmChain, type EvmAddChainParams } from './evm/network.ts';
 export { buildEvmSiweMessage, signEvmPersonalMessage } from './evm/sign-in.ts';
 export {
   buildEvmPayerTransferTx,
