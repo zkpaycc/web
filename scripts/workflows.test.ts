@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { findWeakWorkflows } from './check-workflows.ts';
@@ -132,7 +133,7 @@ describe('the check of the GitHub workflows', () => {
     ]);
   });
 
-  it('covers every E2E package with balanced grep/shard partitions, matching Playwright container, safe artifacts, and a full verify gate', () => {
+  it('covers every E2E package and Playwright project with balanced grep/shard partitions, matching Playwright container, safe artifacts, and a full verify gate', async () => {
     interface MatrixEntry {
       readonly label: string;
       readonly artifact: string;
@@ -180,6 +181,7 @@ describe('the check of the GitHub workflows', () => {
     }
 
     const coveredDirs = new Set<string>();
+    const coveredProjects = new Set<string>();
     const grepPairs = new Map<string, Set<string>>();
     const shardsByGroup = new Map<string, { total: number; indices: number[] }>();
     const invocationRe = /\(cd (\S+) && pnpm exec playwright test ([^)]+)\)/g;
@@ -193,6 +195,7 @@ describe('the check of the GitHub workflows', () => {
         coveredDirs.add(dir);
 
         const project = /--project=(\S+)/.exec(args)?.[1] ?? 'all';
+        coveredProjects.add(`${dir}:${project}`);
         const grepMatch = /--(grep-invert|grep) "([^"]+)"/.exec(args);
         const mode = grepMatch ? `${grepMatch[1] ?? ''}:${grepMatch[2] ?? ''}` : 'all';
 
@@ -220,6 +223,21 @@ describe('the check of the GitHub workflows', () => {
     }
 
     expect([...coveredDirs].sort()).toEqual(e2ePackages);
+
+    const expectedProjects = new Set<string>();
+    for (const dir of e2ePackages) {
+      const configUrl = pathToFileURL(path.join(THIS_REPO, dir, 'playwright.config.ts')).href;
+      const mod = (await import(configUrl)) as {
+        readonly default?: { readonly projects?: readonly { readonly name: string }[] };
+      };
+      const projects = mod.default?.projects ?? [];
+      expect(projects.length, dir).toBeGreaterThan(0);
+      for (const project of projects) {
+        expectedProjects.add(`${dir}:${project.name}`);
+      }
+    }
+    expect([...coveredProjects].sort()).toEqual([...expectedProjects].sort());
+
     for (const [pairKey, modes] of grepPairs) {
       expect([...modes].sort(), pairKey).toEqual(['grep', 'grep-invert']);
     }

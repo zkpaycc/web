@@ -170,7 +170,7 @@ jobs:
     timeout-minutes: 15
     container:
       image: mcr.microsoft.com/playwright:v1.66.1-resolute
-      options: --ipc=host
+      options: --init --ipc=host
     strategy:
       fail-fast: false
       matrix:
@@ -235,8 +235,6 @@ jobs:
 
       - name: Setup workspace
         uses: ./.github/actions/setup
-        with:
-          cache-scope: container
 
       - name: Run Playwright E2E tests
         env:
