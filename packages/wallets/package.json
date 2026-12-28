@@ -11,9 +11,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@zkpay/core": "2.2.0",
-    "@zkpay/registry": "2.1.0",
-    "@zkpay/sdk": "2.3.0",
+    "@zkpay/core": "2.4.0",
+    "@zkpay/registry": "2.4.0",
+    "@zkpay/sdk": "2.4.0",
     "viem": "2.58.14"
   },
   "scripts": {
