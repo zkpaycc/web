@@ -68,7 +68,7 @@ export const payAr: PayMessages = {
     switchTo: (wallet, network) => `تبديل ${isolate(wallet)} إلى ${network}`,
     onAnotherNetwork: 'على شبكة أخرى',
     amountFirst: 'أدخل مبلغا أولا.',
-    plainTransfer: 'تحويل عادي فقط. لن يطلب من محفظتك أبدا الموافقة على الإنفاق أو توقيع رسالة.',
+    plainTransfer: 'معاملة دفع واحدة. لن يطلب من محفظتك أبدا الموافقة على الإنفاق أو توقيع رسالة.',
     confirm: (wallet, group) =>
       `أكد في ${isolate(wallet)}. تحقق من ظهور ${isolate(group)} في منتصف العنوان.`,
     switched: (wallet, network) =>
@@ -249,6 +249,7 @@ export const payAr: PayMessages = {
     time: 'وقت الدفع',
     payment: 'معاملتك',
     forward: 'التحويل إلى المستلم',
+    paymentAndForward: 'الدفع والتحويل إلى المستلم',
     ref: 'مرجع الدفع',
     refHint: 'استخدمه عند التواصل مع البائع. يحدد الدفعة لكنه لا يستطيع نقل الأموال.',
     copyLink: 'نسخ رابط الإيصال',

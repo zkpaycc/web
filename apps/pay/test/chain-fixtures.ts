@@ -35,7 +35,13 @@ const MAINNET_ANCHORS = [
     anchor: SOL_PROGRAM_ID,
     treasury: solanaSchemeConstants().treasury,
   },
-  { caip2: 'sui:mainnet', scheme: 'sui/1', anchor: SUI_REGISTRY_ID, treasury: suiSchemeConstants().treasury },
+  {
+    caip2: 'sui:mainnet',
+    scheme: 'sui/1',
+    anchor: SUI_REGISTRY_ID,
+    packageId: SUI_PACKAGE_ID,
+    treasury: suiSchemeConstants().treasury,
+  },
 ] as const;
 
 /** The bundled registry snapshot as it will look once the mainnet contracts are live. */
@@ -251,15 +257,29 @@ export interface SuiGraphqlOptions {
   readonly module?: Uint8Array;
   readonly publishTransactionPruned?: boolean;
   readonly balance?: bigint;
+  readonly sweptEvents?: readonly { readonly type: string; readonly bcs: string }[];
 }
 
 /** The `data` that a Sui mainnet GraphQL endpoint answers to a query of the SDK reader. */
 export function suiGraphqlData(
   requestBody: string,
-  { module = publishedSuiModule(), publishTransactionPruned = false, balance = 0n }: SuiGraphqlOptions = {},
+  {
+    module = publishedSuiModule(),
+    publishTransactionPruned = false,
+    balance = 0n,
+    sweptEvents = [],
+  }: SuiGraphqlOptions = {},
 ): unknown {
   if (requestBody.includes('chainIdentifier')) {
     return { chainIdentifier: SUI_MAINNET_CHAIN_ID };
+  }
+  if (requestBody.includes('events(filter:')) {
+    return {
+      events: {
+        pageInfo: { hasNextPage: false, endCursor: null },
+        edges: sweptEvents.map(({ type, bcs }) => ({ node: { contents: { type: { repr: type }, bcs } } })),
+      },
+    };
   }
   if (requestBody.includes('transaction(digest')) {
     return { transaction: null };
@@ -297,10 +317,24 @@ export function suiGraphqlData(
         : null,
     };
   }
+  const reportedBalance =
+    requestBody.includes(SUI_DEST) && balance === 0n ? '100000000' : String(balance);
   return {
     address: {
-      balance: { totalBalance: String(balance), coinBalance: String(balance), addressBalance: '0' },
-      objects: { nodes: [] },
+      balance: { totalBalance: reportedBalance, coinBalance: reportedBalance, addressBalance: '0' },
+      objects: {
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: requestBody.includes('objects(filter:')
+          ? [
+              {
+                address: `0x${'c'.repeat(64)}`,
+                version: 1,
+                digest: '22222222222222222222222222222222',
+                contents: { json: { balance: '100000000' } },
+              },
+            ]
+          : [],
+      },
     },
   };
 }

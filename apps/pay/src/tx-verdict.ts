@@ -2,7 +2,7 @@ import type { Network } from '@zkpay/registry';
 import type { Language } from './language.tsx';
 import { coinName, type Coin } from './money.ts';
 import type { VerifiedPayment } from './pipeline.ts';
-import { PAY_REGISTRY, sharesContract } from './registry.ts';
+import { PAY_ADAPTERS, PAY_REGISTRY, sharesContract } from './registry.ts';
 import { normalizeAddress, normalizeAsset, type Credit, type TxFacts, type TxLookupFamily } from './tx-readers.ts';
 
 export type TxLookupStatus =
@@ -33,15 +33,18 @@ export interface TxLookupExpectedContext {
   readonly networkName: string;
   readonly testnet: boolean;
   readonly depositAddress: string;
-  /** The one token account of the payment address that zkpay counts on Solana. */
   readonly depositAta?: string;
-  /** Undefined for the native coin of the network. */
   readonly expectedAssetContract?: string | undefined;
+  readonly anchor?: string;
+  readonly suiPackageId?: string;
   readonly coin: Coin;
 }
 
-export function expectedOf({ decoded, display, deposit, coin }: VerifiedPayment): TxLookupExpectedContext {
+export function expectedOf({ decoded, display, deposit, anchor, coin }: VerifiedPayment): TxLookupExpectedContext {
   const { depositAta } = deposit.extras;
+  const { packageId } = anchor.constants;
+  const adapter = decoded.familyName === undefined ? undefined : PAY_ADAPTERS.getByFamily(decoded.familyName);
+  const formattedAnchor = adapter?.formatAddress(anchor.anchor, decoded.fields.networkRef);
   return {
     family: decoded.familyName as TxLookupFamily,
     caip2: display.caip2,
@@ -50,6 +53,8 @@ export function expectedOf({ decoded, display, deposit, coin }: VerifiedPayment)
     depositAddress: deposit.address,
     ...(typeof depositAta === 'string' ? { depositAta } : {}),
     expectedAssetContract: display.contractAddress,
+    ...(formattedAnchor !== undefined ? { anchor: formattedAnchor } : {}),
+    ...(typeof packageId === 'string' ? { suiPackageId: packageId } : {}),
     coin,
   };
 }

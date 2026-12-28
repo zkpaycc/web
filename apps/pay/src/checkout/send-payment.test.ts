@@ -69,7 +69,7 @@ describe('sendPayment edge cases', () => {
       { payment, amount: 1_000_000_000n, options: {} },
     );
 
-    expect(outcome).toEqual({ kind: 'sent', hash: 'SuiNativeDigest1' });
+    expect(outcome).toEqual({ kind: 'sent', hash: 'SuiNativeDigest1', executionMode: 'direct-settle' });
     expect(signAndExecuteTransaction).toHaveBeenCalledOnce();
   });
 
@@ -97,7 +97,7 @@ describe('sendPayment edge cases', () => {
       { payment, amount: 25_000_000n, options: { fetchFn } },
     );
 
-    expect(outcome.kind).toBe('sent');
+    expect(outcome).toMatchObject({ kind: 'sent', executionMode: 'direct-settle' });
     const rpcMethods = fetchFn.mock.calls.map(
       ([, init]) => (JSON.parse((init?.body as string | undefined) ?? '{}') as { method?: string }).method,
     );

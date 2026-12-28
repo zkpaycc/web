@@ -3,6 +3,7 @@ export { describeEvmNetwork, switchOrAddEvmChain, type EvmAddChainParams } from 
 export { buildEvmSiweMessage, signEvmPersonalMessage } from './evm/sign-in.ts';
 export {
   buildEvmPayerTransferTx,
+  sendEvmAtomicOrPlainPayment,
   sendEvmPayerTransfer,
   sendEvmSweepTx,
   type EvmPayerTransferRequest,
@@ -33,12 +34,20 @@ export {
 } from './solana/instructions.ts';
 export { resumeSolanaTransaction, type SignedSolanaTransaction } from './solana/delivery.ts';
 export { SolanaNodeError } from './solana/nodes.ts';
-export { sendSolanaOperatorInstructions, sendSolanaPayerTransfer } from './solana/send.ts';
+export {
+  sendSolanaAtomicOrPlainPayment,
+  sendSolanaOperatorInstructions,
+  sendSolanaPayerTransfer,
+} from './solana/send.ts';
 export { signSolanaCaip122 } from './solana/sign-in.ts';
 export { decodeSolanaTransaction } from './solana/transaction.ts';
 export type { SolanaWalletAdapter } from './solana/types.ts';
 export { discoverSolanaWallets, subscribeSolanaWallets } from './solana/wallets.ts';
 export type { WalletStandardAccount, WalletStandardWallet } from './standard/types.ts';
-export { sendSuiPayerTransfer, sendSuiSweepTx } from './sui/transfer.ts';
+export {
+  sendSuiAtomicOrPlainPayment,
+  sendSuiPayerTransfer,
+  sendSuiSweepTx,
+} from './sui/transfer.ts';
 export type { SuiWalletAdapter } from './sui/types.ts';
 export { discoverSuiWallets, subscribeSuiWallets } from './sui/wallets.ts';

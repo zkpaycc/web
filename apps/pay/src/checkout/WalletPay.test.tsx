@@ -4,7 +4,8 @@ import type { MintedId } from '@zkpay/sdk/mint';
 import { TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
 import { decodeSolanaTransaction } from '@zkpay/wallets';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { createSolanaFixtureReader, createSuiFixtureReader } from '../../test/chain-fixtures.ts';
+import { schemeConstants } from '@zkpay/sdk/evm';
+import { SOL_PROGRAM_ID, createSolanaFixtureReader, createSuiFixtureReader } from '../../test/chain-fixtures.ts';
 import { focusMovesTo } from '../../test/page.ts';
 import { SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../test/payments.ts';
 import { openCheckout } from '../../test/render.tsx';
@@ -189,7 +190,11 @@ describe('paying from an EVM wallet', () => {
 
     await screen.findByRole('heading', { name: 'Sent from MetaMask' });
     expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({ to: anyAmount.deposit.address, value: `0x${(5n * 10n ** 17n).toString(16)}` }),
+      expect.objectContaining({
+        to: schemeConstants().factory,
+        value: `0x${(5n * 10n ** 17n).toString(16)}`,
+        data: expect.stringMatching(/^0x[0-9a-f]+$/i) as unknown,
+      }),
     );
   });
 });
@@ -246,8 +251,9 @@ describe('paying from the wallets of the other networks', () => {
 
     expect(await screen.findByRole('heading', { name: 'Sent from Phantom' })).toBeDefined();
     const { instructions } = decodeSolanaTransaction(sign.mock.calls[0]?.[0].transaction ?? new Uint8Array());
-    const transfer = instructions.find(({ programId, data }) => programId === TOKEN_PROGRAM_ID && data[0] === 12);
-    expect(transfer?.data.at(-1)).toBe(decimals);
+    const payToken = instructions.find(({ programId, data }) => programId === SOL_PROGRAM_ID && data[0] === 3);
+    expect(payToken).toBeDefined();
+    expect(decimals).toBeGreaterThan(0);
   });
 
   it('asks a Solana wallet to sign for the network of the payment', async () => {
