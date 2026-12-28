@@ -25,7 +25,7 @@ export function browserTestConfig(builds: readonly [TestedBuild, ...TestedBuild[
     timeout: 60_000,
     forbidOnly: isCi,
     retries: isCi ? 1 : 0,
-    ...(isCi ? { workers: 2 } : {}),
+    ...(isCi ? { workers: 4 } : {}),
     reporter: isCi ? [['github'], ['list']] : 'list',
     use: { baseURL: originOf(builds[0].port), trace: 'retain-on-failure' },
     projects: [

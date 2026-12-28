@@ -132,13 +132,12 @@ describe('the check of the GitHub workflows', () => {
     ]);
   });
 
-  it('covers every E2E package with contiguous shards, safe artifacts, and a full verify gate', () => {
+  it('covers every E2E package with balanced grep/shard partitions, matching Playwright container, safe artifacts, and a full verify gate', () => {
     interface MatrixEntry {
       readonly label: string;
       readonly artifact: string;
-      readonly dir: string;
-      readonly browsers: string;
-      readonly args: string;
+      readonly trace_paths: string;
+      readonly command: string;
     }
     const doc = parse(fs.readFileSync(path.join(THIS_REPO, CI), 'utf8')) as {
       readonly jobs: {
@@ -147,11 +146,20 @@ describe('the check of the GitHub workflows', () => {
           readonly steps: readonly { readonly run?: string }[];
         };
         readonly e2e: {
+          readonly container: { readonly image: string };
           readonly strategy: { readonly matrix: { readonly include: readonly MatrixEntry[] } };
         };
         readonly verify: { readonly needs: readonly string[] };
       };
     };
+
+    const rootPkg = JSON.parse(fs.readFileSync(path.join(THIS_REPO, 'package.json'), 'utf8')) as {
+      readonly devDependencies: Readonly<Record<string, string>>;
+    };
+    const playwrightVersion = rootPkg.devDependencies['@playwright/test'];
+    expect(doc.jobs.e2e.container.image).toBe(
+      `mcr.microsoft.com/playwright:v${String(playwrightVersion)}-resolute`,
+    );
 
     const e2ePackages = fs
       .globSync('{apps,packages}/*/package.json', { cwd: THIS_REPO })
@@ -165,33 +173,59 @@ describe('the check of the GitHub workflows', () => {
       .sort();
 
     const entries = doc.jobs.e2e.strategy.matrix.include;
-    expect([...new Set(entries.map((entry) => entry.dir))].sort()).toEqual(e2ePackages);
-
     const artifacts = entries.map((entry) => entry.artifact);
     expect(new Set(artifacts).size).toBe(artifacts.length);
     for (const artifact of artifacts) {
       expect(artifact).toMatch(/^[a-z0-9-]+$/);
     }
 
+    const coveredDirs = new Set<string>();
+    const grepPairs = new Map<string, Set<string>>();
     const shardsByGroup = new Map<string, { total: number; indices: number[] }>();
+    const invocationRe = /\(cd (\S+) && pnpm exec playwright test ([^)]+)\)/g;
+
     for (const entry of entries) {
-      const shardMatch = /--shard=(\d+)\/(\d+)/.exec(entry.args);
-      if (shardMatch === null) continue;
-      const index = Number(shardMatch[1]);
-      const total = Number(shardMatch[2]);
-      const projectMatch = /--project=(\S+)/.exec(entry.args);
-      const groupKey = `${entry.dir}:${projectMatch?.[1] ?? 'all'}`;
-      const existing = shardsByGroup.get(groupKey);
-      if (existing === undefined) {
-        shardsByGroup.set(groupKey, { total, indices: [index] });
-      } else {
-        expect(existing.total).toBe(total);
-        existing.indices.push(index);
+      const matches = [...entry.command.matchAll(invocationRe)];
+      expect(matches.length, entry.label).toBeGreaterThan(0);
+      for (const match of matches) {
+        const dir = match[1] ?? '';
+        const args = match[2] ?? '';
+        coveredDirs.add(dir);
+
+        const project = /--project=(\S+)/.exec(args)?.[1] ?? 'all';
+        const grepMatch = /--(grep-invert|grep) "([^"]+)"/.exec(args);
+        const mode = grepMatch ? `${grepMatch[1] ?? ''}:${grepMatch[2] ?? ''}` : 'all';
+
+        if (grepMatch) {
+          const pairKey = `${dir}:${project}:${grepMatch[2] ?? ''}`;
+          const seenModes = grepPairs.get(pairKey) ?? new Set<string>();
+          seenModes.add(grepMatch[1] ?? '');
+          grepPairs.set(pairKey, seenModes);
+        }
+
+        const shardMatch = /--shard=(\d+)\/(\d+)/.exec(args);
+        if (shardMatch !== null) {
+          const index = Number(shardMatch[1]);
+          const total = Number(shardMatch[2]);
+          const groupKey = `${dir}:${project}:${mode}`;
+          const existing = shardsByGroup.get(groupKey);
+          if (existing === undefined) {
+            shardsByGroup.set(groupKey, { total, indices: [index] });
+          } else {
+            expect(existing.total).toBe(total);
+            existing.indices.push(index);
+          }
+        }
       }
     }
-    for (const [, group] of shardsByGroup) {
+
+    expect([...coveredDirs].sort()).toEqual(e2ePackages);
+    for (const [pairKey, modes] of grepPairs) {
+      expect([...modes].sort(), pairKey).toEqual(['grep', 'grep-invert']);
+    }
+    for (const [groupKey, group] of shardsByGroup) {
       const expected = Array.from({ length: group.total }, (_, i) => i + 1);
-      expect(group.indices.toSorted((a, b) => a - b)).toEqual(expected);
+      expect(group.indices.toSorted((a, b) => a - b), groupKey).toEqual(expected);
     }
 
     const unitShards = doc.jobs.unit.strategy.matrix.shard;
@@ -199,6 +233,6 @@ describe('the check of the GitHub workflows', () => {
     const unitStep = doc.jobs.unit.steps.find((step) => step.run?.includes('--shard='));
     expect(unitStep?.run).toContain(`--shard=\${{ matrix.shard }}/${String(unitShards.length)}`);
 
-    expect(doc.jobs.verify.needs).toEqual(['security', 'lint', 'typecheck', 'build', 'unit', 'e2e']);
+    expect(doc.jobs.verify.needs).toEqual(['checks-and-build', 'lint', 'unit', 'e2e']);
   });
 });
