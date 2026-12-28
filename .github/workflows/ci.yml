@@ -239,6 +239,8 @@ jobs:
           cache-scope: container
 
       - name: Run Playwright E2E tests
+        env:
+          HOME: /root
         run: ${{ matrix.command }}
 
       - name: Upload Playwright failure traces
