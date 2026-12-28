@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { findWeakWorkflows } from './check-workflows.ts';
 import { THIS_REPO, repoWith } from './test-repo.ts';
 
@@ -127,5 +130,75 @@ describe('the check of the GitHub workflows', () => {
     expect(findWeakWorkflows(root)).toEqual([
       { file: CI, message: `has to run "${AUDIT}"` },
     ]);
+  });
+
+  it('covers every E2E package with contiguous shards, safe artifacts, and a full verify gate', () => {
+    interface MatrixEntry {
+      readonly label: string;
+      readonly artifact: string;
+      readonly dir: string;
+      readonly browsers: string;
+      readonly args: string;
+    }
+    const doc = parse(fs.readFileSync(path.join(THIS_REPO, CI), 'utf8')) as {
+      readonly jobs: {
+        readonly unit: {
+          readonly strategy: { readonly matrix: { readonly shard: readonly number[] } };
+          readonly steps: readonly { readonly run?: string }[];
+        };
+        readonly e2e: {
+          readonly strategy: { readonly matrix: { readonly include: readonly MatrixEntry[] } };
+        };
+        readonly verify: { readonly needs: readonly string[] };
+      };
+    };
+
+    const e2ePackages = fs
+      .globSync('{apps,packages}/*/package.json', { cwd: THIS_REPO })
+      .filter((pkgFile) => {
+        const pkg = JSON.parse(fs.readFileSync(path.join(THIS_REPO, pkgFile), 'utf8')) as {
+          readonly scripts?: Readonly<Record<string, string>>;
+        };
+        return pkg.scripts?.['test:e2e'] !== undefined;
+      })
+      .map((pkgFile) => path.dirname(pkgFile))
+      .sort();
+
+    const entries = doc.jobs.e2e.strategy.matrix.include;
+    expect([...new Set(entries.map((entry) => entry.dir))].sort()).toEqual(e2ePackages);
+
+    const artifacts = entries.map((entry) => entry.artifact);
+    expect(new Set(artifacts).size).toBe(artifacts.length);
+    for (const artifact of artifacts) {
+      expect(artifact).toMatch(/^[a-z0-9-]+$/);
+    }
+
+    const shardsByGroup = new Map<string, { total: number; indices: number[] }>();
+    for (const entry of entries) {
+      const shardMatch = /--shard=(\d+)\/(\d+)/.exec(entry.args);
+      if (shardMatch === null) continue;
+      const index = Number(shardMatch[1]);
+      const total = Number(shardMatch[2]);
+      const projectMatch = /--project=(\S+)/.exec(entry.args);
+      const groupKey = `${entry.dir}:${projectMatch?.[1] ?? 'all'}`;
+      const existing = shardsByGroup.get(groupKey);
+      if (existing === undefined) {
+        shardsByGroup.set(groupKey, { total, indices: [index] });
+      } else {
+        expect(existing.total).toBe(total);
+        existing.indices.push(index);
+      }
+    }
+    for (const [, group] of shardsByGroup) {
+      const expected = Array.from({ length: group.total }, (_, i) => i + 1);
+      expect(group.indices.toSorted((a, b) => a - b)).toEqual(expected);
+    }
+
+    const unitShards = doc.jobs.unit.strategy.matrix.shard;
+    expect(unitShards).toEqual(Array.from({ length: unitShards.length }, (_, i) => i + 1));
+    const unitStep = doc.jobs.unit.steps.find((step) => step.run?.includes('--shard='));
+    expect(unitStep?.run).toContain(`--shard=\${{ matrix.shard }}/${String(unitShards.length)}`);
+
+    expect(doc.jobs.verify.needs).toEqual(['security', 'lint', 'typecheck', 'build', 'unit', 'e2e']);
   });
 });
