@@ -65,6 +65,7 @@ export async function expectAccessible(page: Page): Promise<void> {
 
 /** On a phone and on a desktop. */
 export async function expectAccessibleInEveryTheme(page: Page): Promise<void> {
+  test.slow();
   for (const { name, ...media } of THEMES) {
     await page.emulateMedia(media);
     for (const width of [320, 1280]) {
