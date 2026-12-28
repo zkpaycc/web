@@ -1,21 +1,18 @@
-import { digest } from '@zkpay/core';
-import { formatSolanaAddress } from '@zkpay/sdk/solana';
-import { SUI_NATIVE_COIN_TYPE } from '@zkpay/sdk/sui';
 import {
   connectEvmWallet,
-  fetchSolanaMintInfo,
-  sendEvmPayerTransfer,
-  sendSolanaPayerTransfer,
-  sendSuiPayerTransfer,
+  sendEvmAtomicOrPlainPayment,
+  sendSolanaAtomicOrPlainPayment,
+  sendSuiAtomicOrPlainPayment,
   switchOrAddEvmChain,
   type Eip1193Provider,
   type SolanaWalletAdapter,
   type SuiWalletAdapter,
 } from '@zkpay/wallets';
-import type { Address } from 'viem';
-import { networkUrlOf, type PipelineOptions, type VerifiedPayment } from '../pipeline.ts';
+import { networkUrlOf, sumOf, type PipelineOptions, type VerifiedPayment } from '../pipeline.ts';
 import { buildEvmAddChainParams } from '../rpc.ts';
 import { evmChainId, type BrowserWallet } from '../wallets/browser-wallets.ts';
+
+export type PaymentExecutionMode = 'direct-settle' | 'plain-transfer';
 
 export interface Transfer {
   readonly payment: VerifiedPayment;
@@ -23,14 +20,15 @@ export interface Transfer {
   readonly options: Pick<PipelineOptions, 'fetchFn' | 'rpcOverrideUrls'>;
 }
 
-/** Changing the network and paying take two clicks, so that nobody confirms a transfer without meaning to. */
-export type TransferOutcome = { readonly kind: 'sent'; readonly hash: string } | { readonly kind: 'switched' };
+export type TransferOutcome =
+  | { readonly kind: 'sent'; readonly hash: string; readonly executionMode: PaymentExecutionMode }
+  | { readonly kind: 'switched' };
 
 async function payFromEvmWallet(
   provider: Eip1193Provider,
   { payment, amount, options }: Transfer,
 ): Promise<TransferOutcome> {
-  const { display, deposit } = payment;
+  const { decoded, anchor, display } = payment;
   const chainId = evmChainId(display.caip2);
   const addChainParams = buildEvmAddChainParams(display.caip2, options.rpcOverrideUrls);
   const connected = await connectEvmWallet(provider);
@@ -39,71 +37,53 @@ async function payFromEvmWallet(
     return { kind: 'switched' };
   }
 
-  const hash = await sendEvmPayerTransfer(
+  const { hash, executionMode } = await sendEvmAtomicOrPlainPayment(
     provider,
     {
+      id: decoded,
+      anchor,
       chainId,
       from: connected.address,
-      depositAddress: deposit.address as Address,
       amountAtomic: amount,
-      tokenAddress: (display.contractAddress as Address | undefined) ?? null,
     },
     addChainParams,
   );
-  return { kind: 'sent', hash };
-}
-
-interface SolanaToken {
-  readonly mint: string;
-  readonly tokenProgramId: string;
-  readonly decimals: number;
-}
-
-async function solanaToken(
-  { coin, deposit, display }: VerifiedPayment,
-  rpcUrl: string,
-  fetchFn: typeof fetch,
-): Promise<SolanaToken | undefined> {
-  const mint = display.contractAddress;
-  if (mint === undefined) return undefined;
-  const { tokenProgram } = deposit.extras;
-  return display.registryAsset !== undefined && typeof tokenProgram === 'string'
-    ? { mint, tokenProgramId: tokenProgram, decimals: coin.decimals }
-    : { mint, ...(await fetchSolanaMintInfo(rpcUrl, mint, fetchFn)) };
+  return { kind: 'sent', hash, executionMode };
 }
 
 async function payFromSolanaWallet(
   wallet: SolanaWalletAdapter,
   { payment, amount, options: { fetchFn = globalThis.fetch } }: Transfer,
 ): Promise<TransferOutcome> {
-  const { decoded, deposit, display } = payment;
+  const { decoded, anchor, coin, display, balances } = payment;
   const rpcUrl = networkUrlOf(payment);
-  const token = await solanaToken(payment, rpcUrl, fetchFn);
-  const hash = await sendSolanaPayerTransfer({
+  const priorDepositBalance = sumOf(balances);
+  const { signature, executionMode } = await sendSolanaAtomicOrPlainPayment({
     wallet,
     rpcUrl,
     testnet: display.testnet,
-    depositAddress: deposit.address,
+    id: decoded,
+    anchor,
     amountAtomic: amount,
-    referenceAddress: formatSolanaAddress(digest(decoded.payload)),
-    ...(token === undefined ? {} : { token }),
+    mintDecimals: coin.decimals,
+    ...(priorDepositBalance > 0n ? { priorDepositBalance } : {}),
     fetchFn,
   });
-  return { kind: 'sent', hash };
+  return { kind: 'sent', hash: signature, executionMode };
 }
 
 async function payFromSuiWallet(
   wallet: SuiWalletAdapter,
-  { payment: { deposit, display }, amount }: Transfer,
+  { payment: { decoded, anchor, display }, amount }: Transfer,
 ): Promise<TransferOutcome> {
-  const hash = await sendSuiPayerTransfer({
+  const { digest, executionMode } = await sendSuiAtomicOrPlainPayment({
     wallet,
     chain: display.caip2,
-    depositAddress: deposit.address,
+    id: decoded,
+    anchor,
     amountAtomic: amount,
-    coinType: display.contractAddress ?? SUI_NATIVE_COIN_TYPE,
   });
-  return { kind: 'sent', hash };
+  return { kind: 'sent', hash: digest, executionMode };
 }
 
 export function sendPayment(wallet: BrowserWallet, transfer: Transfer): Promise<TransferOutcome> {

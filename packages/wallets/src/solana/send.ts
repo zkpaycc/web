@@ -1,9 +1,12 @@
+import type { DecodedId, VerifiedAnchor } from '@zkpay/core';
+import { prepareSolanaPayment, type SolanaExecutionMode } from '@zkpay/sdk/solana/pay';
 import { NotSentError, beforeSending } from '../errors.ts';
 import { nodesOf, type RpcNodeList, type RpcNodes } from '../rpc-nodes.ts';
 import { encodeBase64 } from './base64.ts';
 import { deliverSolanaTransaction, type SignedSolanaTransaction } from './delivery.ts';
 import {
   buildSolanaPayerTransferInstructions,
+  kitInstructionToWire,
   type SolanaPayerTransferRequest,
   type SolanaWireInstruction,
 } from './instructions.ts';
@@ -48,6 +51,38 @@ export function sendSolanaPayerTransfer({
     const transfer = { feePayer, depositAddress, amountAtomic, referenceAddress, ...(token && { token }) };
     return { feePayer, instructions: buildSolanaPayerTransferInstructions(transfer) };
   });
+}
+
+export async function sendSolanaAtomicOrPlainPayment({
+  id,
+  anchor,
+  amountAtomic,
+  mintDecimals,
+  priorDepositBalance,
+  ...options
+}: SendOptions & {
+  readonly id: DecodedId;
+  readonly anchor: VerifiedAnchor;
+  readonly amountAtomic: bigint;
+  readonly mintDecimals?: number;
+  readonly priorDepositBalance?: bigint;
+}): Promise<{ readonly signature: string; readonly executionMode: SolanaExecutionMode }> {
+  let executionMode: SolanaExecutionMode = 'direct-settle';
+  const signature = await signAndSend(options, PAYMENT_CHANGED, async () => {
+    const { publicKey } = await options.wallet.connect();
+    const payer = publicKey.toBase58();
+    const plan = await prepareSolanaPayment({
+      id,
+      anchor,
+      payer,
+      amount: amountAtomic,
+      ...(mintDecimals === undefined ? {} : { mintDecimals }),
+      ...(priorDepositBalance === undefined ? {} : { priorDepositBalance }),
+    });
+    executionMode = plan.executionMode;
+    return { feePayer: payer, instructions: plan.wireSpecs.map(kitInstructionToWire) };
+  });
+  return { signature, executionMode };
 }
 
 export function sendSolanaOperatorInstructions({

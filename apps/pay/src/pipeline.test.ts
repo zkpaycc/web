@@ -407,3 +407,164 @@ describe('what the page knows of the network', () => {
     expect(await runPaymentPipeline(id)).toMatchObject({ ok: true, balances: [], rpcDegraded: true });
   });
 });
+
+describe('offline mirror historical swept totals (TEST-04)', () => {
+  it('counts EVM Swept logs when deposit balance is already zero', async () => {
+    const { encodeAbiParameters } = await import('viem');
+    const data = encodeAbiParameters(
+      [{ type: 'bytes32' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'bool' }],
+      [`0x${'01'.repeat(32)}`, 24_875_000n, 125_000n, true],
+    );
+    const fetchFn: typeof fetch = (_url, init) => {
+      const { method } = JSON.parse((init?.body ?? '{}') as string) as { method?: string };
+      if (method === 'eth_getLogs') {
+        return Promise.resolve(Response.json({ jsonrpc: '2.0', id: 1, result: [{ data }] }));
+      }
+      return Promise.resolve(Response.json({ jsonrpc: '2.0', id: 1, result: null }));
+    };
+
+    const payment = verified(
+      await runPaymentPipeline(onBase.id, {
+        apiBaseUrl: null,
+        openReader: () => onNetwork(onBase, 0n),
+        fetchFn,
+        readSweptHistory: true,
+      }),
+    );
+    expect(sumOf(payment.balances)).toBe(25_000_000n);
+    expect(await readReceivedBalance(payment, fetchFn)).toBe(25_000_000n);
+  });
+
+  it('counts Solana zkpay.swept logs from trusted program when deposit balance is zero', async () => {
+    const { SOL_DEST, SOL_PROGRAM_ID, createSolanaFixtureReader } = await import('../test/chain-fixtures.ts');
+    const { SOLANA } = await import('../test/payments.ts');
+    const { decodeId, digest } = await import('@zkpay/core');
+    const { decodeSolanaPubkeyRaw, deriveSolanaDepositPda } = await import('@zkpay/sdk/solana');
+    const paymentId = await mint({ network: SOLANA, asset: 'SOL', amount: 2_000_000n });
+    const digestBytes = digest(decodeId(paymentId.id).payload);
+    const destBytes = decodeSolanaPubkeyRaw(SOL_DEST);
+    const deposit = deriveSolanaDepositPda(decodeSolanaPubkeyRaw(SOL_PROGRAM_ID), destBytes, digestBytes).address;
+    const toB64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+    const u64 = (n: bigint) => {
+      const b = new Uint8Array(8);
+      new DataView(b.buffer).setBigUint64(0, n, true);
+      return b;
+    };
+    const sweptLine = [
+      new TextEncoder().encode('zkpay.swept'),
+      Uint8Array.of(1),
+      new Uint8Array(32),
+      digestBytes,
+      destBytes,
+      u64(1_990_000n),
+      u64(10_000n),
+      Uint8Array.of(0),
+    ]
+      .map(toB64)
+      .join(' ');
+    const fetchFn: typeof fetch = (_url, init) => {
+      const { method } = JSON.parse((init?.body ?? '{}') as string) as { method?: string };
+      if (method === 'getSignaturesForAddress') {
+        return Promise.resolve(Response.json({ jsonrpc: '2.0', id: 1, result: [{ signature: 'sig1', err: null }] }));
+      }
+      if (method === 'getTransaction') {
+        return Promise.resolve(
+          Response.json({
+            jsonrpc: '2.0',
+            id: 1,
+            result: {
+              meta: {
+                err: null,
+                logMessages: [
+                  `Program ${SOL_PROGRAM_ID} invoke [1]`,
+                  `Program data: ${sweptLine}`,
+                  `Program ${SOL_PROGRAM_ID} success`,
+                ],
+              },
+            },
+          }),
+        );
+      }
+      return Promise.resolve(Response.json({ jsonrpc: '2.0', id: 1, result: null }));
+    };
+
+    const verifiedSol = verified(
+      await runPaymentPipeline(paymentId.id, {
+        apiBaseUrl: null,
+        openReader: () => createSolanaFixtureReader(),
+        fetchFn,
+        readSweptHistory: true,
+      }),
+    );
+    expect(verifiedSol.deposit.address).toBe(deposit);
+    expect(sumOf(verifiedSol.balances)).toBe(2_000_000n);
+    expect(await readReceivedBalance(verifiedSol, fetchFn)).toBe(2_000_000n);
+  });
+
+  it('counts Sui Swept events from trusted package when deposit balance is zero', async () => {
+    const { bcs } = await import('@mysten/sui/bcs');
+    const { SUI_DEST, SUI_PACKAGE_ID, SUI_REGISTRY_ID, createSuiFixtureReader } = await import('../test/chain-fixtures.ts');
+    const { SUI } = await import('../test/payments.ts');
+    const { decodeId, digestHex } = await import('@zkpay/core');
+    const { hexToBytes } = await import('viem');
+    const paymentId = await mint({ network: SUI, asset: 'SUI', amount: 1_000_000_000n });
+    const SweptEvent = bcs.struct('Swept', {
+      registry: bcs.Address,
+      deposit: bcs.Address,
+      destination: bcs.Address,
+      digest: bcs.byteVector(),
+      coinType: bcs.string(),
+      merchantAmount: bcs.u64(),
+      feeAmount: bcs.u64(),
+    });
+    const encoded = btoa(
+      String.fromCharCode(
+        ...SweptEvent.serialize({
+          registry: SUI_REGISTRY_ID,
+          deposit: paymentId.deposit.address,
+          destination: SUI_DEST,
+          digest: hexToBytes(`0x${digestHex(decodeId(paymentId.id).payload)}`),
+          coinType: `${'0'.repeat(63)}2::sui::SUI`,
+          merchantAmount: 995_000_000,
+          feeAmount: 5_000_000,
+        }).toBytes(),
+      ),
+    );
+    const fetchFn: typeof fetch = (_url, init) => {
+      const body = (init?.body ?? '') as string;
+      if (body.includes('events(filter:')) {
+        return Promise.resolve(
+          Response.json({
+            data: {
+              events: {
+                pageInfo: { hasNextPage: false, endCursor: null },
+                edges: [
+                  {
+                    node: {
+                      contents: {
+                        type: { repr: `${SUI_PACKAGE_ID}::deposit::Swept` },
+                        bcs: encoded,
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          }),
+        );
+      }
+      return Promise.resolve(Response.json({ data: {} }));
+    };
+
+    const verifiedSui = verified(
+      await runPaymentPipeline(paymentId.id, {
+        apiBaseUrl: null,
+        openReader: () => createSuiFixtureReader(),
+        fetchFn,
+        readSweptHistory: true,
+      }),
+    );
+    expect(sumOf(verifiedSui.balances)).toBe(1_000_000_000n);
+    expect(await readReceivedBalance(verifiedSui, fetchFn)).toBe(1_000_000_000n);
+  });
+});

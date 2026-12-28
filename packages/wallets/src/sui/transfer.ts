@@ -1,3 +1,4 @@
+import type { DecodedId, VerifiedAnchor } from '@zkpay/core';
 import type { Transaction } from '@mysten/sui/transactions';
 import { NotSentError, beforeSending } from '../errors.ts';
 import type { RpcNodes } from '../rpc-nodes.ts';
@@ -78,4 +79,47 @@ export async function sendSuiSweepTx({
 }): Promise<string> {
   const { digest } = await wallet.signAndExecuteTransaction(request);
   return digest;
+}
+
+export async function sendSuiAtomicOrPlainPayment({
+  wallet,
+  chain,
+  id,
+  anchor,
+  amountAtomic,
+  fundingMode = 'coin',
+  ...nodes
+}: Partial<RpcNodes> & {
+  readonly wallet: SuiWalletAdapter;
+  readonly chain: string;
+  readonly id: DecodedId;
+  readonly anchor: VerifiedAnchor;
+  readonly amountAtomic: bigint;
+  readonly fundingMode?: 'coin' | 'balance';
+}): Promise<{ readonly digest: string; readonly executionMode: 'direct-settle' | 'plain-transfer' }> {
+  const { address, plan } = await beforeSending(async () => {
+    const [account] = await wallet.connect();
+    if (account === undefined) throw new NotSentError('no-account', `${wallet.name} opened no account.`);
+    const { buildSuiPaymentTransaction } = await import('@zkpay/sdk/sui/pay');
+    const built = buildSuiPaymentTransaction({
+      id,
+      anchor,
+      sender: account.address,
+      amount: amountAtomic,
+      fundingMode,
+    });
+    return { address: account.address, plan: built };
+  });
+
+  const findCoins = async (): Promise<string> =>
+    plan.transaction.toJSON({ client: coinClient(suiNodesOf(chain, nodes)) });
+  let json: Promise<string> | undefined;
+  const readable = { toJSON: () => (json ??= findCoins()) };
+  try {
+    const digest = await sendSuiSweepTx({ wallet, chain, address, transaction: readable });
+    return { digest, executionMode: plan.executionMode };
+  } catch (error: unknown) {
+    await beforeSending(() => json);
+    throw error;
+  }
 }

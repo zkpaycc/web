@@ -408,6 +408,7 @@ it('expects the coin and the token account that the payment id names', async () 
     depositAddress: deposit.address,
     depositAta: deposit.extras['depositAta'],
     expectedAssetContract: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+    anchor: expect.any(String) as unknown,
     coin: USDC,
   });
 });
@@ -487,6 +488,59 @@ describe('a Solana signature', () => {
     expect(notYetFinal.explanation).toContain("Solana hasn't confirmed that yet");
   });
 
+  it('matches trusted Solana zkpay.swept native and SPL logs and ignores forged logs', async () => {
+    const { SOL_DEST, SOL_PROGRAM_ID } = await import('../test/chain-fixtures.ts');
+    const { TOKEN_PROGRAM_ID, decodeSolanaPubkeyRaw, deriveSolanaAta, deriveSolanaDepositPda } = await import('@zkpay/sdk/solana');
+    const programBytes = decodeSolanaPubkeyRaw(SOL_PROGRAM_ID);
+    const destBytes = decodeSolanaPubkeyRaw(SOL_DEST);
+    const digestBytes = new Uint8Array(32).fill(7);
+    const depositAddr = deriveSolanaDepositPda(programBytes, destBytes, digestBytes).address;
+    const depositAta = deriveSolanaAta(
+      decodeSolanaPubkeyRaw(depositAddr),
+      decodeSolanaPubkeyRaw(TOKEN_PROGRAM_ID),
+      decodeSolanaPubkeyRaw(mint),
+    ).address;
+    const toB64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+    const u64 = (n: bigint) => {
+      const b = new Uint8Array(8);
+      new DataView(b.buffer).setBigUint64(0, n, true);
+      return b;
+    };
+    const sweptLine = (mintBytes: Uint8Array) =>
+      [
+        new TextEncoder().encode('zkpay.swept'),
+        Uint8Array.of(1),
+        mintBytes,
+        digestBytes,
+        destBytes,
+        u64(995n),
+        u64(5n),
+        Uint8Array.of(0),
+      ]
+        .map(toB64)
+        .join(' ');
+    const txWith = (emitter: string, mintBytes: Uint8Array) => ({
+      meta: {
+        preBalances: [10],
+        postBalances: [10],
+        logMessages: [
+          `Program ${emitter} invoke [1]`,
+          `Program data: ${sweptLine(mintBytes)}`,
+          `Program ${emitter} success`,
+        ],
+      },
+      transaction: {
+        message: { accountKeys: [{ pubkey: 'Payer' }, { pubkey: TOKEN_PROGRAM_ID }, { pubkey: emitter }] },
+      },
+    });
+    const expectedSol = { ...sol, depositAddress: depositAddr, anchor: SOL_PROGRAM_ID };
+    const expectedUsdc = { ...usdc, depositAddress: depositAddr, depositAta, anchor: SOL_PROGRAM_ID };
+
+    expect((await lookUp(SOLANA_SIGNATURE, expectedSol, solanaNode(txWith(SOL_PROGRAM_ID, new Uint8Array(32))))).status).toBe('matched');
+    expect((await lookUp(SOLANA_SIGNATURE, expectedSol, solanaNode(txWith('ForgedProgram111111111111111111111111111111', new Uint8Array(32))))).status).toBe('not_seen');
+    expect((await lookUp(SOLANA_SIGNATURE, expectedUsdc, solanaNode(txWith(SOL_PROGRAM_ID, decodeSolanaPubkeyRaw(mint))))).status).toBe('matched');
+  });
+
   it('paid SOL, and the payment asks for USDC', async () => {
     const found = await lookUp(SOLANA_SIGNATURE, usdc, solanaNode(solTransfer));
 
@@ -537,6 +591,22 @@ describe('a Solana signature', () => {
     });
   });
 
+  it('matches a direct EVM factory Received log and ignores spoofed non-factory emitters', async () => {
+    const { schemeConstants } = await import('@zkpay/sdk/evm');
+    const { toEventSelector, zeroAddress } = await import('viem');
+    const factory = schemeConstants().factory;
+    const receivedTopic = toEventSelector('Received(address,address,address,uint256)');
+    const receivedLog = (address: string, asset: string) => ({
+      address,
+      topics: [receivedTopic, word(DEPOSIT), word(SOMEBODY_ELSE), word(asset)],
+      data: word('5'),
+    });
+    const trusted = { ...payment(), anchor: factory };
+
+    expect((await lookUp(EVM_HASH, trusted, evmNode(contractCall(receivedLog(factory, zeroAddress))))).status).toBe('matched');
+    expect((await lookUp(EVM_HASH, trusted, evmNode(contractCall(receivedLog(CONTRACT, zeroAddress))))).status).toBe('not_seen');
+  });
+
   it('is not looked for any further when the node answers only half of the question', async () => {
     const nodes: Nodes = (url, question, signal) =>
       question.method === 'getSignatureStatuses' ? tooManyRequests() : solanaNode(usdcTransfer)(url, question, signal);
@@ -560,7 +630,23 @@ describe('a Sui digest', () => {
   const transaction = (balanceChangesJson: readonly unknown[] | null, over = {}) => ({
     effects: { status: 'SUCCESS', checkpoint: { sequenceNumber: 42 }, balanceChangesJson, ...over },
   });
-  const SUI_FIELDS = new Set(['transaction', 'digest', 'effects', 'status', 'checkpoint', 'sequenceNumber', 'balanceChangesJson']);
+  const SUI_FIELDS = new Set([
+    'transaction',
+    'digest',
+    'effects',
+    'status',
+    'checkpoint',
+    'sequenceNumber',
+    'balanceChangesJson',
+    'events',
+    'first',
+    '50',
+    'nodes',
+    'contents',
+    'type',
+    'repr',
+    'bcs',
+  ]);
   /** Sui's nodes answer 200 with `data: null` when a query names a field that they don't have. */
   const suiNode =
     (found: unknown): Nodes =>
@@ -615,6 +701,41 @@ describe('a Sui digest', () => {
 
   it('is not found when no network knows it', async () => {
     expect((await lookUp(SUI_DIGEST, usdc, suiNode(null))).status).toBe('not_found');
+  });
+
+  it('matches a direct deposit::pay Swept event from the trusted package and ignores forged packages', async () => {
+    const { bcs } = await import('@mysten/sui/bcs');
+    const { SUI_PACKAGE_ID } = await import('../test/chain-fixtures.ts');
+    const SweptEvent = bcs.struct('Swept', {
+      registry: bcs.Address,
+      deposit: bcs.Address,
+      destination: bcs.Address,
+      digest: bcs.byteVector(),
+      coinType: bcs.string(),
+      merchantAmount: bcs.u64(),
+      feeAmount: bcs.u64(),
+    });
+    const encoded = btoa(
+      String.fromCharCode(
+        ...SweptEvent.serialize({
+          registry: `0x${'1'.repeat(64)}`,
+          deposit,
+          destination: `0x${'d'.padStart(64, '0')}`,
+          digest: new Uint8Array(32).fill(1),
+          coinType: coin.slice(2),
+          merchantAmount: 24_875_000,
+          feeAmount: 125_000,
+        }).toBytes(),
+      ),
+    );
+    const withEvent = (pkg: string) =>
+      transaction([], {
+        events: { nodes: [{ contents: { type: { repr: `${pkg}::deposit::Swept` }, bcs: encoded } }] },
+      });
+    const trusted = { ...usdc, suiPackageId: SUI_PACKAGE_ID };
+
+    expect((await lookUp(SUI_DIGEST, trusted, suiNode(withEvent(SUI_PACKAGE_ID)))).status).toBe('matched');
+    expect((await lookUp(SUI_DIGEST, trusted, suiNode(withEvent(`0x${'9'.repeat(64)}`)))).status).toBe('not_seen');
   });
 
   it.each([

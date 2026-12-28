@@ -89,7 +89,8 @@ export const payEn = {
     switchTo: (wallet: string, network: string) => `Switch ${wallet} to ${network}`,
     onAnotherNetwork: 'On another network',
     amountFirst: 'Enter an amount first.',
-    plainTransfer: 'Plain transfer only. Your wallet will never be asked to approve spending or to sign a message.',
+    plainTransfer:
+      'One payment transaction. Your wallet will never be asked to approve spending or to sign a message.',
     confirm: (wallet: string, group: string) =>
       `Confirm in ${wallet}. Check that ${group} appears in the middle of the address.`,
     switched: (wallet: string, network: string) =>
@@ -274,6 +275,7 @@ export const payEn = {
     time: 'Paid at',
     payment: 'Your transaction',
     forward: 'Transfer to the recipient',
+    paymentAndForward: 'Payment and transfer to the recipient',
     ref: 'Payment ref',
     refHint: "Use this when you contact the seller. It finds the payment but can't move money.",
     copyLink: 'Copy receipt link',

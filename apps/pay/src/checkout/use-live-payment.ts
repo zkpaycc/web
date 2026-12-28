@@ -36,7 +36,7 @@ export function useLivePayment(verified: VerifiedPayment | undefined): LivePayme
     if (verified === undefined || !isUnknownToZkpay) return undefined;
     let isWanted = true;
     const stop = repeatWhileVisible(() => {
-      void readReceivedBalance(verified).then((balance) => {
+      void readReceivedBalance(verified, fetchFn).then((balance) => {
         if (isWanted && balance !== undefined) setHighestSeen((highest) => (balance > highest ? balance : highest));
       });
     }, READ_BALANCE_EVERY_MS);
@@ -44,7 +44,7 @@ export function useLivePayment(verified: VerifiedPayment | undefined): LivePayme
       isWanted = false;
       stop();
     };
-  }, [verified, isUnknownToZkpay]);
+  }, [verified, isUnknownToZkpay, fetchFn]);
 
   return { payment, highestBalance };
 }

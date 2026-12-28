@@ -14,7 +14,24 @@ import {
   type VerifiedAnchor,
 } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
-import { decodeFunctionResult, encodeFunctionData, hexToBytes, bytesToHex, type Address } from 'viem';
+import {
+  decodeAbiParameters,
+  decodeFunctionResult,
+  encodeFunctionData,
+  hexToBytes,
+  bytesToHex,
+  pad,
+  toEventSelector,
+  zeroAddress,
+  type Address,
+  type Hex,
+} from 'viem';
+import {
+  decodeSolanaPubkeyRaw,
+  deriveSolanaDepositPda,
+  parseSolanaLogLines,
+} from '@zkpay/sdk/solana';
+import { normalizeSuiAddress } from '@zkpay/sdk/sui';
 import type { Coin } from './money.ts';
 import { PAY_ADAPTERS, resolvePaymentDisplay, type PaymentDisplay } from './registry.ts';
 import { createReaderForFamily, getRpcUrlsForNetwork, type RpcOverrides } from './rpc.ts';
@@ -101,6 +118,7 @@ export interface PipelineOptions {
   readonly fetchFn?: typeof fetch;
   readonly openReader?: typeof createReaderForFamily;
   readonly suiPayUriVerified?: boolean;
+  readonly readSweptHistory?: boolean;
 }
 
 function stopWith<Stop extends VerificationStop>(stop: Stop): Stopped<Stop> {
@@ -337,9 +355,246 @@ export function paymentRequestFor(
   return request.address === deposit.address && !namesRegistry ? request : bareAddress;
 }
 
-export async function readReceivedBalance(payment: VerifiedPayment): Promise<bigint | undefined> {
-  const balances = await tryReadBalances(payment, payment.deposit, payment.reader);
-  return balances && sumOf(balances);
+const SWEPT_TOPIC = toEventSelector('Swept(address,address,address,bytes32,uint256,uint256,bool)');
+const HISTORICAL_LOG_TIMEOUT_MS = 4_000;
+const MAX_SOLANA_SIGNATURES = 50;
+const MAX_SUI_EVENT_PAGES = 5;
+const SUI_SWEPT_EVENTS_QUERY = `query ($type: String!, $after: String) {
+  events(filter: { type: $type }, first: 50, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    edges {
+      node {
+        contents {
+          type { repr }
+          bcs
+        }
+      }
+    }
+  }
+}`;
+
+const HISTORICAL_FETCHERS = new WeakMap<VerifiedPayment, typeof fetch | undefined>();
+
+async function postRpcJson<T>(url: string, body: unknown, fetchFn: typeof fetch): Promise<T | undefined> {
+  try {
+    const res = await fetchFn(url, {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(HISTORICAL_LOG_TIMEOUT_MS),
+    });
+    return res.ok ? ((await res.json()) as T) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function readEvmSweptTotal(payment: VerifiedPayment, url: string, fetchFn: typeof fetch): Promise<bigint> {
+  const factory = `0x${bytesToHex(payment.anchor.anchor).slice(2)}`;
+  const asset = (payment.display.contractAddress ?? zeroAddress) as Address;
+  const answer = await postRpcJson<{ readonly result?: readonly { readonly data: Hex }[]; readonly error?: unknown }>(
+    url,
+    {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'eth_getLogs',
+      params: [
+        {
+          address: factory,
+          fromBlock: '0x0',
+          toBlock: 'latest',
+          topics: [SWEPT_TOPIC, pad(payment.deposit.address as Address), pad(asset)],
+        },
+      ],
+    },
+    fetchFn,
+  );
+  const logs = answer?.error === undefined && Array.isArray(answer?.result) ? (answer.result as readonly { readonly data: Hex }[]) : [];
+  let total = 0n;
+  for (const log of logs) {
+    try {
+      const [, amount, fee] = decodeAbiParameters(
+        [{ type: 'bytes32' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'bool' }],
+        log.data,
+      );
+      total += amount + fee;
+    } catch {
+      continue;
+    }
+  }
+  return total;
+}
+
+function hexDigestToBytes(digestHex: string): Uint8Array {
+  return hexToBytes((digestHex.startsWith('0x') ? digestHex : `0x${digestHex}`) as Hex);
+}
+
+async function readSolanaSweptTotal(payment: VerifiedPayment, url: string, fetchFn: typeof fetch): Promise<bigint> {
+  interface SigEntry {
+    readonly signature: string;
+    readonly err?: unknown;
+  }
+  const sigAnswer = await postRpcJson<{
+    readonly result?: readonly SigEntry[];
+    readonly error?: unknown;
+  }>(
+    url,
+    {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'getSignaturesForAddress',
+      params: [payment.deposit.address, { limit: MAX_SOLANA_SIGNATURES, commitment: 'confirmed' }],
+    },
+    fetchFn,
+  );
+  const entries = sigAnswer?.error === undefined && Array.isArray(sigAnswer?.result) ? (sigAnswer.result as readonly SigEntry[]) : [];
+  if (entries.length === 0) return 0n;
+  const programBytes = payment.anchor.anchor;
+  const adapter = adapterOf(payment);
+  const programId = adapter.formatAddress(programBytes, payment.decoded.fields.networkRef);
+  const expectedMint = payment.display.contractAddress;
+  const targetDeposit = payment.deposit.address;
+
+  let total = 0n;
+  const validSigs = entries.filter((entry) => entry.err == null).map((entry) => entry.signature);
+  const txs = await Promise.all(
+    validSigs.map((sig) =>
+      postRpcJson<{
+        readonly result?: { readonly meta?: { readonly err?: unknown; readonly logMessages?: readonly string[] | null } | null } | null;
+      }>(
+        url,
+        {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'getTransaction',
+          params: [sig, { commitment: 'confirmed', encoding: 'jsonParsed', maxSupportedTransactionVersion: 1 }],
+        },
+        fetchFn,
+      ),
+    ),
+  );
+  for (const txAnswer of txs) {
+    const meta = txAnswer?.result?.meta;
+    if (!meta || meta.err != null || !meta.logMessages) continue;
+    for (const entry of parseSolanaLogLines(meta.logMessages, programId)) {
+      if (entry.kind !== 'swept') continue;
+      if (expectedMint === undefined ? !entry.isNative : entry.isNative || entry.mint !== expectedMint) continue;
+      try {
+        const derived = deriveSolanaDepositPda(
+          programBytes,
+          decodeSolanaPubkeyRaw(entry.destination),
+          hexDigestToBytes(entry.digestHex),
+        ).address;
+        if (derived === targetDeposit) total += entry.merchantAmount + entry.fee;
+      } catch {
+        continue;
+      }
+    }
+  }
+  return total;
+}
+
+function normalizeSuiCoinType(raw: string): string {
+  const [address = '', ...rest] = raw.split('::');
+  const prefixed = address.startsWith('0x') ? address : `0x${address}`;
+  return [normalizeSuiAddress(prefixed), ...rest].join('::');
+}
+
+async function readSuiSweptTotal(payment: VerifiedPayment, url: string, fetchFn: typeof fetch): Promise<bigint> {
+  const { packageId } = payment.anchor.constants;
+  if (typeof packageId !== 'string') return 0n;
+  const eventType = `${normalizeSuiAddress(packageId)}::deposit::Swept`;
+  const expectedCoinType = normalizeSuiCoinType(
+    payment.display.contractAddress ?? '0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI',
+  );
+  const events: { readonly type: string; readonly bcs: Uint8Array }[] = [];
+  let after: string | null = null;
+  interface SuiSweptEventsResponse {
+    readonly errors?: readonly unknown[];
+    readonly data?: {
+      readonly events?: {
+        readonly pageInfo?: { readonly hasNextPage?: boolean; readonly endCursor?: string | null };
+        readonly edges?: readonly {
+          readonly node?: {
+            readonly contents?: { readonly type?: { readonly repr?: string }; readonly bcs?: string | null } | null;
+          } | null;
+        }[];
+      } | null;
+    } | null;
+  }
+  for (let page = 0; page < MAX_SUI_EVENT_PAGES; page += 1) {
+    const answer: SuiSweptEventsResponse | undefined = await postRpcJson<SuiSweptEventsResponse>(
+      url,
+      { query: SUI_SWEPT_EVENTS_QUERY, variables: { type: eventType, after } },
+      fetchFn,
+    );
+    if (answer?.errors !== undefined || !answer?.data?.events) break;
+    for (const edge of answer.data.events.edges ?? []) {
+      const type = edge.node?.contents?.type?.repr;
+      const bcs = edge.node?.contents?.bcs;
+      if (typeof type === 'string' && typeof bcs === 'string') {
+        events.push({ type, bcs: Uint8Array.from(atob(bcs), (ch) => ch.charCodeAt(0)) });
+      }
+    }
+    if (!answer.data.events.pageInfo?.hasNextPage) break;
+    after = answer.data.events.pageInfo.endCursor ?? null;
+    if (after === null) break;
+  }
+  if (events.length === 0) return 0n;
+  const { decodeSuiPaymentReceipt } = await import('@zkpay/sdk/sui/pay');
+  const { settlements } = decodeSuiPaymentReceipt(
+    { events, balanceChanges: [] },
+    { packageId, deposit: payment.deposit.address },
+  );
+  return settlements
+    .filter(({ coinType }) => normalizeSuiCoinType(coinType) === expectedCoinType)
+    .reduce((sum, { merchantAmount, feeAmount }) => sum + merchantAmount + feeAmount, 0n);
+}
+
+export async function readHistoricalSweptTotal(
+  payment: VerifiedPayment,
+  fetchFn?: typeof fetch,
+): Promise<bigint> {
+  const url = payment.activeRpcUrl;
+  const effectiveFetch = fetchFn ?? HISTORICAL_FETCHERS.get(payment);
+  if (url === undefined || effectiveFetch === undefined) return 0n;
+  try {
+    switch (payment.decoded.familyName) {
+      case 'eip155':
+        return await readEvmSweptTotal(payment, url, effectiveFetch);
+      case 'solana':
+        return await readSolanaSweptTotal(payment, url, effectiveFetch);
+      case 'sui':
+        return await readSuiSweptTotal(payment, url, effectiveFetch);
+      default:
+        return 0n;
+    }
+  } catch {
+    return 0n;
+  }
+}
+
+function addSweptToBalances(
+  balances: readonly Balance[],
+  assetRef: VerifiedPayment['display']['assetRef'],
+  sweptTotal: bigint,
+): readonly Balance[] {
+  if (sweptTotal <= 0n) return balances;
+  if (balances.length === 0) return [{ asset: assetRef, amount: sweptTotal }];
+  const [first, ...rest] = balances;
+  return first === undefined ? balances : [{ ...first, amount: first.amount + sweptTotal }, ...rest];
+}
+
+export async function readReceivedBalance(
+  payment: VerifiedPayment,
+  fetchFn?: typeof fetch,
+): Promise<bigint | undefined> {
+  const [balances, sweptTotal] = await Promise.all([
+    tryReadBalances(payment, payment.deposit, payment.reader),
+    readHistoricalSweptTotal(payment, fetchFn),
+  ]);
+  if (balances === undefined) return sweptTotal > 0n ? sweptTotal : undefined;
+  return sumOf(balances) + sweptTotal;
 }
 
 export function networkUrlOf({ activeRpcUrl, display }: VerifiedPayment): string {
@@ -381,7 +636,7 @@ export async function verifyPayment(
     network.opinion === 'unreachable' &&
     destinationCheck.status === 'unchecked' &&
     destinationCheck.reason === 'reader-failed';
-  return {
+  const result: VerifiedPayment = {
     ...terms,
     ok: true,
     anchor,
@@ -396,6 +651,19 @@ export async function verifyPayment(
     reader,
     balances: balances ?? [],
   };
+  const canQueryLogs = options.readSweptHistory ?? options.openReader === undefined;
+  const effectiveFetch = canQueryLogs ? (options.fetchFn ?? globalThis.fetch) : undefined;
+  HISTORICAL_FETCHERS.set(result, effectiveFetch);
+  if (zkpay.payment === null && effectiveFetch !== undefined) {
+    const sweptTotal = await readHistoricalSweptTotal(result, effectiveFetch);
+    if (sweptTotal > 0n) {
+      const merged = addSweptToBalances(balances ?? [], terms.display.assetRef, sweptTotal);
+      const updated: VerifiedPayment = { ...result, balances: merged };
+      HISTORICAL_FETCHERS.set(updated, effectiveFetch);
+      return updated;
+    }
+  }
+  return result;
 }
 
 export async function runPaymentPipeline(

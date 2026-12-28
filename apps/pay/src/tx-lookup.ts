@@ -95,7 +95,13 @@ export async function lookupTransaction(
   const answers = new Map<Network, NodeAnswer<TxFacts>>();
   const read = async (network: Network): Promise<NodeAnswer<TxFacts>> => {
     const nodes = getRpcUrlsForNetwork(network.caip2, rpcOverrideUrls);
-    const facts = await readTx(family, { network, hash: txHash, nodes, fetchFn });
+    const facts = await readTx(family, {
+      network,
+      hash: txHash,
+      nodes,
+      fetchFn,
+      ...(expected !== undefined ? { expected } : {}),
+    });
     answers.set(network, facts);
     return facts;
   };

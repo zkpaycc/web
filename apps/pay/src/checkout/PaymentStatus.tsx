@@ -60,6 +60,13 @@ function Facts({ payment, live, received, isReusable }: FactsProps) {
       match !== 'unknown_asset',
   );
   const paidAt = Math.max(...countingTransfers.map(({ block_time: time }) => Date.parse(time)));
+  const swept = live.settlements.filter(({ kind }) => kind === 'swept');
+  const transferHashes = new Set(transfers.map(({ tx_hash: hash }) => hash.toLowerCase()));
+  const sameTx =
+    !isReusable &&
+    swept.length > 0 &&
+    transferHashes.size === swept.length &&
+    swept.every(({ tx_hash: hash }) => transferHashes.has(hash.toLowerCase()));
   return (
     <FactList className="border-t pt-6">
       {isPaid(live) ? (
@@ -73,8 +80,14 @@ function Facts({ payment, live, received, isReusable }: FactsProps) {
           ) : null}
         </>
       ) : null}
-      {isReusable ? null : <Transactions name={text.payment} transactions={transfers} />}
-      <Transactions name={text.forward} transactions={live.settlements.filter(({ kind }) => kind === 'swept')} />
+      {sameTx ? (
+        <Transactions name={text.paymentAndForward} transactions={swept} />
+      ) : (
+        <>
+          {isReusable ? null : <Transactions name={text.payment} transactions={transfers} />}
+          <Transactions name={text.forward} transactions={swept} />
+        </>
+      )}
       <Fact name={text.ref}>
         <CopyValue>{payment.paymentRef}</CopyValue>
         <span className="block text-muted-foreground">{text.refHint}</span>

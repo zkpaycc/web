@@ -48,7 +48,9 @@ export function PayCard({
   const isAmountUnknowable = due === undefined && isUnlisted(coin);
   const typedAmount = readTypedAmount(typed, coin, costs, language);
   const amount = due ?? typedAmount.amount;
-  const isTooSmall = !isRemainder && due !== undefined && costs.minimum !== undefined && due < costs.minimum;
+  const isTooSmallForManual =
+    !isRemainder && due !== undefined && costs.minimum !== undefined && due < costs.minimum;
+  const isTooSmallForWallet = isTooSmallForManual && costs.isRecipientEmpty === true;
   const hasWallet = wallets.length > 0 && !isAmountUnknowable;
 
   const whatToSend = (
@@ -86,7 +88,7 @@ export function PayCard({
           wallets={wallets}
           payment={payment}
           amount={amount}
-          obstacle={isTooSmall ? text.address.belowMinimum : undefined}
+          obstacle={isTooSmallForWallet ? text.address.belowMinimum : undefined}
           onSent={onSent}
         />
       ) : null}

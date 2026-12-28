@@ -25,12 +25,14 @@ export interface MockedTransaction {
   readonly to: string;
   readonly hasFailed?: boolean;
   readonly block?: number;
+  readonly logs?: readonly { readonly address: string; readonly topics: readonly string[]; readonly data: string }[];
 }
 
 export interface NetworkOptions {
   readonly mode?: 'healthy' | 'silent' | 'disagreeing' | 'replaced-contracts';
   readonly healthyHost?: string;
   readonly balance?: bigint;
+  readonly sweptLogs?: readonly { readonly data: string }[];
   readonly tokenAccount?: string;
   readonly transactions?: Readonly<Record<string, MockedTransaction>>;
   readonly registered?: Payment;
@@ -100,8 +102,10 @@ function evmAnswer({ method, params }: RpcCall, url: string, host: string, optio
       return {
         status: transaction.hasFailed === true ? '0x0' : '0x1',
         blockNumber: quantity(transaction.block ?? 1),
-        logs: [],
+        logs: transaction.logs ?? [],
       };
+    case 'eth_getLogs':
+      return options.sweptLogs ?? [];
     case 'eth_getBlockByNumber':
       return { number: quantity(NEWEST_BLOCK) };
     default:
@@ -136,6 +140,16 @@ function solanaAnswer({ method, params }: RpcCall, { mode, balance = 0n, tokenAc
       return { value: { amount: String(balance), decimals: 6 } };
     case 'getMinimumBalanceForRentExemption':
       return (128 + Number(params[0])) * RENT_PER_BYTE;
+    case 'getLatestBlockhash':
+      return { value: { blockhash: 'EETubP5AKHgjPAhzPAFcb8BAY1hMH639CWCFTqi3hq1k', lastValidBlockHeight: 9_999 } };
+    case 'getEpochInfo':
+      return { absoluteSlot: 1, blockHeight: 1 };
+    case 'getSignatureStatuses':
+      return { context: { slot: 1 }, value: [{ err: null, confirmationStatus: 'confirmed' }] };
+    case 'sendTransaction':
+      return '1'.repeat(64);
+    case 'getSignaturesForAddress':
+      return [];
     default:
       return { value: Number(balance) };
   }
