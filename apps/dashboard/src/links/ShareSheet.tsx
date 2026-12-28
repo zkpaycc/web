@@ -1,37 +1,70 @@
-import { AddressBlock, Banner, CopyButton, IdText, PaymentQR } from '@zkpay/ui';
+import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
+import { CopyButton } from '@zkpay/ui/components/copy-button';
+import { CopyValue } from '@zkpay/ui/components/copy-value';
+import { ExternalLink, TEXT_LINK_CLASSES } from '@zkpay/ui/components/link';
+import { AddressBlock } from '@zkpay/ui/payment/address-block';
+import { IdText } from '@zkpay/ui/payment/id-text';
+import { PaymentQr } from '@zkpay/ui/payment/payment-qr';
+import { cn } from 'cn';
+import { InfoIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useConfig } from '../config.ts';
+import { describeAmount } from '../payments/amounts.ts';
 import { checkoutLink, checkoutLinkForQr } from '../payments/links.ts';
 import type { PaymentTerms } from '../payments/payment-id.ts';
-import { describeAmount } from '../payments/amounts.ts';
 import { findAsset, networkName } from '../payments/registry.ts';
 import type { Warnings } from './create-link.ts';
 
+export interface ShareSheetProps {
+  readonly terms: PaymentTerms;
+  /** When true, the copy link button uses primary emphasis (e.g. right after creating a link). */
+  readonly primaryCopy?: boolean;
+}
+
 /** Everything here follows from the id, so no answer of the API can swap a part of it. */
-export function ShareSheet({ terms }: { readonly terms: PaymentTerms }): ReactElement {
+export function ShareSheet({ terms, primaryCopy = false }: ShareSheetProps): ReactElement {
   const { payHost, registry } = useConfig();
   const { id, network, depositAddress, family } = terms;
   const place = networkName(registry, network);
+  const link = checkoutLink(payHost, id);
   return (
-    <>
-      <div>
-        <CopyButton value={checkoutLink(payHost, id)} label="Copy checkout link" variant="primary" />
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex flex-col gap-3 rounded-xl border bg-muted p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-medium">Checkout link</span>
+          <ExternalLink href={link} className={cn(TEXT_LINK_CLASSES, 'inline-flex min-h-11 items-center text-sm')}>
+            Open payment page
+          </ExternalLink>
+        </div>
+        <CopyValue long className="text-xs text-muted-foreground">
+          {link}
+        </CopyValue>
+        <div>
+          <CopyButton
+            value={link}
+            label="Copy checkout link"
+            variant={primaryCopy ? 'default' : 'outline'}
+          />
+        </div>
       </div>
-      <PaymentQR
-        request={checkoutLinkForQr(payHost, id)}
-        kind="uri"
-        fallbackAddress={depositAddress}
+
+      <PaymentQr
+        address={depositAddress}
+        requestUri={checkoutLinkForQr(payHost, id)}
         caption="Opens the payment page. You can print it."
-        networkName={place}
       />
+
       <AddressBlock
         address={depositAddress}
-        networkName={place}
+        network={place}
         caseSensitive={family === 'solana'}
-        variant="checked"
       />
-      <IdText id={id} />
-    </>
+
+      <div className="flex flex-col gap-1.5 border-t pt-4">
+        <span className="text-sm font-medium">Payment record</span>
+        <IdText id={id} />
+      </div>
+    </div>
   );
 }
 
@@ -50,11 +83,14 @@ export function LinkWarnings({
   return (
     <>
       {warnings.map(({ code, message }) => (
-        <Banner key={code} tone="info" icon="info">
-          {code === 'below_sweep_threshold' && smallest !== undefined
-            ? `This is below ${smallest}, the smallest amount that is forwarded on its own. The payment waits at its address until more arrives there or you forward it yourself.`
-            : message}
-        </Banner>
+        <Alert key={code} variant="info">
+          <InfoIcon />
+          <AlertDescription>
+            {code === 'below_sweep_threshold' && smallest !== undefined
+              ? `This is below ${smallest}, the smallest amount that is forwarded on its own. The payment waits at its address until more arrives there or you forward it yourself.`
+              : message}
+          </AlertDescription>
+        </Alert>
       ))}
     </>
   );

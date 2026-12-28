@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from '@zkpay/ui/components/dialog';
 import { TextField } from '@zkpay/ui/components/text-field';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Note } from '../components/Note.tsx';
 import { useText } from '../language.tsx';
 import { PAY_REGISTRY } from '../registry.ts';
@@ -81,7 +81,15 @@ interface SourcePickerProps extends Pick<SourceFormProps, 'urls' | 'onChoose'> {
 
 export default function SourcePicker({ caip2, urls, onChoose, onClose }: SourcePickerProps) {
   const { source: text } = useText();
-  const networkName = caip2 === undefined ? '' : (PAY_REGISTRY.getNetwork(caip2)?.name ?? caip2);
+  const [last, setLast] = useState<{ readonly caip2: string; readonly urls: readonly string[] }>();
+
+  useEffect(() => {
+    if (caip2 !== undefined) setLast({ caip2, urls });
+  }, [caip2, urls]);
+
+  const activeCaip2 = caip2 ?? last?.caip2;
+  const activeUrls = caip2 !== undefined ? urls : (last?.urls ?? urls);
+  const networkName = activeCaip2 === undefined ? '' : (PAY_REGISTRY.getNetwork(activeCaip2)?.name ?? activeCaip2);
   return (
     <Dialog
       open={caip2 !== undefined}
@@ -95,7 +103,7 @@ export default function SourcePicker({ caip2, urls, onChoose, onClose }: SourceP
           <DialogDescription>{text.intro(networkName)}</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <SourceForm networkName={networkName} urls={urls} onChoose={onChoose} />
+          <SourceForm key={activeCaip2 ?? 'none'} networkName={networkName} urls={activeUrls} onChoose={onChoose} />
         </DialogBody>
       </DialogContent>
     </Dialog>

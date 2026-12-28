@@ -1,4 +1,6 @@
-import { Button } from '@zkpay/ui';
+import { Badge } from '@zkpay/ui/components/badge';
+import { Button } from '@zkpay/ui/components/button';
+import { CheckIcon, RotateCcwIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import type { Payment } from '../api/types.ts';
@@ -28,19 +30,23 @@ export function ResolutionActions({
   if (resolution === 'refunded') return null;
   if (resolution === null && payment.exceptions.length === 0) return null;
   return (
-    <div className="zk-stack zk-stack--xs">
+    <div className="flex flex-col gap-2">
       {resolution === null ? (
-        <div className="zk-row">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
+            variant="outline"
+            size="sm"
             busy={decide.busy}
             onClick={() => {
               decide.run('marked_paid');
             }}
           >
+            <CheckIcon />
             Accept as paid
           </Button>
           <Button
-            variant="quiet"
+            variant="ghost"
+            size="sm"
             disabled={decide.busy}
             onClick={() => {
               decide.run('ignored');
@@ -50,15 +56,17 @@ export function ResolutionActions({
           </Button>
         </div>
       ) : (
-        <div className="zk-row">
-          <span>{resolutionLabel(resolution)}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="success">{resolutionLabel(resolution)}</Badge>
           <Button
-            variant="quiet"
+            variant="ghost"
+            size="sm"
             busy={decide.busy}
             onClick={() => {
               decide.run(null);
             }}
           >
+            <RotateCcwIcon />
             Undo
           </Button>
         </div>

@@ -1,5 +1,10 @@
 import type { Network } from '@zkpay/registry';
-import { Button, RadioGroup, SelectField, TextField } from '@zkpay/ui';
+import { Button } from '@zkpay/ui/components/button';
+import { Card, CardContent } from '@zkpay/ui/components/card';
+import { ChoiceField } from '@zkpay/ui/components/choice-field';
+import { FieldGroup } from '@zkpay/ui/components/field';
+import { SelectField } from '@zkpay/ui/components/select-field';
+import { TextField } from '@zkpay/ui/components/text-field';
 import { useRef, useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { addressOf, shortAddress } from '../accounts.ts';
@@ -25,25 +30,23 @@ import {
   type LinkDraft,
 } from './link-draft.ts';
 
-const KINDS: readonly { readonly value: LinkKind; readonly label: string; readonly description: string }[] =
-  [
-    {
-      value: 'single',
-      label: 'One-time',
-      description:
-        'One payment of the amount you enter. Leave it empty to take any amount, any number of times',
-    },
-    {
-      value: 'reusable',
-      label: 'Reusable',
-      description: 'Always the same address, for tips, donations or a sticker on the counter',
-    },
-    {
-      value: 'per_customer',
-      label: 'Per customer',
-      description: 'One address that stays with a customer, for top-ups and open accounts',
-    },
-  ];
+const KINDS: readonly { readonly value: LinkKind; readonly label: string; readonly hint: string }[] = [
+  {
+    value: 'single',
+    label: 'One-time',
+    hint: 'One payment of the amount you enter. Leave it empty to take any amount, any number of times.',
+  },
+  {
+    value: 'reusable',
+    label: 'Reusable',
+    hint: 'Always the same address, for tips, donations or a sticker on the counter.',
+  },
+  {
+    value: 'per_customer',
+    label: 'Per customer',
+    hint: 'One address that stays with a customer, for top-ups and open accounts.',
+  },
+];
 
 export interface LinkFormProps {
   readonly networks: readonly [Network, ...Network[]];
@@ -97,66 +100,72 @@ export function LinkForm({ networks, wallets, onShared }: LinkFormProps): ReactE
   };
 
   return (
-    <form
-      className="zk-stack"
-      onSubmit={(event) => {
-        event.preventDefault();
-        create.run(draft);
-      }}
-    >
-      <RadioGroup name="link-kind" legend="Link type" value={kind} onChange={setKind} options={KINDS} />
-      <div className="zk-grid-2">
-        <SelectField
-          label="Network"
-          value={network.caip2}
-          options={networks.map(({ caip2, name }) => ({ value: caip2, label: name }))}
-          onChange={(caip2) => {
-            setNetwork(networks.find((one) => one.caip2 === caip2) ?? networks[0]);
+    <Card className="max-w-2xl">
+      <CardContent>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            create.run(draft);
           }}
-        />
-        <SelectField
-          label="Token"
-          value={asset.symbol}
-          options={assets.map((one) => ({ value: one.symbol, label: one.symbol }))}
-          onChange={setSymbol}
-        />
-      </div>
-      {kind === 'single' ? (
-        <TextField
-          label={`Amount in ${asset.symbol}`}
-          kind="amount"
-          value={amountIn(draft)}
-          onChange={setAmount}
-          hint="The contract pays zkpay a 0.5% fee when it forwards the money, rounded up to the token's smallest unit. The rest goes straight to your address."
-        />
-      ) : null}
-      {kind === 'per_customer' ? (
-        <TextField
-          label="Your reference for this customer"
-          value={customer}
-          onChange={setCustomer}
-          placeholder="cust_12345"
-          hint={`At most ${String(MOST_CUSTOMER_LETTERS)} characters. The same reference gives the same link again.`}
-        />
-      ) : null}
-      {choices.length > 1 ? (
-        <SelectField
-          label="Which of your addresses gets the money"
-          value={wallet.destination.id}
-          options={choices.map(({ destination: { id, destination } }) => ({
-            value: id,
-            label: shortAddress(addressOf(destination)),
-          }))}
-          onChange={setDestinationId}
-        />
-      ) : null}
-      <DestinationAddress {...wallet} label="The money goes to" />
-      <div>
-        <Button variant="primary" type="submit" busy={create.busy}>
-          {create.error === undefined ? 'Create the link' : 'Try again'}
-        </Button>
-      </div>
-      <ErrorNotice message={create.error} />
-    </form>
+        >
+          <FieldGroup>
+            <ChoiceField label="Link type" value={kind} onValueChange={setKind} choices={KINDS} />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <SelectField
+                label="Network"
+                value={network.caip2}
+                options={networks.map(({ caip2, name }) => ({ value: caip2, label: name }))}
+                onValueChange={(caip2) => {
+                  setNetwork(networks.find((one) => one.caip2 === caip2) ?? networks[0]);
+                }}
+              />
+              <SelectField
+                label="Token"
+                value={asset.symbol}
+                options={assets.map((one) => ({ value: one.symbol, label: one.symbol }))}
+                onValueChange={setSymbol}
+              />
+            </div>
+            {kind === 'single' ? (
+              <TextField
+                label={`Amount in ${asset.symbol}`}
+                kind="amount"
+                suffix={asset.symbol}
+                value={amountIn(draft)}
+                onValueChange={setAmount}
+                hint="The contract pays zkpay a 0.5% fee when it forwards the money, rounded up to the token's smallest unit. The rest goes straight to your address."
+              />
+            ) : null}
+            {kind === 'per_customer' ? (
+              <TextField
+                label="Your reference for this customer"
+                value={customer}
+                onValueChange={setCustomer}
+                placeholder="cust_12345"
+                hint={`At most ${String(MOST_CUSTOMER_LETTERS)} characters. The same reference gives the same link again.`}
+              />
+            ) : null}
+            {choices.length > 1 ? (
+              <SelectField
+                label="Which of your addresses gets the money"
+                value={wallet.destination.id}
+                options={choices.map(({ destination: { id, destination } }) => ({
+                  value: id,
+                  label: shortAddress(addressOf(destination)),
+                }))}
+                onValueChange={setDestinationId}
+              />
+            ) : null}
+            <DestinationAddress {...wallet} label="The money goes to" />
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Button type="submit" busy={create.busy}>
+                {create.error === undefined ? 'Create the link' : 'Try again'}
+              </Button>
+            </div>
+            <ErrorNotice message={create.error} />
+          </FieldGroup>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

@@ -148,7 +148,8 @@ function TokenAccount({ payment, wallets }: ToolProps) {
 
 function RecoverCommand({ payment: { activeRpcUrl, display, id } }: Pick<ToolProps, 'payment'>) {
   const { forward: text } = useText();
-  const source = getRecoverRpcUrl(display.caip2, activeRpcUrl) ?? '<RPC_URL>';
+  const rpcUrl = getRecoverRpcUrl(display.caip2, activeRpcUrl);
+  const source = rpcUrl === undefined ? '<RPC_URL>' : `'${rpcUrl.replaceAll("'", "'\\''")}'`;
   const command = `${RECOVER_CLI} sweep ${id} --rpc ${source} --key env:SWEEPER_KEY`;
   return (
     <Card data-testid="explorer-forward-recovery-panel" data-source="local">

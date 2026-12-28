@@ -1,4 +1,7 @@
-import { Icon, NetworkBadge, stateTone } from '@zkpay/ui';
+import { Badge } from '@zkpay/ui/components/badge';
+import { statusLook } from '@zkpay/ui/lib/payment-status';
+import { NetworkBadge } from '@zkpay/ui/payment/network-badge';
+import { CircleCheckIcon, ShieldAlertIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import type { Payment } from '../api/types.ts';
 import { useAccount } from '../account/account.ts';
@@ -11,30 +14,41 @@ import { findNetwork } from './registry.ts';
 import { wordsForPayment } from './wording.ts';
 
 export function StatusBadge({ payment }: { readonly payment: Payment }): ReactElement {
-  const { tone, icon } = stateTone(payment.status);
+  const { variant, Icon } = statusLook(payment.status);
   return (
-    <span className={`zk-badge${tone === 'neutral' ? '' : ` zk-badge--${tone}`}`}>
-      <Icon name={icon} className="zk-icon--sm" /> {wordsForPayment(payment).label}
-    </span>
+    <Badge variant={variant}>
+      <Icon />
+      <span>{wordsForPayment(payment).label}</span>
+    </Badge>
   );
 }
 
 export function AskedAmount({ payment }: { readonly payment: Payment }): ReactElement {
   const { amount, asset } = payment;
-  return amount === null ? <>Any amount</> : <Amount asset={asset} amount={amount} />;
+  return amount === null ? (
+    <span className="text-muted-foreground">Any amount</span>
+  ) : (
+    <Amount asset={asset} amount={amount} />
+  );
 }
 
 export function Network({ id }: { readonly id: string }): ReactElement {
   const { registry } = useConfig();
   const network = findNetwork(registry, id);
-  return <NetworkBadge networkName={network?.name ?? id} testnet={network?.testnet ?? false} />;
+  return <NetworkBadge name={network?.name ?? id} testnet={network?.testnet ?? false} />;
 }
 
 export function DestinationFlag({ check }: { readonly check: PaymentCheck }): ReactElement {
   return check.status === 'mine' ? (
-    <span>Matches your pinned list</span>
+    <span className="inline-flex items-center gap-1.5 text-sm text-success">
+      <CircleCheckIcon className="size-4 shrink-0" />
+      <span>Matches your pinned list</span>
+    </span>
   ) : (
-    <span className="zk-field__error">{check.reason}</span>
+    <Badge variant="destructive">
+      <ShieldAlertIcon />
+      <span>{check.reason}</span>
+    </Badge>
   );
 }
 
@@ -47,7 +61,7 @@ export function ForwardedBy({
   readonly wallet: string | null;
 }): ReactElement {
   const { family, address } = useAccount().session;
-  if (wallet === null) return <>Unknown</>;
+  if (wallet === null) return <span className="text-muted-foreground">Unknown</span>;
   const isYou = network.startsWith(`${family}:`) && isSameAddress(family, wallet, address);
-  return isYou ? <>You</> : <Code>{shortAddress(wallet)}</Code>;
+  return isYou ? <span>You</span> : <Code>{shortAddress(wallet)}</Code>;
 }

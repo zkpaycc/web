@@ -1,3 +1,7 @@
+import { Badge } from '@zkpay/ui/components/badge';
+import { Card, CardContent } from '@zkpay/ui/components/card';
+import { TableCell, TableRow } from '@zkpay/ui/components/table';
+import { HistoryIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { addressOf } from '../accounts.ts';
@@ -26,25 +30,26 @@ export default function DestinationsScreen(): ReactElement {
     checkActive(active, { merchant, session }),
   );
   return (
-    <>
-      <Page
-        title="Destinations"
-        intro={`The addresses that receive your money. ${
-          isOwner
-            ? 'A change needs a signature of your wallet and applies at once.'
-            : 'Only the owner can change them.'
-        }`}
-        action={
-          <AppLink to="destinationHistory" buttonVariant="secondary">
-            History
-          </AppLink>
-        }
-      >
-        <DoneNotice>{last !== undefined && 'saved' in last ? last.saved : undefined}</DoneNotice>
-        {last !== undefined && 'retired' in last ? <RetiredNotice {...last.retired} /> : null}
-        <Loaded loading={checks}>
-          {(checked) =>
-            FAMILY_IDS.map((family) => (
+    <Page
+      title="Destinations"
+      intro={`The addresses that receive your money. ${
+        isOwner
+          ? 'A change needs a signature of your wallet and applies at once.'
+          : 'Only the owner can change them.'
+      }`}
+      action={
+        <AppLink to="destinationHistory" buttonVariant="outline">
+          <HistoryIcon />
+          History
+        </AppLink>
+      }
+    >
+      <DoneNotice>{last !== undefined && 'saved' in last ? last.saved : undefined}</DoneNotice>
+      {last !== undefined && 'retired' in last ? <RetiredNotice {...last.retired} /> : null}
+      <Loaded loading={checks}>
+        {(checked) => (
+          <div className="flex flex-col gap-5">
+            {FAMILY_IDS.map((family) => (
               <FamilyDestinations
                 key={family}
                 family={family}
@@ -56,12 +61,12 @@ export default function DestinationsScreen(): ReactElement {
                   setLast({ retired });
                 }}
               />
-            ))
-          }
-        </Loaded>
-      </Page>
+            ))}
+          </div>
+        )}
+      </Loaded>
       <PastDestinations />
-    </>
+    </Page>
   );
 }
 
@@ -71,21 +76,45 @@ function PastDestinations(): ReactElement | null {
   const past = useAccount().destinations.filter(({ status }) => status !== 'active');
   if (past.length === 0) return null;
   return (
-    <section className="zk-card zk-stack">
-      <h2>Not used for new links</h2>
-      <p className="zk-field__hint">Links that were created with these addresses still pay them.</p>
-      <Table caption="Replaced and retired addresses" columns={['Network', 'Address', 'State', 'Since']} empty="">
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-semibold">Not used for new links</h2>
+        <p className="text-sm text-muted-foreground">
+          Links that were created with these addresses still pay them.
+        </p>
+      </div>
+      <Table
+        caption="Replaced and retired addresses"
+        columns={['Network', 'Address', 'State', 'Since']}
+        empty=""
+        mobileCards={past.map(({ id, family, destination, status, updated_at: since }) => (
+          <Card key={id} size="sm" role="listitem">
+            <CardContent className="gap-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium">{familyName(family)}</span>
+                <Badge>{PAST[status] ?? status}</Badge>
+              </div>
+              <Code long>{addressOf(destination)}</Code>
+              <span className="text-muted-foreground">
+                Since <Time at={since} />
+              </span>
+            </CardContent>
+          </Card>
+        ))}
+      >
         {past.map(({ id, family, destination, status, updated_at: since }) => (
-          <tr key={id}>
-            <td>{familyName(family)}</td>
-            <td>
-              <Code>{addressOf(destination)}</Code>
-            </td>
-            <td>{PAST[status] ?? status}</td>
-            <td>
+          <TableRow key={id}>
+            <TableCell className="font-medium">{familyName(family)}</TableCell>
+            <TableCell>
+              <Code long>{addressOf(destination)}</Code>
+            </TableCell>
+            <TableCell>
+              <Badge>{PAST[status] ?? status}</Badge>
+            </TableCell>
+            <TableCell className="text-muted-foreground">
               <Time at={since} />
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         ))}
       </Table>
     </section>

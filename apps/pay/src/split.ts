@@ -1,3 +1,5 @@
+import { computeSolanaFee } from '@zkpay/sdk/solana';
+
 export interface Split {
   readonly recipient: bigint;
   readonly fee: bigint;
@@ -9,6 +11,6 @@ export interface Split {
  */
 export function splitOf(amount: bigint): Split | undefined {
   if (amount <= 1n) return undefined;
-  const fee = (amount + 199n) / 200n;
-  return { recipient: amount - fee, fee };
+  const { merchant, fee } = computeSolanaFee(amount);
+  return { recipient: merchant, fee };
 }

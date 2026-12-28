@@ -1,4 +1,7 @@
-import { Banner, Button, CopyButton } from '@zkpay/ui';
+import { Alert, AlertActions, AlertDescription, AlertTitle } from '@zkpay/ui/components/alert';
+import { Button } from '@zkpay/ui/components/button';
+import { CopyButton } from '@zkpay/ui/components/copy-button';
+import { KeyRoundIcon } from 'lucide-react';
 import { createContext, useContext, useMemo, useState, type ReactElement } from 'react';
 import type { CreatedApiKey } from '../api/types.ts';
 
@@ -43,7 +46,7 @@ export function UnsavedKeysPanel(): ReactElement | null {
   const { batches, forget } = useUnsavedKeys();
   if (batches.length === 0) return null;
   return (
-    <section className="zk-stack" aria-label="New API keys">
+    <section className="flex flex-col gap-3" aria-label="New API keys">
       {batches.map((batch) => (
         <UnsavedBatch
           key={batch[0]?.id}
@@ -65,19 +68,26 @@ interface UnsavedBatchProps {
 function UnsavedBatch({ batch, onSaved }: UnsavedBatchProps): ReactElement {
   const text = envLines(batch);
   return (
-    <Banner tone="warning" icon="key">
-      <div className="zk-stack zk-stack--sm">
-        <strong>Save this now. You won&apos;t see it again.</strong>
-        <pre className="zk-mono">{text}</pre>
-        <span>
-          Keep it in the .env file of your server. The key of your owner wallet never belongs there.
-        </span>
-        <div className="zk-row">
-          <CopyButton value={text} label="Copy" variant="primary" />
-          <Button onClick={onSaved}>I saved it</Button>
-        </div>
-      </div>
-    </Banner>
+    <Alert variant="warning">
+      <KeyRoundIcon />
+      <AlertTitle>Save this now. You won&apos;t see it again.</AlertTitle>
+      <AlertDescription>
+        <pre
+          dir="ltr"
+          translate="no"
+          className="overflow-x-auto rounded-lg border bg-card p-3 font-mono text-xs text-foreground"
+        >
+          {text}
+        </pre>
+        <p>Keep it in the .env file of your server. The key of your owner wallet never belongs there.</p>
+      </AlertDescription>
+      <AlertActions>
+        <CopyButton value={text} label="Copy" variant="outline" size="sm" />
+        <Button variant="outline" size="sm" onClick={onSaved}>
+          I saved it
+        </Button>
+      </AlertActions>
+    </Alert>
   );
 }
 

@@ -84,10 +84,22 @@ export function onNetwork(registry: RegistryClient, draft: LinkDraft, network: s
   return { ...draft, network, asset: firstAsset(assetsOn(registry, network)) };
 }
 
-function listedAsset({ network, asset, tokenAddress }: LinkDraft, registry: RegistryClient): Asset | undefined {
+function normalizeTokenAddress(family: string, raw: string): string {
+  const trimmed = raw.trim();
+  return family === 'sui' ? trimmed.replaceAll(/%3a/gi, ':') : trimmed;
+}
+
+function listedAsset(
+  { network, asset, tokenAddress }: LinkDraft,
+  registry: RegistryClient,
+  family: string,
+): Asset | undefined {
   if (asset !== OTHER_TOKEN) return registry.getAsset(asset);
-  const typed = tokenAddress.trim().toLowerCase();
-  return assetsOn(registry, network).find(({ contract }) => contract?.toLowerCase() === typed);
+  const typed = normalizeTokenAddress(family, tokenAddress).toLowerCase();
+  return assetsOn(registry, network).find(({ contract }) => {
+    if (contract === null) return false;
+    return normalizeTokenAddress(family, contract).toLowerCase() === typed;
+  });
 }
 
 function canBeToken(address: string, adapter: AnyFamilyAdapter): boolean {
@@ -115,12 +127,12 @@ export function readDraft(draft: LinkDraft, registry: RegistryClient, language: 
   const adapter = network && PAY_ADAPTERS.getByFamily(network.family);
   if (network === undefined || adapter === undefined) throw new Error(`Unknown network ${draft.network}`);
 
-  const listed = listedAsset(draft, registry);
+  const listed = listedAsset(draft, registry, network.family);
   const decimals = listed?.decimals ?? readDecimals(draft.tokenDecimals);
   const coin = decimals === undefined
     ? undefined
     : { symbol: listed?.symbol, decimals, isNative: listed?.standard === 'native' };
-  const token = { address: draft.tokenAddress.trim(), decimals: decimals ?? 0 };
+  const token = { address: normalizeTokenAddress(network.family, draft.tokenAddress), decimals: decimals ?? 0 };
   const isToken = listed !== undefined || canBeToken(token.address, adapter);
 
   const typedAddress = draft.address.trim();

@@ -24,4 +24,12 @@ describe('a sentence with amounts', () => {
   it('leaves other sentences alone', () => {
     expect(amountsOf('Paid in full')).toEqual([]);
   });
+
+  it('wraps each bdi in a text-start inline-block so multi-line RTL amounts align with the title', () => {
+    const { container } = render(<WholeAmounts>{'وصل \u206820.00 USDC\u2069'}</WholeAmounts>);
+    const wrapper = container.querySelector('span');
+    expect(wrapper?.className).toContain('inline-block');
+    expect(wrapper?.className).toContain('text-start');
+    expect(wrapper?.querySelector('bdi')?.textContent).toBe('\u206820.00 USDC\u2069');
+  });
 });

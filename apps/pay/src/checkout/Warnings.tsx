@@ -5,13 +5,13 @@ import { useEffect, useState } from 'react';
 import { RecipientAddress } from '../components/RecipientAddress.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useText } from '../language.tsx';
-import type { VerifiedPayment } from '../pipeline.ts';
+import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import { isClosedForNewPayments } from '../registry.ts';
 import { hasSanctionsList, isSanctioned } from '../sanctions-check.ts';
 import type { Retry } from '../use-verification.ts';
 
 /** No answer means no warning, because a warning never blocks a payment. */
-function useSanctionsWarning({ destination, display }: VerifiedPayment): boolean {
+function useSanctionsWarning({ destination, display }: PaymentTerms): boolean {
   const { apiBaseUrl, fetchFn } = usePayEnvironment();
   const [isListed, setIsListed] = useState(false);
   const canAsk = Boolean(apiBaseUrl) && hasSanctionsList(display.caip2);
@@ -33,10 +33,10 @@ function useSanctionsWarning({ destination, display }: VerifiedPayment): boolean
 interface RecipientWarningProps {
   readonly heading: string;
   readonly advice: string;
-  readonly payment: VerifiedPayment;
+  readonly terms: PaymentTerms;
 }
 
-function RecipientWarning({ heading, advice, payment }: RecipientWarningProps) {
+function RecipientWarning({ heading, advice, terms }: RecipientWarningProps) {
   const { warnings: text } = useText();
   return (
     <Alert role="alert" variant="destructive">
@@ -44,33 +44,34 @@ function RecipientWarning({ heading, advice, payment }: RecipientWarningProps) {
       <AlertTitle>{heading}</AlertTitle>
       <AlertDescription>
         <p>{advice}</p>
-        <RecipientAddress terms={payment} label={text.recipientAddress} />
+        <RecipientAddress terms={terms} label={text.recipientAddress} />
       </AlertDescription>
     </Alert>
   );
 }
 
 interface WarningsProps {
-  readonly payment: VerifiedPayment;
+  readonly terms: PaymentTerms;
+  readonly payment: VerifiedPayment | undefined;
   readonly isRetired: boolean;
   readonly retry: Retry;
 }
 
-export function Warnings({ payment, isRetired, retry }: WarningsProps) {
+export function Warnings({ terms, payment, isRetired, retry }: WarningsProps) {
   const { warnings: text } = useText();
   const { changeSource } = usePayEnvironment();
-  const isListed = useSanctionsWarning(payment);
-  const { caip2, networkName } = payment.display;
-  const isNetworkDown = payment.rpcDegraded && payment.crossCheck.kind !== 'unchecked';
+  const isListed = useSanctionsWarning(terms);
+  const { caip2, networkName } = terms.display;
+  const isNetworkDown = payment !== undefined && payment.rpcDegraded && payment.crossCheck.kind !== 'unchecked';
 
   return (
     <>
       {isListed ? (
-        <RecipientWarning heading={text.sanctioned} advice={text.sanctionedNext} payment={payment} />
+        <RecipientWarning heading={text.sanctioned} advice={text.sanctionedNext} terms={terms} />
       ) : null}
-      {isRetired ? <RecipientWarning heading={text.retired} advice={text.retiredNext} payment={payment} /> : null}
-      {payment.destinationCheck.status === 'refused' ? (
-        <RecipientWarning heading={text.refused} advice={text.refusedNext} payment={payment} />
+      {isRetired ? <RecipientWarning heading={text.retired} advice={text.retiredNext} terms={terms} /> : null}
+      {payment?.destinationCheck.status === 'refused' ? (
+        <RecipientWarning heading={text.refused} advice={text.refusedNext} terms={terms} />
       ) : null}
       {isClosedForNewPayments(caip2) ? (
         <Alert variant="warning">

@@ -79,7 +79,8 @@ test('an excess is paid back once, although the first try to save it fails', asy
   api.failNext('POST', `/v2/payments/${asked.id}/resolution`, 'lost');
   await signIn(page, `/test/payments/${asked.id}`);
 
-  await page.getByLabel('I checked this address with the customer').check();
+  await press(page, 'Refund this payment');
+  await page.getByRole('checkbox', { name: 'I checked this address with the customer' }).click();
   await expectAccessible(page);
   await press(page, 'Review the refund');
   await expectAccessible(page);
@@ -162,6 +163,7 @@ test('a new page starts at its top, in a low window too', async ({ page, api, ex
   api.addMerchant(accountOf(extension.wallet));
   await signIn(page);
 
+  await press(page, 'Open menu');
   await follow(page, 'Webhooks');
 
   await expect(heading(page, 'Webhooks')).toBeInViewport();

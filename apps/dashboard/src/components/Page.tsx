@@ -4,19 +4,27 @@ export interface PageProps {
   readonly title: string;
   readonly intro?: ReactNode;
   readonly action?: ReactNode;
+  readonly breadcrumb?: ReactNode;
   readonly children?: ReactNode;
 }
 
-export function Page({ title, intro, action, children }: PageProps): ReactElement {
+export function Page({ title, intro, action, breadcrumb, children }: PageProps): ReactElement {
   return (
-    <section className="zk-card zk-stack">
+    <div className="flex min-w-0 flex-col gap-6">
       <title>{`${title} - zkpay dashboard`}</title>
-      <div className="zk-page-header">
-        <h1>{title}</h1>
-        {action}
+      <div className="flex flex-col gap-3">
+        {breadcrumb === undefined ? null : <div className="text-sm">{breadcrumb}</div>}
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">{title}</h1>
+            {intro === undefined ? null : (
+              <p className="max-w-2xl text-sm text-pretty text-muted-foreground">{intro}</p>
+            )}
+          </div>
+          {action === undefined ? null : <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
+        </div>
       </div>
-      {intro === undefined ? null : <p className="zk-field__hint">{intro}</p>}
       {children}
-    </section>
+    </div>
   );
 }

@@ -66,7 +66,7 @@ function SiteHeader({ path }: { readonly path: string | undefined }) {
   // The front page has the same button right below, and only one of them should stand out.
   const variant = path === '/' ? 'outline' : 'default';
   return (
-    <header className="border-b bg-card">
+    <header className="sticky top-0 z-40 border-b bg-card/90 backdrop-blur-md contrast-more:bg-card">
       <Container className="flex min-h-18 items-center gap-3 lg:gap-6">
         <a href="/" className="me-auto flex min-h-11 items-center rounded-xs lg:me-0">
           <ZkpayLogo />
@@ -74,13 +74,13 @@ function SiteHeader({ path }: { readonly path: string | undefined }) {
         <MenuButton className="lg:hidden" />
         <SiteMenu className="lg:static lg:me-auto lg:block lg:max-h-none lg:overflow-visible lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
           <nav aria-label="Main">
-            <ul className="flex flex-col lg:flex-row lg:gap-1">
+            <ul role="list" className="flex flex-col lg:flex-row lg:gap-1">
               {MENU.map(({ href, title }) => (
                 <li key={href}>
                   <a
                     href={href}
                     aria-current={href === path ? 'page' : undefined}
-                    className="flex min-h-11 items-center rounded-lg px-3 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground"
+                    className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
                   >
                     {title}
                   </a>
@@ -103,10 +103,10 @@ function SiteHeader({ path }: { readonly path: string | undefined }) {
 function SiteFooter() {
   return (
     <footer className="border-t bg-card text-sm text-muted-foreground">
-      <Container className="grid grid-cols-1 gap-x-16 gap-y-10 py-12 lg:grid-cols-[4fr_7fr]">
-        <div className="max-w-md">
+      <Container className="grid grid-cols-1 gap-x-16 gap-y-10 py-14 lg:grid-cols-[4fr_7fr]">
+        <div className="max-w-md space-y-4">
           <ZkpayLogo className="text-foreground" />
-          <p className="mt-4 text-pretty">
+          <p className="leading-relaxed text-pretty">
             Software for taking crypto payments. Nobody from zkpay and none of our sites asks for your seed phrase or
             private key.
           </p>
@@ -114,15 +114,15 @@ function SiteFooter() {
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
           {FOOTER.map(({ title, links }) => (
             <nav key={title} aria-label={title}>
-              <p aria-hidden="true" className="mb-1 font-medium text-foreground">
+              <p aria-hidden="true" className="mb-2 font-semibold text-foreground">
                 {title}
               </p>
-              <ul>
+              <ul role="list">
                 {links.map((link) => (
                   <li key={link.href}>
                     <a
                       href={link.href}
-                      className="inline-flex min-h-11 min-w-11 items-center rounded-xs underline-offset-4 hover:text-foreground hover:underline lg:min-h-9"
+                      className="inline-flex min-h-11 min-w-11 items-center rounded-xs underline-offset-4 transition-colors hover:text-foreground hover:underline lg:min-h-9"
                     >
                       {link.title}
                     </a>

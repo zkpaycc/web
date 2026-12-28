@@ -21,9 +21,14 @@ export function Coverage() {
               <NetworkName>{network.name}</NetworkName>
             </RowHead>
             <TableCell>
-              <span className="flex flex-wrap gap-x-5 gap-y-2">
+              <span className="flex flex-wrap gap-2">
                 {network.coins.map(({ symbol }) => (
-                  <CoinName key={symbol}>{symbol}</CoinName>
+                  <span
+                    key={symbol}
+                    className="inline-flex items-center rounded-full border bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground"
+                  >
+                    <CoinName>{symbol}</CoinName>
+                  </span>
                 ))}
               </span>
             </TableCell>

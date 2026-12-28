@@ -1,4 +1,13 @@
-import { Button, Dialog } from '@zkpay/ui';
+import { Button } from '@zkpay/ui/components/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@zkpay/ui/components/dialog';
 import { useCallback, useState, type ReactElement } from 'react';
 import type { ActionSignature } from '../account/account.ts';
 import type { ApiClient } from '../api/client.ts';
@@ -57,16 +66,31 @@ function OwnerDialog({ question }: { readonly question: Question | undefined }):
   return (
     <Dialog
       open={question !== undefined}
-      onClose={cancel}
-      title="Check what you sign"
-      surface="trust"
+      onOpenChange={(open) => {
+        if (!open && !isWalletOpen) cancel();
+      }}
     >
-      <div className="zk-stack">
-        <p>Your wallet shows the same words. Sign only if every line is what you want.</p>
-        <pre className="zk-mono">{question?.text}</pre>
-        <div className="zk-row">
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Check what you sign</DialogTitle>
+          <DialogDescription>
+            Your wallet shows the same words. Sign only if every line is what you want.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          <pre
+            dir="ltr"
+            translate="no"
+            className="overflow-x-auto rounded-xl border bg-muted p-4 font-mono text-xs/relaxed whitespace-pre-wrap text-foreground"
+          >
+            {question?.text}
+          </pre>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="outline" disabled={isWalletOpen} onClick={cancel}>
+            Cancel
+          </Button>
           <Button
-            variant="primary"
             busy={isWalletOpen}
             onClick={() => {
               question?.answer?.(true);
@@ -74,11 +98,8 @@ function OwnerDialog({ question }: { readonly question: Question | undefined }):
           >
             {isWalletOpen ? 'Sign it in your wallet' : 'Sign with my wallet'}
           </Button>
-          <Button variant="quiet" disabled={isWalletOpen} onClick={cancel}>
-            Cancel
-          </Button>
-        </div>
-      </div>
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 }

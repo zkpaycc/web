@@ -46,4 +46,38 @@ describe('the lint rules', { timeout: 30_000 }, () => {
       expect(await listBrokenRules("export const chosen = ['eip155:8453'];", file)).toEqual(['no-restricted-syntax']);
     },
   );
+
+  it.each([
+    'export const msgs = { sent: (address: string) => `Sent to ${address}` };',
+    'export const msgs = { paid: (txHash: string) => `Tx ${txHash}` };',
+    'export const msgs = { found: (paymentRef: string) => `Ref ${paymentRef}` };',
+    'export const msgs = { signed: (signature: string) => `Sig ${signature}` };',
+    'export const msgs = { link: (id: string) => `Id ${id}` };',
+  ])('refuse exact machine values in i18n messages: %s', async (code) => {
+    expect(await listBrokenRules(code, 'packages/i18n/src/pay.en.ts')).toEqual([
+      'zkpay/no-bare-exact-values-in-messages',
+    ]);
+  });
+
+  it('allow safe prose parameters in i18n messages', async () => {
+    const ok = 'export const msgs = { pay: (amount: string, network: string) => `Pay ${amount} on ${network}` };';
+    expect(await listBrokenRules(ok, 'packages/i18n/src/pay.en.ts')).toEqual([]);
+  });
+
+  it.each([
+    'export function View({ address }: { address: string }) { return <p>{address}</p>; }',
+    'export function View({ txHash }: { txHash: string }) { return <span>{txHash}</span>; }',
+    'export function View({ payment }: { payment: { ref: string } }) { return <p>{`Ref ${payment.ref}`}</p>; }',
+  ])('refuse a bare address, hash or ref in JSX: %s', async (code) => {
+    expect(await listBrokenRules(code, 'apps/pay/src/App.tsx')).toEqual([
+      'zkpay/no-bare-exact-values-in-jsx',
+    ]);
+  });
+
+  it.each([
+    'import { CopyValue } from "@zkpay/ui/components/copy-value"; export function View({ address }: { address: string }) { return <p><CopyValue>{address}</CopyValue></p>; }',
+    'export function View({ address }: { address: string }) { return <p><bdi dir="ltr">{address}</bdi></p>; }',
+  ])('allow exact machine values inside CopyValue or bdi: %s', async (code) => {
+    expect(await listBrokenRules(code, 'apps/pay/src/App.tsx')).toEqual([]);
+  });
 });

@@ -1,3 +1,4 @@
+import { markedGroup } from '@zkpay/core';
 import { expect, type Page } from '@playwright/test';
 import { findMisfits, test } from '@zkpay/ui/browser-checks';
 import { mockNetworks } from './network.ts';
@@ -5,6 +6,8 @@ import { PAYMENTS, shownAddress } from './screens.ts';
 
 const { usdc } = PAYMENTS;
 const { address } = usdc.deposit;
+const { groups, index: markedIndex } = markedGroup(address);
+const MARKED_GROUP = groups[markedIndex] ?? '';
 
 const copyButton = (page: Page) => page.getByRole('button', { name: 'Copy Base address' });
 
@@ -52,13 +55,29 @@ test('one click on a command selects all of it, and it is copied on one line', a
   expect(await readClipboard(page)).toBe(await command.textContent());
 });
 
-test('the button copies the payment address', async ({ page }) => {
+test('the button copies the payment address and announces the marked group', async ({ page }) => {
   await page.goto(`/p/${usdc.id}`);
 
   await copyButton(page).click();
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  const liveRegion = page.locator('[data-slot="live-region"]');
+  await expect(liveRegion).toContainText(MARKED_GROUP);
+  await expect(liveRegion).toContainText(`check that ${MARKED_GROUP} appears in the middle of the address.`);
 
   expect(await readClipboard(page)).toBe(address);
+});
+
+test.describe('in Arabic', () => {
+  test.use({ locale: 'ar' });
+
+  test('copying the payment address announces the marked group in Arabic', async ({ page }) => {
+    await page.goto(`/p/${usdc.id}`);
+
+    await page.getByRole('button', { name: 'نسخ عنوان Base' }).click();
+    const liveRegion = page.locator('[data-slot="live-region"]');
+    await expect(liveRegion).toContainText(MARKED_GROUP);
+    await expect(liveRegion).toContainText(`تحقق من ظهور ${MARKED_GROUP} في منتصف العنوان.`);
+  });
 });
 
 test('a click on a link or on a choice selects nothing', async ({ page }) => {

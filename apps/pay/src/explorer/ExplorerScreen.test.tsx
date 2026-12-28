@@ -251,6 +251,13 @@ describe('the page of an address', () => {
     expect(await screen.findByText('merchant.near')).toBeDefined();
     expect(screen.queryByRole('heading', { name: 'See it in a block explorer' })).toBeNull();
   });
+
+  it('refuses arbitrary text that is not a valid address for the family', async () => {
+    openPage('/x/addr/eip155/not-a-real-address');
+
+    expect(await screen.findByRole('alert')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Copy address' })).toBeNull();
+  });
 });
 
 describe('the watch list', () => {

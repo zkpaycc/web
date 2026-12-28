@@ -1,11 +1,22 @@
-import { Button, Dialog, type ButtonVariant } from '@zkpay/ui';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@zkpay/ui/components/alert-dialog';
+import { Button, type ButtonProps } from '@zkpay/ui/components/button';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 export interface AskFirstProps {
   readonly label: string;
   readonly question: string;
   readonly confirmLabel: string;
-  readonly variant?: ButtonVariant;
+  readonly variant?: ButtonProps['variant'];
+  readonly size?: ButtonProps['size'];
+  readonly className?: string;
   readonly busy?: boolean;
   readonly onConfirm: () => void;
   readonly children: ReactNode;
@@ -15,45 +26,37 @@ export function AskFirst({
   label,
   question,
   confirmLabel,
-  variant = 'danger',
+  variant = 'outline',
+  size = 'sm',
+  className,
   busy = false,
   onConfirm,
   children,
 }: AskFirstProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
-  const close = (): void => {
-    setIsOpen(false);
-  };
   return (
-    <>
-      <Button
-        variant={variant}
-        busy={busy}
-        onClick={() => {
-          setIsOpen(true);
-        }}
-      >
+    <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
+      <AlertDialogTrigger render={<Button variant={variant} size={size} className={className} busy={busy} />}>
         {label}
-      </Button>
-      <Dialog open={isOpen} onClose={close} title={question}>
-        <div className="zk-stack">
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogTitle>{question}</AlertDialogTitle>
+        <AlertDialogDescription render={<div className="flex flex-col gap-2 text-sm text-pretty text-muted-foreground" />}>
           {children}
-          <div className="zk-row">
-            <Button
-              variant="danger"
-              onClick={() => {
-                close();
-                onConfirm();
-              }}
-            >
-              {confirmLabel}
-            </Button>
-            <Button variant="quiet" onClick={close}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      </Dialog>
-    </>
+        </AlertDialogDescription>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              setIsOpen(false);
+              onConfirm();
+            }}
+          >
+            {confirmLabel}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

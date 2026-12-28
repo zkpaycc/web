@@ -6,9 +6,9 @@ import {
   LOGO_WIDTH,
   MARK_SIZE,
 } from '../packages/ui/src/brand/mark.ts';
-import { LIGHT_TOKENS } from '../packages/ui/src/tokens/tokens.ts';
 
-const INK = LIGHT_TOKENS.text;
+/** Matches `--foreground` in `packages/ui/src/styles/globals.css`. */
+const INK = '#090d16';
 const PAPER = '#ffffff';
 const GAP_PATH = 'M0 6h24v4L14 22h18v4H8v-4l10-12H0z';
 const MARK = `<path d="${HALF_PATH}"/><path d="${HALF_PATH}" transform="${HALF_TURN}"/>`;

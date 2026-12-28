@@ -1,5 +1,6 @@
 import { parse } from '@zkpay/core';
-import { Button, TextField } from '@zkpay/ui';
+import { Button } from '@zkpay/ui/components/button';
+import { TextField } from '@zkpay/ui/components/text-field';
 import { useState, type ReactElement } from 'react';
 
 export interface RefundHashFormProps {
@@ -19,18 +20,19 @@ export function RefundHashForm({ family, busy, onSave }: RefundHashFormProps): R
   };
 
   return (
-    <div className="zk-inline-form">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
       <TextField
         label="Transaction hash of the refund"
-        kind="id"
+        kind="code"
+        className="flex-1"
         value={typed}
-        onChange={(next) => {
+        onValueChange={(next) => {
           setTyped(next);
           setMistake(undefined);
         }}
-        {...(mistake === undefined ? {} : { error: mistake })}
+        error={mistake}
       />
-      <Button busy={busy} disabled={typed.trim() === ''} onClick={save}>
+      <Button variant="outline" busy={busy} disabled={typed.trim() === ''} onClick={save}>
         Save the refund
       </Button>
     </div>

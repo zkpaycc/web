@@ -1,5 +1,9 @@
 import type { Network } from '@zkpay/registry';
-import { Banner, Button } from '@zkpay/ui';
+import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
+import { Button } from '@zkpay/ui/components/button';
+import { Card, CardContent } from '@zkpay/ui/components/card';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@zkpay/ui/components/empty';
+import { AlertTriangleIcon, ArrowLeftIcon, FlaskConicalIcon, WalletIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { AppLink } from '../components/AppLink.tsx';
@@ -26,16 +30,35 @@ export default function NewLinkScreen(): ReactElement {
 
 function NoOpenNetwork(): ReactElement {
   return (
-    <Page title="Create a payment link">
-      <p>
-        No live network is open yet. They open after the contract audits. Until then, you can create
-        links in test mode, with coins that are worth nothing.
-      </p>
-      <div>
-        <AppLink to="newLink" testMode buttonVariant="primary">
-          Switch to test mode
+    <Page
+      title="Create a payment link"
+      breadcrumb={
+        <AppLink
+          to="links"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeftIcon className="size-4" />
+          <span>Back to Links</span>
         </AppLink>
-      </div>
+      }
+    >
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia>
+            <FlaskConicalIcon />
+          </EmptyMedia>
+          <EmptyTitle>Live networks open after the contract audits</EmptyTitle>
+          <EmptyDescription>
+            No live network is open yet. They open after the contract audits. Until then, you can
+            create links in test mode, with coins that are worth nothing.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <AppLink to="newLink" testMode buttonVariant="default">
+            Switch to test mode
+          </AppLink>
+        </EmptyContent>
+      </Empty>
     </Page>
   );
 }
@@ -56,7 +79,19 @@ function NewLink({ networks }: { readonly networks: readonly Network[] }): React
     );
   }
   return (
-    <Page title="Create a payment link">
+    <Page
+      title="Create a payment link"
+      intro="Your browser verifies your pinned destination and mints the payment link locally."
+      breadcrumb={
+        <AppLink
+          to="links"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeftIcon className="size-4" />
+          <span>Back to Links</span>
+        </AppLink>
+      }
+    >
       <Loaded loading={checks}>
         {(checked) => (
           <CheckedForm
@@ -90,15 +125,20 @@ function CheckedForm({
   );
   if (unconfirmed.length > 0) {
     return (
-      <div role="alert" className="zk-stack zk-stack--sm">
+      <div role="alert" className="flex max-w-2xl flex-col gap-3">
         {unconfirmed.map(({ id, name, reason }) => (
-          <Banner key={id} tone="danger" icon="alert">
-            Your {name} address could not be confirmed, so no link can be created. {reason}
-          </Banner>
+          <Alert key={id} variant="destructive">
+            <AlertTriangleIcon />
+            <AlertDescription>
+              Your {name} address could not be confirmed, so no link can be created. {reason}
+            </AlertDescription>
+          </Alert>
         ))}
         {unconfirmed.some(({ status }) => status === 'unchecked') ? (
           <div>
-            <Button onClick={onCheckAgain}>Check again</Button>
+            <Button variant="outline" onClick={onCheckAgain}>
+              Check again
+            </Button>
           </div>
         ) : null}
       </div>
@@ -109,10 +149,18 @@ function CheckedForm({
   );
   if (first === undefined) {
     return (
-      <p>
-        You have no active address on an open network.{' '}
-        <AppLink to="destinations">Add one under Destinations</AppLink>
-      </p>
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia>
+            <WalletIcon />
+          </EmptyMedia>
+          <EmptyTitle>No active address on an open network</EmptyTitle>
+          <EmptyDescription>
+            You have no active address on an open network.{' '}
+            <AppLink to="destinations">Add one under Destinations</AppLink>.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   }
   return <LinkForm networks={[first, ...others]} wallets={checked} onShared={onShared} />;
@@ -130,16 +178,25 @@ function SharedLink({ terms, warnings, onCreateAnother }: SharedLinkProps): Reac
       ? `any amount of ${findAsset(registry, asset)?.symbol ?? 'this token'}`
       : describeAmount(registry, asset, amount);
   return (
-    <Page title="Share your payment link" intro={`It takes ${asked} on ${networkName(registry, network)}.`}>
-      <LinkWarnings terms={terms} warnings={warnings} />
-      <ShareSheet terms={terms} />
-      <div className="zk-row">
-        <AppLink to="payment" id={id} buttonVariant="secondary">
-          See the payment
-        </AppLink>
-        <Button variant="quiet" onClick={onCreateAnother}>
-          Create another link
-        </Button>
+    <Page
+      title="Share your payment link"
+      intro={`It takes ${asked} on ${networkName(registry, network)}.`}
+    >
+      <div className="flex max-w-2xl flex-col gap-5">
+        <LinkWarnings terms={terms} warnings={warnings} />
+        <Card>
+          <CardContent className="gap-5">
+            <ShareSheet terms={terms} primaryCopy />
+            <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+              <AppLink to="payment" id={id} buttonVariant="outline">
+                See the payment
+              </AppLink>
+              <Button variant="ghost" onClick={onCreateAnother}>
+                Create another link
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </Page>
   );

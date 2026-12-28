@@ -1,4 +1,11 @@
-import { Button, CopyButton, TextField } from '@zkpay/ui';
+import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
+import { Badge } from '@zkpay/ui/components/badge';
+import { Button } from '@zkpay/ui/components/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
+import { CopyButton } from '@zkpay/ui/components/copy-button';
+import { TableCell, TableRow } from '@zkpay/ui/components/table';
+import { TextField } from '@zkpay/ui/components/text-field';
+import { InfoIcon, WebhookIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import type { WebhookEndpoint } from '../api/types.ts';
@@ -23,35 +30,61 @@ export default function WebhooksScreen(): ReactElement {
     client.get('/v2/webhook-endpoints', { signal }),
   );
   return (
-    <>
-      <Page title="Webhooks" intro="zkpay tells your server about every payment. The same endpoints get test and live events.">
-        <p>
-          Your account id is <Code>{merchant.id}</Code>. Pass it to verifyWebhook as expectedMerchantId
-          before you add an endpoint. Without it your server refuses the test ping, and the endpoint
-          gets no events.
-        </p>
-        <div>
-          <CopyButton value={merchant.id} label="Copy account id" />
-        </div>
-        {isOwner ? (
-          <EndpointForm
-            onAdded={(endpoint) => {
-              setAdded(endpoint);
-              return endpoints.reload();
-            }}
-          />
-        ) : (
-          <p className="zk-field__hint">Only the owner can add and test endpoints.</p>
-        )}
-        <DoneNotice>{added === undefined ? undefined : wordsForNewEndpoint(added)}</DoneNotice>
-        <Loaded loading={endpoints}>{({ data }) => <EndpointTable endpoints={data} />}</Loaded>
-        <p className="zk-field__hint">
-          Ship goods on a webhook or on your own chain reads, never on the checkout&apos;s completed
-          event.
-        </p>
-      </Page>
+    <Page
+      title="Webhooks"
+      intro="zkpay tells your server about every payment. The same endpoints get test and live events."
+    >
+      <Card>
+        <CardHeader>
+          <CardTitle>Account ID</CardTitle>
+          <CardDescription>
+            Pass your account id to <code className="font-mono text-xs">verifyWebhook</code> as{' '}
+            <code className="font-mono text-xs">expectedMerchantId</code> before you add an
+            endpoint. Without it your server refuses the test ping, and the endpoint gets no events.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted px-4 py-3">
+            <Code long>{merchant.id}</Code>
+            <CopyButton value={merchant.id} label="Copy account id" size="sm" />
+          </div>
+        </CardContent>
+      </Card>
+
+      {isOwner ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Add a webhook endpoint</CardTitle>
+            <CardDescription>
+              Use an HTTPS URL. We send a signed test ping before enabling deliveries.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="gap-4">
+            <EndpointForm
+              onAdded={(endpoint) => {
+                setAdded(endpoint);
+                return endpoints.reload();
+              }}
+            />
+            <DoneNotice>{added === undefined ? undefined : wordsForNewEndpoint(added)}</DoneNotice>
+          </CardContent>
+        </Card>
+      ) : (
+        <Alert variant="info">
+          <InfoIcon />
+          <AlertDescription>Only the owner can add and test endpoints.</AlertDescription>
+        </Alert>
+      )}
+
+      <Loaded loading={endpoints}>{({ data }) => <EndpointTable endpoints={data} />}</Loaded>
+
+      <p className="text-sm text-pretty text-muted-foreground">
+        Ship goods on a webhook or on your own chain reads, never on the checkout&apos;s completed
+        event.
+      </p>
+
       <VerifyingWebhooks merchantId={merchant.id} />
-    </>
+    </Page>
   );
 }
 
@@ -74,25 +107,35 @@ function EndpointForm({
   });
   return (
     <form
-      className="zk-inline-form"
+      className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
         add.run();
       }}
     >
-      <TextField
-        label="HTTPS address of your endpoint"
-        kind="url"
-        value={url}
-        onChange={setUrl}
-        placeholder="https://api.example.com/webhooks/zkpay"
-      />
-      <Button variant="primary" type="submit" busy={add.busy} disabled={url.trim() === ''}>
-        Add it with one signature
-      </Button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <TextField
+          label="HTTPS address of your endpoint"
+          kind="url"
+          className="flex-1"
+          value={url}
+          onValueChange={setUrl}
+          placeholder="https://api.example.com/webhooks/zkpay"
+        />
+        <Button type="submit" busy={add.busy} disabled={url.trim() === ''}>
+          Add it with one signature
+        </Button>
+      </div>
       <ErrorNotice message={add.error} />
     </form>
   );
+}
+
+function stateBadgeVariant(status: string): 'success' | 'warning' | 'destructive' | 'default' {
+  if (status === 'active') return 'success';
+  if (status === 'failing') return 'warning';
+  if (status === 'disabled') return 'destructive';
+  return 'default';
 }
 
 function EndpointTable({
@@ -102,7 +145,7 @@ function EndpointTable({
 }): ReactElement {
   const { isOwner } = useAccount();
   return (
-    <>
+    <div className="flex flex-col gap-4">
       {endpoints.map((endpoint) => (
         <EndpointHealth key={endpoint.id} endpoint={endpoint} />
       ))}
@@ -110,38 +153,76 @@ function EndpointTable({
         caption="Your webhook endpoints"
         columns={['Address', 'State', 'Events', 'Version', 'Test']}
         empty="No endpoints yet."
+        emptyHint="Add your first HTTPS endpoint above to receive signed payment notifications."
+        emptyIcon={<WebhookIcon />}
+        mobileCards={endpoints.map((endpoint) => (
+          <Card key={endpoint.id} size="sm" role="listitem">
+            <CardContent className="gap-3 text-xs">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <AppLink to="webhook" id={endpoint.id} standalone className="inline-flex min-h-11 items-center break-all">
+                  <Code long>{endpoint.url}</Code>
+                </AppLink>
+                <Badge variant={stateBadgeVariant(endpoint.status)}>
+                  {endpointState(endpoint)}
+                </Badge>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-muted-foreground">
+                <span>{endpoint.types?.join(', ') ?? 'Every type'}</span>
+                <span>v{endpoint.envelope_version}</span>
+              </div>
+              {isOwner ? (
+                <div className="border-t pt-2">
+                  <PingButton endpoint={endpoint} />
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+        ))}
       >
         {endpoints.map((endpoint) => (
-          <tr key={endpoint.id}>
-            <td>
-              <AppLink to="webhook" id={endpoint.id}>
-                <Code>{endpoint.url}</Code>
+          <TableRow key={endpoint.id}>
+            <TableCell>
+              <AppLink to="webhook" id={endpoint.id} standalone>
+                <Code long>{endpoint.url}</Code>
               </AppLink>
-            </td>
-            <td>{endpointState(endpoint)}</td>
-            <td>{endpoint.types?.join(', ') ?? 'Every type'}</td>
-            <td>{endpoint.envelope_version}</td>
-            <td>{isOwner ? <PingButton endpoint={endpoint} /> : null}</td>
-          </tr>
+            </TableCell>
+            <TableCell>
+              <Badge variant={stateBadgeVariant(endpoint.status)}>{endpointState(endpoint)}</Badge>
+            </TableCell>
+            <TableCell>{endpoint.types?.join(', ') ?? 'Every type'}</TableCell>
+            <TableCell className="tabular-nums">{endpoint.envelope_version}</TableCell>
+            <TableCell>{isOwner ? <PingButton endpoint={endpoint} /> : null}</TableCell>
+          </TableRow>
         ))}
       </Table>
-    </>
+    </div>
   );
 }
 
 function VerifyingWebhooks({ merchantId }: { readonly merchantId: string }): ReactElement {
   const snippet = webhookSnippet(merchantId);
   return (
-    <section className="zk-card zk-stack">
-      <h2>Check every webhook</h2>
-      <p>
-        Check that the payment id in the event is one you created. The signature proves zkpay sent it;
-        only your check proves it&apos;s yours.
-      </p>
-      <pre className="zk-mono">{snippet}</pre>
-      <div>
-        <CopyButton value={snippet} label="Copy this code" />
-      </div>
-    </section>
+    <Card>
+      <CardHeader>
+        <CardTitle>Check every webhook</CardTitle>
+        <CardDescription>
+          Check that the payment id in the event is one you created. The signature proves zkpay sent
+          it; only your check proves it&apos;s yours.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="gap-4">
+        <pre
+          dir="ltr"
+          translate="no"
+          tabIndex={0}
+          className="overflow-x-auto rounded-xl border bg-muted p-4 font-mono text-xs/relaxed text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {snippet}
+        </pre>
+        <div>
+          <CopyButton value={snippet} label="Copy this code" size="sm" />
+        </div>
+      </CardContent>
+    </Card>
   );
 }

@@ -1,6 +1,7 @@
 import { Card, CardContent } from '@zkpay/ui/components/card';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { Fact, FactList } from '@zkpay/ui/components/fact-list';
+import { Spinner } from '@zkpay/ui/components/spinner';
 import { drawQr } from '@zkpay/ui/lib/draw-qr';
 import { IdText } from '@zkpay/ui/payment/id-text';
 import { QrImage } from '@zkpay/ui/payment/qr-image';
@@ -15,11 +16,12 @@ import type { PaymentTerms } from '../../pipeline.ts';
 interface ExportRecordProps {
   readonly terms: PaymentTerms;
   readonly address: string | undefined;
+  readonly isChecking: boolean;
 }
 
 /** Upper case makes the code smaller, and ids allow it. */
-export function ExportRecord({ terms, address }: ExportRecordProps) {
-  const { record: text } = useText();
+export function ExportRecord({ terms, address, isChecking }: ExportRecordProps) {
+  const { record: text, details } = useText();
   const { href } = usePayEnvironment();
   const { id, paymentRef: ref, digestHex: digest, display } = terms;
   const drawing = useMemo(() => drawQr(id.toUpperCase(), 'M'), [id]);
@@ -48,15 +50,22 @@ export function ExportRecord({ terms, address }: ExportRecordProps) {
               </Fact>
             </FactList>
           </div>
-          <div>
-            <DownloadButton
-              variant="default"
-              label={text.download}
-              fileName={`zkpay-${ref}`}
-              fileType="json"
-              content={() => `${JSON.stringify(file, null, 2)}\n`}
-            />
-          </div>
+          {isChecking ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Spinner />
+              {details.contractChecking}
+            </p>
+          ) : (
+            <div>
+              <DownloadButton
+                variant="default"
+                label={text.download}
+                fileName={`zkpay-${ref}`}
+                fileType="json"
+                content={() => `${JSON.stringify(file, null, 2)}\n`}
+              />
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

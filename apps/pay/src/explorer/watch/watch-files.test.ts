@@ -34,6 +34,20 @@ describe('the files of the watch list', () => {
       expect((await listWatchEntries()).map(({ source }) => source)).toEqual(['kit', 'kit']);
     });
 
+    it('imports a single exported record JSON file', async () => {
+      const exported = JSON.stringify(
+        { version: 1, id: first, ref: '7W301-Z651K', digest: '0x00', network: 'eip155:8453', address: '0x00' },
+        null,
+        2,
+      );
+
+      const report = await importWatchList(exported);
+
+      expect(report).toEqual({ kind: 'imported', added: 1, known: 0, refused: [] });
+      expect(await listed()).toEqual(new Map([[first, undefined]]));
+      expect((await listWatchEntries()).map(({ source }) => source)).toEqual(['import']);
+    });
+
     it('takes a recovery kit with a single payment for a kit, although it is valid JSON', async () => {
       const report = await importWatchList(JSON.stringify({ id: first }));
 
@@ -129,15 +143,28 @@ describe('the files of the watch list', () => {
     expect(await importWatchList(file)).toEqual({ kind: 'imported', added: 2, known: 0, refused: [] });
     expect(await listed()).toEqual(before);
   });
+
+  it('neutralizes formula prefixes in CSV exports', async () => {
+    await watchPayment(first, { label: '=HYPERLINK("https://evil.example")', source: 'record' });
+    await watchPayment(second, { label: '+1+2', source: 'record' });
+
+    const csv = exportCsv(await listWatchEntries());
+
+    expect(csv).toContain(`"'=HYPERLINK(""https://evil.example"")"`);
+    expect(csv).toContain(`"'+1+2"`);
+  });
 });
 
 describe('watchPayment', () => {
-  it('only changes the label of a payment that is already on the list', async () => {
+  it('only changes the label of a payment that is already on the list, and clears it when blank', async () => {
     const { id } = await mint();
     const first = await watchPayment(id, { label: 'Old', source: 'kit' });
 
     expect(await watchPayment(id, { source: 'record' })).toEqual(first);
     expect(await watchPayment(id, { label: '  New ', source: 'record' })).toEqual({ ...first, label: 'New' });
+    const cleared = await watchPayment(id, { label: '   ', source: 'record' });
+    expect(cleared.label).toBeUndefined();
+    expect((await listWatchEntries())[0]?.label).toBeUndefined();
     expect(await listWatchEntries()).toHaveLength(1);
   });
 });

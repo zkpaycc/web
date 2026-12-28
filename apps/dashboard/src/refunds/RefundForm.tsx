@@ -1,13 +1,13 @@
 import type { Snapshot } from '@zkpay/registry';
-import {
-  AddressBlock,
-  Banner,
-  Button,
-  Checkbox,
-  CopyButton,
-  SelectField,
-  TextField,
-} from '@zkpay/ui';
+import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
+import { Button } from '@zkpay/ui/components/button';
+import { CheckboxField } from '@zkpay/ui/components/checkbox-field';
+import { CopyButton } from '@zkpay/ui/components/copy-button';
+import { FieldGroup } from '@zkpay/ui/components/field';
+import { SelectField } from '@zkpay/ui/components/select-field';
+import { TextField } from '@zkpay/ui/components/text-field';
+import { AddressBlock } from '@zkpay/ui/payment/address-block';
+import { AlertTriangleIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { Amount, Code } from '../components/values.tsx';
@@ -72,7 +72,7 @@ export function RefundForm({
   }
 
   return (
-    <>
+    <FieldGroup>
       {transfers.length > 1 ? (
         <SelectField
           label="Transfer to pay back"
@@ -81,25 +81,29 @@ export function RefundForm({
             value: String(index),
             label: `${describeAmount(registry, asset, limit)} on ${networkName(registry, network)}`,
           }))}
-          onChange={choose}
+          onValueChange={choose}
         />
       ) : null}
       <ArrivedTransfer transfer={transfer} />
-      <Banner tone="warning" icon="alert">
-        If this payment came from an exchange, the address above belongs to the exchange, not your
-        customer. Ask the customer for a refund address.
-      </Banner>
+      <Alert variant="warning">
+        <AlertTriangleIcon />
+        <AlertDescription>
+          If this payment came from an exchange, the address above belongs to the exchange, not your
+          customer. Ask the customer for a refund address.
+        </AlertDescription>
+      </Alert>
       <div>
         <CopyButton
           value={addressQuestion(registry, paymentRef, transfer)}
           label="Copy a message that asks for an address"
+          size="sm"
         />
       </div>
       <TextField
         label="Send the refund to"
-        kind="address"
+        kind="code"
         value={draft.to}
-        onChange={(to) => {
+        onValueChange={(to) => {
           setDraft({ ...draft, to, isAddressChecked: false });
         }}
       />
@@ -108,25 +112,24 @@ export function RefundForm({
         kind="amount"
         value={draft.amount}
         hint={`At most ${describeAmount(registry, transfer.asset, transfer.limit)}`}
-        onChange={(amount) => {
+        onValueChange={(amount) => {
           setDraft({ ...draft, amount });
         }}
       />
-      <Checkbox
+      <CheckboxField
+        label="I checked this address with the customer"
         checked={draft.isAddressChecked}
-        onChange={(isAddressChecked) => {
+        onCheckedChange={(isAddressChecked) => {
           setDraft({ ...draft, isAddressChecked });
         }}
-      >
-        I checked this address with the customer
-      </Checkbox>
+      />
       <ErrorNotice message={mistake} />
       <div>
-        <Button variant="primary" disabled={!draft.isAddressChecked} onClick={review}>
+        <Button disabled={!draft.isAddressChecked} onClick={review}>
           Review the refund
         </Button>
       </div>
-    </>
+    </FieldGroup>
   );
 }
 
@@ -134,12 +137,15 @@ function ArrivedTransfer({ transfer }: { readonly transfer: RefundableTransfer }
   const { registry } = useConfig();
   const { asset, limit, network, from } = transfer;
   return (
-    <p>
-      <Amount asset={asset} amount={String(limit)} /> arrived on {networkName(registry, network)}
+    <p className="text-sm text-pretty text-muted-foreground">
+      <strong className="font-medium text-foreground">
+        <Amount asset={asset} amount={String(limit)} />
+      </strong>{' '}
+      arrived on {networkName(registry, network)}
       {from === undefined ? null : (
         <>
           {' '}
-          from <Code>{from}</Code>
+          from <Code long>{from}</Code>
         </>
       )}
     </p>
@@ -166,34 +172,31 @@ function RefundReview({ refund, busy, error, onSend, onBack }: RefundReviewProps
   const [wallets] = useState(() => findWallets('eip155'));
   const place = networkName(registry, refund.network);
   return (
-    <>
-      <h3>Your wallet will send</h3>
-      <p>
-        <strong>
-          <Amount asset={refund.asset} amount={refund.amount} />
-        </strong>{' '}
-        on {place}
+    <div className="flex flex-col gap-4">
+      <h3 className="text-sm font-semibold">Your wallet will send</h3>
+      <p className="text-lg font-semibold">
+        <Amount asset={refund.asset} amount={refund.amount} />{' '}
+        <span className="text-sm font-normal text-muted-foreground">on {place}</span>
       </p>
       <AddressBlock
         label="To this address"
         address={refund.to}
-        networkName={place}
+        network={place}
         caseSensitive={false}
-        variant="checked"
-        showCopyButton={false}
+        copyable={false}
       />
       <ErrorNotice message={error} />
       {wallets.length === 0 ? (
-        <p>
+        <p className="text-sm text-muted-foreground">
           No EVM wallet found. Install {walletExamples('eip155')}, or send the refund from another
           wallet and enter its transaction hash below.
         </p>
       ) : null}
-      <div className="zk-row">
-        {wallets.map((wallet) => (
+      <div className="flex flex-wrap items-center gap-2">
+        {wallets.map((wallet, index) => (
           <Button
             key={wallet.key}
-            variant="primary"
+            variant={index === 0 ? 'default' : 'outline'}
             busy={busy}
             onClick={() => {
               onSend(wallet, refund);
@@ -202,10 +205,10 @@ function RefundReview({ refund, busy, error, onSend, onBack }: RefundReviewProps
             Send with {wallet.name}
           </Button>
         ))}
-        <Button variant="quiet" disabled={busy} onClick={onBack}>
+        <Button variant="ghost" disabled={busy} onClick={onBack}>
           Change it
         </Button>
       </div>
-    </>
+    </div>
   );
 }

@@ -1,4 +1,18 @@
-import { Icon, type IconName } from '@zkpay/ui';
+import { cn } from 'cn';
+import {
+  AlertTriangleIcon,
+  ArrowLeftRightIcon,
+  DownloadIcon,
+  HomeIcon,
+  KeyRoundIcon,
+  LinkIcon,
+  ReceiptIcon,
+  SlidersHorizontalIcon,
+  UsersIcon,
+  WalletIcon,
+  WebhookIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import type { ReactElement } from 'react';
 import { AppLink } from '../components/AppLink.tsx';
 import { useLocation, type RouteName } from '../router.ts';
@@ -6,7 +20,7 @@ import { useLocation, type RouteName } from '../router.ts';
 interface NavigationItem {
   readonly to: RouteName;
   readonly label: string;
-  readonly icon: IconName;
+  readonly Icon: LucideIcon;
   readonly covers?: readonly RouteName[];
 }
 
@@ -14,21 +28,21 @@ const SECTIONS: readonly { readonly title: string; readonly items: readonly Navi
   {
     title: 'Overview',
     items: [
-      { to: 'home', label: 'Home', icon: 'home' },
-      { to: 'payments', label: 'Payments', icon: 'receipt', covers: ['payment'] },
-      { to: 'forwards', label: 'Forwards', icon: 'swap' },
-      { to: 'exceptions', label: 'Exceptions', icon: 'alert' },
+      { to: 'home', label: 'Home', Icon: HomeIcon },
+      { to: 'payments', label: 'Payments', Icon: ReceiptIcon, covers: ['payment'] },
+      { to: 'forwards', label: 'Forwards', Icon: ArrowLeftRightIcon },
+      { to: 'exceptions', label: 'Exceptions', Icon: AlertTriangleIcon },
     ],
   },
   {
     title: 'Accept payments',
-    items: [{ to: 'links', label: 'Links', icon: 'link', covers: ['newLink'] }],
+    items: [{ to: 'links', label: 'Links', Icon: LinkIcon, covers: ['newLink'] }],
   },
   {
     title: 'Developers',
     items: [
-      { to: 'webhooks', label: 'Webhooks', icon: 'webhook', covers: ['webhook'] },
-      { to: 'apiKeys', label: 'API keys', icon: 'key' },
+      { to: 'webhooks', label: 'Webhooks', Icon: WebhookIcon, covers: ['webhook'] },
+      { to: 'apiKeys', label: 'API keys', Icon: KeyRoundIcon },
     ],
   },
   {
@@ -37,39 +51,49 @@ const SECTIONS: readonly { readonly title: string; readonly items: readonly Navi
       {
         to: 'destinations',
         label: 'Destinations',
-        icon: 'wallet',
+        Icon: WalletIcon,
         covers: ['destinationHistory'],
       },
-      { to: 'team', label: 'Team', icon: 'users', covers: ['acceptInvite'] },
-      { to: 'paymentSettings', label: 'Payment settings', icon: 'settings' },
-      { to: 'recoveryKit', label: 'Recovery kit', icon: 'download' },
+      { to: 'team', label: 'Team', Icon: UsersIcon, covers: ['acceptInvite'] },
+      { to: 'paymentSettings', label: 'Payment settings', Icon: SlidersHorizontalIcon },
+      { to: 'recoveryKit', label: 'Recovery kit', Icon: DownloadIcon },
     ],
   },
 ];
 
-export function Navigation(): ReactElement {
+export interface NavigationProps {
+  readonly onNavigate?: () => void;
+}
+
+export function Navigation({ onNavigate }: NavigationProps): ReactElement {
   const { name } = useLocation();
   return (
-    <nav className="zk-dash-nav" aria-label="Dashboard">
-      {SECTIONS.flatMap(({ title, items }) => [
-        <span key={title} className="zk-dash-nav__section">
-          {title}
-        </span>,
-        ...items.map(({ to, label, icon, covers = [] }) => {
-          const isOpen = [to, ...covers].some((page) => page === name);
-          return (
-            <AppLink
-              key={to}
-              to={to}
-              current={isOpen}
-              className={`zk-dash-nav__item${isOpen ? ' zk-dash-nav__item--active' : ''}`}
-            >
-              <Icon name={icon} className="zk-icon--sm" />
-              <span>{label}</span>
-            </AppLink>
-          );
-        }),
-      ])}
+    <nav className="flex flex-col gap-3 pb-3" aria-label="Dashboard">
+      {SECTIONS.map(({ title, items }) => (
+        <div key={title} className="flex flex-col gap-0.5">
+          <span className="px-2.5 pb-0.5 text-xs font-medium text-muted-foreground">{title}</span>
+          <ul role="list" className="flex flex-col gap-0.5">
+            {items.map(({ to, label, Icon, covers = [] }) => {
+              const isOpen = [to, ...covers].some((page) => page === name);
+              return (
+                <li key={to}>
+                  <AppLink
+                    to={to}
+                    current={isOpen}
+                    onClick={onNavigate}
+                    className={cn(
+                      'flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground md:min-h-8.5',
+                    )}
+                  >
+                    <Icon className="size-4 shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </AppLink>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }

@@ -1,5 +1,9 @@
-import { Disclosure, PaymentRefText, SelectField } from '@zkpay/ui';
-import type { ReactElement } from 'react';
+import { Button } from '@zkpay/ui/components/button';
+import { Card, CardContent } from '@zkpay/ui/components/card';
+import { SelectField } from '@zkpay/ui/components/select-field';
+import { TableCell, TableRow } from '@zkpay/ui/components/table';
+import { ArrowLeftRightIcon, ChevronDownIcon } from 'lucide-react';
+import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { addressOf, shortAddress } from '../accounts.ts';
 import type { Forward } from '../api/types.ts';
@@ -47,20 +51,24 @@ export default function ForwardsScreen(): ReactElement {
         />
       }
     >
-      <SelectField
-        label="Network"
-        value={network}
-        options={[
-          { value: '', label: 'All' },
-          ...openNetworks(registry, testMode).map(({ caip2, name }) => ({
-            value: caip2,
-            label: name,
-          })),
-        ]}
-        onChange={(next) => {
-          navigate({ to: 'forwards', query: { network: next } });
-        }}
-      />
+      <Card size="sm" className="max-w-xs">
+        <CardContent>
+          <SelectField
+            label="Network"
+            value={network}
+            options={[
+              { value: '', label: 'All' },
+              ...openNetworks(registry, testMode).map(({ caip2, name }) => ({
+                value: caip2,
+                label: name,
+              })),
+            ]}
+            onValueChange={(next) => {
+              navigate({ to: 'forwards', query: { network: next } });
+            }}
+          />
+        </CardContent>
+      </Card>
       <Loaded loading={page}>
         {({ data, next_cursor: next }) => (
           <>
@@ -70,14 +78,22 @@ export default function ForwardsScreen(): ReactElement {
                 'Time',
                 'Network',
                 'Sent to',
-                'You got',
-                'Fee',
-                'Before the fee',
+                { label: 'You got', align: 'end' },
+                { label: 'Fee', align: 'end' },
+                { label: 'Before the fee', align: 'end' },
                 'Payments',
                 'Forwarded by',
                 'Transaction',
               ]}
               empty="Nothing was forwarded yet."
+              emptyHint="Once customer payments pass the automatic forward minimum, forwarded transactions appear here."
+              emptyIcon={<ArrowLeftRightIcon />}
+              mobileCards={data.map((forward) => (
+                <ForwardCard
+                  key={`${forward.tx_hash} ${forward.asset} ${forward.destination}`}
+                  forward={forward}
+                />
+              ))}
             >
               {data.map((forward) => (
                 <ForwardRow
@@ -94,50 +110,114 @@ export default function ForwardsScreen(): ReactElement {
   );
 }
 
-function ForwardRow({ forward }: { readonly forward: Forward }): ReactElement {
-  const { network, asset, payments } = forward;
+function PaymentsBreakdown({ forward }: { readonly forward: Forward }): ReactElement {
+  const [isOpen, setIsOpen] = useState(false);
+  const { asset, payments } = forward;
   return (
-    <tr>
-      <td>
+    <div className="flex flex-col items-start gap-2">
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-expanded={isOpen}
+        onClick={() => {
+          setIsOpen((open) => !open);
+        }}
+      >
+        <span>{payments.length === 1 ? '1 payment' : `${String(payments.length)} payments`}</span>
+        <ChevronDownIcon className={isOpen ? 'rotate-180 transition-transform' : 'transition-transform'} />
+      </Button>
+      {isOpen ? (
+        <ul role="list" className="flex flex-col gap-1.5 rounded-lg border bg-muted p-2.5 text-xs">
+          {payments.map((payment) => (
+            <li key={payment.id} className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <AppLink to="payment" id={payment.id} standalone>
+                <Code>{payment.ref}</Code>
+              </AppLink>{' '}
+              <Amount asset={asset} amount={payment.merchant_amount} />, fee{' '}
+              <Amount asset={asset} amount={payment.fee_amount} />
+              {payment.reference_id === null ? null : `, ${payment.reference_id}`}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function ForwardRow({ forward }: { readonly forward: Forward }): ReactElement {
+  const { network, asset } = forward;
+  return (
+    <TableRow>
+      <TableCell className="text-muted-foreground">
         <Time at={forward.block_time} />
-      </td>
-      <td>
+      </TableCell>
+      <TableCell>
         <Network id={network} />
-      </td>
-      <td>
+      </TableCell>
+      <TableCell>
         <Code>{shortAddress(addressOf(forward.destination))}</Code>
-      </td>
-      <td>
+      </TableCell>
+      <TableCell className="text-end font-medium">
         <Amount asset={asset} amount={forward.net_amount} />
-      </td>
-      <td>
+      </TableCell>
+      <TableCell className="text-end text-muted-foreground">
         <Amount asset={asset} amount={forward.fee_amount} />
-      </td>
-      <td>
+      </TableCell>
+      <TableCell className="text-end text-muted-foreground">
         <Amount asset={asset} amount={forward.gross_amount} />
-      </td>
-      <td>
-        <Disclosure label={payments.length === 1 ? '1 payment' : `${String(payments.length)} payments`}>
-          <ul>
-            {payments.map((payment) => (
-              <li key={payment.id}>
-                <AppLink to="payment" id={payment.id}>
-                  <PaymentRefText paymentRef={payment.ref} />
-                </AppLink>{' '}
-                <Amount asset={asset} amount={payment.merchant_amount} />, fee{' '}
-                <Amount asset={asset} amount={payment.fee_amount} />
-                {payment.reference_id === null ? null : `, ${payment.reference_id}`}
-              </li>
-            ))}
-          </ul>
-        </Disclosure>
-      </td>
-      <td>
+      </TableCell>
+      <TableCell>
+        <PaymentsBreakdown forward={forward} />
+      </TableCell>
+      <TableCell>
         <ForwardedBy network={network} wallet={forward.swept_by} />
-      </td>
-      <td>
+      </TableCell>
+      <TableCell>
         <TransactionLink network={network} hash={forward.tx_hash} />
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+function ForwardCard({ forward }: { readonly forward: Forward }): ReactElement {
+  const { network, asset } = forward;
+  return (
+    <Card size="sm" role="listitem">
+      <CardContent className="gap-3 text-xs">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-base font-semibold">
+              <Amount asset={asset} amount={forward.net_amount} />
+            </span>
+            <span className="text-muted-foreground">
+              Before fee: <Amount asset={asset} amount={forward.gross_amount} /> (fee{' '}
+              <Amount asset={asset} amount={forward.fee_amount} />)
+            </span>
+          </div>
+          <Time at={forward.block_time} />
+        </div>
+        <div className="grid grid-cols-2 gap-2 border-t pt-2.5">
+          <div>
+            <span className="block text-muted-foreground">Network</span>
+            <Network id={network} />
+          </div>
+          <div>
+            <span className="block text-muted-foreground">Sent to</span>
+            <Code>{shortAddress(addressOf(forward.destination))}</Code>
+          </div>
+          <div>
+            <span className="block text-muted-foreground">Forwarded by</span>
+            <ForwardedBy network={network} wallet={forward.swept_by} />
+          </div>
+          <div>
+            <span className="block text-muted-foreground">Transaction</span>
+            <TransactionLink network={network} hash={forward.tx_hash} />
+          </div>
+        </div>
+        <div className="border-t pt-2">
+          <PaymentsBreakdown forward={forward} />
+        </div>
+      </CardContent>
+    </Card>
   );
 }

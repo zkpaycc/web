@@ -1,4 +1,7 @@
-import { Banner, PaymentRefText } from '@zkpay/ui';
+import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
+import { TableCell, TableRow } from '@zkpay/ui/components/table';
+import { CircleCheckIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { addressOf, shortAddress } from '../accounts.ts';
 import type { RetiredDestination } from '../api/types.ts';
@@ -12,35 +15,62 @@ export function RetiredNotice({
   reusable_payments: { total, data },
 }: RetiredDestination): ReactElement {
   return (
-    <div role="status" className="zk-stack">
-      <Banner tone="success" icon="check">
-        <Code>{shortAddress(addressOf(destination))}</Code> is retired. No new link can use it.
-      </Banner>
-      {total === 0 ? null : (
-        <>
-          <h2>Links that still pay it</h2>
+    <div role="status" className="flex flex-col gap-4">
+      <Alert variant="success">
+        <CircleCheckIcon />
+        <AlertDescription>
           <p>
-            {total === 1 ? 'One link' : `${String(total)} links`} can be paid again and again. Send
-            your customers new links, and print new stickers.
-            {total > data.length ? ` These are the newest ${String(data.length)}.` : ''}
+            <Code>{shortAddress(addressOf(destination))}</Code> is retired. No new link can use it.
           </p>
-          <Table caption="Reusable links to the retired address" columns={['Ref', 'Kind', 'Your reference', 'Created']} empty="">
-            {data.map((payment) => (
-              <tr key={payment.id}>
-                <td>
-                  <AppLink to="payment" id={payment.id}>
-                    <PaymentRefText paymentRef={payment.ref} />
-                  </AppLink>
-                </td>
-                <td>{kindLabel(payment.kind)}</td>
-                <td>{payment.reference_id}</td>
-                <td>
-                  <Time at={payment.created_at} />
-                </td>
-              </tr>
-            ))}
-          </Table>
-        </>
+        </AlertDescription>
+      </Alert>
+      {total === 0 ? null : (
+        <Card>
+          <CardHeader>
+            <CardTitle>Links that still pay it</CardTitle>
+            <CardDescription>
+              {total === 1 ? 'One link' : `${String(total)} links`} can be paid again and again. Send
+              your customers new links, and print new stickers.
+              {total > data.length ? ` These are the newest ${String(data.length)}.` : ''}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="px-0 pb-0">
+            <Table
+              caption="Reusable links to the retired address"
+              columns={['Ref', 'Kind', 'Your reference', 'Created']}
+              empty=""
+              mobileCards={data.map((payment) => (
+                <div key={payment.id} role="listitem" className="flex flex-col gap-1.5 border-t px-4 py-3 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <AppLink to="payment" id={payment.id} standalone>
+                      <Code>{payment.ref}</Code>
+                    </AppLink>
+                    <span className="text-xs text-muted-foreground">{kindLabel(payment.kind)}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>{payment.reference_id ?? 'No reference'}</span>
+                    <Time at={payment.created_at} />
+                  </div>
+                </div>
+              ))}
+            >
+              {data.map((payment) => (
+                <TableRow key={payment.id}>
+                  <TableCell>
+                    <AppLink to="payment" id={payment.id} standalone>
+                      <Code>{payment.ref}</Code>
+                    </AppLink>
+                  </TableCell>
+                  <TableCell>{kindLabel(payment.kind)}</TableCell>
+                  <TableCell>{payment.reference_id ?? <span className="text-muted-foreground">-</span>}</TableCell>
+                  <TableCell>
+                    <Time at={payment.created_at} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </Table>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

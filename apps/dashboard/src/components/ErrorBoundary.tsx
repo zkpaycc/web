@@ -1,4 +1,5 @@
-import { Button } from '@zkpay/ui';
+import { Button } from '@zkpay/ui/components/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { Component, type ReactNode } from 'react';
 
 interface ErrorBoundaryProps {
@@ -19,20 +20,22 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   override render(): ReactNode {
     if (!this.state.hasFailed) return this.props.children;
     return (
-      <section className="zk-card zk-stack" role="alert">
-        <h1>This page stopped working</h1>
-        <p>Nothing was changed by this. Reload the page to go on.</p>
-        <div>
+      <Card role="alert" className="mx-auto max-w-lg">
+        <CardHeader>
+          <CardTitle render={<h1 className="text-xl font-semibold" />}>This page stopped working</CardTitle>
+          <CardDescription>Nothing was changed by this. Reload the page to go on.</CardDescription>
+        </CardHeader>
+        <CardContent />
+        <CardFooter>
           <Button
-            variant="primary"
             onClick={() => {
               window.location.reload();
             }}
           >
             Reload the page
           </Button>
-        </div>
-      </section>
+        </CardFooter>
+      </Card>
     );
   }
 }

@@ -64,7 +64,7 @@ describe('OnboardingScreen', () => {
   });
 
   it('creates no keys when nobody wants them', async () => {
-    fireEvent.click(screen.getByLabelText(/starter API keys/));
+    fireEvent.click(screen.getByRole('checkbox', { name: /starter API keys/ }));
     click('Confirm with one signature');
     await signShownText();
 

@@ -3,6 +3,7 @@ import type { Page, Request, WebSocketRoute } from '@playwright/test';
 import type { Payment } from '@zkpay/sdk';
 import { schemeConstants } from '@zkpay/sdk/evm';
 import { concatHex, decodeFunctionData, getCreate2Address, hexToBigInt, parseAbi, type Address, type Hex } from 'viem';
+import { getRpcUrlsForNetwork } from '../src/rpc.ts';
 import { SANCTIONS_CONTRACT } from '../src/sanctions-check.ts';
 import {
   SOL_MAINNET_GENESIS,
@@ -20,7 +21,7 @@ export const ZKPAY_REALTIME = 'https://rt.zkpay.invalid';
 export const NEWEST_BLOCK = 37;
 
 export interface MockedTransaction {
-  readonly source: string;
+  readonly network: string;
   readonly to: string;
   readonly hasFailed?: boolean;
   readonly block?: number;
@@ -67,11 +68,15 @@ interface RpcCall {
   readonly params: readonly unknown[];
 }
 
-function evmAnswer({ method, params }: RpcCall, host: string, options: NetworkOptions): unknown {
+function isNetworkUrl(url: string, caip2: string): boolean {
+  return getRpcUrlsForNetwork(caip2).includes(url);
+}
+
+function evmAnswer({ method, params }: RpcCall, url: string, host: string, options: NetworkOptions): unknown {
   const { mode, balance = 0n, transactions = {} } = options;
   const isFactory = (address: unknown): boolean => String(address).toLowerCase() === factory.toLowerCase();
   const known = transactions[String(params[0]).toLowerCase()];
-  const transaction = known !== undefined && host.includes(known.source) ? known : undefined;
+  const transaction = known !== undefined && isNetworkUrl(url, known.network) ? known : undefined;
 
   switch (method) {
     case 'eth_getCode':
@@ -142,11 +147,12 @@ function suiAnswer(query: string, { mode, balance = 0n }: NetworkOptions): unkno
 }
 
 function networkAnswer(request: Request, options: NetworkOptions): unknown {
-  const { hostname } = new URL(request.url());
+  const url = request.url();
+  const { hostname } = new URL(url);
   const body = request.postData() ?? '{}';
   if (hostname.includes('sui.io')) return { data: suiAnswer(body, options) };
   const call = JSON.parse(body) as RpcCall;
-  const result = hostname.includes('solana') ? solanaAnswer(call, options) : evmAnswer(call, hostname, options);
+  const result = hostname.includes('solana') ? solanaAnswer(call, options) : evmAnswer(call, url, hostname, options);
   return { jsonrpc: '2.0', id: call.id, result };
 }
 

@@ -16,10 +16,25 @@ export function FeesOpening() {
   );
 }
 
+const HIGHLIGHTS = [
+  { figure: '0.5%', label: 'Flat fee taken by the contract' },
+  { figure: '$0', label: 'Monthly, setup or account fee' },
+  { figure: '0 gas', label: 'Our bot pays the forward network fee' },
+] as const;
+
 export function Fees() {
   const rounded = computeEip155Fee(UNEVEN_AMOUNT);
   return (
     <>
+      <div className="not-prose mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {HIGHLIGHTS.map(({ figure, label }) => (
+          <div key={figure} className="rounded-xl border bg-card p-4 shadow-xs">
+            <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">{figure}</p>
+            <p className="mt-1 text-sm text-pretty text-muted-foreground">{label}</p>
+          </div>
+        ))}
+      </div>
+
       <TextTable label="Fees by amount" columns={['Your customer pays, in USDC', 'Fee', 'You get']} hasFigures>
         {EXAMPLES.map(splitUsdc).map(({ paid, fee, received }) => (
           <TableRow key={paid}>

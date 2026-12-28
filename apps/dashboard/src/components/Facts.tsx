@@ -1,3 +1,4 @@
+import { Fact, FactList } from '@zkpay/ui/components/fact-list';
 import type { ReactElement, ReactNode } from 'react';
 
 export function Facts({
@@ -6,13 +7,12 @@ export function Facts({
   readonly rows: readonly (readonly [name: string, value: ReactNode])[];
 }): ReactElement {
   return (
-    <dl className="zk-kv-list">
+    <FactList>
       {rows.map(([name, value]) => (
-        <div key={name} className="zk-kv-row">
-          <dt className="zk-kv-row__key">{name}</dt>
-          <dd className="zk-kv-row__val">{value}</dd>
-        </div>
+        <Fact key={name} name={name}>
+          {value}
+        </Fact>
       ))}
-    </dl>
+    </FactList>
   );
 }

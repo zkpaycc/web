@@ -213,6 +213,22 @@ describe('paying from the wallets of the other networks', () => {
     );
   });
 
+  it('does not block a partial SOL remainder below the empty-address minimum', async () => {
+    const payment = await mint({ network: SOLANA, asset: 'SOL', amount: 10_000_000n });
+    const sign = signer();
+    installStandardWallet(solanaWallet('Phantom', sign));
+    const reader = {
+      ...createSolanaFixtureReader(),
+      getBalance: (address: string) => Promise.resolve(address === payment.deposit.address ? 9_900_000n : 0n),
+    };
+    openCheckout(payment, reader, { options: { fetchFn: solanaNode('SolanaSignature777') } });
+
+    await pressPay('Pay 0.0001 SOL with Phantom');
+
+    expect(await screen.findByRole('heading', { name: 'Sent from Phantom' })).toBeDefined();
+    expect(sign).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ['of the registry', 'USDC', 6],
     ['that only the network knows', { address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', standard: 'spl' }, 5],

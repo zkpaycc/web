@@ -1,4 +1,5 @@
-import { Button } from '@zkpay/ui';
+import { Button } from '@zkpay/ui/components/button';
+import { SendIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import type { WebhookEndpoint } from '../api/types.ts';
@@ -19,8 +20,9 @@ export function PingButton({
     setIsSent(true);
   });
   return (
-    <div className="zk-stack zk-stack--xs">
-      <Button busy={ping.busy} onClick={ping.run}>
+    <div className="flex flex-col items-start gap-2">
+      <Button variant="outline" size="sm" busy={ping.busy} onClick={ping.run}>
+        <SendIcon />
         Send test ping
       </Button>
       <DoneNotice>

@@ -1,5 +1,8 @@
-import { AddressBlock } from '@zkpay/ui';
-import type { ReactElement } from 'react';
+import { Alert, AlertActions, AlertDescription } from '@zkpay/ui/components/alert';
+import { Button } from '@zkpay/ui/components/button';
+import { AddressBlock } from '@zkpay/ui/payment/address-block';
+import { InfoIcon } from 'lucide-react';
+import { useState, type ReactElement } from 'react';
 import { addressOf } from '../accounts.ts';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { familyName } from '../families.ts';
@@ -17,19 +20,53 @@ export function DestinationAddress({
   proof,
   label,
 }: DestinationAddressProps): ReactElement {
+  const [isRevealed, setIsRevealed] = useState(false);
+
   if (proof.status === 'refused' || proof.status === 'unchecked') {
     return <ErrorNotice message={proof.reason} />;
   }
   const { family, destination: account } = destination;
-  const shown = {
-    label,
-    address: addressOf(account),
-    networkName: familyName(family),
-    caseSensitive: family === 'solana',
-  };
-  return proof.status === 'confirmed' ? (
-    <AddressBlock {...shown} variant="checked" />
-  ) : (
-    <AddressBlock {...shown} variant="unchecked" uncheckedNote={STAFF_NOTE} />
+  const place = familyName(family);
+  const shownAddress = addressOf(account);
+
+  if (proof.status === 'confirmed') {
+    return (
+      <AddressBlock
+        label={label}
+        address={shownAddress}
+        network={place}
+        caseSensitive={family === 'solana'}
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Alert variant="warning">
+        <InfoIcon />
+        <AlertDescription>{STAFF_NOTE}</AlertDescription>
+        {isRevealed ? null : (
+          <AlertActions>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setIsRevealed(true);
+              }}
+            >
+              Show the address anyway
+            </Button>
+          </AlertActions>
+        )}
+      </Alert>
+      {isRevealed ? (
+        <AddressBlock
+          label={label}
+          address={shownAddress}
+          network={place}
+          caseSensitive={family === 'solana'}
+        />
+      ) : null}
+    </div>
   );
 }

@@ -1,4 +1,7 @@
-import { Button, TextField } from '@zkpay/ui';
+import { Button } from '@zkpay/ui/components/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
+import { FieldGroup } from '@zkpay/ui/components/field';
+import { TextField } from '@zkpay/ui/components/text-field';
 import { useState, type ReactElement } from 'react';
 import { shortAddress } from '../accounts.ts';
 import type { ApiClient } from '../api/client.ts';
@@ -25,35 +28,49 @@ export function CreateAccountScreen({
     await onCreated();
   });
   return (
-    <section className="zk-card zk-card--elevated zk-stack">
+    <Card className="shadow-sm">
       <title>Create a merchant account - zkpay dashboard</title>
-      <h1>Create merchant account</h1>
-      <p>
-        <Code>{shortAddress(session.address)}</Code> becomes the owner of the account. No other wallet
-        can take its place later. If you lose it, you open a new account with a new wallet.
-      </p>
-      <OperationalWalletNote />
-      <TextField
-        label="Business or display name"
-        value={name}
-        onChange={setName}
-        placeholder="Acme Goods"
-      />
-      <Button
-        variant="primary"
-        fullWidth
-        busy={create.busy}
-        disabled={name.trim() === ''}
-        onClick={create.run}
-      >
-        Create merchant account
-      </Button>
-      <ErrorNotice message={create.error} />
-      <p className="zk-field__hint">
-        Were you invited to a team? Open the link of the invite instead. A wallet with its own account
-        can&apos;t join another one. A Ledger behind a Solana wallet may not be able to sign the
-        changes of an owner.
-      </p>
-    </section>
+      <CardHeader>
+        <CardTitle render={<h1 className="text-2xl font-semibold tracking-tight" />}>
+          Create merchant account
+        </CardTitle>
+        <CardDescription>
+          <Code>{shortAddress(session.address)}</Code> becomes the owner of the account. No other
+          wallet can take its place later. If you lose it, you open a new account with a new wallet.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="gap-4">
+        <OperationalWalletNote />
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (name.trim() !== '') create.run();
+          }}
+        >
+          <FieldGroup>
+            <TextField
+              label="Business or display name"
+              value={name}
+              onValueChange={setName}
+              placeholder="Acme Goods"
+            />
+            <Button
+              type="submit"
+              className="w-full"
+              busy={create.busy}
+              disabled={name.trim() === ''}
+            >
+              Create merchant account
+            </Button>
+          </FieldGroup>
+        </form>
+        <ErrorNotice message={create.error} />
+        <p className="text-xs text-pretty text-muted-foreground">
+          Were you invited to a team? Open the link of the invite instead. A wallet with its own
+          account can&apos;t join another one. A Ledger behind a Solana wallet may not be able to
+          sign the changes of an owner.
+        </p>
+      </CardContent>
+    </Card>
   );
 }

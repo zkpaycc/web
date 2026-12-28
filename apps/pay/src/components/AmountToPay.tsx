@@ -4,15 +4,32 @@ import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { useUiStrings } from '@zkpay/ui/components/ui-provider';
 import { ChainMark } from '@zkpay/ui/brand/chain-mark';
 import { formatLocalTime } from '@zkpay/i18n';
+import { useEffect, useState } from 'react';
 import { useLanguage } from '../language.tsx';
 import { coinName, describeAmount, formatAmount, isUnlisted } from '../money.ts';
 import type { PaymentTerms } from '../pipeline.ts';
 import { readPriceHold } from '../price-hold.ts';
 import { MainAmount } from './MainAmount.tsx';
 
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
 function PriceHold({ seconds }: { readonly seconds: bigint }) {
   const { locale, text } = useLanguage();
-  const { until, hasEnded } = readPriceHold(seconds);
+  const [now, setNow] = useState(() => Date.now());
+  const { until, hasEnded } = readPriceHold(seconds, now);
+
+  useEffect(() => {
+    if (hasEnded || until === undefined) return undefined;
+    const wait = Math.max(0, until.getTime() - now);
+    const delay = Math.min(wait, MAX_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      setNow(Date.now());
+    }, delay);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [hasEnded, until, now]);
+
   if (hasEnded) return <p className="text-sm text-pretty text-warning">{text.amount.holdEnded}</p>;
   if (until === undefined) return null;
   return <p className="text-sm text-muted-foreground">{text.amount.heldUntil(formatLocalTime(until, locale))}</p>;

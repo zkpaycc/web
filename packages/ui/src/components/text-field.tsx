@@ -4,9 +4,13 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@zkpay/ui/compo
 import { Input } from '@zkpay/ui/components/input';
 import { Textarea } from '@zkpay/ui/components/textarea';
 
-type TextKind = 'text' | 'code' | 'amount' | 'url' | 'email';
+type TextKind = 'text' | 'code' | 'amount' | 'url' | 'email' | 'date';
 
-const INPUT_TYPES: Readonly<Partial<Record<TextKind, HTMLInputTypeAttribute>>> = { url: 'url', email: 'email' };
+const INPUT_TYPES: Readonly<Partial<Record<TextKind, HTMLInputTypeAttribute>>> = {
+  url: 'url',
+  email: 'email',
+  date: 'date',
+};
 
 /** Keeps the browser from correcting, translating or mirroring what has to stay exactly as typed. */
 const EXACT_TEXT = {
