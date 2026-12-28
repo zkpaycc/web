@@ -7,9 +7,9 @@ function WholeAmounts({ children }: { readonly children: string }) {
     index % 2 === 0 ? (
       part
     ) : (
-      <bdi key={index} className="inline-block">
-        {part}
-      </bdi>
+      <span key={index} className="inline-block text-start">
+        <bdi>{part}</bdi>
+      </span>
     ),
   );
 }

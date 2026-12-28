@@ -9,7 +9,7 @@ import {
 } from '@zkpay/i18n';
 import { readSetting, saveSetting } from '@zkpay/ui/lib/settings';
 import { UiProvider } from '@zkpay/ui/components/ui-provider';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 const LOCALE_KEY = 'zkpay.locale';
 
@@ -50,6 +50,7 @@ interface LanguageProviderProps {
 export function LanguageProvider({ initial, navigate, children }: LanguageProviderProps) {
   const [{ locale, messages }, setLanguage] = useState(initial);
   const [hasFailed, setHasFailed] = useState(false);
+  const requestId = useRef(0);
   const direction = localeDirection(locale);
 
   useEffect(() => {
@@ -59,11 +60,15 @@ export function LanguageProvider({ initial, navigate, children }: LanguageProvid
 
   const choice = useMemo((): LanguageChoice => {
     const choose = async (chosen: SupportedLocale): Promise<void> => {
+      const nextRequest = ++requestId.current;
       setHasFailed(false);
       try {
-        setLanguage({ locale: chosen, messages: await loadMessages(chosen) });
+        const loaded = await loadMessages(chosen);
+        if (nextRequest !== requestId.current) return;
+        setLanguage({ locale: chosen, messages: loaded });
         saveSetting(LOCALE_KEY, chosen);
       } catch {
+        if (nextRequest !== requestId.current) return;
         setHasFailed(true);
       }
     };

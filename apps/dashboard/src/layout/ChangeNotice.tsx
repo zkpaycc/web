@@ -1,4 +1,5 @@
-import { Banner } from '@zkpay/ui';
+import { Alert, AlertDescription, AlertTitle } from '@zkpay/ui/components/alert';
+import { ShieldAlertIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { addressOf } from '../accounts.ts';
@@ -22,12 +23,16 @@ export function ChangeNotice(): ReactElement | null {
   );
   if (recent.length === 0) return null;
   return (
-    <Banner tone="warning" icon="alert" surface="trust">
-      <div className="zk-stack zk-stack--sm">
+    <Alert variant="warning">
+      <ShieldAlertIcon />
+      <AlertTitle>Destination address updated</AlertTitle>
+      <AlertDescription>
         {recent.map(({ id, action, family, old, new: next, applied_at: at }) => (
           <p key={id}>
             Your address for {familyName(family)} {VERBS[action]}:{' '}
-            <Code>{[old, next].flatMap((one) => (one === null ? [] : [addressOf(one)])).join(' -> ')}</Code>
+            <Code long>
+              {[old, next].flatMap((one) => (one === null ? [] : [addressOf(one)])).join(' -> ')}
+            </Code>
             , signed by the owner wallet on <Time at={at} />.
           </p>
         ))}
@@ -36,7 +41,7 @@ export function ChangeNotice(): ReactElement | null {
           wallet is no longer safe. Stop sharing links from this account and open a new account with
           a new wallet.
         </p>
-      </div>
-    </Banner>
+      </AlertDescription>
+    </Alert>
   );
 }

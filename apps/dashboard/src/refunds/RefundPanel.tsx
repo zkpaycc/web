@@ -1,4 +1,8 @@
-import { Banner, Button, Checkbox, Disclosure } from '@zkpay/ui';
+import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
+import { Button } from '@zkpay/ui/components/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
+import { CheckboxField } from '@zkpay/ui/components/checkbox-field';
+import { AlertTriangleIcon, CircleCheckIcon, Undo2Icon } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import type { Payment } from '../api/types.ts';
@@ -17,18 +21,60 @@ import { saveRefund, sendRefund } from './send-refund.ts';
 export interface RefundPanelProps {
   readonly payment: Payment;
   readonly onSaved: (payment: Payment) => void;
+  /** Opens the form right away (used only when an existing refund or caller explicitly requests it). */
+  readonly defaultOpen?: boolean;
 }
 
-export function RefundPanel(props: RefundPanelProps): ReactElement | null {
-  const { payment } = props;
+export function RefundPanel({ payment, onSaved, defaultOpen = false }: RefundPanelProps): ReactElement | null {
   const record = useRefundRecord(payment.id);
-  if (!isRefunded(payment) && record === undefined && refundableTransfers(payment).length === 0) {
+  const refunded = isRefunded(payment);
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+
+  if (!refunded && record === undefined && refundableTransfers(payment).length === 0) {
     return null;
   }
+
+  const showContent = refunded || record !== undefined || isOpen;
+
   return (
-    <section className="zk-card zk-stack" aria-labelledby="refund-title">
-      <h2 id="refund-title">Refund</h2>
-      {isRefunded(payment) ? <SavedRefund payment={payment} /> : <OpenRefund {...props} />}
+    <section aria-labelledby="refund-title">
+      <Card>
+        <CardHeader>
+          <CardTitle id="refund-title">Refund</CardTitle>
+          <CardDescription>
+            {refunded
+              ? 'This payment was refunded from your wallet.'
+              : 'A refund is a plain transfer from your own wallet.'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {showContent ? (
+            refunded ? (
+              <SavedRefund payment={payment} />
+            ) : (
+              <OpenRefund
+                payment={payment}
+                onSaved={onSaved}
+                onReset={() => {
+                  setIsOpen(true);
+                }}
+              />
+            )
+          ) : (
+            <div>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setIsOpen(true);
+                }}
+              >
+                <Undo2Icon />
+                Refund this payment
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </section>
   );
 }
@@ -45,15 +91,19 @@ function SavedRefund({ payment }: Pick<RefundPanelProps, 'payment'>): ReactEleme
 
   return (
     <>
-      <Banner tone="success" icon="check">
-        You paid this customer back.
-      </Banner>
+      <Alert variant="success">
+        <CircleCheckIcon />
+        <AlertDescription>You paid this customer back.</AlertDescription>
+      </Alert>
       {savedHash === undefined ? null : <RefundHash payment={payment} hash={savedHash} />}
       {unsavedHash === undefined ? null : (
-        <Banner tone="warning" icon="alert">
-          This browser sent another refund of this payment, which zkpay does not have:{' '}
-          <Code>{unsavedHash}</Code>
-        </Banner>
+        <Alert variant="warning">
+          <AlertTriangleIcon />
+          <AlertDescription>
+            This browser sent another refund of this payment, which zkpay does not have:{' '}
+            <Code long>{unsavedHash}</Code>
+          </AlertDescription>
+        </Alert>
       )}
     </>
   );
@@ -68,14 +118,22 @@ function RefundHash({
     payment.transfers.map((transfer) => transfer.network),
   );
   return (
-    <p>
+    <p className="text-sm">
       Transaction:{' '}
-      {others.length === 0 ? <TransactionLink network={network} hash={hash} /> : <Code>{hash}</Code>}
+      {others.length === 0 ? (
+        <TransactionLink network={network} hash={hash} />
+      ) : (
+        <Code long>{hash}</Code>
+      )}
     </p>
   );
 }
 
-function OpenRefund({ payment, onSaved }: RefundPanelProps): ReactElement {
+function OpenRefund({
+  payment,
+  onSaved,
+  onReset,
+}: Pick<RefundPanelProps, 'payment' | 'onSaved'> & { readonly onReset: () => void }): ReactElement {
   const { client } = useAccount();
   const { registry } = useConfig();
   const record = useRefundRecord(payment.id);
@@ -96,6 +154,7 @@ function OpenRefund({ payment, onSaved }: RefundPanelProps): ReactElement {
         refund={record}
         error={save.error ?? send.error}
         onNotSent={() => {
+          onReset();
           clearRefundRecord(payment.id);
         }}
       >
@@ -106,16 +165,18 @@ function OpenRefund({ payment, onSaved }: RefundPanelProps): ReactElement {
   const { network, txHash } = record;
   return (
     <>
-      <Banner tone="warning" icon="alert">
-        The refund is sent, but zkpay has not saved it yet. Nothing will be sent again.
-      </Banner>
-      <p>
+      <Alert variant="warning">
+        <AlertTriangleIcon />
+        <AlertDescription>
+          The refund is sent, but zkpay has not saved it yet. Nothing will be sent again.
+        </AlertDescription>
+      </Alert>
+      <p className="text-sm">
         Transaction: <TransactionLink network={network} hash={txHash} />
       </p>
       <ErrorNotice message={save.error ?? send.error} />
       <div>
         <Button
-          variant="primary"
           busy={save.busy}
           onClick={() => {
             save.run(txHash);
@@ -137,10 +198,10 @@ interface NewRefundProps {
 
 function NewRefund({ payment, family, send, save }: NewRefundProps): ReactElement {
   const [first, ...others] = refundableTransfers(payment);
+  const [showOtherWay, setShowOtherWay] = useState(false);
   const sendsFromHere = family === 'eip155' && first !== undefined;
   return (
-    <>
-      <p>A refund is a plain transfer from your own wallet.</p>
+    <div className="flex flex-col gap-5">
       {sendsFromHere ? (
         <RefundForm
           paymentRef={payment.ref}
@@ -150,18 +211,32 @@ function NewRefund({ payment, family, send, save }: NewRefundProps): ReactElemen
           onSend={send.run}
         />
       ) : (
-        <p>
+        <p className="text-sm text-pretty text-muted-foreground">
           Send the refund from your wallet. Ask the customer for the address first, because the one
           that the payment came from can belong to an exchange.
         </p>
       )}
-      <Disclosure label="I sent the refund another way">
-        <div className="zk-stack zk-stack--sm">
-          <RefundHashForm family={family} busy={save.busy || send.busy} onSave={save.run} />
-          <ErrorNotice message={save.error} />
+      <div className="flex flex-col gap-3 border-t pt-4">
+        <div>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={showOtherWay}
+            onClick={() => {
+              setShowOtherWay((open) => !open);
+            }}
+          >
+            I sent the refund another way
+          </Button>
         </div>
-      </Disclosure>
-    </>
+        {showOtherWay ? (
+          <div className="flex flex-col gap-3 rounded-xl border bg-muted p-4">
+            <RefundHashForm family={family} busy={save.busy || send.busy} onSave={save.run} />
+            <ErrorNotice message={save.error} />
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -181,25 +256,36 @@ function UnansweredRefund({
   const { registry } = useConfig();
   const [hasLooked, setHasLooked] = useState(false);
   return (
-    <>
-      <Banner tone="warning" icon="alert">
-        This page asked your wallet to send{' '}
-        <Amount asset={refund.asset} amount={refund.amount} /> to <Code>{refund.to}</Code> on{' '}
-        {networkName(registry, refund.network)}, and doesn&apos;t know if it did. Look at the activity
-        in your wallet before you go on.
-      </Banner>
+    <div className="flex flex-col gap-4">
+      <Alert variant="warning">
+        <AlertTriangleIcon />
+        <AlertDescription>
+          <p>
+            This page asked your wallet to send{' '}
+            <Amount asset={refund.asset} amount={refund.amount} /> to <Code long>{refund.to}</Code>{' '}
+            on {networkName(registry, refund.network)}, and doesn&apos;t know if it did. Look at the
+            activity in your wallet before you go on.
+          </p>
+        </AlertDescription>
+      </Alert>
       <ErrorNotice message={error} />
-      <h3>If it was sent</h3>
-      {children}
-      <h3>If it was not sent</h3>
-      <Checkbox checked={hasLooked} onChange={setHasLooked}>
-        I looked in my wallet, and nothing was sent
-      </Checkbox>
-      <div>
-        <Button disabled={!hasLooked} onClick={onNotSent}>
-          Start again
-        </Button>
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold">If it was sent</h3>
+        {children}
       </div>
-    </>
+      <div className="flex flex-col gap-3 border-t pt-4">
+        <h3 className="text-sm font-semibold">If it was not sent</h3>
+        <CheckboxField
+          label="I looked in my wallet, and nothing was sent"
+          checked={hasLooked}
+          onCheckedChange={setHasLooked}
+        />
+        <div>
+          <Button variant="outline" disabled={!hasLooked} onClick={onNotSent}>
+            Start again
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }

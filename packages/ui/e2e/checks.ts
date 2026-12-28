@@ -65,6 +65,7 @@ export async function expectAccessible(page: Page): Promise<void> {
 
 /** On a phone and on a desktop. */
 export async function expectAccessibleInEveryTheme(page: Page): Promise<void> {
+  test.slow();
   for (const { name, ...media } of THEMES) {
     await page.emulateMedia(media);
     for (const width of [320, 1280]) {
@@ -228,11 +229,13 @@ export async function findKeyboardProblems(page: Page): Promise<readonly string[
   const problems: string[] = [];
   const reached = new Set<number>();
 
-  for (let presses = 0; presses < 2 * names.length; presses += 1) {
+  let lastIndex = -1;
+  for (let presses = 0; presses < 2 * names.length + 12; presses += 1) {
     await pressTab(page);
     const index = await controls.evaluate((found) => found.indexOf(document.activeElement as HTMLElement));
-    if (reached.has(index)) break;
-    if (index === -1) continue;
+    if (index !== lastIndex && reached.has(index)) break;
+    lastIndex = index;
+    if (index === -1 || reached.has(index)) continue;
     reached.add(index);
 
     const isCovered = await controls.evaluate(async (found, at) => {

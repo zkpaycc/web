@@ -262,7 +262,8 @@
     @apply min-h-dvh bg-background text-foreground antialiased wrap-break-word;
   }
 
-  :focus-visible {
+  :focus-visible,
+  input[type='date']:focus-within {
     @apply outline-2 outline-offset-2 outline-ring;
   }
 

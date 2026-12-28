@@ -24,8 +24,176 @@ const NO_NAMED_NETWORK = [
 /** The networks we suggest, and the only one with a list of sanctioned addresses. */
 const FILES_THAT_CHOOSE_A_NETWORK = ['packages/ui/src/lib/suggested-networks.ts', 'apps/pay/src/sanctions-check.ts'];
 
-const DESIGN_SYSTEM_FILES = ['packages/ui/{src,gallery}/**/*.{ts,tsx}', 'apps/pay/src/**/*.{ts,tsx}'];
+const DESIGN_SYSTEM_FILES = [
+  'packages/ui/{src,gallery}/**/*.{ts,tsx}',
+  'apps/{pay,dashboard}/src/**/*.{ts,tsx}',
+];
 const SITE_FILES = ['packages/site/src/**/*.{ts,tsx}', 'apps/{docs,homepage}/src/**/*.{ts,tsx}'];
+
+/** Exact machine values that break in RTL or get translated if passed into a message or rendered bare in JSX. */
+const EXACT_VALUE_NAME =
+  /^(?:address|depositAddress|destination|paymentId|paymentRef|txHash|tx_hash|hash|digest|signature|owner_signature|refund_tx_hash|id|ref)$|(?:Address|PaymentId|PaymentRef|TxHash|TransactionHash|Signature)$/;
+const ALLOWED_EXACT_VALUE_HELPER = /^(?:has|is|check|spell|format|short|shorten|copy|open|show|hide|validate|maybe)/;
+const MESSAGE_OBJECT_NAMES = new Set([
+  'text',
+  'strings',
+  'messages',
+  'labels',
+  'record',
+  'receipt',
+  'details',
+  'explorer',
+  'create',
+  'lookup',
+  'problem',
+]);
+const SAFE_JSX_WRAPPERS = new Set([
+  'CopyValue',
+  'IdText',
+  'AddressBlock',
+  'PaymentRef',
+  'PaymentRefText',
+  'TransactionLink',
+  'Code',
+  'bdi',
+  'code',
+  'pre',
+]);
+
+/**
+ * @typedef {{ type: string; name?: string; computed?: boolean; object?: AstNode; property?: AstNode; parent?: AstNode; openingElement?: { name: AstNode }; left?: AstNode; properties?: AstNode[]; value?: AstNode; params?: AstNode[]; key?: AstNode; expression?: AstNode; expressions?: AstNode[] }} AstNode
+ */
+
+/** @param {string} name */
+function isExactValueIdentifier(name) {
+  return EXACT_VALUE_NAME.test(name) && !ALLOWED_EXACT_VALUE_HELPER.test(name);
+}
+
+/** @param {AstNode | undefined} node */
+function rootObjectName(node) {
+  let current = node;
+  while (current?.type === 'MemberExpression') current = current.object;
+  return current?.type === 'Identifier' ? (current.name ?? '') : '';
+}
+
+/** @param {AstNode | undefined} node @returns {string | null} */
+function expressionExactName(node) {
+  if (!node) return null;
+  if (node.type === 'Identifier' && typeof node.name === 'string' && isExactValueIdentifier(node.name)) {
+    return node.name;
+  }
+  if (
+    node.type === 'MemberExpression' &&
+    !node.computed &&
+    node.property?.type === 'Identifier' &&
+    typeof node.property.name === 'string' &&
+    !MESSAGE_OBJECT_NAMES.has(rootObjectName(node.object)) &&
+    isExactValueIdentifier(node.property.name)
+  ) {
+    return node.property.name;
+  }
+  return null;
+}
+
+/** @param {{ name: AstNode } | undefined} openingElement @returns {string} */
+function jsxElementName(openingElement) {
+  const name = openingElement?.name;
+  if (!name) return '';
+  if (name.type === 'JSXIdentifier') return name.name ?? '';
+  if (name.type === 'JSXMemberExpression') return name.property?.name ?? '';
+  return '';
+}
+
+/** @param {AstNode} node @returns {boolean} */
+function isInsideSafeWrapper(node) {
+  for (let current = node.parent; current; current = current.parent) {
+    if (current.type === 'JSXElement' && SAFE_JSX_WRAPPERS.has(jsxElementName(current.openingElement))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** @type {import('eslint').ESLint.Plugin} */
+const zkpayPlugin = {
+  rules: {
+    'no-bare-exact-values-in-messages': {
+      meta: {
+        type: 'problem',
+        docs: { description: 'Refuse an address, id, ref, transaction hash or signature in an i18n message.' },
+        schema: [],
+      },
+      create(context) {
+        /** @param {AstNode | undefined} param */
+        function checkParam(param) {
+          if (!param) return;
+          if (param.type === 'Identifier' && typeof param.name === 'string' && isExactValueIdentifier(param.name)) {
+            context.report({
+              node: /** @type {import('estree').Node} */ (/** @type {unknown} */ (param)),
+              message: `A message never takes "${param.name}". Show it beside the text in CopyValue, IdText or bdi.`,
+            });
+          } else if (param.type === 'AssignmentPattern') {
+            checkParam(param.left);
+          } else if (param.type === 'ObjectPattern' && param.properties) {
+            for (const prop of param.properties) {
+              if (prop.type === 'Property') checkParam(prop.value);
+            }
+          }
+        }
+        /** @param {unknown} rawNode */
+        function checkFn(rawNode) {
+          const node = /** @type {AstNode} */ (rawNode);
+          if (
+            node.parent?.type === 'Property' &&
+            node.parent.key?.type === 'Identifier' &&
+            node.parent.key.name === 'spellAddress'
+          ) {
+            return;
+          }
+          for (const param of node.params ?? []) checkParam(param);
+        }
+        return { ArrowFunctionExpression: checkFn, FunctionExpression: checkFn };
+      },
+    },
+    'no-bare-exact-values-in-jsx': {
+      meta: {
+        type: 'problem',
+        docs: { description: 'Refuse a bare address, id, ref, transaction hash or signature in JSX.' },
+        schema: [],
+      },
+      create(context) {
+        return {
+          /** @param {unknown} rawNode */
+          JSXExpressionContainer(rawNode) {
+            const node = /** @type {AstNode} */ (rawNode);
+            if (node.parent?.type !== 'JSXElement' && node.parent?.type !== 'JSXFragment') return;
+            if (isInsideSafeWrapper(node)) return;
+            const expr = node.expression;
+            const direct = expressionExactName(expr);
+            if (direct !== null && expr) {
+              context.report({
+                node: /** @type {import('estree').Node} */ (/** @type {unknown} */ (expr)),
+                message: `"${direct}" must sit in CopyValue, IdText or bdi, never bare in JSX.`,
+              });
+              return;
+            }
+            if (expr?.type === 'TemplateLiteral' && expr.expressions) {
+              for (const part of expr.expressions) {
+                const found = expressionExactName(part);
+                if (found !== null) {
+                  context.report({
+                    node: /** @type {import('estree').Node} */ (/** @type {unknown} */ (part)),
+                    message: `"${found}" must sit in CopyValue, IdText or bdi, never bare in JSX.`,
+                  });
+                }
+              }
+            }
+          },
+        };
+      },
+    },
+  },
+};
 
 export default defineConfig(
   includeIgnoreFile(path.join(import.meta.dirname, '.gitignore')),
@@ -69,7 +237,6 @@ export default defineConfig(
   },
   {
     files: [...DESIGN_SYSTEM_FILES, ...SITE_FILES],
-    ignores: ['packages/ui/src/{base/**,context.tsx,payment/components.tsx}'],
     plugins: { 'better-tailwindcss': tailwindcss },
     settings: {
       'better-tailwindcss': {
@@ -96,5 +263,16 @@ export default defineConfig(
   {
     files: ['apps/homepage/src/**/*.{ts,tsx}'],
     settings: { 'better-tailwindcss': { entryPoint: 'apps/homepage/src/homepage.css' } },
+  },
+  {
+    files: ['packages/i18n/src/{pay,ui}.*.ts'],
+    plugins: { zkpay: zkpayPlugin },
+    rules: { 'zkpay/no-bare-exact-values-in-messages': 'error' },
+  },
+  {
+    files: ['apps/{pay,dashboard}/src/**/*.tsx'],
+    ignores: ['**/*.test.tsx'],
+    plugins: { zkpay: zkpayPlugin },
+    rules: { 'zkpay/no-bare-exact-values-in-jsx': 'error' },
   },
 );

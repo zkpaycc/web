@@ -17,7 +17,10 @@ export function hasSanctionsList(caip2: string): boolean {
  * of a payment.
  */
 export async function isSanctioned(address: string, fetchFn: typeof fetch): Promise<boolean> {
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => {
+    controller.abort(new DOMException('Timed out', 'TimeoutError'));
+  }, TIMEOUT_MS);
   const data = `${IS_SANCTIONED_SELECTOR}${address.slice(2).toLowerCase().padStart(64, '0')}`;
   const body = JSON.stringify({
     jsonrpc: '2.0',
@@ -25,11 +28,15 @@ export async function isSanctioned(address: string, fetchFn: typeof fetch): Prom
     method: 'eth_call',
     params: [{ to: SANCTIONS_CONTRACT, data }, 'latest'],
   });
-  for (const url of getRpcUrlsForNetwork(NETWORKS.ETHEREUM)) {
-    const answer = await askNode(url, body, signal, fetchFn);
-    if (answer !== undefined) return answer === ABI_TRUE;
+  try {
+    for (const url of getRpcUrlsForNetwork(NETWORKS.ETHEREUM)) {
+      const answer = await askNode(url, body, controller.signal, fetchFn);
+      if (answer !== undefined) return answer === ABI_TRUE;
+    }
+    return false;
+  } finally {
+    clearTimeout(timeout);
   }
-  return false;
 }
 
 async function askNode(

@@ -1,4 +1,8 @@
-import { Button } from '@zkpay/ui';
+import { Badge } from '@zkpay/ui/components/badge';
+import { Button } from '@zkpay/ui/components/button';
+import { Card, CardContent } from '@zkpay/ui/components/card';
+import { TableCell, TableRow } from '@zkpay/ui/components/table';
+import { ArrowLeftIcon, DownloadIcon, HistoryIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { addressOf } from '../accounts.ts';
@@ -23,13 +27,24 @@ export default function DestinationHistoryScreen(): ReactElement {
   return (
     <Page
       title="Destination history"
-      intro={<AppLink to="destinations">Back to Destinations</AppLink>}
+      intro="Every owner-signed addition, change, and retirement of your destinations."
+      breadcrumb={
+        <AppLink
+          to="destinations"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeftIcon className="size-4" />
+          <span>Back to Destinations</span>
+        </AppLink>
+      }
       action={
         <Button
+          variant="outline"
           onClick={() => {
             saveFile('zkpay-destination-history.csv', csvFile(COLUMNS, changes));
           }}
         >
+          <DownloadIcon />
           Download it (CSV)
         </Button>
       }
@@ -38,20 +53,66 @@ export default function DestinationHistoryScreen(): ReactElement {
         caption="Changes of your addresses, the newest first"
         columns={['Time', 'What', 'Network', 'Old', 'New', 'Signed by']}
         empty="No changes yet."
+        emptyIcon={<HistoryIcon />}
+        mobileCards={changes.map((change) => (
+          <Card key={change.id} size="sm" role="listitem">
+            <CardContent className="gap-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Badge>{ACTIONS[change.action]}</Badge>
+                  <span className="font-medium">{familyName(change.family)}</span>
+                </div>
+                <span className="text-muted-foreground">
+                  <Time at={change.applied_at} />
+                </span>
+              </div>
+              {change.old === null ? null : (
+                <div>
+                  <span className="block text-muted-foreground">Old</span>
+                  <Code long>{addressOf(change.old)}</Code>
+                </div>
+              )}
+              {change.new === null ? null : (
+                <div>
+                  <span className="block text-muted-foreground">New</span>
+                  <Code long>{addressOf(change.new)}</Code>
+                </div>
+              )}
+              <div className="border-t pt-2">
+                <span className="block text-muted-foreground">Signed by</span>
+                <Code long>{addressOf(change.signed_by)}</Code>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
       >
         {changes.map((change) => (
-          <tr key={change.id}>
-            <td>
+          <TableRow key={change.id}>
+            <TableCell className="text-muted-foreground">
               <Time at={change.applied_at} />
-            </td>
-            <td>{ACTIONS[change.action]}</td>
-            <td>{familyName(change.family)}</td>
-            <td>{change.old === null ? null : <Code>{addressOf(change.old)}</Code>}</td>
-            <td>{change.new === null ? null : <Code>{addressOf(change.new)}</Code>}</td>
-            <td>
-              <Code>{addressOf(change.signed_by)}</Code>
-            </td>
-          </tr>
+            </TableCell>
+            <TableCell>
+              <Badge>{ACTIONS[change.action]}</Badge>
+            </TableCell>
+            <TableCell>{familyName(change.family)}</TableCell>
+            <TableCell>
+              {change.old === null ? (
+                <span className="text-muted-foreground">-</span>
+              ) : (
+                <Code long>{addressOf(change.old)}</Code>
+              )}
+            </TableCell>
+            <TableCell>
+              {change.new === null ? (
+                <span className="text-muted-foreground">-</span>
+              ) : (
+                <Code long>{addressOf(change.new)}</Code>
+              )}
+            </TableCell>
+            <TableCell>
+              <Code long>{addressOf(change.signed_by)}</Code>
+            </TableCell>
+          </TableRow>
         ))}
       </Table>
     </Page>

@@ -171,11 +171,18 @@ describe('the record of a payment', () => {
     expect(isOpen('receive-card')).toBe(false);
   });
 
-  it('says that the network is silent instead of showing a balance of zero', async () => {
+  it('says that the network is silent instead of showing a balance of zero, and leaves balance out of the summary', async () => {
+    const written = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
+    vi.stubGlobal('navigator', { clipboard: { writeText: written } });
     openRecord(payment.id, SILENT_READER);
 
     expect(await screen.findByText('Base gave no answer')).toBeDefined();
     expect(fact('At the payment address now')).not.toContain('0.00');
+
+    press('Copy summary');
+    const summary = JSON.parse(written.mock.calls[0]?.[0] ?? '') as Record<string, unknown>;
+    expect(summary['on_chain_balance_atomic']).toBeUndefined();
+    expect(summary['on_chain_balance_status']).toBe('unavailable');
   });
 
   it('shows both forms in which Sui keeps money', async () => {
@@ -403,6 +410,21 @@ describe('the history from zkpay', () => {
     expect(unknown?.textContent).not.toContain('USDC');
   });
 
+  it('decodes %3A%3A in an unlisted Sui coin type so it displays and copies with ::', async () => {
+    const onSui = await mint({ network: SUI });
+    const encodedCoin = '0xabc%3A%3Afoo%3A%3AFOO';
+    const answer = paymentAnswer(onSui, {
+      transfers: [transferAnswer('500', { network: SUI, asset: `sui:mainnet/coin:${encodedCoin}`, match: 'unknown_asset' })],
+    });
+    openWithZkpay(onSui.id, createSuiFixtureReader(), zkpayKnowing(answer));
+    await turnOn();
+
+    const unknownSection = await screen.findByTestId('explorer-record-unknown-tokens');
+    const [unknown] = await within(unknownSection).findAllByRole('listitem');
+    expect(unknown?.textContent).toContain('0xabc::foo::FOO');
+    expect(unknown?.textContent).not.toContain('%3A%3A');
+  });
+
   it('lists a transfer that has not been forwarded yet, and says when it is another coin', async () => {
     const answer = paymentAnswer(payment, {
       transfers: [
@@ -494,5 +516,21 @@ describe('exporting a record', () => {
 
   it('leaves an address out that nobody could check', async () => {
     expect(await exported(createEip155FixtureReader())).toMatchObject({ id: payment.id, address: null });
+  });
+
+  it('waits for the check to finish before offering the download so the file includes the address', async () => {
+    const files: Blob[] = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (file: Blob) => `blob:${String(files.push(file))}` }));
+    const { reader, answer } = slowNetwork(evmNetworkOf(payment));
+    openRecord(payment.id, reader, '#view=export');
+
+    expect(screen.queryByRole('button', { name: 'Download the record' })).toBeNull();
+    answer();
+
+    await pressOnceThere('Download the record');
+    expect(JSON.parse((await files[0]?.text()) ?? '')).toMatchObject({
+      id: payment.id,
+      address: payment.deposit.address,
+    });
   });
 });

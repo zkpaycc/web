@@ -22,9 +22,11 @@ export function Questions() {
         </a>
       }
     >
-      <div className="grid grid-cols-1 gap-x-12 gap-y-8 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {readAnswers(QUESTIONS).map(({ title, opening, text }) => (
-          <Prose key={title} dangerouslySetInnerHTML={{ __html: `${opening}${text}` }} />
+          <div key={title} className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+            <Prose className="prose-sm" dangerouslySetInnerHTML={{ __html: `${opening}${text}` }} />
+          </div>
         ))}
       </div>
     </Section>

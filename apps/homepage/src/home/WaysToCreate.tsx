@@ -96,9 +96,11 @@ function Tabs() {
 export function WaysToCreate() {
   return (
     <section aria-labelledby="ways" className="min-w-0">
-      <Card className="group/ways shadow-lg">
-        <CardHeader>
-          <CardTitle id="ways">One payment, three ways to make it</CardTitle>
+      <Card className="group/ways overflow-hidden pb-0 shadow-xl ring-1 ring-border/50">
+        <CardHeader className="gap-1">
+          <CardTitle id="ways" className="text-lg">
+            One payment, three ways to make it
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <Tabs />

@@ -33,7 +33,9 @@ export function summarise(payment: VerifiedPayment, known: Payment | undefined):
       must_understand: mustUnderstand,
       value_hex: bytesToHex(value),
     })),
-    on_chain_balance_atomic: sumOf(balances).toString(),
+    ...(balances.length === 0
+      ? { on_chain_balance_status: 'unavailable' }
+      : { on_chain_balance_atomic: sumOf(balances).toString() }),
     balance_forms: balances.map(({ form = 'balance', amount: held, account = null }) => ({
       form,
       amount_atomic: held.toString(),

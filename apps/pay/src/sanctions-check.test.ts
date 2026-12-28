@@ -64,19 +64,23 @@ describe('isSanctioned', () => {
   });
 
   it('gives up after two seconds across all nodes', async () => {
-    const hanging = vi.fn<typeof fetch>(
-      (_url, init) =>
-        new Promise((_resolve, reject) => {
-          const abort = () => {
-            reject(new DOMException('Timed out', 'TimeoutError'));
-          };
-          if (init?.signal?.aborted === true) abort();
-          init?.signal?.addEventListener('abort', abort);
-        }),
-    );
-    const startedAt = performance.now();
-    expect(await isSanctioned(ADDRESS, hanging)).toBe(false);
-    expect(performance.now() - startedAt).toBeGreaterThan(1_900);
-    expect(performance.now() - startedAt).toBeLessThan(3_000);
+    vi.useFakeTimers();
+    try {
+      const hanging = vi.fn<typeof fetch>(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            const abort = () => {
+              reject(new DOMException('Timed out', 'TimeoutError'));
+            };
+            if (init?.signal?.aborted === true) abort();
+            init?.signal?.addEventListener('abort', abort);
+          }),
+      );
+      const pending = isSanctioned(ADDRESS, hanging);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(await pending).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

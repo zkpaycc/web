@@ -1,4 +1,6 @@
-import { Button, TextField } from '@zkpay/ui';
+import { Button } from '@zkpay/ui/components/button';
+import { FieldGroup } from '@zkpay/ui/components/field';
+import { TextField } from '@zkpay/ui/components/text-field';
 import { useState, type ReactElement } from 'react';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { useAction } from '../hooks/use-action.ts';
@@ -15,26 +17,27 @@ export function AddressForm({ label, submitLabel, onSubmit }: AddressFormProps):
   const save = useAction(() => onSubmit(address));
   return (
     <form
-      className="zk-stack zk-stack--sm"
       onSubmit={(event) => {
         event.preventDefault();
         save.run();
       }}
     >
-      <TextField
-        label={label}
-        kind="address"
-        value={address}
-        onChange={setAddress}
-        hint={NEW_LINKS_ONLY}
-      />
-      <DestinationGuideLink />
-      <div>
-        <Button variant="primary" type="submit" busy={save.busy} disabled={address.trim() === ''}>
-          {submitLabel}
-        </Button>
-      </div>
-      <ErrorNotice message={save.error} />
+      <FieldGroup className="gap-3">
+        <TextField
+          label={label}
+          kind="code"
+          value={address}
+          onValueChange={setAddress}
+          hint={NEW_LINKS_ONLY}
+        />
+        <DestinationGuideLink />
+        <div>
+          <Button type="submit" busy={save.busy} disabled={address.trim() === ''}>
+            {submitLabel}
+          </Button>
+        </div>
+        <ErrorNotice message={save.error} />
+      </FieldGroup>
     </form>
   );
 }

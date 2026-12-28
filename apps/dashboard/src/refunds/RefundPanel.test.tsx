@@ -33,13 +33,18 @@ describe('RefundPanel', () => {
     };
   }
 
-  async function openPayment(): Promise<HTMLElement> {
+  async function openPayment(openForm = true): Promise<HTMLElement> {
     openApp(world.api, `/test/payments/${payment.id}`);
-    return screen.findByRole('region', { name: 'Refund' });
+    const panel = await screen.findByRole('region', { name: 'Refund' });
+    if (openForm) {
+      const opener = within(panel).queryByRole('button', { name: 'Refund this payment' });
+      if (opener !== null) fireEvent.click(opener);
+    }
+    return panel;
   }
 
   function review(): void {
-    fireEvent.click(screen.getByLabelText('I checked this address with the customer'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I checked this address with the customer' }));
     click('Review the refund');
   }
 
@@ -67,6 +72,16 @@ describe('RefundPanel', () => {
     click('Send with Test Wallet');
     await screen.findByText(/The refund is sent, but zkpay has not saved it yet. Nothing/);
   }
+
+  it('keeps the refund form closed until the merchant asks for it', async () => {
+    const panel = await openPayment(false);
+
+    expect(within(panel).getByRole('button', { name: 'Refund this payment' })).toBeDefined();
+    expect(within(panel).queryByRole('button', { name: 'Review the refund' })).toBeNull();
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Refund this payment' }));
+    expect(within(panel).getByRole('button', { name: 'Review the refund' })).toBeDefined();
+  });
 
   it('shows the recipient, the token and the amount before a wallet opens', async () => {
     const panel = await openReview();
@@ -153,7 +168,7 @@ describe('RefundPanel', () => {
     expect(panel.textContent).toContain('This page asked your wallet to send 10.00 USDC');
     expect(screen.queryByRole('button', { name: /Review|Send with/ })).toBeNull();
     expect(button('Start again').disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText('I looked in my wallet, and nothing was sent'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I looked in my wallet, and nothing was sent' }));
     click('Start again');
     expect(button('Review the refund')).toBeDefined();
   });
@@ -261,7 +276,7 @@ describe('RefundPanel', () => {
 
   it('needs a new tick after the recipient changes', async () => {
     await openPayment();
-    fireEvent.click(screen.getByLabelText('I checked this address with the customer'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I checked this address with the customer' }));
 
     fill('Send the refund to', OTHER_ADDRESS);
 

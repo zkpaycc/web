@@ -26,7 +26,7 @@ test.describe('a text that can be a transaction hash or an address', () => {
     ['Pending on Base', NEWEST_BLOCK + 1],
   ] as const) {
     test(`is "${headline}" for a transaction in block ${String(block)}`, async ({ page }) => {
-      const transaction = { source: 'mainnet.base', to: usdc.deposit.address, block };
+      const transaction = { network: BASE, to: usdc.deposit.address, block };
       await mockNetworks(page, { transactions: { [HASH_OR_SUI_ADDRESS]: transaction } });
 
       await lookUp(page, HASH_OR_SUI_ADDRESS);

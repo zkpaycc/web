@@ -94,7 +94,15 @@ function readWatchFile(text: string): WatchFile | FileProblem {
   if (!body.trimStart().startsWith('{')) return readCsv(body);
 
   const whole = readJsonObject(body);
-  if (whole !== undefined && !('id' in whole)) return readExport(whole);
+  if (whole !== undefined) {
+    if (!('id' in whole)) return readExport(whole);
+    if ('version' in whole) {
+      if (typeof whole['version'] === 'number' && whole['version'] > EXPORT_VERSION) return 'newer';
+      if (whole['version'] !== EXPORT_VERSION) return 'unreadable';
+      return { source: 'import', rows: [{ line: 1, id: whole['id'], label: whole['label'] }] };
+    }
+    return { source: 'kit', rows: [{ line: 1, id: whole['id'], label: whole['label'] ?? whole['reference_id'] }] };
+  }
   const [firstLine = ''] = body.trimStart().split('\n', 1);
   return readJsonObject(firstLine) === undefined ? 'unreadable' : readKit(body);
 }
@@ -134,7 +142,12 @@ export function exportJson(entries: readonly WatchEntry[]): string {
   return JSON.stringify({ version: EXPORT_VERSION, items }, null, 2);
 }
 
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
 export function exportCsv(entries: readonly WatchEntry[]): string {
-  const quote = (cell: string): string => `"${cell.replaceAll('"', '""')}"`;
+  const quote = (cell: string): string => {
+    const safe = FORMULA_PREFIX_RE.test(cell) ? `'${cell}` : cell;
+    return `"${safe.replaceAll('"', '""')}"`;
+  };
   return ['id,label', ...entries.map(({ id, label = '' }) => `${quote(id)},${quote(label)}`), ''].join('\n');
 }

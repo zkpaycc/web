@@ -195,7 +195,7 @@ describe('NewLinkScreen', () => {
   describe('for a customer', () => {
     async function createFor(customer: string): Promise<void> {
       await open();
-      fireEvent.click(screen.getByLabelText(/^Per customer/));
+      fireEvent.click(screen.getByRole('radio', { name: /^Per customer/ }));
       fill('Your reference for this customer', customer);
       click('Create the link');
     }
@@ -248,7 +248,7 @@ describe('NewLinkScreen', () => {
 
     it('shares nothing when the reference was not saved', async () => {
       await open();
-      fireEvent.click(screen.getByLabelText(/^Per customer/));
+      fireEvent.click(screen.getByRole('radio', { name: /^Per customer/ }));
       fill('Your reference for this customer', 'anna');
       saveAs({ owner: ownerBlock() });
 

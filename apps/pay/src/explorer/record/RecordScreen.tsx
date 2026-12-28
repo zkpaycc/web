@@ -97,7 +97,13 @@ function CheckedScreen({ terms, state: { area, open, view } }: CheckedScreenProp
     return <StoppedRecord stop={stop} terms={terms} />;
   }
   if (view === 'export') {
-    return <ExportRecord terms={terms} address={isAddressHidden ? undefined : payment?.deposit.address} />;
+    return (
+      <ExportRecord
+        terms={terms}
+        address={isAddressHidden ? undefined : payment?.deposit.address}
+        isChecking={result === undefined}
+      />
+    );
   }
   if (area === 'forward') {
     return <ForwardScreen terms={terms} payment={payment} recipientRef={successor} retry={retry} />;

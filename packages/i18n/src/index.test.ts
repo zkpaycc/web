@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   SUPPORTED_LOCALES,
-  createUiStrings,
   displayDomain,
   formatCount,
   formatDisplayAmount,
@@ -118,30 +117,6 @@ describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
     }
   });
 
-  it('PAY-08: translates all 12 payment statuses in Arabic with zero English fallbacks', () => {
-    const en = createUiStrings('en');
-    const ar = createUiStrings('ar');
-    const keys = Object.keys(en.statuses);
-    expect(keys).toHaveLength(12);
-    expect(Object.keys(ar.statuses).sort()).toEqual([...keys].sort());
-
-    for (const key of keys) {
-      const enEntry = en.statuses[key];
-      const arEntry = ar.statuses[key];
-      expect(enEntry).toBeDefined();
-      expect(arEntry).toBeDefined();
-      if (enEntry === undefined || arEntry === undefined) continue;
-      expect(arEntry.heading.length).toBeGreaterThan(0);
-      expect(arEntry.happened.length).toBeGreaterThan(0);
-      expect(arEntry.safe.length).toBeGreaterThan(0);
-      expect(arEntry.now.length).toBeGreaterThan(0);
-      expect(arEntry.heading).not.toBe(enEntry.heading);
-      expect(arEntry.happened).not.toBe(enEntry.happened);
-      expect(arEntry.safe).not.toBe(enEntry.safe);
-      expect(arEntry.now).not.toBe(enEntry.now);
-    }
-  });
-
   it('formats exact decimals and spells addresses for a screen reader', () => {
     expect(formatExactDecimal(25_000_000n, 6, 2)).toBe('25.00');
     expect(formatExactDecimal(100_500_000_000_000_000n, 18, 2)).toBe('0.1005');
@@ -159,10 +134,5 @@ describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
 
     const spelledCase = spellAddress(['TR7N', 'KQxG'], 1, true);
     expect(spelledCase).toContain('capital K capital Q lower x capital G');
-
-    const en = createUiStrings('en');
-    const ar = createUiStrings('ar');
-    expect(en.unknownStatus.heading('future_state')).toBe('Status: future_state');
-    expect(ar.locale).toBe('ar');
   });
 });

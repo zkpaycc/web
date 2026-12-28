@@ -7,22 +7,42 @@ import { Integration } from './home/Integration.tsx';
 import { MoneyPath } from './home/MoneyPath.tsx';
 import { Questions } from './home/Questions.tsx';
 import { Recovery } from './home/Recovery.tsx';
-import { Section } from './home/Section.tsx';
 
 export function Home() {
   return (
     <>
       <Hero />
       <MoneyPath />
-      <Container className="divide-y">
+      <Container>
         <Integration />
-        <Control />
+      </Container>
+      <div className="border-y bg-muted/35 contrast-more:bg-background">
+        <Container>
+          <Control />
+        </Container>
+      </div>
+      <Container className="divide-y">
         <Coverage />
         <Recovery />
         <Questions />
-        <Section title="Try it with test money" lead="It takes no account, and nothing you do on a test network costs anything.">
-          <Actions />
-        </Section>
+      </Container>
+      <Container className="py-12 sm:py-16 lg:py-20">
+        <section
+          data-theme="dark"
+          className="rounded-3xl border bg-background bg-dark-band px-6 py-12 text-foreground shadow-xl sm:px-12 sm:py-16"
+        >
+          <div className="mx-auto flex max-w-2xl flex-col items-start gap-5 sm:items-center sm:text-center">
+            <h2 className="text-3xl/tight font-semibold tracking-tight text-balance sm:text-4xl/tight">
+              Try it with test money
+            </h2>
+            <p className="text-base text-pretty text-muted-foreground sm:text-lg">
+              It takes no account, and nothing you do on a test network costs anything.
+            </p>
+            <div className="pt-2">
+              <Actions />
+            </div>
+          </div>
+        </section>
       </Container>
     </>
   );

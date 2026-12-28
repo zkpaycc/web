@@ -14,7 +14,7 @@ import {
   createSuiFixtureReader,
 } from '../../../test/chain-fixtures.ts';
 import { addressesInView, focusMovesTo, hears, pageText, press, pressOnceThere } from '../../../test/page.ts';
-import { MERCHANT, SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../../test/payments.ts';
+import { BASE, MERCHANT, SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../../test/payments.ts';
 import { openPage } from '../../../test/render.tsx';
 import { solanaNode } from '../../../test/solana-rpc.ts';
 import { SOLANA_DEVNET_PAYMENT, SUI_TESTNET_PAYMENT } from '../../../test/testnet-payments.ts';
@@ -26,6 +26,7 @@ import {
   solanaWallet,
   suiWallet,
 } from '../../../test/wallets.ts';
+import { saveCustomRpcUrl } from '../../rpc.ts';
 
 const BASE_CHAIN = 8453;
 const HASH = `0x${'ab'.repeat(32)}`;
@@ -114,8 +115,18 @@ describe('forwarding a payment on Base', () => {
 
     expect(await screen.findByText(/^No wallet found in this browser\. Use the command below/)).toBeDefined();
     expect(await command()).toMatch(
-      new RegExp(`^npx zkpay-recover@${dependencies['@zkpay/sdk']} sweep ${payment.id} --rpc https://\\S+ --key env:SWEEPER_KEY$`),
+      new RegExp(`^npx zkpay-recover@${dependencies['@zkpay/sdk']} sweep ${payment.id} --rpc 'https://\\S+' --key env:SWEEPER_KEY$`),
     );
+  });
+
+  it('shell-quotes a source URL with query parameters so & does not cut off the command', async () => {
+    saveCustomRpcUrl(BASE, 'https://rpc.example.test/v1?key=abc&mode=fast');
+    try {
+      openForward(payment.id, evmNetworkOf(payment, 100_000_000n));
+      expect(await command()).toContain("--rpc 'https://rpc.example.test/v1?key=abc&mode=fast' --key env:SWEEPER_KEY");
+    } finally {
+      localStorage.clear();
+    }
   });
 
   it('does not guess an amount while the network is silent, and goes on once it answers', async () => {
@@ -231,7 +242,7 @@ describe('forwarding a payment on Sui', () => {
   it('gives the command a node that it can use, which is another one than the page asks', async () => {
     openForward(SUI_TESTNET_PAYMENT.id, SUI_TESTNET_PAYMENT.reader);
 
-    expect(await command()).toContain('--rpc https://fullnode.testnet.sui.io:443 --key env:SWEEPER_KEY');
+    expect(await command()).toContain("--rpc 'https://fullnode.testnet.sui.io:443' --key env:SWEEPER_KEY");
   });
 
   it('needs an answer of the network, because nothing else can vouch for the contract', async () => {

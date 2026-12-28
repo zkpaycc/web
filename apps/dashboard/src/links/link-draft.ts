@@ -1,5 +1,5 @@
 import type { Asset, Network } from '@zkpay/registry';
-import { suggestedAmount } from '@zkpay/ui';
+import { suggestedAmount } from '@zkpay/ui/lib/suggested-amount';
 import { readAmount } from '../payments/amounts.ts';
 import type { LinkKind, LinkRequest } from './create-link.ts';
 

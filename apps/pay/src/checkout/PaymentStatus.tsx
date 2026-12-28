@@ -50,7 +50,16 @@ function Facts({ payment, live, received, isReusable }: FactsProps) {
   const { locale, text: messages } = useLanguage();
   const { receipt: text } = messages;
   const transfers = live.transfers.filter(({ status }) => status !== 'dropped');
-  const paidAt = Math.max(...transfers.map(({ block_time: time }) => Date.parse(time)));
+  const countingTransfers = transfers.filter(
+    ({ status, network, asset, match }) =>
+      status === 'confirmed' &&
+      network === live.network &&
+      asset === live.asset &&
+      match !== 'wrong_asset' &&
+      match !== 'wrong_network' &&
+      match !== 'unknown_asset',
+  );
+  const paidAt = Math.max(...countingTransfers.map(({ block_time: time }) => Date.parse(time)));
   return (
     <FactList className="border-t pt-6">
       {isPaid(live) ? (

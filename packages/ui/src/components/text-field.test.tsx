@@ -18,4 +18,12 @@ describe('TextField', () => {
     const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Field' });
     expect([field.type, field.inputMode]).toEqual([type, inputMode]);
   });
+
+  it('renders a native date input for kind "date"', () => {
+    render(<TextField label="Created from" kind="date" value="2026-12-28" onValueChange={() => undefined} />);
+
+    const field = screen.getByLabelText<HTMLInputElement>('Created from');
+    expect(field.type).toBe('date');
+    expect(field.value).toBe('2026-12-28');
+  });
 });

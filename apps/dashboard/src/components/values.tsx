@@ -1,5 +1,7 @@
 import { formatLocalTime } from '@zkpay/i18n';
-import { Link } from '@zkpay/ui';
+import { CopyValue } from '@zkpay/ui/components/copy-value';
+import { ExternalLink } from '@zkpay/ui/components/link';
+import { cn } from 'cn';
 import type { ReactElement } from 'react';
 import { useConfig } from '../config.ts';
 import { describeAmount } from '../payments/amounts.ts';
@@ -10,22 +12,39 @@ export interface AmountProps {
   readonly asset: string;
   /** In the smallest unit. */
   readonly amount: string;
+  readonly className?: string;
 }
 
-export function Amount({ asset, amount }: AmountProps): ReactElement {
+export function Amount({ asset, amount, className }: AmountProps): ReactElement {
   const { registry } = useConfig();
-  return <bdi dir="ltr">{describeAmount(registry, asset, BigInt(amount))}</bdi>;
+  return (
+    <bdi dir="ltr" className={cn('whitespace-nowrap tabular-nums', className)}>
+      {describeAmount(registry, asset, BigInt(amount))}
+    </bdi>
+  );
 }
 
 export function Time({ at }: { readonly at: string }): ReactElement {
-  return <time dateTime={at}>{formatLocalTime(new Date(at), 'en')}</time>;
+  return (
+    <time dateTime={at} className="whitespace-nowrap tabular-nums">
+      {formatLocalTime(new Date(at), 'en')}
+    </time>
+  );
 }
 
-export function Code({ children }: { readonly children: string }): ReactElement {
+export function Code({
+  children,
+  long = false,
+  className,
+}: {
+  readonly children: string;
+  readonly long?: boolean;
+  readonly className?: string;
+}): ReactElement {
   return (
-    <bdi dir="ltr" translate="no" className="zk-mono">
+    <CopyValue long={long} className={className}>
       {children}
-    </bdi>
+    </CopyValue>
   );
 }
 
@@ -37,10 +56,10 @@ export interface TransactionLinkProps {
 export function TransactionLink({ network, hash }: TransactionLinkProps): ReactElement {
   const { registry } = useConfig();
   const href = explorerHref(registry, network, 'tx', hash);
-  if (href === undefined) return <Code>{hash}</Code>;
+  if (href === undefined) return <Code long>{hash}</Code>;
   return (
-    <Link href={href} external>
-      <Code>{hash}</Code>
-    </Link>
+    <ExternalLink href={href} standalone>
+      <Code long>{hash}</Code>
+    </ExternalLink>
   );
 }

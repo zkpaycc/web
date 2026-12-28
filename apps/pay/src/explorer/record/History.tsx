@@ -46,12 +46,13 @@ function ForwardEvent({ settlement }: { readonly settlement: Settlement }) {
 function UnknownTokenEvent({ transfer }: { readonly transfer: Transfer }) {
   const { coins: text } = useText();
   const { asset, amount, block_time: time, network, status, tx_hash: hash } = transfer;
+  const tokenAddress = (asset.split(':').at(-1) ?? '').replaceAll(/%3a/gi, ':');
   return (
     <ChainEvent
       title={<Money amount={BigInt(amount)} coin={UNKNOWN_COIN} />}
       details={
         <>
-          {text.unknownToken} <CopyValue long>{asset.split(':').at(-1)}</CopyValue>
+          {text.unknownToken} <CopyValue long>{tokenAddress}</CopyValue>
         </>
       }
       time={status === 'confirmed' ? time : undefined}
@@ -74,7 +75,9 @@ function Events({ heading, children }: EventsProps) {
       <h3 id={id} className="text-sm font-medium text-muted-foreground">
         {heading}
       </h3>
-      <ul className="divide-y">{children}</ul>
+      <ul role="list" className="divide-y">
+        {children}
+      </ul>
     </section>
   );
 }

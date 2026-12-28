@@ -1,4 +1,14 @@
-import { Banner, Button, CopyButton, PaymentQR, SelectField, TextField } from '@zkpay/ui';
+import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
+import { Badge } from '@zkpay/ui/components/badge';
+import { Button } from '@zkpay/ui/components/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
+import { CopyButton } from '@zkpay/ui/components/copy-button';
+import { CopyValue } from '@zkpay/ui/components/copy-value';
+import { SelectField } from '@zkpay/ui/components/select-field';
+import { TableCell, TableRow } from '@zkpay/ui/components/table';
+import { TextField } from '@zkpay/ui/components/text-field';
+import { QrCode } from '@zkpay/ui/payment/qr-code';
+import { InfoIcon, UsersIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { shortAddress } from '../accounts.ts';
@@ -32,22 +42,47 @@ export default function TeamScreen(): ReactElement {
       title="Team"
       intro="Wallets that work in this account. Staff see every payment, create links and send refunds. Only the owner changes where the money goes."
     >
-      <Banner tone="info" icon="info">
-        There is no recovery of any kind. If the owner wallet is lost, links you already shared keep
-        paying your addresses. To create new links you&apos;d open a new account with a new wallet.
-      </Banner>
+      <Alert variant="info">
+        <InfoIcon />
+        <AlertDescription>
+          There is no recovery of any kind. If the owner wallet is lost, links you already shared
+          keep paying your addresses. To create new links you&apos;d open a new account with a new
+          wallet.
+        </AlertDescription>
+      </Alert>
+
       {isOwner ? (
-        <InviteForm onInvited={setInvite} />
+        <Card>
+          <CardHeader>
+            <CardTitle>Invite a team wallet</CardTitle>
+            <CardDescription>
+              The invited person opens the invite link on their own device and signs in with that
+              wallet.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <InviteForm onInvited={setInvite} />
+          </CardContent>
+        </Card>
       ) : (
-        <p className="zk-field__hint">Only the owner can invite and remove wallets.</p>
+        <Alert variant="info">
+          <InfoIcon />
+          <AlertDescription>Only the owner can invite and remove wallets.</AlertDescription>
+        </Alert>
       )}
+
       {invite === undefined ? null : <InviteToShare {...invite} />}
+
       <Loaded loading={wallets}>
         {({ data }) => (
           <Table
             caption="Wallets in this account"
             columns={['Wallet', 'Network', 'Role', 'Since', 'Remove']}
             empty="No wallets."
+            emptyIcon={<UsersIcon />}
+            mobileCards={data.map((wallet) => (
+              <WalletCard key={wallet.id} wallet={wallet} onRemoved={wallets.reload} />
+            ))}
           >
             {data.map((wallet) => (
               <WalletRow key={wallet.id} wallet={wallet} onRemoved={wallets.reload} />
@@ -79,29 +114,33 @@ function InviteForm({
   });
   return (
     <form
-      className="zk-inline-form"
+      className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
         invite.run();
       }}
     >
-      <SelectField
-        label="Kind of wallet"
-        value={family}
-        options={FAMILY_IDS.map((id) => ({ value: id, label: familyName(id) }))}
-        onChange={(next) => {
-          if (isFamily(next)) setFamily(next);
-        }}
-      />
-      <TextField
-        label="Address of the wallet to invite"
-        kind="address"
-        value={address}
-        onChange={setAddress}
-      />
-      <Button variant="primary" type="submit" busy={invite.busy} disabled={address.trim() === ''}>
-        Invite it with one signature
-      </Button>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
+        <SelectField
+          label="Kind of wallet"
+          value={family}
+          options={FAMILY_IDS.map((id) => ({ value: id, label: familyName(id) }))}
+          onValueChange={(next) => {
+            if (isFamily(next)) setFamily(next);
+          }}
+        />
+        <TextField
+          label="Address of the wallet to invite"
+          kind="code"
+          value={address}
+          onValueChange={setAddress}
+        />
+      </div>
+      <div>
+        <Button type="submit" busy={invite.busy} disabled={address.trim() === ''}>
+          Invite it with one signature
+        </Button>
+      </div>
       <ErrorNotice message={invite.error} />
     </form>
   );
@@ -111,16 +150,29 @@ function InviteToShare({ id, address, expiresAt }: SentInvite): ReactElement {
   const path = hrefOf({ to: 'acceptInvite', query: { invite: id } }, false);
   const link = `${window.location.origin}${path}`;
   return (
-    <div role="status" className="zk-stack zk-stack--sm">
-      <p>
-        Send this link to the person with <Code>{shortAddress(address)}</Code>. They open it on their own
-        device and sign in with that wallet. It works once, until <Time at={expiresAt} />.
-      </p>
-      <div>
-        <CopyButton value={link} label="Copy the invite link" variant="primary" />
-      </div>
-      <PaymentQR request={link} kind="uri" caption="Opens the invite" networkName="Invite" />
-    </div>
+    <Card role="status" className="border-success/40 bg-success-subtle/30">
+      <CardHeader>
+        <CardTitle>Invite ready to share</CardTitle>
+        <CardDescription>
+          Send this link to the person with <Code>{shortAddress(address)}</Code>. They open it on
+          their own device and sign in with that wallet. It works once, until{' '}
+          <Time at={expiresAt} />.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="gap-4">
+        <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+          <CopyValue long className="text-xs text-muted-foreground">
+            {link}
+          </CopyValue>
+          <div>
+            <CopyButton value={link} label="Copy the invite link" variant="outline" size="sm" />
+          </div>
+        </div>
+        <div className="flex justify-center">
+          <QrCode payload={link} ecc="M" caption="Opens the invite" />
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -146,16 +198,20 @@ function WalletRow({ wallet, onRemoved }: WalletRowProps): ReactElement {
     await onRemoved();
   });
   return (
-    <tr>
-      <td>
-        <Code>{address}</Code>
-      </td>
-      <td>{familyName(family)}</td>
-      <td>{role === 'owner' ? 'Owner' : 'Staff'}</td>
-      <td>
+    <TableRow>
+      <TableCell>
+        <Code long>{address}</Code>
+      </TableCell>
+      <TableCell>{familyName(family)}</TableCell>
+      <TableCell>
+        <Badge variant={role === 'owner' ? 'info' : 'default'}>
+          {role === 'owner' ? 'Owner' : 'Staff'}
+        </Badge>
+      </TableCell>
+      <TableCell className="text-muted-foreground">
         <Time at={wallet.added_at} />
-      </td>
-      <td>
+      </TableCell>
+      <TableCell>
         {isOwner && role !== 'owner' ? (
           <AskFirst
             label="Remove"
@@ -165,13 +221,64 @@ function WalletRow({ wallet, onRemoved }: WalletRowProps): ReactElement {
             onConfirm={remove.run}
           >
             <p>
-              <Code>{shortAddress(address)}</Code> is signed out at once and sees nothing of this account
-              any more.
+              <Code>{shortAddress(address)}</Code> is signed out at once and sees nothing of this
+              account any more.
             </p>
           </AskFirst>
         ) : null}
         <ErrorNotice message={remove.error} />
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+function WalletCard({ wallet, onRemoved }: WalletRowProps): ReactElement {
+  const { client, isOwner, signAsOwner } = useAccount();
+  const { id, family, address, role } = wallet;
+  const remove = useAction(async () => {
+    if (!isFamily(family)) throw new Error("This page doesn't know this kind of wallet.");
+    const signature = await signAsOwner(removeWallet({ id, family, address, role }));
+    if (signature === undefined) return;
+    await client.delete('/v2/merchants/me/wallets/{id}', {
+      path: { id },
+      header: {
+        'x-zkpay-action-nonce': signature.action_nonce,
+        'x-zkpay-action-signature': signature.action_signature,
+      },
+    });
+    await onRemoved();
+  });
+  return (
+    <Card size="sm" role="listitem">
+      <CardContent className="gap-2.5 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-medium">{familyName(family)}</span>
+          <Badge variant={role === 'owner' ? 'info' : 'default'}>
+            {role === 'owner' ? 'Owner' : 'Staff'}
+          </Badge>
+        </div>
+        <Code long>{address}</Code>
+        <span className="text-muted-foreground">
+          Added <Time at={wallet.added_at} />
+        </span>
+        {isOwner && role !== 'owner' ? (
+          <div className="flex flex-col items-start gap-2 border-t pt-2">
+            <AskFirst
+              label="Remove"
+              question="Remove this wallet from your team?"
+              confirmLabel="Remove it"
+              busy={remove.busy}
+              onConfirm={remove.run}
+            >
+              <p>
+                <Code>{shortAddress(address)}</Code> is signed out at once and sees nothing of this
+                account any more.
+              </p>
+            </AskFirst>
+            <ErrorNotice message={remove.error} />
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }

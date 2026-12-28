@@ -1,6 +1,8 @@
-import { createUiStrings } from '@zkpay/i18n';
-import { UiProvider } from '@zkpay/ui';
+import { uiEn } from '@zkpay/i18n';
+import { UiProvider } from '@zkpay/ui/components/ui-provider';
 import {
+  lazy,
+  Suspense,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -13,7 +15,7 @@ import { loadAccount, type AccountState } from './account/load-account.ts';
 import { UnsavedKeysContext, useUnsavedKeysStore } from './account/unsaved-keys.tsx';
 import { ApiClient } from './api/client.ts';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
-import { Loaded } from './components/Loaded.tsx';
+import { Loaded, LoadingNote } from './components/Loaded.tsx';
 import { ConfigContext, useConfig, type Config } from './config.ts';
 import { useLoad } from './hooks/use-load.ts';
 import { EntryLayout } from './layout/EntryLayout.tsx';
@@ -21,21 +23,27 @@ import { Shell } from './layout/Shell.tsx';
 import { SignOutButton } from './layout/SignOutButton.tsx';
 import { useOwnerSignature } from './owner-actions/OwnerSignature.tsx';
 import { hrefOf, openHref, useLocation } from './router.ts';
-import { AcceptInviteScreen } from './screens/AcceptInviteScreen.tsx';
-import { CreateAccountScreen } from './screens/CreateAccountScreen.tsx';
-import { OnboardingScreen } from './screens/OnboardingScreen.tsx';
 import { Screen } from './screens/Screen.tsx';
 import { SignInScreen, type SignInReason } from './screens/SignInScreen.tsx';
 import { readSession, storeSession, type Session } from './session/session.ts';
 import { watchWallet } from './wallets.ts';
 
+const AcceptInviteScreen = lazy(() =>
+  import('./screens/AcceptInviteScreen.tsx').then((m) => ({ default: m.AcceptInviteScreen })),
+);
+const CreateAccountScreen = lazy(() =>
+  import('./screens/CreateAccountScreen.tsx').then((m) => ({ default: m.CreateAccountScreen })),
+);
+const OnboardingScreen = lazy(() =>
+  import('./screens/OnboardingScreen.tsx').then((m) => ({ default: m.OnboardingScreen })),
+);
+
 const REVOKE_TIMEOUT_MS = 5_000;
 
 export function DashboardApp({ config }: { readonly config: Config }): ReactElement {
-  const strings = useMemo(() => createUiStrings('en'), []);
   const unsavedKeys = useUnsavedKeysStore();
   return (
-    <UiProvider strings={strings}>
+    <UiProvider strings={uiEn} navigate={openHref}>
       <ConfigContext value={config}>
         <UnsavedKeysContext value={unsavedKeys}>
           <ErrorBoundary>
@@ -175,17 +183,19 @@ function Entered({ client, session, state, reload, onSignOut }: EnteredProps): R
   if (state.stage === 'no_account') {
     return (
       <EntryLayout>
-        {invite === null ? (
-          <CreateAccountScreen client={client} session={session} onCreated={reload} />
-        ) : (
-          <AcceptInviteScreen
-            key={invite}
-            inviteId={invite}
-            client={client}
-            session={session}
-            onJoined={reload}
-          />
-        )}
+        <Suspense fallback={<LoadingNote />}>
+          {invite === null ? (
+            <CreateAccountScreen client={client} session={session} onCreated={reload} />
+          ) : (
+            <AcceptInviteScreen
+              key={invite}
+              inviteId={invite}
+              client={client}
+              session={session}
+              onJoined={reload}
+            />
+          )}
+        </Suspense>
         <SignOutButton onSignOut={onSignOut} />
       </EntryLayout>
     );
@@ -194,7 +204,9 @@ function Entered({ client, session, state, reload, onSignOut }: EnteredProps): R
     <WithAccount client={client} session={session} state={state} reload={reload}>
       {state.stage === 'no_destination' ? (
         <EntryLayout>
-          <OnboardingScreen />
+          <Suspense fallback={<LoadingNote />}>
+            <OnboardingScreen />
+          </Suspense>
           <SignOutButton onSignOut={onSignOut} />
         </EntryLayout>
       ) : (

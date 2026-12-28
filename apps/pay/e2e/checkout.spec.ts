@@ -1,8 +1,9 @@
 import { expect, type Page } from '@playwright/test';
+import { NETWORKS } from '@zkpay/registry';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { pressTab, scanQrCode, test } from '@zkpay/ui/browser-checks';
 import { paymentAnswer, transferAnswer } from '../test/payment-answer.ts';
-import { mockNetworks, type NetworkOptions } from './network.ts';
+import { ZKPAY_API, mockNetworks, type NetworkOptions } from './network.ts';
 import { PAYMENTS, WITH_ZKPAY, button, shownAddress } from './screens.ts';
 import { SENT_HASH, installWallet } from './wallet.ts';
 
@@ -131,6 +132,41 @@ test('the page shows a payment the moment zkpay hears of it', async ({ page }) =
   await expect(page.getByRole('heading', { level: 1, name: 'Paid in full' })).toBeVisible();
 });
 
+for (const [network, payment, txHash] of [
+  ['Solana', solana, '1'.repeat(64)],
+  ['Sui', sui, '1'.repeat(32)],
+] as const) {
+  test(`keeps the receipt of a paid ${network} payment when the network later goes silent`, async ({ page }) => {
+    const paid = paymentAnswer(payment, {
+      status: 'paid',
+      received: { confirmed: '25000000', pending: '0' },
+      transfers: [transferAnswer('25000000')],
+    });
+    await mockNetworks(page, { registered: paid });
+    await page.goto(`${WITH_ZKPAY}/p/${payment.id}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Paid in full' })).toBeVisible();
+
+    await page.route('**/*', (route) => {
+      const { hostname } = new URL(route.request().url());
+      if (hostname === '127.0.0.1' || route.request().url().startsWith(ZKPAY_API)) return route.fallback();
+      return route.fulfill({ status: 503, json: { error: 'down' } });
+    });
+
+    await button(page, 'Problem with your payment?').click();
+    await button(page, 'I sent it, but nothing shows').click();
+    await page.getByRole('textbox', { name: /Transaction/i }).fill(txHash);
+    await button(page, 'Check transaction').click();
+    await button(page, 'Change network source').click();
+    await page.getByRole('radio', { name: 'Another source' }).click();
+    await page.getByRole('textbox', { name: 'URL of the source' }).fill('https://silent.example.test/rpc');
+    await button(page, 'Use this source').click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Paid in full' })).toBeVisible();
+    await expect(page.locator('[data-pay-control]')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: /Send 25\.00/ })).toHaveCount(0);
+  });
+}
+
 test.describe('the problem solver', () => {
   const ON_ANOTHER_NETWORK = `0x${'aa'.repeat(32)}`;
   const FAILED = `0x${'bb'.repeat(32)}`;
@@ -141,9 +177,9 @@ test.describe('the problem solver', () => {
     await openCheckout(page, usdc, {
       balance: 0n,
       transactions: {
-        [ON_ANOTHER_NETWORK]: { source: 'ethereum', to: address },
-        [FAILED]: { source: 'base', to: address, hasFailed: true },
-        [TO_SOMEBODY_ELSE]: { source: 'base', to: `0x${'99'.repeat(20)}` },
+        [ON_ANOTHER_NETWORK]: { network: NETWORKS.ETHEREUM, to: address },
+        [FAILED]: { network: NETWORKS.BASE, to: address, hasFailed: true },
+        [TO_SOMEBODY_ELSE]: { network: NETWORKS.BASE, to: `0x${'99'.repeat(20)}` },
       },
     });
     await button(page, 'Problem with your payment?').click();

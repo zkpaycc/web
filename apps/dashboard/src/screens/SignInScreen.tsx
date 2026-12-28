@@ -1,4 +1,8 @@
-import { Banner, Button, ChainMark } from '@zkpay/ui';
+import { ChainMark } from '@zkpay/ui/brand/chain-mark';
+import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
+import { Button } from '@zkpay/ui/components/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
+import { ClockIcon, UsersIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { ApiClient, ApiError } from '../api/client.ts';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
@@ -46,65 +50,74 @@ export function SignInScreen({ reason, onSignedIn }: SignInScreenProps): ReactEl
   });
 
   return (
-    <section className="zk-card zk-card--elevated zk-stack">
+    <Card className="shadow-sm">
       <title>Sign in - zkpay dashboard</title>
-      <div className="zk-stack zk-stack--xs">
-        <h1>Sign in to zkpay Dashboard</h1>
-        <p className="zk-field__hint">
-          Sign in with an operational wallet. There is no password, and zkpay never holds or controls
-          your money.
-        </p>
-      </div>
-      {reason === undefined ? null : (
-        <Banner tone="info" icon="clock">
-          {REASONS[reason]}
-        </Banner>
-      )}
-      {name === 'acceptInvite' ? (
-        <Banner tone="info" icon="users">
-          You were invited to a team. Sign in with the wallet that was invited.
-        </Banner>
-      ) : null}
-      <OperationalWalletNote />
-      <div className="zk-stack zk-stack--sm">
-        {FAMILY_IDS.map((family) => (
-          <Button
-            key={family}
-            variant={family === 'eip155' ? 'primary' : 'secondary'}
-            fullWidth
-            busy={enter.busy}
-            onClick={() => {
-              enter.run(findWallets(family), family);
-            }}
-          >
-            <ChainMark networkName={MARKS[family]} />
-            <span>Sign in with {familyName(family)} wallet</span>
-          </Button>
-        ))}
-      </div>
-      {choice.length === 0 ? null : (
-        <fieldset className="zk-stack zk-stack--sm">
-          <legend>Which wallet?</legend>
-          {choice.map((wallet) => (
+      <CardHeader>
+        <CardTitle render={<h1 className="text-2xl font-semibold tracking-tight" />}>
+          Sign in to zkpay Dashboard
+        </CardTitle>
+        <CardDescription>
+          Sign in with an operational wallet. There is no password, and zkpay never holds or
+          controls your money.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="gap-4">
+        {reason === undefined ? null : (
+          <Alert variant="info">
+            <ClockIcon />
+            <AlertDescription>{REASONS[reason]}</AlertDescription>
+          </Alert>
+        )}
+        {name === 'acceptInvite' ? (
+          <Alert variant="info">
+            <UsersIcon />
+            <AlertDescription>
+              You were invited to a team. Sign in with the wallet that was invited.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <OperationalWalletNote />
+        <div className="flex flex-col gap-2.5">
+          {FAMILY_IDS.map((family) => (
             <Button
-              key={wallet.key}
-              fullWidth
+              key={family}
+              variant={family === 'eip155' ? 'default' : 'outline'}
+              className="w-full"
               busy={enter.busy}
               onClick={() => {
-                enter.run([wallet], wallet.family);
+                enter.run(findWallets(family), family);
               }}
             >
-              {wallet.name}
+              <ChainMark network={MARKS[family]} className="size-5" />
+              <span>Sign in with {familyName(family)} wallet</span>
             </Button>
           ))}
-        </fieldset>
-      )}
-      <p className="zk-field__hint">
-        A Ledger behind a Solana wallet may not be able to sign in. Use another wallet here, and keep
-        the Ledger as the address that receives your money.
-      </p>
-      <ErrorNotice message={enter.error} />
-    </section>
+        </div>
+        {choice.length === 0 ? null : (
+          <fieldset className="flex flex-col gap-2 rounded-xl border bg-muted p-4">
+            <legend className="px-1 text-sm font-medium">Which wallet?</legend>
+            {choice.map((wallet) => (
+              <Button
+                key={wallet.key}
+                variant="outline"
+                className="w-full"
+                busy={enter.busy}
+                onClick={() => {
+                  enter.run([wallet], wallet.family);
+                }}
+              >
+                {wallet.name}
+              </Button>
+            ))}
+          </fieldset>
+        )}
+        <p className="text-xs text-pretty text-muted-foreground">
+          A Ledger behind a Solana wallet may not be able to sign in. Use another wallet here, and
+          keep the Ledger as the address that receives your money.
+        </p>
+        <ErrorNotice message={enter.error} />
+      </CardContent>
+    </Card>
   );
 }
 

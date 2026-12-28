@@ -101,6 +101,24 @@ describe('the token of a draft', () => {
     expect(terms?.amount).toBe(20n * 10n ** 18n);
   });
 
+  it('recognizes a listed Sui coin type even when typed with %3A%3A', () => {
+    const suiUsdc = getSnapshot()
+      .assets.find(({ network, symbol }) => network === SUI && symbol === 'USDC')
+      ?.id.split('coin:')[1];
+    expect(suiUsdc).toBeDefined();
+    const { terms, coin } = read({
+      network: SUI,
+      address: SUI_DEST,
+      asset: OTHER_TOKEN,
+      tokenAddress: (suiUsdc ?? '').replaceAll('::', '%3A%3A'),
+      tokenDecimals: '2',
+      amount: '20',
+    });
+
+    expect(coin).toEqual({ symbol: 'USDC', decimals: 6, isNative: false });
+    expect(terms?.amount).toBe(20_000_000n);
+  });
+
   it('counts in the decimals that the merchant typed when the registry does not list it', () => {
     const { terms, coin } = read(onBnbChain({ tokenAddress: UNLISTED, tokenDecimals: '8', amount: '20' }));
 

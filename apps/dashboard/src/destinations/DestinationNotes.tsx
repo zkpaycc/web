@@ -1,4 +1,4 @@
-import { Link } from '@zkpay/ui';
+import { ExternalLink } from '@zkpay/ui/components/link';
 import type { ReactElement } from 'react';
 
 export const NEW_LINKS_ONLY =
@@ -6,11 +6,11 @@ export const NEW_LINKS_ONLY =
 
 export function DestinationGuideLink(): ReactElement {
   return (
-    <p className="zk-field__hint">
+    <p className="text-sm text-pretty text-muted-foreground">
       Using an exchange deposit address?{' '}
-      <Link href="https://docs.zkpay.cc/destinations" external>
+      <ExternalLink href="https://docs.zkpay.cc/destinations">
         Read the destination compatibility guide
-      </Link>
+      </ExternalLink>
       .
     </p>
   );

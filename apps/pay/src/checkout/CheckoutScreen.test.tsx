@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { CORE_TERM_TAGS, type Eip155Reader } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
@@ -606,4 +606,115 @@ it('never ends the price hold of a payment that has none, however far away it is
 
   expect(screen.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeDefined();
   expect(pageText()).not.toMatch(/Price held until|price hold has ended/);
+});
+
+it('switches the price hold message live once the expiry time passes', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-06-01T12:00:00Z'));
+    const { id } = await mint({ quoteExpiry: new Date('2026-06-01T12:00:05Z') });
+    openPage(`/p/${id}`);
+
+    expect(screen.getByText(/^Price held until/)).toBeDefined();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_100);
+    });
+
+    expect(screen.getByText(/^The seller's price hold has ended\. Your payment still arrives/)).toBeDefined();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('checks the sanctions list as soon as the terms are read, before verification finishes', async () => {
+  const payment = await mint();
+  const { reader } = slowNetwork(evmNetworkOf(payment));
+  const fetchFn: typeof fetch = (_url, init) =>
+    Promise.resolve(
+      Response.json({
+        jsonrpc: '2.0',
+        id: 1,
+        result: asksSanctionsList(init) ? `0x${'1'.padStart(64, '0')}` : `0x${'0'.repeat(64)}`,
+      }),
+    );
+  openCheckout(payment, reader, { apiBaseUrl: API, options: { fetchFn } });
+
+  expect(await screen.findByText(/on a sanctions list/)).toBeDefined();
+  expect(screen.getByText('Your browser compares it with the network before it shows it here.')).toBeDefined();
+});
+
+it('counts only confirmed matching transfers for Paid at', async () => {
+  const payment = await mint();
+  const answer = paymentAnswer(payment, {
+    status: 'paid',
+    received: { confirmed: '25000000', pending: '0' },
+    transfers: [
+      transferAnswer('25000000', { block_time: '2026-04-01T10:00:00Z', status: 'confirmed', match: 'expected' }),
+      transferAnswer('1000000', {
+        asset: 'eip155:8453/slip44:60',
+        block_time: '2026-04-02T15:00:00Z',
+        status: 'confirmed',
+        match: 'wrong_asset',
+      }),
+      transferAnswer('500000', { block_time: '2026-04-03T18:00:00Z', status: 'detected', match: 'expected' }),
+    ],
+  });
+  openCheckout(payment, evmNetworkOf(payment), { apiBaseUrl: API, options: { fetchFn: zkpayKnowing(answer) } });
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Paid in full' })).toBeDefined();
+  const paidAt = screen.getByText('Paid at', { selector: 'dt' }).nextElementSibling?.textContent ?? '';
+  expect(paidAt).toContain('2026');
+  expect(paidAt).not.toContain('Apr 2');
+  expect(paidAt).not.toContain('Apr 3');
+});
+
+it('gives the status dot forced-colors styling so it remains visible in high-contrast OS themes', async () => {
+  const payment = await mint();
+  openCheckout(payment, evmNetworkOf(payment));
+  const status = await screen.findByText('Waiting for your payment');
+  const dot = status.closest('[data-slot="status-line"]')?.querySelector('[class*="forced-colors:bg-[CanvasText]"]');
+  expect(dot).not.toBeNull();
+});
+
+it.each([
+  ['Solana', SOLANA, createSolanaFixtureReader(), '1'.repeat(64)],
+  ['Sui', SUI, createSuiFixtureReader(), '1'.repeat(32)],
+])('keeps the paid receipt on %s when a later check finds the network silent', async (_name, network, healthy, txHash) => {
+  const payment = await mint({ network });
+  let isSilent = false;
+  const paid = paymentAnswer(payment, {
+    status: 'paid',
+    received: { confirmed: '25000000', pending: '0' },
+    transfers: [transferAnswer('25000000')],
+  });
+  const zkpayFetch = zkpayKnowing(paid);
+  const fetchFn: typeof fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.startsWith(API)) return zkpayFetch(input, init);
+    if (isSilent) return Promise.reject(new TypeError('network down'));
+    return zkpayFetch(input, init);
+  };
+  openPage(`/p/${payment.id}`, {
+    apiBaseUrl: API,
+    options: { openReader: () => (isSilent ? SILENT_READER : healthy), fetchFn },
+  });
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Paid in full' })).toBeDefined();
+
+  isSilent = true;
+  await pressOnceThere('Problem with your payment?');
+  await pressOnceThere('I sent it, but nothing shows');
+  fireEvent.change(screen.getByLabelText(/Transaction/i), { target: { value: txHash } });
+  press('Check transaction');
+  await pressOnceThere('Change network source');
+  fireEvent.click(await screen.findByRole('radio', { name: 'Another source' }));
+  fireEvent.change(screen.getByLabelText('URL of the source'), { target: { value: 'https://silent.example.test/rpc' } });
+  press('Use this source');
+
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  expect(screen.getByRole('heading', { level: 1, name: 'Paid in full' })).toBeDefined();
+  expect(payControls()).toHaveLength(0);
 });

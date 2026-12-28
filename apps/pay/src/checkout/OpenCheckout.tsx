@@ -82,11 +82,14 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
   const { status: statusText, wallet: walletText, warnings: warningText } = language.text;
   const { coin, display } = terms;
   const { amount: asked } = terms.decoded.terms;
+  const [lastVerified, setLastVerified] = useState<VerifiedPayment | undefined>(payment);
+  if (payment !== undefined && payment !== lastVerified) setLastVerified(payment);
+  const known = payment ?? lastVerified;
   const wallets = useBrowserWallets(terms);
-  const { payment: live, highestBalance } = useLivePayment(payment);
+  const { payment: live, highestBalance } = useLivePayment(known);
   const progress = progressOf({ asked, payment: live, highestBalance });
   const { status, received, missing, due, controls } = progress;
-  const receivedAtOpen = useFirstKnown(payment === undefined ? undefined : received);
+  const receivedAtOpen = useFirstKnown(known === undefined ? undefined : received);
   const [sent, setSent] = useState<SentTransfer & { readonly receivedBefore: bigint }>();
   const [isRevealed, setIsRevealed] = useState(false);
 
@@ -97,10 +100,10 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
   const isAskingToPay = isWaiting && !isOnItsWay;
   const isReusable = asked === undefined || (live !== null && live.kind !== 'single');
   const answers: StatusAnswers =
-    payment === undefined
+    known === undefined
       ? { happened: statusText.checking, next: statusText.checkingNext }
-      : describeStatus(isWaiting ? { ...progress, status: 'waiting' } : progress, live, payment, language);
-  useStatusNews(payment === undefined ? undefined : `${status} ${String(received)}`, answers);
+      : describeStatus(isWaiting ? { ...progress, status: 'waiting' } : progress, live, known, language);
+  useStatusNews(known === undefined ? undefined : `${status} ${String(received)}`, answers);
   usePageTitle(isWaiting ? describeRequest(due, coin, display.networkName, language) : answers.happened);
 
   const isUnchecked = payment?.crossCheck.kind === 'unchecked' && !isRevealed;
@@ -142,9 +145,12 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
 
   return (
     <div className="flex flex-col gap-4">
-      {payment === undefined ? null : (
-        <Warnings payment={payment} isRetired={live !== null && live.destination_retired_at !== null} retry={retry} />
-      )}
+      <Warnings
+        terms={terms}
+        payment={known}
+        isRetired={live !== null && live.destination_retired_at !== null}
+        retry={retry}
+      />
       {isOnItsWay ? (
         <>
           <SentCard
@@ -159,9 +165,9 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
         </>
       ) : (
         <>
-          {payment === undefined || isWaiting ? null : (
+          {known === undefined || isWaiting ? null : (
             <PaymentStatus
-              payment={payment}
+              payment={known}
               live={live}
               progress={progress}
               answers={answers}
@@ -174,7 +180,7 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
       )}
       {live !== null && isReusable ? <Arrivals transfers={live.transfers} /> : null}
       <LoadBoundary loading={null}>
-        <CheckoutFooter payment={payment} hasRef={live === null || isWaiting || isOnItsWay} />
+        <CheckoutFooter payment={known} hasRef={live === null || isWaiting || isOnItsWay} />
       </LoadBoundary>
     </div>
   );

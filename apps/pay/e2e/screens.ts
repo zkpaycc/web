@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { Messages } from '@zkpay/i18n';
+import { NETWORKS } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { paymentAnswer, settlementAnswer, transferAnswer } from '../test/payment-answer.ts';
@@ -137,7 +138,7 @@ export const SCREENS: readonly Screen[] = [
     },
   }),
   checkout('the problem solver with an answer', usdc, {
-    transactions: { [HASH_ON_ETHEREUM]: { source: 'ethereum', to: usdc.deposit.address } },
+    transactions: { [HASH_ON_ETHEREUM]: { network: NETWORKS.ETHEREUM, to: usdc.deposit.address } },
     then: async (page, { pay }) => {
       await button(page, pay.problem.title).click();
       await button(page, pay.problem.missing).click();
@@ -203,7 +204,7 @@ export const SCREENS: readonly Screen[] = [
   screen('the explorer', { path: '/x' }),
   screen('the explorer with an answer', {
     path: '/x',
-    transactions: { [HASH_ON_ETHEREUM]: { source: 'ethereum', to: usdc.deposit.address } },
+    transactions: { [HASH_ON_ETHEREUM]: { network: NETWORKS.ETHEREUM, to: usdc.deposit.address } },
     then: lookUp(HASH_ON_ETHEREUM),
   }),
   screen('the watch list of a merchant', {

@@ -90,8 +90,17 @@ export function toWatchEntry({ fields, payload }: DecodedId, { label = '', sourc
 export async function watchPayment(id: string, details: WatchDetails): Promise<WatchEntry> {
   const entry = toWatchEntry(decodeId(id), details);
   const known = (await listWatchEntries()).find(({ key }) => key === entry.key);
-  const { label } = entry;
-  const saved = { ...(known ?? entry), ...(label === undefined ? {} : { label }) };
+  const base = known ?? entry;
+  const saved: WatchEntry =
+    details.label !== undefined
+      ? {
+          key: base.key,
+          id: base.id,
+          addedAt: base.addedAt,
+          source: base.source,
+          ...(entry.label === undefined ? {} : { label: entry.label }),
+        }
+      : base;
   await saveWatchEntries([saved]);
   return saved;
 }

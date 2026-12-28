@@ -32,7 +32,9 @@ export async function signShownText(): Promise<string> {
 }
 
 export function confirm(question: string | RegExp, answer: string): void {
-  const dialog = screen.getByRole('dialog', { name: question });
+  const dialog =
+    screen.queryByRole('alertdialog', { name: question }) ??
+    screen.getByRole('dialog', { name: question });
   fireEvent.click(within(dialog).getByRole('button', { name: answer }));
 }
 
