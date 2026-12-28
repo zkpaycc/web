@@ -1,5 +1,5 @@
 import type { DecodedId, VerifiedAnchor } from '@zkpay/core';
-import { prepareSolanaPayment, type SolanaExecutionMode } from '@zkpay/sdk/solana/pay';
+import type { SolanaExecutionMode } from '@zkpay/sdk/solana/pay';
 import { NotSentError, beforeSending } from '../errors.ts';
 import { nodesOf, type RpcNodeList, type RpcNodes } from '../rpc-nodes.ts';
 import { encodeBase64 } from './base64.ts';
@@ -71,6 +71,7 @@ export async function sendSolanaAtomicOrPlainPayment({
   const signature = await signAndSend(options, PAYMENT_CHANGED, async () => {
     const { publicKey } = await options.wallet.connect();
     const payer = publicKey.toBase58();
+    const { prepareSolanaPayment } = await import('@zkpay/sdk/solana/pay');
     const plan = await prepareSolanaPayment({
       id,
       anchor,

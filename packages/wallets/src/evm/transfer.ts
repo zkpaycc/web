@@ -1,10 +1,5 @@
 import type { DecodedId, VerifiedAnchor } from '@zkpay/core';
-import {
-  detectEvmAtomicCapability,
-  planEvmPayment,
-  sendEvmPayment,
-  type EvmExecutionMode,
-} from '@zkpay/sdk/evm/pay';
+import type { EvmExecutionMode } from '@zkpay/sdk/evm/pay';
 import { encodeFunctionData, getAddress, toHex, type Address, type Hex } from 'viem';
 import { NotSentError, beforeSending, whileSending } from '../errors.ts';
 import {
@@ -84,6 +79,9 @@ export async function sendEvmAtomicOrPlainPayment(
   },
   addChainParams?: EvmAddChainParams,
 ): Promise<{ readonly hash: Hex; readonly executionMode: EvmExecutionMode }> {
+  const { detectEvmAtomicCapability, planEvmPayment, sendEvmPayment } = await import(
+    '@zkpay/sdk/evm/pay'
+  );
   const plan = await beforeSending(async () => {
     await switchOrAddEvmChain(provider, request.chainId, addChainParams);
     await requireAccount(provider, getAddress(request.from));
