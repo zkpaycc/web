@@ -20,7 +20,7 @@ function PriceHold({ seconds }: { readonly seconds: bigint }) {
 
   useEffect(() => {
     if (hasEnded || until === undefined) return undefined;
-    const wait = Math.max(0, until.getTime() - now);
+    const wait = Math.max(1, until.getTime() - now + 1);
     const delay = Math.min(wait, MAX_TIMEOUT_MS);
     const timer = setTimeout(() => {
       setNow(Date.now());
