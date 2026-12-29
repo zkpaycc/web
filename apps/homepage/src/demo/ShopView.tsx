@@ -25,7 +25,7 @@ interface ShopViewProps {
 
 export function ShopView({ paymentId, news: { payment, items }, emptyText }: ShopViewProps) {
   return (
-    <Card>
+    <Card className="lg:sticky lg:top-24">
       <CardHeader>
         <CardTitle>What the shop sees</CardTitle>
         <CardDescription>It changes by itself while the payment moves along.</CardDescription>
