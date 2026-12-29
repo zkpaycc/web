@@ -131,6 +131,7 @@ describe('the check of a transaction', () => {
       const answers: Readonly<Record<string, unknown>> = {
         eth_getTransactionByHash: { to: transfer.address, value: '0x0', blockNumber: '0x64' },
         eth_getTransactionReceipt: { status: '0x1', logs: [transfer] },
+        eth_blockNumber: '0xc8',
         eth_getBlockByNumber: { number: '0x64' },
       };
       return Promise.resolve(Response.json({ result: answers[method ?? ''] ?? null }));

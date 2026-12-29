@@ -353,7 +353,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
     it('says how long a confirmation takes, and how long the payer has waited', async () => {
       openPaid({ status: 'seen' });
 
-      expect(await screen.findByText('A confirmation on Base takes a minute or two.')).toBeDefined();
+      expect(await screen.findByText('A confirmation on Base takes a few seconds.')).toBeDefined();
       expect(screen.getByText(/^Waiting: \d+:\d\d$/)).toBeDefined();
     });
 

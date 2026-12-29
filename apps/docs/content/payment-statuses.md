@@ -59,13 +59,13 @@ A network can undo its newest blocks. zkpay counts a transfer once that can no l
 
 | Network | zkpay waits for | How long it takes |
 | --- | --- | --- |
-| Ethereum | A finalized block | 13 to 19 minutes |
-| Base | A safe block, which is recorded on Ethereum | A minute or two |
+| Ethereum | 6 blocks | About 1 to 2 minutes |
+| Base | 100 blocks | About 20 seconds |
 | BNB Smart Chain | A finalized block | Seconds |
 | Solana | A finalized slot | Seconds |
 | Sui | A checkpoint | Seconds |
 
-The testnets for Ethereum, Base and BNB Smart Chain use a fixed number of blocks instead, which is [faster](/testing#how-long-a-confirmation-takes).
+Testnets use the same confirmation rules as mainnets. See [testing](/testing#how-long-a-confirmation-takes).
 
 If the network undoes a transfer before that, the payment goes back to where it was and you get `payment.dropped`.
 

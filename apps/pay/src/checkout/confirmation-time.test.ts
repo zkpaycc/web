@@ -4,25 +4,33 @@ import { confirmationTimeOn, formatStopwatch } from './confirmation-time.ts';
 
 describe('confirmationTimeOn', () => {
   it.each([
-    ['Ethereum', 'upToTwentyMinutes'],
-    ['Base', 'minuteOrTwo'],
+    ['Ethereum', 'minuteOrTwo'],
+    ['Ethereum Sepolia', 'minuteOrTwo'],
+    ['Base', 'seconds'],
+    ['Base Sepolia', 'seconds'],
+    ['BNB Smart Chain', 'seconds'],
+    ['BNB Smart Chain Testnet', 'seconds'],
     ['Solana', 'seconds'],
+    ['Solana Devnet', 'seconds'],
     ['Sui', 'seconds'],
-  ])('knows how long %s takes', (name, time) => {
+    ['Sui Testnet', 'seconds'],
+  ])('maps %s from estimatedSeconds to %s', (name, time) => {
     const network = PAY_REGISTRY.listNetworks().find((listed) => listed.name === name);
 
     expect(network && confirmationTimeOn(network)).toBe(time);
   });
 
-  it.each(['BNB Smart Chain', 'Ethereum Sepolia'])(
-    'does not give %s the long wait of Ethereum, which has the same finality rule',
-    (name) => {
-      const network = PAY_REGISTRY.listNetworks().find((listed) => listed.name === name);
+  it('returns undefined when estimatedSeconds is missing', () => {
+    expect(confirmationTimeOn({ finality: { kind: 'tag', value: 'finalized', reorgWindow: 30 } })).toBeUndefined();
+  });
 
-      expect(network?.finality).toMatchObject({ kind: 'tag', value: 'finalized' });
-      expect(network && confirmationTimeOn(network)).toBeUndefined();
-    },
-  );
+  it('returns upToTwentyMinutes when estimatedSeconds exceeds 180', () => {
+    expect(
+      confirmationTimeOn({
+        finality: { kind: 'depth', value: 64, reorgWindow: 64, blockTimeMs: 12000, estimatedSeconds: 768 },
+      }),
+    ).toBe('upToTwentyMinutes');
+  });
 });
 
 describe('formatStopwatch', () => {

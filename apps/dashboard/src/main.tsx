@@ -1,12 +1,14 @@
 import './dashboard.css';
-import { getSnapshot } from '@zkpay/registry';
+import { DEFAULT_ENDPOINTS, getSnapshot } from '@zkpay/registry';
 import { applyDisplaySettings, readDisplaySettings } from '@zkpay/ui/lib/display-settings';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DashboardApp } from './App.tsx';
 
-const { VITE_API_URL: apiUrl = 'https://api.zkpay.cc', VITE_PAY_HOST: payHost = 'pay.zkpay.cc' } =
-  import.meta.env;
+const {
+  VITE_API_URL: apiUrl = DEFAULT_ENDPOINTS.api,
+  VITE_PAY_HOST: payHost = new URL(DEFAULT_ENDPOINTS.pay).host,
+} = import.meta.env;
 
 applyDisplaySettings(readDisplaySettings());
 

@@ -72,10 +72,19 @@ function PartialProgressBar({ received, asked, label }: PartialProgressBarProps)
   );
 }
 
-function DeliveryLine({ payment, live }: { readonly payment: VerifiedPayment; readonly live: Payment }) {
+function isSameTxSettlement(live: Payment): boolean {
+  const swept = live.settlements.filter(({ kind }) => kind === 'swept');
+  const transferHashes = new Set(live.transfers.map(({ tx_hash: hash }) => hash.toLowerCase()));
+  return (
+    swept.length > 0 &&
+    transferHashes.size === swept.length &&
+    swept.every(({ tx_hash: hash }) => transferHashes.has(hash.toLowerCase()))
+  );
+}
+
+function DeliveryLine({ live }: { readonly live: Payment }) {
   const { steps: text } = useText();
-  const isSameTx = payment.display.caip2.startsWith('solana:') || payment.display.caip2.startsWith('sui:');
-  const message = isSameTx
+  const message = isSameTxSettlement(live)
     ? text.deliverySameTx
     : isForwarded(live)
       ? text.deliveryDone
@@ -143,11 +152,7 @@ function Facts({ payment, live, received, status }: FactsProps) {
   );
   const paidAt = Math.max(...countingTransfers.map(({ block_time: time }) => Date.parse(time)));
   const swept = live.settlements.filter(({ kind }) => kind === 'swept');
-  const transferHashes = new Set(transfers.map(({ tx_hash: hash }) => hash.toLowerCase()));
-  const sameTx =
-    swept.length > 0 &&
-    transferHashes.size === swept.length &&
-    swept.every(({ tx_hash: hash }) => transferHashes.has(hash.toLowerCase()));
+  const sameTx = isSameTxSettlement(live);
   const asked = payment.decoded.terms.amount;
   const isOverpaid = status === 'overpaid' && asked !== undefined && received > asked;
   const hasMultipleTransfers = transfers.length >= 2;
@@ -378,7 +383,7 @@ export function PaymentStatus({
       {done === undefined ? null : (
         <div className="flex flex-col gap-2">
           <ProgressSteps done={done} />
-          {live !== null && isPaid(live) ? <DeliveryLine payment={payment} live={live} /> : null}
+          {live !== null && isPaid(live) ? <DeliveryLine live={live} /> : null}
         </div>
       )}
       {live !== null && status === 'seen' && !fastReturn ? (
