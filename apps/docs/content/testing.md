@@ -57,7 +57,7 @@ The test suite of your own project needs no network. The SDK checks a signed bod
 | Base Sepolia | About 30 seconds |
 | Ethereum Sepolia | About a minute |
 | BNB Smart Chain Testnet | Seconds |
-| Solana Devnet | About 15 seconds |
+| Solana Devnet | Seconds |
 | Sui Testnet | Seconds |
 
 Mainnets are stricter and can take longer. See [when a payment is confirmed](/payment-statuses#when-a-payment-is-confirmed).
