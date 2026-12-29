@@ -12,8 +12,16 @@ export interface PageText {
 export interface Page extends PageText {
   readonly path: string;
   readonly description: string;
+  readonly section?: string;
   /** The Markdown copy. Left out, it is made from `content`. */
   readonly markdown?: string;
+}
+
+export interface PageCopy {
+  readonly path: string;
+  readonly title: string;
+  readonly section: string;
+  readonly markdown: string;
 }
 
 export interface SiteLink {
@@ -35,6 +43,7 @@ export interface Site {
   readonly Layout: ComponentType<LayoutProps>;
   readonly pages: readonly Page[];
   readonly notFound: PageText;
+  readonly scriptBlocksPaint?: boolean;
   readonly llmsLinks: readonly SiteLink[];
   /** Other files by name, such as `.well-known/security.txt`. */
   readonly textFiles?: Readonly<Record<string, string>>;
@@ -42,6 +51,7 @@ export interface Site {
 
 const HEAD_SLOT = '<!--page-head-->';
 const BODY_SLOT = '<!--page-body-->';
+const SCRIPT_TAG = '<script type="module"';
 
 function fileStem(pagePath: string): string {
   return pagePath === '/' ? 'index' : pagePath.slice(1);
@@ -93,12 +103,22 @@ function renderPage(site: Site, page: PageText | Page, template: string): string
   const path = 'path' in page ? page.path : undefined;
   const body = createElement(site.Layout, { path, children: page.content });
   return template
+    .replace(SCRIPT_TAG, site.scriptBlocksPaint === true ? `${SCRIPT_TAG} blocking="render"` : SCRIPT_TAG)
     .replace(HEAD_SLOT, () => headTags(site, page).map((tag) => renderToStaticMarkup(tag)).join('\n    '))
     .replace(BODY_SLOT, () => renderToStaticMarkup(body));
 }
 
 function markdownCopy({ content, markdown }: Page): string {
   return markdown ?? toMarkdown(renderToStaticMarkup(content));
+}
+
+export function pageCopies(site: Site): PageCopy[] {
+  return site.pages.map((page) => ({
+    path: page.path,
+    title: page.title,
+    section: page.section ?? '',
+    markdown: markdownCopy(page),
+  }));
 }
 
 function robotsTxt(site: Site): string {

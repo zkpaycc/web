@@ -11,16 +11,21 @@
     ".": "./src/index.ts",
     "./browser-tests": "./src/browser-tests.ts",
     "./code-block": "./src/code-block.tsx",
+    "./code-language": "./src/code-language.ts",
     "./copy-code": "./src/copy-code.ts",
     "./heading": "./src/heading.tsx",
     "./inline-code": "./src/inline-code.tsx",
     "./menu": "./src/menu.ts",
+    "./page-copies": {
+      "types": "./src/page-copies.d.ts"
+    },
     "./plugin": "./src/static-pages.ts",
     "./prose": "./src/prose.tsx",
     "./samples": "./src/samples.ts",
     "./section-in-view": "./src/section-in-view.ts",
     "./site.css": "./src/site.css",
-    "./text-page": "./src/text-page.tsx"
+    "./text-page": "./src/text-page.tsx",
+    "./theme-switch": "./src/theme-switch.ts"
   },
   "dependencies": {
     "@tailwindcss/typography": "0.5.20",

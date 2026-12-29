@@ -16,6 +16,8 @@ const ANSWER = { content: { 'application/json': { schema: PAYMENT } } };
 
 const DOCUMENT: OpenApiDocument = {
   openapi: '3.1.0',
+  servers: [{ url: 'https://api.zkpay.cc' }],
+  tags: [{ name: 'Payments', description: 'Create payments and see what has arrived.' }],
   info: { title: 'zkpay API', description: 'This is the HTTP API and the signed webhook events it sends. '.repeat(6) },
   paths: {
     '/v2/payments': {

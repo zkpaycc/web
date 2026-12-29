@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import type { ComponentProps, ReactNode } from 'react';
 import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { Prose } from './prose.tsx';
@@ -35,23 +36,29 @@ export function TextColumns({ children }: { readonly children: ReactNode }) {
 }
 
 /** The title of a page, and a paragraph that says what it is about. */
-export function Opening(props: ComponentProps<'div'>) {
-  return <Prose className="prose-p:text-lg prose-p:text-muted-foreground" {...props} />;
+export function Opening({ className, ...props }: ComponentProps<'div'>) {
+  return <Prose className={cn('prose-p:text-lg prose-p:text-muted-foreground', className)} {...props} />;
 }
 
 interface TextPageProps {
   readonly opening: ReactNode;
+  readonly eyebrow?: string | undefined;
+  readonly actions?: ReactNode;
   readonly sections: readonly Section[];
   readonly children: ReactNode;
 }
 
 /** A page to read. The list of its sections stands beside the text, or in front of it where there is no room. */
-export function TextPage({ opening, sections, children }: TextPageProps) {
+export function TextPage({ opening, eyebrow, actions, sections, children }: TextPageProps) {
   const hasContents = sections.length >= MIN_SECTIONS;
   return (
     <TextColumns>
       <div className="flex max-w-3xl min-w-0 flex-col gap-10">
-        {opening}
+        <div>
+          {eyebrow === undefined ? null : <p className="mb-2 text-sm font-medium text-primary">{eyebrow}</p>}
+          {opening}
+          {actions}
+        </div>
         {hasContents ? (
           <nav aria-label={CONTENTS_TITLE} className="-mt-4 xl:hidden">
             <Disclosure title={CONTENTS_TITLE} className="rounded-lg border bg-card px-4">
@@ -62,7 +69,7 @@ export function TextPage({ opening, sections, children }: TextPageProps) {
         {children}
       </div>
       {hasContents ? (
-        <nav aria-label={CONTENTS_TITLE} className="sticky top-10 hidden self-start xl:block">
+        <nav data-slot="contents" aria-label={CONTENTS_TITLE} className="sticky top-24 hidden max-h-[calc(100dvh-7rem)] self-start overflow-y-auto xl:block">
           <p className="mb-3 text-sm font-medium">{CONTENTS_TITLE}</p>
           <SectionLinks sections={sections} />
         </nav>

@@ -40,8 +40,20 @@ function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.
   );
 }
 
-function DialogHeader({ className, children, ...props }: ComponentProps<'div'>) {
+function DialogClose() {
   const strings = useUiStrings();
+  return (
+    <DialogPrimitive.Close
+      data-slot="dialog-close"
+      aria-label={strings.close}
+      render={<Button variant="ghost" size="icon" />}
+    >
+      <XIcon />
+    </DialogPrimitive.Close>
+  );
+}
+
+function DialogHeader({ className, children, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-header"
@@ -49,13 +61,7 @@ function DialogHeader({ className, children, ...props }: ComponentProps<'div'>) 
       {...props}
     >
       <div className="flex min-w-0 flex-col gap-1 py-2">{children}</div>
-      <DialogPrimitive.Close
-        data-slot="dialog-close"
-        aria-label={strings.close}
-        render={<Button variant="ghost" size="icon" />}
-      >
-        <XIcon />
-      </DialogPrimitive.Close>
+      <DialogClose />
     </div>
   );
 }
@@ -109,6 +115,7 @@ function DialogDescription({ className, ...props }: DialogPrimitive.Description.
 export {
   Dialog,
   DialogBody,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,

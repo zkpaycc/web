@@ -1,6 +1,16 @@
 /** A heading above this line, just below the header of a phone, has its section in view. */
 const READING_LINE_PX = 100;
 
+/** `scrollIntoView` would scroll the page as well as the list. */
+function showInList(link: Element): void {
+  const list = link.closest('[data-slot="menu"], [data-slot="contents"]');
+  if (list === null) return;
+  const { top, bottom } = link.getBoundingClientRect();
+  const frame = list.getBoundingClientRect();
+  if (top < frame.top) list.scrollTop -= frame.top - top;
+  else if (bottom > frame.bottom) list.scrollTop += bottom - frame.bottom;
+}
+
 function markSectionInView(): void {
   const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-slot="section-links"] a')];
   const hasPassed = ({ hash }: HTMLAnchorElement): boolean => {
@@ -9,8 +19,12 @@ function markSectionInView(): void {
   };
   const current = links.findLast(hasPassed)?.hash;
   for (const link of links) {
-    if (link.hash === current) link.setAttribute('aria-current', 'location');
-    else link.removeAttribute('aria-current');
+    if (link.hash !== current) {
+      link.removeAttribute('aria-current');
+    } else if (!link.hasAttribute('aria-current')) {
+      link.setAttribute('aria-current', 'location');
+      showInList(link);
+    }
   }
 }
 

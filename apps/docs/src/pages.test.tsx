@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
+import fs from 'node:fs';
+import path from 'node:path';
+import { listNetworks } from '@zkpay/registry';
 import { AGENT_NOTES, brokenLinks, renderSite } from '@zkpay/site';
 import { describe, expect, it } from 'vitest';
+import { apiAnchors } from './generated-api.ts';
 import { readGuides } from './guides.ts';
 import { OPENAPI_URL } from './openapi-url.ts';
 import { site } from './pages.tsx';
@@ -16,12 +20,13 @@ function documentOf(file: string): Document {
 }
 
 describe('docs pages', () => {
-  it('has a page for every guide, the API reference and a missing page', () => {
+  it('has a front page, a page for every guide, the API reference and a missing page', () => {
     expect([...files.keys()].filter((file) => file.endsWith('.html')).sort()).toEqual(
       [
         '404.html',
         'api.html',
-        ...readGuides().map(({ path }) => (path === '/' ? 'index.html' : `${path.slice(1)}.html`)),
+        'index.html',
+        ...readGuides().map(({ slug }) => `${slug}.html`),
       ].sort(),
     );
   });
@@ -35,16 +40,31 @@ describe('docs pages', () => {
     expect(html('api.html')).not.toContain('Loading');
   });
 
-  it('leads from each page to the one before and the one after it in the menu', () => {
-    const linksIn = (page: string, navigation: string): (string | null)[] =>
-      [...documentOf(page).querySelectorAll(`nav[aria-label="${navigation}"] a`)].map((link) => link.getAttribute('href'));
-    const fileOf = (path: string | null): string => (path === '/' ? 'index.html' : `${String(path).slice(1)}.html`);
-    const menu = [...linksIn('index.html', 'Guides'), ...linksIn('index.html', 'Reference')];
+  it('says on the front page which networks are open, until a mainnet is', () => {
+    const mainnets = listNetworks({ status: 'active' }).filter(({ testnet }) => !testnet);
 
-    expect(menu).toHaveLength(site.pages.length);
-    expect(menu.map((path) => linksIn(fileOf(path), 'Previous and next page'))).toEqual(
-      menu.map((_path, index) => menu.filter((_other, at) => Math.abs(at - index) === 1)),
+    expect(mainnets, 'The front page still says that only testnets are open').toEqual([]);
+    expect(html('index.html')).toContain('Only testnets are open today');
+  });
+
+  it('leads from each guide to the pages next to it in the menu, and from the start page to all of them', () => {
+    const linksIn = (page: string, selector: string): (string | null)[] =>
+      [...documentOf(page).querySelectorAll(`${selector} a`)].map((link) => link.getAttribute('href'));
+    const fileOf = (path: string | null): string => (path === '/' ? 'index.html' : `${String(path).slice(1)}.html`);
+    const menu = linksIn('index.html', '[data-slot="menu"] ul');
+
+    expect(menu).toEqual(site.pages.map(({ path }) => path));
+    expect(menu.map((path) => linksIn(fileOf(path), 'nav[aria-label="Previous and next page"]'))).toEqual(
+      menu.map((path, index) => (path === '/' ? [] : menu.filter((_other, at) => Math.abs(at - index) === 1))),
     );
+  });
+
+  it('offers to edit a guide where it is written', () => {
+    const links = [...documentOf('webhooks.html').querySelectorAll('footer a')];
+    const edit = links.find(({ textContent }) => textContent === 'Edit this page')?.getAttribute('href') ?? '';
+    const file = edit.replace('https://github.com/zkpaycc/web/edit/main/', '');
+
+    expect(fs.existsSync(path.join(import.meta.dirname, '../../..', file)), edit).toBe(true);
   });
 
   it('gives every page one main heading and a description', () => {
@@ -57,9 +77,11 @@ describe('docs pages', () => {
 
   it('marks the current page in the menu and links the logo to the front page', () => {
     const page = documentOf('webhooks.html');
-    const current = [...page.querySelectorAll('[aria-current]')];
+    const current = [...page.querySelectorAll('[aria-current="page"]')];
 
-    expect(current.map((link) => [link.getAttribute('href'), link.textContent])).toEqual([['/webhooks', 'Webhooks']]);
+    expect(current.map((link) => [link.getAttribute('href'), link.textContent])).toEqual([
+      ['/webhooks', 'Receive webhooks'],
+    ]);
     expect(page.querySelector('header a')?.getAttribute('href')).toBe('/');
   });
 
@@ -81,12 +103,14 @@ describe('docs pages', () => {
 
   it('gives agents every guide, the API document and the mistakes to avoid', () => {
     const llms = files.get('llms.txt') ?? '';
-    const copies = readGuides().map(({ path }) => `https://docs.zkpay.cc${path === '/' ? '/index' : path}.md`);
+    const copies = ['index', ...readGuides().map(({ slug }) => slug)].map((page) => `https://docs.zkpay.cc/${page}.md`);
 
     for (const expected of [...copies, ...AGENT_NOTES, OPENAPI_URL]) expect(llms).toContain(expected);
   });
 
-  it('links only to pages and headings that exist', () => {
-    expect(brokenLinks(files)).toEqual([]);
+  it('links only to pages, headings, routes and events that exist', () => {
+    const drawnInTheBrowser = new Set(apiAnchors());
+
+    expect(brokenLinks(files).filter((link) => !drawnInTheBrowser.has(link.split(' -> ')[1] ?? ''))).toEqual([]);
   });
 });

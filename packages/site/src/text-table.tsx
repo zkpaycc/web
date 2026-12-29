@@ -7,16 +7,19 @@ interface TextTableProps {
   readonly columns: readonly ReactNode[];
   /** Whether the columns after the first hold figures, which are easier to compare one below the other. */
   readonly hasFigures?: boolean;
+  /** Every cell then needs a `data-label`, which a phone shows in front of the value. */
+  readonly stacks?: boolean;
   /** Its rows. */
   readonly children: ReactNode;
 }
 
 /** A table among paragraphs. */
-export function TextTable({ label, columns, hasFigures = false, children }: TextTableProps) {
+export function TextTable({ label, columns, hasFigures = false, stacks = false, children }: TextTableProps) {
   return (
     <div data-slot="text-table" className="rounded-xl border bg-card text-card-foreground">
       <Table
         label={label}
+        data-stacks={stacks ? '' : undefined}
         className={cn(
           'max-sm:[&_:is(td,th)]:px-1.5 [&_code]:wrap-normal [&_tbody_:is(td,th)]:align-top',
           hasFigures && 'tabular-nums [&_:is(td,th):not(:first-child)]:text-end',

@@ -1,14 +1,16 @@
 import { TriangleAlertIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Heading, headingId } from '@zkpay/site/heading';
+import { Heading } from '@zkpay/site/heading';
 import { Prose } from '@zkpay/site/prose';
-import { Opening, TextPage } from '@zkpay/site/text-page';
+import { Opening } from '@zkpay/site/text-page';
 import { Alert, AlertActions, AlertDescription, AlertTitle } from '@zkpay/ui/components/alert';
 import { Button } from '@zkpay/ui/components/button';
 import { Skeleton } from '@zkpay/ui/components/skeleton';
 import { useFocusAfterAlert } from '@zkpay/ui/lib/use-focus-after-alert';
-import { OperationDetails, RichText } from './OperationDetails.tsx';
-import { fetchOpenApiDocument, groupOperations, type OpenApiDocument, type OperationGroup } from './openapi.ts';
+import { ApiMenu, ApiMenuProblem } from './ApiMenu.tsx';
+import { fetchOpenApiDocument, groupOperations, type OpenApiDocument } from './openapi.ts';
+import { OperationSection } from './OperationSection.tsx';
+import { RichText } from './RichText.tsx';
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -41,25 +43,31 @@ function useOpenApiDocument(url: string): { readonly state: LoadState; readonly 
   return { state, retry };
 }
 
-export function ApiReferenceOpening({ url }: { readonly url: string }) {
+export function ReferenceHead({ url }: { readonly url: string }) {
   return (
-    <>
+    <Opening className="max-w-3xl">
       <h1>API reference</h1>
       <p>
-        Built from the <a href={url}>OpenAPI document</a> the live API serves. Read <a href="/api-basics">API basics</a>{' '}
-        first for keys, errors and limits.
+        Every route and webhook event, read from the <a href={url}>OpenAPI document</a> that the live API serves. Start
+        with <a href="/api-basics">API basics</a> for keys, idempotency and rate limits.
       </p>
-    </>
+    </Opening>
   );
 }
 
+/** As high as the first route, so that nothing moves when it takes this place. */
 export function ReferencePlaceholder() {
   return (
-    <div aria-hidden="true" className="-mt-4 xl:mt-0 noscript:hidden">
-      <Skeleton className="mb-10 h-11.5 rounded-lg xl:hidden" />
-      <Skeleton className="h-56 sm:h-28" />
-      <Skeleton className="mt-10 mb-4 h-8 w-32" />
-      <Skeleton className="h-dvh rounded-xl" />
+    <div aria-hidden="true" className="mt-12 noscript:hidden">
+      <Skeleton className="mb-10 h-8 w-32" />
+      <div className="grid gap-8 border-t py-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] xl:gap-12">
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-7 w-2/3" />
+          <Skeleton className="h-5 w-1/2" />
+          <Skeleton className="h-dvh" />
+        </div>
+        <Skeleton className="h-96 rounded-xl" />
+      </div>
     </div>
   );
 }
@@ -74,7 +82,7 @@ interface LoadProblemProps {
 /** Its title is a new one after each attempt, so a screen reader says it again. */
 function LoadProblem({ url, attempt, isRetrying, retry }: LoadProblemProps) {
   return (
-    <Alert role="alert" variant="destructive">
+    <Alert role="alert" variant="destructive" className="mt-10 max-w-3xl">
       <TriangleAlertIcon />
       <AlertTitle key={attempt}>The API document did not load</AlertTitle>
       <AlertDescription className="wrap-anywhere">It is at {url}.</AlertDescription>
@@ -87,39 +95,30 @@ function LoadProblem({ url, attempt, isRetrying, retry }: LoadProblemProps) {
   );
 }
 
-interface ReferenceProps {
-  readonly document: OpenApiDocument;
-  readonly groups: readonly OperationGroup[];
-}
-
-function Reference({ document, groups }: ReferenceProps) {
-  const { description } = document.info;
-
+function Reference({ document }: { readonly document: OpenApiDocument }) {
   useEffect(() => {
     if (window.location.hash.length > 1) {
       window.document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
     }
   }, []);
 
+  const groups = groupOperations(document);
   return (
     <>
-      {description === undefined ? null : (
-        <Prose>
-          <p>
-            <RichText>{description}</RichText>
-          </p>
-        </Prose>
-      )}
-      {groups.map(({ title, operations }) => (
-        <section key={title}>
-          <Prose>
+      <ApiMenu groups={groups} />
+      {groups.map(({ title, description, operations }) => (
+        <section key={title} className="mt-12">
+          <Prose className="mb-10">
             <Heading title={title} />
+            {description === '' ? null : (
+              <p>
+                <RichText>{description}</RichText>
+              </p>
+            )}
           </Prose>
-          <div className="divide-y rounded-xl border bg-card text-card-foreground">
-            {operations.map((operation) => (
-              <OperationDetails key={operation.id} document={document} operation={operation} />
-            ))}
-          </div>
+          {operations.map((operation) => (
+            <OperationSection key={operation.id} document={document} operation={operation} />
+          ))}
         </section>
       ))}
     </>
@@ -129,28 +128,22 @@ function Reference({ document, groups }: ReferenceProps) {
 export function ApiReference({ url }: { readonly url: string }) {
   const { state, retry } = useOpenApiDocument(url);
   const page = useFocusAfterAlert(state.kind === 'failed');
-  const groups = state.kind === 'ready' ? groupOperations(state.document) : [];
   return (
     <div ref={page}>
-      <TextPage
-        opening={
-          <Opening>
-            <ApiReferenceOpening url={url} />
-          </Opening>
-        }
-        sections={groups.map(({ title }) => ({ id: headingId(title), title }))}
-      >
-        {state.kind === 'loading' ? (
-          <>
-            <p className="sr-only">Loading the API document...</p>
-            <ReferencePlaceholder />
-          </>
-        ) : null}
-        {state.kind === 'failed' ? (
+      <ReferenceHead url={url} />
+      {state.kind === 'loading' ? (
+        <>
+          <p className="sr-only">Loading the API document...</p>
+          <ReferencePlaceholder />
+        </>
+      ) : null}
+      {state.kind === 'failed' ? (
+        <>
+          <ApiMenuProblem />
           <LoadProblem url={url} attempt={state.attempt} isRetrying={state.isRetrying} retry={retry} />
-        ) : null}
-        {state.kind === 'ready' ? <Reference document={state.document} groups={groups} /> : null}
-      </TextPage>
+        </>
+      ) : null}
+      {state.kind === 'ready' ? <Reference document={state.document} /> : null}
     </div>
   );
 }

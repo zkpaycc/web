@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { focusTarget } from '@zkpay/ui/lib/focus-target';
 
 /**
@@ -8,7 +8,7 @@ import { focusTarget } from '@zkpay/ui/lib/focus-target';
 export function useFocusAfterAlert(hasAlert: boolean): RefObject<HTMLDivElement | null> {
   const successor = useRef<HTMLDivElement>(null);
   const hadAlert = useRef(hasAlert);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const isFocusLost = document.activeElement === document.body;
     if (hadAlert.current && !hasAlert && isFocusLost) focusTarget(successor.current);
     hadAlert.current = hasAlert;

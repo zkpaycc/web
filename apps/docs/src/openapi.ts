@@ -10,6 +10,7 @@ export interface Schema {
   readonly required?: readonly string[];
   readonly additionalProperties?: boolean | Schema;
   readonly anyOf?: readonly Schema[];
+  readonly allOf?: readonly Schema[];
   readonly 'x-known-values'?: readonly string[];
 }
 
@@ -48,6 +49,8 @@ type PathItem = Readonly<Record<string, OperationObject>>;
 export interface OpenApiDocument {
   readonly openapi: string;
   readonly info: { readonly title: string; readonly description?: string };
+  readonly servers?: readonly { readonly url: string }[];
+  readonly tags?: readonly { readonly name: string; readonly description?: string }[];
   readonly paths: Readonly<Record<string, PathItem>>;
   readonly webhooks?: Readonly<Record<string, PathItem>>;
   readonly components?: { readonly schemas?: Readonly<Record<string, Schema>> };
@@ -55,11 +58,12 @@ export interface OpenApiDocument {
 
 export interface Operation {
   readonly id: string;
+  readonly isEvent: boolean;
   readonly method: string;
   readonly name: string;
   readonly summary: string;
   readonly description: string;
-  readonly access: string | undefined;
+  readonly security: readonly SecurityRequirement[];
   readonly parameters: readonly Parameter[];
   readonly requestBody: JsonBody | undefined;
   readonly responses: readonly Answer[];
@@ -73,10 +77,11 @@ export interface Answer {
 
 export interface OperationGroup {
   readonly title: string;
+  readonly description: string;
   readonly operations: readonly Operation[];
 }
 
-const WEBHOOK_GROUP_TITLE = 'Webhook events';
+const WEBHOOK_GROUP = { title: 'Webhook events', description: 'What zkpay sends to your webhook endpoints.' };
 
 const TOKEN_NAMES: Readonly<Record<string, string>> = {
   apiKey: 'an API key',
@@ -118,11 +123,12 @@ function toAnswers(responses: Readonly<Record<string, BodyObject>>): Answer[] {
 function toOperation(method: string, name: string, operation: OperationObject): Operation {
   return {
     id: `${method}-${name}`.replace(/[^a-zA-Z0-9]+/g, '-').replace(/-$/, ''),
+    isEvent: false,
     method: method.toUpperCase(),
     name,
     summary: operation.summary ?? '',
     description: operation.description ?? '',
-    access: describeAccess(operation.security),
+    security: operation.security ?? [],
     parameters: operation.parameters ?? [],
     requestBody: jsonBodyOf(operation.requestBody ?? {}),
     responses: toAnswers(operation.responses ?? {}),
@@ -137,22 +143,33 @@ export function groupOperations(document: OpenApiDocument): OperationGroup[] {
       byTag.set(tag, [...(byTag.get(tag) ?? []), toOperation(method, path, operation)]);
     }
   }
-  const groups = [...byTag].map(([title, operations]) => ({ title, operations }));
+  const descriptionOf = (tag: string): string => document.tags?.find(({ name }) => name === tag)?.description ?? '';
+  const groups = [...byTag].map(([title, operations]) => ({ title, description: descriptionOf(title), operations }));
 
   const events = Object.entries(document.webhooks ?? {}).flatMap(([event, item]) =>
     Object.values(item).map((operation) => ({
       ...toOperation('event', event, operation),
-      access: undefined,
+      isEvent: true,
       responses: [],
     })),
   );
-  return events.length > 0 ? [...groups, { title: WEBHOOK_GROUP_TITLE, operations: events }] : groups;
+  return events.length > 0 ? [...groups, { ...WEBHOOK_GROUP, operations: events }] : groups;
 }
 
+/** The API wraps a reference in an `allOf` of one schema where it gives the reference a description of its own. */
 export function resolveSchema(document: OpenApiDocument, schema: Schema): Schema {
+  const [only] = schema.allOf ?? [];
+  if (only !== undefined) return { ...resolveSchema(document, only), ...schema };
   const name = schema.$ref?.replace('#/components/schemas/', '');
   if (name === undefined) return schema;
   return document.components?.schemas?.[name] ?? {};
+}
+
+export function innerSchema(document: OpenApiDocument, schema: Schema): Schema {
+  const resolved = resolveSchema(document, schema);
+  if (resolved.items !== undefined) return innerSchema(document, resolved.items);
+  const choices = resolved.anyOf?.map((choice) => innerSchema(document, choice)) ?? [];
+  return choices.find(({ properties }) => properties !== undefined) ?? resolved;
 }
 
 export function describeType(document: OpenApiDocument, schema: Schema): string {
@@ -196,6 +213,46 @@ export function sampleOf(
 
 export function sampleBody(document: OpenApiDocument, { schema, examples = {} }: JsonBody): unknown {
   return Object.values(examples)[0]?.value ?? sampleOf(document, schema);
+}
+
+export function sampleEvent(document: OpenApiDocument, { name, requestBody }: Operation): unknown {
+  if (requestBody === undefined) return undefined;
+  const sample = sampleBody(document, requestBody);
+  return typeof sample === 'object' && sample !== null && 'type' in sample ? { ...sample, type: name } : sample;
+}
+
+const quoted = (text: string): string => `'${text.replaceAll("'", String.raw`'\''`)}'`;
+
+function tokenVariable(security: readonly SecurityRequirement[]): string | undefined {
+  if (security.length === 0 || security.some((choice) => Object.keys(choice).length === 0)) return undefined;
+  return security.some((choice) => 'apiKey' in choice) ? '$ZKPAY_API_KEY' : '$ZKPAY_SESSION_TOKEN';
+}
+
+export function curlOf(document: OpenApiDocument, operation: Operation): string {
+  const { method, name, security, parameters, requestBody } = operation;
+  const placeholder = ({ name: parameter, schema = {} }: Parameter): string => {
+    const example = schema.example ?? schema.enum?.[0];
+    return typeof example === 'string' ? example : parameter.replace(/\W/g, '_').toUpperCase();
+  };
+  const required = parameters.filter((parameter) => parameter.required === true);
+  const inPlace = (place: string): Parameter[] => required.filter((parameter) => parameter.in === place);
+
+  const path = inPlace('path').reduce((route, one) => route.replace(`{${one.name}}`, placeholder(one)), name);
+  const query = inPlace('query').map((one) => `${one.name}=${encodeURIComponent(placeholder(one))}`);
+  const url = `${document.servers?.[0]?.url ?? ''}${path}${query.length > 0 ? `?${query.join('&')}` : ''}`;
+  const token = tokenVariable(security);
+  const isImplied = method === 'GET' || (method === 'POST' && requestBody !== undefined);
+  return [
+    `curl ${isImplied ? '' : `-X ${method} `}${query.length > 0 ? quoted(url) : url}`,
+    ...(token === undefined ? [] : [`-H "Authorization: Bearer ${token}"`]),
+    ...inPlace('header').map((one) => `-H ${quoted(`${one.name}: ${placeholder(one)}`)}`),
+    ...(requestBody === undefined
+      ? []
+      : [
+          '-H "Content-Type: application/json"',
+          `-d ${quoted(JSON.stringify(sampleBody(document, requestBody), null, 2).replaceAll('\n', '\n  '))}`,
+        ]),
+  ].join(' \\\n  ');
 }
 
 function isOpenApiDocument(value: unknown): value is OpenApiDocument {

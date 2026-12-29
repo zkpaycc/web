@@ -8,8 +8,8 @@ import php from 'highlight.js/lib/languages/php';
 import python from 'highlight.js/lib/languages/python';
 import typescript from 'highlight.js/lib/languages/typescript';
 import xml from 'highlight.js/lib/languages/xml';
-import { CheckIcon, CopyIcon } from 'lucide-react';
-import { buttonVariants } from '@zkpay/ui/components/button';
+import type { ComponentProps } from 'react';
+import { CopyButton } from './copy-button.tsx';
 
 /** A program that turns the page into Markdown reads the language from the class. */
 const LANGUAGES = {
@@ -31,49 +31,58 @@ export function isLanguage(name: string): name is Language {
   return Object.hasOwn(LANGUAGES, name);
 }
 
-/** `listenForCopies` makes it work. Without JavaScript nobody sees it. */
-function CopyCodeButton() {
-  return (
-    <button
-      type="button"
-      data-slot="copy-code"
-      className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'group/copy noscript:hidden')}
-    >
-      <CopyIcon className="group-data-copied/copy:hidden" />
-      <CheckIcon className="hidden text-success group-data-copied/copy:block" />
-      <span>Copy</span>
-    </button>
-  );
+export function codeTitle(language: Language, code: string): string {
+  return language === 'sh' && code.startsWith('curl ') ? 'curl' : LANGUAGES[language].title;
 }
 
-interface CodeBlockProps {
+interface CodeProps {
   readonly language: Language;
   readonly children: string;
 }
 
-/** Code reads from the left, also on a page that the browser has translated into Arabic. */
-export function CodeBlock({ language, children }: CodeBlockProps) {
-  const { title, className } = LANGUAGES[language];
+export function CodeText({ language, children }: CodeProps) {
   return (
-    <figure data-slot="code-block" dir="ltr" className="not-prose rounded-xl border bg-card text-start text-card-foreground">
+    <pre
+      role="group"
+      aria-label={codeTitle(language, children)}
+      tabIndex={0}
+      className={cn(
+        'overflow-x-auto rounded-b-xl p-3 font-mono text-[0.8125rem]/relaxed sm:p-4',
+        language === 'text' ? 'whitespace-pre-wrap' : 'scroll-shadow-x',
+      )}
+    >
+      <code
+        className={LANGUAGES[language].className}
+        dangerouslySetInnerHTML={{ __html: hljs.highlight(`${children.trimEnd()}\n`, { language }).value }}
+      />
+    </pre>
+  );
+}
+
+/** Code reads from the left, also on a page that the browser has translated into Arabic. */
+export function CodeFrame(props: ComponentProps<'figure'>) {
+  return (
+    <figure
+      data-slot="code-block"
+      dir="ltr"
+      className="not-prose rounded-xl border bg-card text-start text-card-foreground"
+      {...props}
+    />
+  );
+}
+
+interface CodeBlockProps extends CodeProps {
+  readonly title?: string;
+}
+
+export function CodeBlock({ language, title, children }: CodeBlockProps) {
+  return (
+    <CodeFrame>
       <figcaption className="flex min-h-11 items-center justify-between gap-3 border-b ps-3 pe-1 text-xs font-medium text-muted-foreground sm:ps-4">
-        {title}
-        <CopyCodeButton />
+        {title ?? codeTitle(language, children)}
+        <CopyButton slot="copy-code" label="Copy" variant="ghost" />
       </figcaption>
-      <pre
-        role="group"
-        aria-label={title}
-        tabIndex={0}
-        className={cn(
-          'overflow-x-auto rounded-b-xl p-3 font-mono text-[0.8125rem]/relaxed sm:p-4',
-          language === 'text' && 'whitespace-pre-wrap',
-        )}
-      >
-        <code
-          className={className}
-          dangerouslySetInnerHTML={{ __html: hljs.highlight(`${children.trimEnd()}\n`, { language }).value }}
-        />
-      </pre>
-    </figure>
+      <CodeText language={language}>{children}</CodeText>
+    </CodeFrame>
   );
 }

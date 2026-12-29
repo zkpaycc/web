@@ -1,8 +1,20 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { execFileSync } from 'node:child_process';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiReference } from './ApiReference.tsx';
-import { describeAccess, groupOperations, sampleBody, sampleOf, type OpenApiDocument } from './openapi.ts';
+import {
+  curlOf,
+  describeAccess,
+  groupOperations,
+  innerSchema,
+  sampleBody,
+  sampleEvent,
+  sampleOf,
+  type OpenApiDocument,
+  type Operation,
+} from './openapi.ts';
+import { API_MENU_ID } from './paths.ts';
 
 const OPENAPI_URL = 'https://api.example.test/v2/openapi.json';
 
@@ -104,6 +116,75 @@ describe('sampleBody', () => {
   });
 });
 
+describe('sampleEvent', () => {
+  it('names the event itself in a body that many events share', () => {
+    const body = { content: { 'application/json': { schema: { properties: { type: { example: 'payment.confirmed' } } } } } };
+    const [group] = groupOperations({ ...DOCUMENT, paths: {}, webhooks: { 'payment.seen': { post: { requestBody: body } } } });
+
+    expect(sampleEvent(DOCUMENT, group?.operations[0] as Operation)).toEqual({ type: 'payment.seen' });
+  });
+});
+
+describe('innerSchema', () => {
+  const inside = { type: 'object', properties: { id: { type: 'string' } } };
+
+  it.each([
+    ['an object', inside],
+    ['a list', { type: 'array', items: inside }],
+    ['an object that may be missing', { anyOf: [{ type: 'null' }, inside] }],
+    ['a reference with a description of its own', { allOf: [inside], description: 'Mine' }],
+  ])('finds the fields inside %s', (_case, schema) => {
+    expect(innerSchema(DOCUMENT, schema).properties).toEqual(inside.properties);
+  });
+
+  it('finds none inside a plain value', () => {
+    expect(innerSchema(DOCUMENT, { type: 'string' }).properties).toBeUndefined();
+  });
+});
+
+describe('curlOf', () => {
+  const requestOf = (path: string, method: string, operation: object): string[] => {
+    const document = { ...DOCUMENT, servers: [{ url: 'https://api.example.test' }], webhooks: {}, paths: { [path]: { [method]: operation } } };
+    const command = curlOf(document, groupOperations(document)[0]?.operations[0] as Operation);
+    const script = `ZKPAY_API_KEY=key ZKPAY_SESSION_TOKEN=session; curl() { for argument in "$@"; do printf '%s\\0' "$argument"; done; }\n${command}`;
+    return execFileSync('sh', ['-c', script], { encoding: 'utf8' }).split('\0').slice(0, -1);
+  };
+
+  it('sends a body that has a quote in it in one piece', () => {
+    const value = { note: "it's paid" };
+    const requestBody = { content: { 'application/json': { examples: { one: { value } } } } };
+    const [url, , type, , body = ''] = requestOf('/v2/payments', 'post', { requestBody, security: [{}, { apiKey: [] }] });
+
+    expect([url, type]).toEqual(['https://api.example.test/v2/payments', 'Content-Type: application/json']);
+    expect(JSON.parse(body)).toEqual(value);
+  });
+
+  it('fills in only what the route cannot do without', () => {
+    const parameters = [
+      { name: 'id', in: 'path', required: true },
+      { name: 'from', in: 'query', required: true, schema: { example: '2027-01-01T00:00:00Z' } },
+      { name: 'limit', in: 'query' },
+      { name: 'x-nonce', in: 'header', required: true },
+    ];
+
+    expect(requestOf('/v2/keys/{id}', 'delete', { parameters, security: [{ session: [] }] })).toEqual([
+      '-X',
+      'DELETE',
+      'https://api.example.test/v2/keys/ID?from=2027-01-01T00%3A00%3A00Z',
+      '-H',
+      'Authorization: Bearer session',
+      '-H',
+      'x-nonce: X_NONCE',
+    ]);
+  });
+
+  it('prefers an API key where a sign-in works too', () => {
+    expect(requestOf('/v2/payments', 'get', { security: [{ session: [] }, { apiKey: ['payments:read'] }] })).toContain(
+      'Authorization: Bearer key',
+    );
+  });
+});
+
 describe('ApiReference', () => {
   const fetchMock = vi.fn<typeof fetch>();
 
@@ -120,14 +201,30 @@ describe('ApiReference', () => {
   it('renders the reference from the document the API serves', async () => {
     fetchMock.mockResolvedValue(Response.json(DOCUMENT));
     render(<ApiReference url={OPENAPI_URL} />);
-    expect(await screen.findByText('Register a payment')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Register a payment' })).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent)).toEqual([
       'Payments',
       'System',
       'Webhook events',
     ]);
-    expect(screen.getByText(/Known values: single, per_customer\./)).toBeTruthy();
+    expect(document.getElementById('post-v2-payments')?.textContent).toContain('Known values: single, per_customer.');
     expect(fetchMock.mock.calls[0]?.[0]).toBe(OPENAPI_URL);
+  });
+
+  it('lists every route by its title and every event by its name in the menu', async () => {
+    document.body.insertAdjacentHTML('beforeend', `<div id="${API_MENU_ID}"></div>`);
+    const menu = document.getElementById(API_MENU_ID) as HTMLElement;
+    fetchMock.mockResolvedValue(Response.json(DOCUMENT));
+    render(<ApiReference url={OPENAPI_URL} />);
+
+    const links = await within(menu).findAllByRole('link');
+    expect(links.map((link) => [link.getAttribute('href'), link.textContent])).toEqual([
+      ['#post-v2-payments', 'Register a paymentPOST'],
+      ['#get-livez', 'Liveness probeGET'],
+      ['#event-payment-seen', 'payment.seen'],
+    ]);
+    for (const { hash } of links as HTMLAnchorElement[]) expect(document.querySelector(hash)).not.toBeNull();
+    menu.remove();
   });
 
   it.each([
