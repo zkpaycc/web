@@ -138,8 +138,8 @@ export function ChannelCheckout({
         ) : null}
       </div>
 
-      <Card data-slot="channel-kpis" className="@container">
-        <CardContent className="grid grid-cols-1 gap-3 p-3 sm:gap-6 sm:px-6 sm:py-4 @2xs:grid-cols-3 @2xs:gap-2">
+      <Card data-slot="channel-kpis" className="@container py-0">
+        <CardContent className="grid grid-cols-1 gap-3 py-4 sm:gap-6 @2xs:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <p className="text-[11px]/tight font-medium text-muted-foreground sm:text-xs">
               {channelText.totalReceived}
@@ -160,7 +160,7 @@ export function ChannelCheckout({
             <p className="text-[11px]/tight font-medium text-muted-foreground sm:text-xs">
               {channelText.statusLabel}
             </p>
-            <p className="flex items-center gap-1.5 text-xs font-medium sm:gap-2 sm:text-sm">
+            <p className="flex items-center gap-1.5 text-sm font-semibold sm:gap-2 sm:text-lg">
               <span
                 aria-hidden="true"
                 className={cn(

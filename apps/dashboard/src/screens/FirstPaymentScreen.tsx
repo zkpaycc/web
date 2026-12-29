@@ -60,19 +60,19 @@ export function FirstPaymentScreen(): ReactElement {
 
   return (
     <Page
-      title="Step 2 of 2: Try it in test mode"
-      intro="Your destinations are active now. Create a test payment in one click to see the exact customer checkout experience with test coins."
+      title="Try it in test mode"
+      intro="Your addresses are saved. Create a test payment and see what your customer sees."
     >
       <Card className="max-w-2xl">
         <CardHeader>
           <div className="pb-1">
             <Badge variant="success">Step 2 of 2</Badge>
           </div>
-          <CardTitle>Run a quick test payment</CardTitle>
+          <CardTitle>Your first test payment</CardTitle>
           <CardDescription>
             {demoNetwork !== undefined && demoAsset !== undefined
-              ? `Creates a 10.00 ${demoAsset.symbol} payment on ${demoNetwork.name} using your active destination.`
-              : 'Create a testnet payment link in seconds and verify how checkout works.'}
+              ? `Creates a 10.00 ${demoAsset.symbol} payment on ${demoNetwork.name} to your address.`
+              : 'It runs on a testnet, so no real money moves.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="gap-5">
@@ -89,7 +89,7 @@ export function FirstPaymentScreen(): ReactElement {
               </AppLink>
             )}
             <AppLink to="home" testMode={false} buttonVariant="outline">
-              Skip to dashboard
+              Skip to the dashboard
             </AppLink>
           </div>
           <ErrorNotice message={createDemo.error} />

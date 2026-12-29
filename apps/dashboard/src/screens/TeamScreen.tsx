@@ -45,9 +45,8 @@ export default function TeamScreen(): ReactElement {
       <Alert variant="info">
         <InfoIcon />
         <AlertDescription>
-          There is no recovery of any kind. If the owner wallet is lost, links you already shared
-          keep paying your addresses. To create new links you&apos;d open a new account with a new
-          wallet.
+          Nobody can restore a lost owner wallet, not even zkpay. Links you already shared keep
+          paying your addresses. For new links you&apos;d open a new account with a new wallet.
         </AlertDescription>
       </Alert>
 

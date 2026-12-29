@@ -12,7 +12,7 @@ describe('OnboardingScreen', () => {
     world = await signedInOwner();
     world.merchant.destinations = [];
     openApp(world.api, '/');
-    await screen.findByText('Step 1 of 2: Set your destinations');
+    await screen.findByText('Set your destinations');
   });
 
   afterEach(closeBrowser);
@@ -22,7 +22,7 @@ describe('OnboardingScreen', () => {
   it('fills in the address of the wallet that signed in, and advises another one', () => {
     expect(valueOf('EVM address').toLowerCase()).toBe(world.owner.address.toLowerCase());
     expect(valueOf('Solana address')).toBe('');
-    expect(screen.getByText(/we recommend replacing the prefilled address/)).toBeDefined();
+    expect(screen.getByText(/enter the address of another one/)).toBeDefined();
   });
 
   it('names the networks of an EVM address as the registry has them', async () => {
@@ -43,7 +43,7 @@ describe('OnboardingScreen', () => {
 
     const shown = await signShownText();
 
-    await screen.findByText('Step 2 of 2: Try it in test mode');
+    await screen.findByText('Try it in test mode');
     expect(shown).toContain(`Destination (eip155): ${MY_ADDRESSES.eip155}`);
     expect(shown).toContain(`Destination (sui): ${MY_ADDRESSES.sui}`);
     expect(world.owner.signed).toEqual([shown]);
@@ -64,11 +64,11 @@ describe('OnboardingScreen', () => {
   });
 
   it('creates no keys when nobody wants them', async () => {
-    fireEvent.click(screen.getByRole('checkbox', { name: /starter API keys/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Also create an API key/ }));
     click('Confirm with one signature');
     await signShownText();
 
-    await screen.findByText('Step 2 of 2: Try it in test mode');
+    await screen.findByText('Try it in test mode');
     expect(world.merchant.apiKeys).toEqual([]);
     expect(screen.queryByText(/^ZKPAY_API_KEY=/)).toBeNull();
   });

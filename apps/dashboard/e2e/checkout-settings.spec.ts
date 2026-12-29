@@ -17,7 +17,7 @@ test('the owner changes the checkout speed and opens the Quickstart for a paymen
   await page.getByRole('button', { name: 'Sign in with EVM wallet', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Payment settings' })).toBeVisible();
-  await page.getByRole('radio', { name: /Fast Return for small stablecoin payments/ }).click();
+  await page.getByRole('radio', { name: /Stablecoins up to a limit/ }).click();
   await page.getByLabel('Fast Return limit (USD)').fill('75.00');
   await page.getByRole('button', { name: '5s', exact: true }).click();
   await page.getByRole('button', { name: 'Save checkout speed', exact: true }).click();

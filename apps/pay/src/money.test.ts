@@ -38,8 +38,8 @@ describe('coins and amounts', () => {
     expect(formatAmount(5_000_000n, USDC, IN_ENGLISH).display).toBe('5.00');
   });
 
-  it('shows an unlisted token in base units and every other coin with its name', () => {
-    expect(formatMoney(12_345n, UNKNOWN_COIN, IN_ENGLISH)).toBe('12,345 base units');
+  it('shows an unlisted token in its smallest units and every other coin with its name', () => {
+    expect(formatMoney(12_345n, UNKNOWN_COIN, IN_ENGLISH)).toBe('12,345 smallest units');
     expect(formatMoney(25_000_000n, USDC, IN_ENGLISH)).toBe('25.00 USDC');
     expect(formatMoney(1_000_000_000n, NATIVE_NO_SYMBOL, IN_ENGLISH)).toBe('1.00 Native coin');
   });

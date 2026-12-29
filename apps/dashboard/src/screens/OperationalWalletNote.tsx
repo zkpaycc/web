@@ -7,8 +7,8 @@ export function OperationalWalletNote(): ReactElement {
     <Alert variant="info">
       <ShieldIcon />
       <AlertDescription>
-        This wallet is your operational wallet for signing in and managing settings only. The
-        address that receives your money can, and should, be a separate cold wallet or multisig.
+        You use this wallet to sign in and to change settings. Your money should go to another
+        address, such as a hardware wallet or a multisig.
       </AlertDescription>
     </Alert>
   );

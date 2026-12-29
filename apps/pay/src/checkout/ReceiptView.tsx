@@ -4,6 +4,7 @@ import { Button } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { Fact, FactList } from '@zkpay/ui/components/fact-list';
+import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
 import { ArrowLeftIcon, DownloadIcon, PrinterIcon } from 'lucide-react';
 import { Money } from '../components/Money.tsx';
 import { shortenAddress, TransactionLink } from '../components/TransactionLink.tsx';
@@ -43,7 +44,7 @@ export default function ReceiptView({ payment, live, received, onBack }: Receipt
       : Number.NaN;
   const paidAtDate = Number.isFinite(paidAtMs) ? new Date(paidAtMs) : undefined;
   const recipientAddress = payment.destination;
-  const verifyCommand = `npx zkpay-recover verify ${payment.id}`;
+  const verifyCommand = `${RECOVER_CLI} show ${payment.id}`;
 
   const handleDownload = (): void => {
     downloadJson(`zkpay-receipt-${payment.paymentRef}.json`, {

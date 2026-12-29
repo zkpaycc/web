@@ -54,11 +54,11 @@ export function SignInScreen({ reason, onSignedIn }: SignInScreenProps): ReactEl
       <title>Sign in - zkpay dashboard</title>
       <CardHeader>
         <CardTitle render={<h1 className="text-2xl font-semibold tracking-tight" />}>
-          Sign in to zkpay Dashboard
+          Sign in to the zkpay dashboard
         </CardTitle>
         <CardDescription>
-          Sign in with an operational wallet. There is no password, and zkpay never holds or
-          controls your money.
+          Sign in with your wallet. There is no password, and zkpay never holds or controls your
+          money.
         </CardDescription>
       </CardHeader>
       <CardContent className="gap-4">

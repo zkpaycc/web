@@ -27,7 +27,7 @@ export default function DestinationHistoryScreen(): ReactElement {
   return (
     <Page
       title="Destination history"
-      intro="Every owner-signed addition, change, and retirement of your destinations."
+      intro="Every address that the owner added, changed or retired."
       breadcrumb={
         <AppLink
           to="destinations"

@@ -4,6 +4,7 @@ import { CORE_TERM_TAGS, type Eip155Reader } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { encodeSolanaAssetTerm } from '@zkpay/sdk/solana';
+import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
@@ -349,6 +350,20 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
       expect(screen.getByRole('list', { name: 'Progress of your payment' })).toBeDefined();
     });
 
+    it('says how long a confirmation takes, and how long the payer has waited', async () => {
+      openPaid({ status: 'seen' });
+
+      expect(await screen.findByText('A confirmation on Base takes a minute or two.')).toBeDefined();
+      expect(screen.getByText(/^Waiting: \d+:\d\d$/)).toBeDefined();
+    });
+
+    it('has a printable receipt with a command that reads the payment id', async () => {
+      openPaid({});
+      await pressOnceThere('View receipt');
+
+      expect(await screen.findByText(`${RECOVER_CLI} show ${payment.id}`)).toBeDefined();
+    });
+
     it.each<[string, Partial<Payment>, readonly string[], string | undefined]>([
       ['has only been seen', { status: 'seen' }, ['Payment seen'], 'Confirmed'],
       ['is paid', {}, ['Payment seen', 'Confirmed'], undefined],
@@ -555,13 +570,13 @@ describe('the checkout of a payment that takes any amount', () => {
 });
 
 describe('the checkout of a link with something this page does not know', () => {
-  it('shows base units and the address of a token that the registry does not list', async () => {
+  it('shows smallest units and the address of a token that the registry does not list', async () => {
     const token = '0x1111111111111111111111111111111111111111';
     const payment = await mint({ asset: { address: token, decimals: 6 }, amount: 42_000_000n });
     openCheckout(payment, evmNetworkOf(payment));
 
     await screen.findByText('Waiting for your payment');
-    expect(screen.getByRole('heading', { level: 1, name: 'Send 42,000,000 base units' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Send 42,000,000 smallest units' })).toBeDefined();
     expect(screen.getByText('Unknown token on Base only')).toBeDefined();
     expect(screen.getByText('42000000')).toBeDefined();
     expect(screen.getByText(token)).toBeDefined();

@@ -57,7 +57,7 @@ function AlertActions({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="alert-actions"
-      className={cn('mt-3 flex flex-wrap gap-2 group-has-[>svg]/alert:col-start-2', className)}
+      className={cn('mt-3 flex flex-wrap gap-2 group-has-[>svg]/alert:col-start-2 max-sm:*:w-full', className)}
       {...props}
     />
   );

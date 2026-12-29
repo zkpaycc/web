@@ -78,14 +78,13 @@ describe('WebhooksScreen', () => {
   });
 
   it.each([
-    ['failing', { failing_since: '2026-12-18T10:00:00Z' }, /is failing: nothing got through/],
-    ['disabled', { disabled_at: '2026-12-19T10:00:00Z' }, /is disabled after 7 days/],
+    ['failing', { failing_since: '2026-12-18T10:00:00Z' }, /is failing since .*Dec.*\. Each new event gets one try/],
+    ['disabled', { disabled_at: '2026-12-19T10:00:00Z' }, /is disabled since .*Dec.* and gets no events/],
   ])('warns about an endpoint that is %s, and since when', async (status, since, words) => {
     world.merchant.endpoints = [endpointWith({ status, ...since })];
     await open();
 
-    const warning = screen.getByText(words);
-    expect(warning.textContent).toMatch(/Since .*Dec/);
+    expect(screen.getByText(/A 2xx answer turns the endpoint on again/).textContent).toMatch(words);
   });
 
   it('sends a ping, and promises no answer', async () => {

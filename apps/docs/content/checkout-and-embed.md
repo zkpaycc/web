@@ -65,7 +65,7 @@ On some networks a confirmation takes minutes. With Fast Return your customer ca
 
 Choose in the [payment settings](https://app.zkpay.cc/settings/payments) when it applies:
 
-- **Off**: wait for the confirmation every time.
+- **Wait for confirmation**: your customer goes back once the payment is confirmed.
 - **Stablecoins up to a limit**: go back early for USDC and USDT, up to an amount that you set.
 - **Always**: go back early for every one-time payment.
 

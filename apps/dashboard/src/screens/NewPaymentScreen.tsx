@@ -47,10 +47,10 @@ function NoOpenNetwork(): ReactElement {
           <EmptyMedia>
             <FlaskConicalIcon />
           </EmptyMedia>
-          <EmptyTitle>Live networks open after the contract audits</EmptyTitle>
+          <EmptyTitle>Mainnet is coming soon</EmptyTitle>
           <EmptyDescription>
-            No live network is open yet. They open after the contract audits. Until then, you can
-            create payments in test mode, with coins that are worth nothing.
+            No live network is open yet. Until then, create payments in test mode, with coins that
+            are worth nothing.
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
@@ -81,7 +81,7 @@ function NewPayment({ networks }: { readonly networks: readonly Network[] }): Re
   return (
     <Page
       title="New payment"
-      intro="Your browser verifies your active destination and creates the payment link locally."
+      intro="Your browser checks your address and creates the link itself."
       breadcrumb={
         <AppLink
           to="payments"

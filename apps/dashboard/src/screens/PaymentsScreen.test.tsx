@@ -136,7 +136,7 @@ describe('PaymentsScreen', () => {
     const files = savedFiles();
     await open();
 
-    click('Export CSV (366d)');
+    click('Export 12 months');
 
     await waitFor(() => {
       expect(files.map(({ name }) => name)).toEqual(['zkpay-payments-test.csv']);
@@ -152,7 +152,7 @@ describe('PaymentsScreen', () => {
     await open();
     world.api.failNext('GET', '/v2/exports', { status: 503 });
 
-    click('Export CSV (366d)');
+    click('Export 12 months');
 
     expect(await screen.findByText(/zkpay answered with error 503/)).toBeDefined();
     expect(files).toEqual([]);

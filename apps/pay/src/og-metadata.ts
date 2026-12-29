@@ -74,7 +74,7 @@ export function buildPaymentOgMetadata(rawId: string): PaymentOgMetadata {
   const amountPart =
     decoded.terms.amount !== undefined
       ? isCustomToken
-        ? `${decoded.terms.amount.toString(10)} base units of ${assetLabel}`
+        ? `${decoded.terms.amount.toString(10)} smallest units of ${assetLabel}`
         : `${formatExactDecimal(decoded.terms.amount, decimals, Math.min(2, decimals))} ${assetLabel}`
       : assetLabel;
 

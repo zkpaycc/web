@@ -42,7 +42,7 @@ export function AcceptInviteScreen({
         <CardTitle render={<h1 className="text-2xl font-semibold tracking-tight" />}>
           Join a team
         </CardTitle>
-        <CardDescription>Review the team invitation before signing with your wallet.</CardDescription>
+        <CardDescription>Read what you sign before you join.</CardDescription>
       </CardHeader>
       <CardContent className="gap-4">
         <Loaded loading={loading}>

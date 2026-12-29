@@ -41,11 +41,11 @@ export default function RecoveryKitScreen(): ReactElement {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ShieldCheckIcon className="size-5 text-primary" />
-            <span>Build your offline kit</span>
+            <span>Your payments, without zkpay</span>
           </CardTitle>
           <CardDescription>
-            Generates JSONL payment records, a checksummed manifest, and step-by-step instructions
-            for forwarding funds directly on chain.
+            You get a list of your payments, the steps to collect each of them, and checksums that
+            show whether a file has changed.
           </CardDescription>
         </CardHeader>
         <CardContent className="gap-4">

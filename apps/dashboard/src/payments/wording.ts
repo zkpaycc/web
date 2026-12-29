@@ -8,11 +8,11 @@ export interface Words {
 const PAYMENT_STATES = {
   waiting: { label: 'Waiting', meaning: 'Nothing has arrived yet.' },
   seen: {
-    label: 'Seen, not final',
-    meaning: 'A payment is on its way. Wait until it is final before you ship anything.',
+    label: 'Seen, not confirmed',
+    meaning: 'A payment is on its way. Wait until it is confirmed before you ship anything.',
   },
   arrivals: { label: 'Arrivals', meaning: 'This link takes any amount, any number of times.' },
-  paid: { label: 'Paid', meaning: 'The full amount arrived and is final.' },
+  paid: { label: 'Paid', meaning: 'The full amount arrived and is confirmed.' },
   paid_within_tolerance: {
     label: 'Paid, a little short',
     meaning: 'The customer sent slightly less than you asked for, within the tolerance you set.',

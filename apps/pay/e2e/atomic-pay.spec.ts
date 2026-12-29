@@ -149,7 +149,7 @@ test('a Solana wallet pays USDC through the zkpay program', async ({ page }) => 
 
   await button(page, 'Pay 25.00 USDC with Phantom').click();
 
-  await expect(page.getByRole('heading', { name: 'Sent from Phantom' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Included on Solana' })).toBeVisible();
   const [raw] = await signedTxs();
   expect(raw).toBeDefined();
   const { instructions } = decodeSolanaTransaction(Uint8Array.from(raw ?? []));

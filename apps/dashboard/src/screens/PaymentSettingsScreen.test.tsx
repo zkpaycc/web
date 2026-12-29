@@ -30,7 +30,7 @@ describe('PaymentSettingsScreen', () => {
     fill(FIELD, '0.25');
     click('Save allowance');
 
-    expect(await screen.findByText(/^Saved\. It counts for payments you create/)).toBeDefined();
+    expect(await screen.findByText(/^Saved\. Applies to payments created/)).toBeDefined();
     expect(world.merchant.toleranceBps).toBe(25);
     expect(valueOf(FIELD)).toBe('0.25');
   });
@@ -51,6 +51,33 @@ describe('PaymentSettingsScreen', () => {
     expect(await screen.findByText(/^No answer from zkpay/)).toBeDefined();
     expect(screen.queryByText(/^Saved/)).toBeNull();
     expect(valueOf(FIELD)).toBe('1');
+  });
+
+  it.each([
+    ['60', 60],
+    ['0', 0],
+  ])('sends customers back by itself after %s seconds', async (typed, seconds) => {
+    fill('Automatic return after', typed);
+    click('Save checkout speed');
+
+    expect(await screen.findByText(/^Saved/)).toBeDefined();
+    expect(changes()[0]?.body).toMatchObject({ auto_redirect_seconds: seconds });
+  });
+
+  it('fills in a common time with one click, and says which one is chosen', () => {
+    click('5s');
+
+    expect(screen.getByLabelText<HTMLInputElement>('Automatic return after').value).toBe('5');
+    expect(screen.getByRole('button', { name: '5s' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Off' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it.each(['61', '-1', '2.5', ''])('refuses "%s" as the seconds of an automatic return', async (typed) => {
+    fill('Automatic return after', typed);
+    click('Save checkout speed');
+
+    expect(await screen.findByText('Enter a whole number of seconds from 0 to 60.')).toBeDefined();
+    expect(changes()).toEqual([]);
   });
 
   it('takes the note about the last change away when the field changes', async () => {

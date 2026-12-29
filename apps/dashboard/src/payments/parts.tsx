@@ -39,7 +39,7 @@ export function DestinationFlag({ check }: { readonly check: PaymentCheck }): Re
   return check.status === 'mine' ? (
     <span className="inline-flex items-center gap-1.5 text-sm text-success">
       <CircleCheckIcon className="size-4 shrink-0" />
-      <span>Matches your pinned list</span>
+      <span>This is your address</span>
     </span>
   ) : (
     <Badge variant="destructive">

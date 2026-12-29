@@ -82,7 +82,7 @@ describe('a session', () => {
 
     openApp(api, '/payments');
 
-    expect(await screen.findByText('Step 1 of 2: Set your destinations')).toBeDefined();
+    expect(await screen.findByText('Set your destinations')).toBeDefined();
   });
 
   it('opens the account for staff before the owner has set an address', async () => {
@@ -150,7 +150,7 @@ describe('a session', () => {
 
     click('Sign out');
 
-    expect(heading()).toBe('Sign in to zkpay Dashboard');
+    expect(heading()).toBe('Sign in to the zkpay dashboard');
     expect(readSession()).toBeUndefined();
     expect(window.location.pathname).toBe('/signin');
     await waitFor(() => {
@@ -188,7 +188,7 @@ describe('a session', () => {
       owner.emit('accountsChanged', []);
     });
 
-    expect(heading()).toBe('Sign in to zkpay Dashboard');
+    expect(heading()).toBe('Sign in to the zkpay dashboard');
   });
 
   it('shows the next account nothing of the last one', async () => {
@@ -307,7 +307,7 @@ describe('new API keys', () => {
     expect(screen.getByText(line)).toBeDefined();
     confirm('Sign out without your new API keys?', 'Sign out');
 
-    expect(heading()).toBe('Sign in to zkpay Dashboard');
+    expect(heading()).toBe('Sign in to the zkpay dashboard');
     expect(screen.queryByText(line)).toBeNull();
   });
 });
@@ -332,7 +332,7 @@ describe('pages', () => {
   });
 
   it.each([
-    ['before anyone signs in', accountWith, 'Sign in to zkpay Dashboard'],
+    ['before anyone signs in', accountWith, 'Sign in to the zkpay dashboard'],
     ['after sign-in', signedInOwner, 'Home'],
   ] as const)('link to the terms, privacy and support %s', async (_, start, title) => {
     const { api } = await start();
@@ -404,7 +404,7 @@ describe('a wallet without an account', () => {
     fill('Business or display name', ' Acme Goods ');
     click('Create merchant account');
 
-    await screen.findByText('Step 1 of 2: Set your destinations');
+    await screen.findByText('Set your destinations');
     expect(api.callsTo('POST', '/v2/merchants')).toMatchObject([
       { body: { display_name: 'Acme Goods' } },
     ]);

@@ -30,7 +30,7 @@ describe('the title of a shared payment link', () => {
     [
       'a token that the registry does not list',
       { asset: { address: '0x1111111111111111111111111111111111111111', decimals: 6 }, amount: 42_000_000n },
-      'Pay 42000000 base units of Unknown token on Base - zkpay',
+      'Pay 42000000 smallest units of Unknown token on Base - zkpay',
     ],
   ])('says what a payment of %s asks for', async (_what, payment, title) => {
     expect(buildPaymentOgMetadata((await mint(payment)).id)).toMatchObject({ title, decoded: true });

@@ -105,7 +105,7 @@ export const SCREENS: readonly DashboardScreen[] = [
     name: 'sign in',
     show: async (page) => {
       await page.goto('/');
-      await expect(page.getByRole('heading', { level: 1, name: 'Sign in to zkpay Dashboard' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Sign in to the zkpay dashboard' })).toBeVisible();
     },
   },
   {
@@ -121,7 +121,7 @@ export const SCREENS: readonly DashboardScreen[] = [
       api.addMerchant({ owner: { family: 'eip155', address: wallet.address }, destinations: [] });
       await signIn(page, '/');
       await expect(
-        page.getByRole('heading', { level: 1, name: 'Step 1 of 2: Set your destinations' }),
+        page.getByRole('heading', { level: 1, name: 'Set your destinations' }),
       ).toBeVisible();
     },
   },

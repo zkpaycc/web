@@ -29,7 +29,7 @@ export default function ApiKeysScreen(): ReactElement {
   return (
     <Page
       title={`API keys, ${testMode ? 'test' : 'live'} mode`}
-      intro="Scoped server keys for creating and reading payments without exposing your owner wallet."
+      intro="Your server uses a key to create and read payments."
     >
       <Alert variant="info">
         <InfoIcon />
@@ -48,7 +48,7 @@ export default function ApiKeysScreen(): ReactElement {
           <CardHeader>
             <CardTitle>Create {testMode ? 'a test' : 'a live'} key</CardTitle>
             <CardDescription>
-              The full secret is shown once right after you sign with your owner wallet.
+              You see the whole key once, right after you sign.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -70,7 +70,7 @@ export default function ApiKeysScreen(): ReactElement {
               caption="Your API keys, the newest first"
               columns={['Name', 'Starts with', 'Can', 'Created', 'Last used', 'State']}
               empty="No keys yet."
-              emptyHint="Create a scoped key above to integrate zkpay with your backend."
+              emptyHint="Create one above for your server."
               emptyIcon={<KeyRoundIcon />}
               mobileCards={visible.map((key) => (
                 <KeyCard key={key.id} apiKey={key} prefix={prefix} onRevoked={keys.reload} />

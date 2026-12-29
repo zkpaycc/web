@@ -85,12 +85,12 @@ export default function QuickstartScreen(): ReactElement {
   return (
     <Page
       title="Quickstart"
-      intro="Copy-ready integration snippets pre-filled with your merchant ID and active destination wallet."
+      intro="Code for your server and your page, with your account id and your address filled in."
     >
       <Card className="max-w-3xl">
         <CardHeader>
           <CardTitle>Your configuration</CardTitle>
-          <CardDescription>Keep these values in your backend environment.</CardDescription>
+          <CardDescription>Set these values on your server.</CardDescription>
         </CardHeader>
         <CardContent className="gap-3">
           <pre className="overflow-x-auto rounded-lg border bg-muted p-3 text-xs">
@@ -105,7 +105,7 @@ export default function QuickstartScreen(): ReactElement {
       <Card className="max-w-3xl">
         <CardHeader className="gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Integration mode">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Kind of payment">
               <Button
                 type="button"
                 size="sm"
@@ -128,7 +128,7 @@ export default function QuickstartScreen(): ReactElement {
               </Button>
             </div>
             <ExternalLink href="https://docs.zkpay.cc/integrations" className="text-sm font-medium">
-              Full integration guides
+              Read the guides
             </ExternalLink>
           </div>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Framework">

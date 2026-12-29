@@ -36,9 +36,9 @@ export default function DestinationsScreen(): ReactElement {
   return (
     <Page
       title="Destinations"
-      intro={`One active address per network family. Setting a new one replaces the previous address and keeps it in history. ${
+      intro={`The addresses that get your money, one for each kind of network. A new address takes the place of the old one, which stays in the history. ${
         isOwner
-          ? 'Changes require a signature of your wallet and apply immediately.'
+          ? 'A change needs a signature from your wallet and applies at once.'
           : 'Only the owner can change them.'
       }`}
       action={
@@ -96,8 +96,8 @@ function PastDestinations({
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-semibold">Previous destinations</h2>
         <p className="text-sm text-muted-foreground">
-          Past addresses stay here for tracking and verifying earlier payment links. Retire a
-          replaced address if it is compromised so payers see a warning.
+          Links you shared earlier still pay these addresses. If one of them is no longer safe,
+          retire it, and anyone who opens such a link sees a warning.
         </p>
       </div>
       <Table
@@ -186,8 +186,8 @@ function RetirePastButton({
         onConfirm={retire.run}
       >
         <p>
-          Payers opening earlier links to this address will see a warning that you retired it.
-          Existing links still point to it on chain because the address is part of the link.
+          Anyone who opens an earlier link to this address sees a warning that you retired it. The
+          link still pays this address, because the address is part of the link.
         </p>
       </AskFirst>
       <ErrorNotice message={retire.error} />
