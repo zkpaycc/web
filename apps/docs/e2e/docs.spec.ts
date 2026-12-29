@@ -162,6 +162,22 @@ test('the language of a sample stays chosen on the next page', async ({ page }) 
   await expect(page.getByRole('radio', { name: 'TypeScript' }).first()).toBeChecked();
 });
 
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('a guide can be read, its languages switched and the next page opened', async ({ page }) => {
+    await page.goto('/webhooks');
+    await expect(page.getByRole('heading', { level: 1, name: 'Receive webhooks' })).toBeVisible();
+
+    await page.getByRole('radio', { name: 'Python' }).check();
+    await expect(page.getByText('def is_from_zkpay')).toBeVisible();
+    await expect(page.getByText('func IsFromZkpay')).toBeHidden();
+
+    await page.getByRole('navigation', { name: 'Reference' }).getByRole('link', { name: 'Error codes' }).click();
+    await expect(page).toHaveURL('/errors');
+  });
+});
+
 test('the theme that a reader chose is there before the next page is drawn', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
