@@ -11,12 +11,12 @@ const STEPS = [
   {
     index: '02',
     title: 'Use any wallet',
-    body: 'Open the payment in the explorer or run our open-source tool. The wallet only pays the network fee.',
+    body: "Run our open-source tool, or open the payment in the explorer. The wallet needs a little of the network's own coin.",
   },
   {
     index: '03',
     title: 'The contract pays you',
-    body: 'It can only pay the wallet that is part of the payment address. Nobody can send the money elsewhere.',
+    body: 'Your wallet is part of the payment address. Apart from the 0.5% fee, the money can go nowhere else.',
   },
 ] as const;
 

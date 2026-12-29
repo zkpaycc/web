@@ -104,7 +104,7 @@ function ChannelPreview() {
       <div className="flex flex-col gap-3.5 rounded-xl border bg-muted/35 p-4 contrast-more:bg-card sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center rounded-full border bg-card px-2.5 py-0.5 text-xs font-medium">
-            One address per customer
+            Example channel
           </span>{' '}
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
             <span className="size-2 rounded-full bg-success" aria-hidden="true" />

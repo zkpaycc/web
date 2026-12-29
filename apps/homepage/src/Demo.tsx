@@ -14,22 +14,23 @@ export function Demo() {
           Everything runs on testnets, so no real money moves.
         </p>
       </div>
-      <span id="channel" className="sr-only" />
-      {/* The full height of the demo, so the footer doesn't jump when the script has loaded. */}
-      <div id="live-demo" className="min-h-192 noscript:min-h-0">
-        <noscript>
-          <div className="flex flex-col items-start gap-4">
-            <p>The demo needs JavaScript. You can also create a test payment, or read how it works.</p>
-            <div className="flex flex-wrap gap-3">
-              <a href={CREATE_PAYMENT_URL} className={buttonVariants()}>
-                Create a test payment
-              </a>
-              <a href={`${DOCS_URL}/integrations`} className={buttonVariants({ variant: 'outline' })}>
-                Read the guides
-              </a>
+      <div id="channel" className="scroll-mt-24">
+        {/* Room for the demo, so the footer hardly moves when the script has loaded. */}
+        <div id="live-demo" className="min-h-192 noscript:min-h-0">
+          <noscript>
+            <div className="flex flex-col items-start gap-4">
+              <p>The demo needs JavaScript. You can also create a test payment, or read how it works.</p>
+              <div className="flex flex-wrap gap-3">
+                <a href={CREATE_PAYMENT_URL} className={buttonVariants()}>
+                  Create a test payment
+                </a>
+                <a href={`${DOCS_URL}/integrations`} className={buttonVariants({ variant: 'outline' })}>
+                  Read the guides
+                </a>
+              </div>
             </div>
-          </div>
-        </noscript>
+          </noscript>
+        </div>
       </div>
     </Container>
   );

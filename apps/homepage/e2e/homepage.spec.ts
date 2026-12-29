@@ -17,7 +17,7 @@ async function openDetails(page: Page, title: string): Promise<void> {
 
 const KINDS = [
   { tab: 'One-time payment', text: 'Quick return to your shop' },
-  { tab: 'Payment channel', text: 'One address per customer' },
+  { tab: 'Payment channel', text: 'Example channel' },
 ];
 
 async function chooseKind(page: Page, tab: string): Promise<void> {
@@ -72,6 +72,24 @@ test('the example checkout is a link to the real one', async ({ page }) => {
 
   await expect(page.getByRole('link', { name: 'Open the example checkout' })).toHaveAttribute('href', CHECKOUT_URL);
 });
+
+for (const viewport of [{ width: 360, height: 740 }, { width: 1280, height: 800 }]) {
+  test(`the link to a payment channel opens it below the header in a window of ${String(viewport.width)} pixels`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await page.getByText('Payment channel', { exact: true }).first().click();
+    await page.getByRole('link', { name: 'Try a payment channel' }).click();
+
+    const choice = page.getByRole('radio', { name: 'Payment channel' });
+    await expect(choice).toBeChecked();
+    const headerHeight = (await page.getByRole('banner').boundingBox())?.height ?? Number.NaN;
+    const top = (await choice.boundingBox())?.y;
+    expect(top).toBeGreaterThan(headerHeight);
+    expect(top).toBeLessThan(headerHeight + 100);
+  });
+}
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`a phone reads the link from the QR code in the ${colorScheme} theme`, async ({ page }) => {
