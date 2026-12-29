@@ -1,6 +1,6 @@
 # Privacy
 
-What zkpay stores, why, for how long, and who else sees it. This version is from 25 December 2026.
+What zkpay stores, why, for how long, and who else sees it. This version is from 29 December 2026.
 
 We use no analytics, no ads and no cookies. Nobody needs to give us a name, an email address or a password to pay or to get paid.
 
@@ -37,7 +37,7 @@ We use this to show payments, send webhooks, forward money and keep the servers 
 
 ## What stays in your browser
 
-The pay page remembers your language, colour theme and settings, and the payments you follow, on your own device. The dashboard remembers your colour theme, and keeps you signed in until you close the tab. We don't get your settings or your list of payments, but the pages do ask our API about each payment they show.
+The pay page remembers your language, colour theme and settings, and the payments you follow, on your own device. The dashboard remembers your colour theme, and keeps you signed in until you close the tab. This site and the docs remember your colour theme, and the docs also the programming language you chose for the examples. The demo shop remembers your orders until you close the tab. We don't get your settings or your list of payments, but the pages do ask our API about each payment they show.
 
 ## Who else is involved
 

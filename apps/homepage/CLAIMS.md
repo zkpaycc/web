@@ -40,7 +40,7 @@ The site only says what one of these sources shows. When a source changes, chang
 | Nobody needs an account to create a payment | `POST /v2/payments` is public (`app/apps/api/src/controllers/payments.controller.ts`) |
 | We never ask for an email address or a password | D-187 |
 | The SDK makes the payment id on the merchant's server and checks every answer | `ts-sdk/packages/sdk/src/mint.ts` and `client.ts` |
-| Webhooks are signed, and sent up to 20 times over about 8 hours | `app/apps/relay/src/signing-service.ts` and `backoff.ts` |
+| Webhooks are signed, and sent up to 20 times over about 7.5 hours | `app/apps/relay/src/signing-service.ts` and `core/retry-policy.ts` |
 | With an account, a merchant can accept small differences | `tolerance_bps` in `app/apps/api/src/controllers/merchants.controller.ts` |
 | A payment can show until when its price holds | `quote_expiry`, in `apps/docs/content/amounts.md` |
 | The explorer checks the contract on every network, and compares the address on Ethereum, Base and BNB Smart Chain | `apps/pay/src/pipeline.ts`, `checkAnchor` of each adapter in `@zkpay/sdk` |

@@ -17,7 +17,7 @@ The networks charge their own fees. The payer pays for their own transfer, and w
 ## What we do
 
 - We watch the networks for payments and show what we see on the pay page, in the dashboard and through the API.
-- We send signed webhooks for the payments you registered, and try up to 20 times over about 8 hours if your server doesn't accept them.
+- We send signed webhooks for the payments you registered, and try up to 20 times over about 7.5 hours if your server doesn't accept them. Once it has failed for an hour, each event gets one last try.
 - Our bot calls the contract for you and pays the network fee, once a [minimum](/networks) has arrived. It can't change where the money goes, and anyone else can make the same call.
 
 ## What we don't do

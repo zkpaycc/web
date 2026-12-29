@@ -110,7 +110,7 @@ test.describe('buying in the demo shop', () => {
   test.beforeEach(async ({ page }) => {
     registered.length = 0;
     await page.routeWebSocket('wss://rt.zkpay.cc/**', () => undefined);
-    await page.route('https://pay.zkpay.cc/**', (route) =>
+    await page.context().route('https://pay.zkpay.cc/**', (route) =>
       route.fulfill({ contentType: 'text/html', body: '<h1>The checkout</h1>' }),
     );
     await page.route('https://api.zkpay.cc/v2/payments**', async (route) => {
@@ -158,15 +158,71 @@ test.describe('buying in the demo shop', () => {
     expect(new URL(page.url()).search).toBe('');
   });
 
+  async function buyInPopup(page: Page) {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.getByText('Options', { exact: true }).click();
+    await page.getByRole('radio', { name: 'In a popup' }).click();
+    const opened = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'Pay with zkpay' }).click();
+    const popup = await opened;
+    await expect(popup.getByRole('heading', { name: 'The checkout' })).toBeVisible();
+    await expect(page.getByText('The checkout is open', { exact: true })).toBeVisible();
+    return popup;
+  }
+
+  test('does not thank a customer who closes the popup without paying', async ({ page }) => {
+    const popup = await buyInPopup(page);
+
+    await popup.close();
+
+    await expect(page.getByText('You left the checkout', { exact: true })).toBeVisible();
+    await expect(page.getByText('Thank you for your order')).toHaveCount(0);
+  });
+
+  test('thanks the customer as soon as the popup has seen the money', async ({ page }) => {
+    const popup = await buyInPopup(page);
+
+    await popup.evaluate(() => {
+      const paymentId = window.location.pathname.split('/').pop();
+      (window.opener as Window).postMessage({ type: 'zkpay:checkout:seen', paymentId }, '*');
+    });
+    await expect(page.getByText('Thank you for your order', { exact: true })).toBeVisible();
+    await popup.close();
+
+    await expect(page.getByText('Thank you for your order', { exact: true })).toBeVisible();
+  });
+
+  test('keeps the order while the customer looks at the payment channel', async ({ page }) => {
+    const popup = await buyInPopup(page);
+    await popup.close();
+
+    await page.getByRole('radio', { name: 'Payment channel' }).click();
+    await expect(page.getByRole('button', { name: 'Create the address' })).toBeVisible();
+    await expect(page.getByText('You left the checkout', { exact: true })).toBeHidden();
+    await page.getByRole('radio', { name: 'One-time payment' }).click();
+
+    await expect(page.getByText('You left the checkout', { exact: true })).toBeVisible();
+  });
+
   test('says what is wrong with the wallet address', async ({ page }) => {
     await page.getByText('Options', { exact: true }).click();
-    await page.getByLabel('Wallet of the shop').fill('0x123');
+    await page.getByRole('textbox', { name: 'Wallet of the shop' }).fill('0x123');
 
     await page.getByRole('button', { name: 'Pay with zkpay' }).click();
 
     await expect(page.getByRole('alert')).toContainText('0x123');
     expect(registered).toEqual([]);
   });
+});
+
+test('the theme that a reader chose is there before the next page is drawn', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Switch between light and dark' }).click();
+  await page.goto('/fees', { waitUntil: 'commit' });
+  await page.waitForFunction(() => performance.getEntriesByType('paint').length > 0);
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
 test('a short page still ends with the footer at the bottom of the window', async ({ page }) => {

@@ -23,6 +23,7 @@ export const site: Site = {
   url: 'https://zkpay.cc',
   name: 'zkpay',
   Layout: SiteLayout,
+  scriptBlocksPaint: true,
   pages: [
     {
       path: '/',

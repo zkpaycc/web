@@ -64,6 +64,12 @@ describe('renderMarkdown', () => {
     expect(text).toMatch(/<td[^>]*><span><em>2<\/em><\/span><\/td>/);
   });
 
+  it('names a table above the first section after the page', () => {
+    const { text } = renderMarkdown('# Glossary\n\nWhat words mean.\n\n| a | b |\n| - | - |\n| 1 | 2 |\n');
+
+    expect(text).toContain('aria-label="Glossary"');
+  });
+
   it('labels each cell of a table with three columns, because on a phone each row is a list', () => {
     const { text } = renderMarkdown(`${GUIDE}\n| Code | \`status\` | Fix |\n| --- | --- | --- |\n| a | 400 | Wait |\n`);
 

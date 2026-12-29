@@ -1,3 +1,5 @@
+import { isDetectedInFull, isPaid } from '@zkpay/sdk';
+
 export interface Order {
   readonly reference: string;
   readonly paymentId: string;
@@ -43,9 +45,36 @@ export function returnUrls(origin: string, reference: string) {
   return { returnUrl: `${demo}?order=${reference}`, cancelUrl: `${demo}?cancelled=${reference}` };
 }
 
-export function readReturn(search: string): { readonly order: Order; readonly isCancelled: boolean } | undefined {
+export type Stage = 'paying' | 'left' | 'returned';
+
+export interface Visit {
+  readonly order: Order;
+  readonly stage: Stage;
+}
+
+export function readReturn(search: string): Visit | undefined {
   const params = new URLSearchParams(search);
   const cancelled = params.get('cancelled');
   const order = readOrder(params.get('order') ?? cancelled ?? '');
-  return order && { order, isCancelled: cancelled !== null };
+  return order && { order, stage: cancelled === null ? 'returned' : 'left' };
+}
+
+const UNPAID = {
+  paying: { title: 'The checkout is open', text: 'Pay in the other window. This page changes when the money arrives.' },
+  left: { title: 'You left the checkout', text: 'It stays open, and you can still pay.' },
+};
+
+type PaidSoFar = Parameters<typeof isDetectedInFull>[0];
+
+export function describeOrder(stage: Stage, payment: PaidSoFar | undefined) {
+  const isConfirmed = payment !== undefined && isPaid(payment);
+  const isSeen = payment !== undefined && isDetectedInFull(payment);
+  if (stage !== 'returned' && !isConfirmed && !isSeen) return { ...UNPAID[stage], needsPayment: true };
+  return {
+    title: 'Thank you for your order',
+    text: isConfirmed
+      ? 'The payment is confirmed, so the shop can ship it.'
+      : 'The shop ships it when the payment is confirmed.',
+    needsPayment: false,
+  };
 }

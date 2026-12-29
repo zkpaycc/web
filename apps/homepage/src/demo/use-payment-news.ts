@@ -13,9 +13,13 @@ export interface PaymentNews {
   readonly items: readonly NewsItem[];
 }
 
-function describeTransfer({ amount, network, match, status }: PaymentTransfer): string {
-  const paid = match === 'expected' ? `${formatAssetAmount(amount, network, COIN)} ${COIN}` : 'Another coin';
-  return `${paid} ${status === 'detected' ? 'seen' : status}`;
+function describeMoney({ amount, network, match }: PaymentTransfer): string {
+  if (match === 'expected') return `${formatAssetAmount(amount, network, COIN)} ${COIN}`;
+  return match === 'wrong_network' ? 'Money on another network' : 'Another coin';
+}
+
+function describeTransfer(transfer: PaymentTransfer): string {
+  return `${describeMoney(transfer)} ${transfer.status === 'detected' ? 'seen' : transfer.status}`;
 }
 
 export function usePaymentNews(

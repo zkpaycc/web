@@ -1,5 +1,5 @@
 import { openZkpayCheckout, type CheckoutMode } from '@zkpay/checkout';
-import { isPaid } from '@zkpay/sdk';
+import type { Payment } from '@zkpay/sdk';
 import { Button, buttonVariants } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { CheckboxField } from '@zkpay/ui/components/checkbox-field';
@@ -8,7 +8,7 @@ import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { useState } from 'react';
 import { ActionButton } from './ActionButton.tsx';
 import { ShopView } from './ShopView.tsx';
-import { newReference, readReturn, returnUrls, saveOrder, type Order } from './orders.ts';
+import { describeOrder, newReference, readReturn, returnUrls, saveOrder, type Visit } from './orders.ts';
 import { createOneTimePayment } from './payments.ts';
 import { COIN, type Endpoints } from './settings.ts';
 import { usePaymentNews } from './use-payment-news.ts';
@@ -16,8 +16,8 @@ import type { Wallet } from './use-wallet.tsx';
 
 const ITEMS = [
   { name: 'Espresso beans', price: '5.00' },
-  { name: 'Studio hoodie', price: '25.00' },
-  { name: 'Compact keyboard', price: '75.00' },
+  { name: 'Coffee mug', price: '12.00' },
+  { name: 'Studio hoodie', price: '19.00' },
 ] as const;
 
 type ItemName = (typeof ITEMS)[number]['name'];
@@ -27,25 +27,20 @@ const CHECKOUT_MODES = [
   { value: 'popup', label: 'In a popup', hint: 'The shop stays open behind it. On a phone it opens as a page.' },
 ] as const;
 
-interface OrderCardProps {
-  readonly order: Order;
-  readonly isCancelled: boolean;
-  readonly isConfirmed: boolean;
+interface OrderCardProps extends Visit {
+  readonly payment: Payment | undefined;
   readonly checkoutUrl: string;
   readonly onReset: () => void;
 }
 
-function OrderCard({ order, isCancelled, isConfirmed, checkoutUrl, onReset }: OrderCardProps) {
+function OrderCard({ order, stage, payment, checkoutUrl, onReset }: OrderCardProps) {
   const { item, price, network, reference } = order;
-  const needsPayment = isCancelled && !isConfirmed;
-  const shipping = isConfirmed
-    ? 'The payment is confirmed, so the shop can ship it.'
-    : 'The shop ships it when the payment is confirmed.';
+  const { title, text, needsPayment } = describeOrder(stage, payment);
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{needsPayment ? 'You left the checkout' : 'Thank you for your order'}</CardTitle>
-        <CardDescription>{needsPayment ? 'It stays open, and you can still pay.' : shipping}</CardDescription>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{text}</CardDescription>
       </CardHeader>
       <CardContent className="gap-6">
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
@@ -78,7 +73,7 @@ interface ShopDemoProps {
 
 export function ShopDemo({ endpoints, wallet }: ShopDemoProps) {
   const [visit, setVisit] = useState(() => readReturn(window.location.search));
-  const [itemName, setItemName] = useState<ItemName>('Studio hoodie');
+  const [itemName, setItemName] = useState<ItemName>('Espresso beans');
   const [mode, setMode] = useState<CheckoutMode>('redirect');
   const [returnsWhenSeen, setReturnsWhenSeen] = useState(true);
   const news = usePaymentNews(visit?.order.paymentId, endpoints);
@@ -95,12 +90,17 @@ export function ShopDemo({ endpoints, wallet }: ShopDemoProps) {
     );
     const order = { reference, paymentId, item: itemName, price, network: wallet.network.name };
     saveOrder(order);
-    if (mode === 'popup') setVisit({ order, isCancelled: false });
+    if (mode === 'popup') setVisit({ order, stage: 'paying' });
+    const hasPaid = (): void => {
+      setVisit({ order, stage: 'returned' });
+    };
     openZkpayCheckout({
       checkoutUrl: checkoutUrlOf(paymentId),
       mode,
-      onCancel: () => {
-        setVisit({ order, isCancelled: true });
+      onSeen: hasPaid,
+      onPaid: hasPaid,
+      onClose: () => {
+        setVisit((now) => (now?.stage === 'paying' ? { order, stage: 'left' } : now));
       },
     });
   };
@@ -144,7 +144,7 @@ export function ShopDemo({ endpoints, wallet }: ShopDemoProps) {
       ) : (
         <OrderCard
           {...visit}
-          isConfirmed={news.payment !== undefined && isPaid(news.payment)}
+          payment={news.payment}
           checkoutUrl={checkoutUrlOf(visit.order.paymentId)}
           onReset={reset}
         />

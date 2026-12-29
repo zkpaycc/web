@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readReturn, returnUrls, saveOrder } from './orders.ts';
+import { describeOrder, readReturn, returnUrls, saveOrder, type Stage } from './orders.ts';
 
 const ORDER = {
   reference: 'order-1a2b3c4d',
   paymentId: 'zkpay1example',
   item: 'Studio hoodie',
-  price: '25.00',
+  price: '19.00',
   network: 'Base Sepolia',
 };
 
@@ -30,7 +30,7 @@ describe('coming back from the checkout', () => {
 
     expect(comeBackBy(returnUrl)).toEqual({
       order: ORDER,
-      isCancelled: false,
+      stage: 'returned',
     });
   });
 
@@ -39,7 +39,7 @@ describe('coming back from the checkout', () => {
 
     expect(comeBackBy(cancelUrl)).toEqual({
       order: ORDER,
-      isCancelled: true,
+      stage: 'left',
     });
   });
 
@@ -62,5 +62,35 @@ describe('coming back from the checkout', () => {
     expect(() => {
       saveOrder(ORDER);
     }).not.toThrow();
+  });
+});
+
+describe('what the shop says about an order', () => {
+  const waiting = { kind: 'single', amount: '5000000', amount_status: 'waiting', received: { confirmed: '0', pending: '0' } };
+  const seen = { ...waiting, received: { confirmed: '0', pending: '5000000' } };
+  const paid = { ...waiting, amount_status: 'paid', received: { confirmed: '5000000', pending: '0' } };
+
+  it.each<[Stage, typeof waiting | undefined, string]>([
+    ['paying', undefined, 'The checkout is open'],
+    ['paying', waiting, 'The checkout is open'],
+    ['left', waiting, 'You left the checkout'],
+  ])('asks for the money while the customer is %s and nothing has come', (stage, payment, title) => {
+    expect(describeOrder(stage, payment)).toMatchObject({ title, needsPayment: true });
+  });
+
+  it.each<[Stage, typeof waiting | undefined]>([
+    ['returned', undefined],
+    ['paying', seen],
+    ['left', seen],
+  ])('thanks a customer who is %s once the money is seen, and waits with the shipping', (stage, payment) => {
+    expect(describeOrder(stage, payment)).toEqual({
+      title: 'Thank you for your order',
+      text: 'The shop ships it when the payment is confirmed.',
+      needsPayment: false,
+    });
+  });
+
+  it('ships when the payment is confirmed', () => {
+    expect(describeOrder('left', paid).text).toBe('The payment is confirmed, so the shop can ship it.');
   });
 });
