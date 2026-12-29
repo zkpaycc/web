@@ -237,10 +237,16 @@ function NextSteps({
   const returnTargetUrl = returnBack?.url ?? '';
   const isPopup = popupBridge?.active === true;
   const canAutoRedirect = !isPopup && returnBack !== undefined && autoSeconds > 0 && !autoPaused;
-  const [secondsLeft, setSecondsLeft] = useState(canAutoRedirect ? autoSeconds : 0);
+  const canAutoClose = isPopup && autoSeconds > 0 && !autoPaused;
+  const shouldCountdown = canAutoRedirect || canAutoClose;
+  const [secondsLeft, setSecondsLeft] = useState(shouldCountdown ? autoSeconds : 0);
 
   useEffect(() => {
-    if (!canAutoRedirect || returnTargetUrl === '') {
+    if (!shouldCountdown) {
+      setSecondsLeft(0);
+      return;
+    }
+    if (canAutoRedirect && returnTargetUrl === '') {
       setSecondsLeft(0);
       return;
     }
@@ -249,7 +255,12 @@ function NextSteps({
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           window.clearInterval(timer);
-          window.location.assign(returnTargetUrl);
+          if (isPopup) {
+            popupBridge.send('done', live);
+            window.close();
+          } else {
+            window.location.assign(returnTargetUrl);
+          }
           return 0;
         }
         return prev - 1;
@@ -258,7 +269,7 @@ function NextSteps({
     return () => {
       window.clearInterval(timer);
     };
-  }, [canAutoRedirect, autoSeconds, returnTargetUrl]);
+  }, [shouldCountdown, canAutoRedirect, isPopup, popupBridge, live, autoSeconds, returnTargetUrl]);
 
   const receiptUrl = isPaid(live) || fastReturn ? new URL(href(`/p/${id}`), window.location.href).href : undefined;
   const hasActions = isPopup || returnBack !== undefined || onOpenReceipt !== undefined || receiptUrl !== undefined;
@@ -266,9 +277,12 @@ function NextSteps({
 
   return (
     <div className="flex flex-col gap-3">
-      {canAutoRedirect && secondsLeft > 0 ? (
+      {shouldCountdown && secondsLeft > 0 ? (
         <p className="text-sm font-medium text-foreground tabular-nums" role="status">
-          {fastText.returningIn(returnBack.domain.hostname, secondsLeft)}
+          {fastText.returningIn(
+            isPopup ? (popupBridge.host ?? 'merchant') : (returnBack?.domain.hostname ?? 'merchant'),
+            secondsLeft,
+          )}
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
@@ -277,13 +291,13 @@ function NextSteps({
             <Button
               size="lg"
               onClick={() => {
-                popupBridge.send(isPaid(live) ? 'paid' : 'seen', live);
+                popupBridge.send('done', live);
                 window.close();
               }}
             >
               {fastText.doneReturn(popupBridge.host ?? 'merchant')}
             </Button>
-            {fastReturn ? (
+            {canAutoClose || fastReturn ? (
               <Button variant="outline" size="lg" onClick={onPauseAuto}>
                 {fastText.stayForReceipt}
               </Button>

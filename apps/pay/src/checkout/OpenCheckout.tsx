@@ -14,6 +14,7 @@ import { progressOf } from '../payment-progress.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import { PAY_REGISTRY } from '../registry.ts';
 import type { PayStateParams } from '../router.ts';
+import { getRpcUrlsForNetwork } from '../rpc.ts';
 import { LoadBoundary } from '../shell/LoadBoundary.tsx';
 import type { Retry } from '../use-verification.ts';
 import { useBrowserWallets } from '../wallets/browser-wallets.ts';
@@ -21,6 +22,7 @@ import { ChannelCheckout } from './ChannelCheckout.tsx';
 import { OneTimeCheckout } from './OneTimeCheckout.tsx';
 import { PayCard } from './PayCard.tsx';
 import { createPopupBridge } from './popup-bridge.ts';
+import { useSentTransaction } from './sent-tx.ts';
 import { describeStatus, type StatusAnswers } from './status-text.ts';
 import { StatusLine } from './StatusLine.tsx';
 import { useLivePayment } from './use-live-payment.ts';
@@ -96,18 +98,36 @@ export function OpenCheckout({
 }: OpenCheckoutProps) {
   const language = useLanguage();
   const { status: statusText, wallet: walletText, warnings: warningText } = language.text;
-  const { href } = usePayEnvironment();
+  const { href, options, fetchFn } = usePayEnvironment();
   const { coin, display } = terms;
   const { amount: asked } = terms.decoded.terms;
   const [lastVerified, setLastVerified] = useState<VerifiedPayment | undefined>(payment);
   if (payment !== undefined && payment !== lastVerified) setLastVerified(payment);
   const known = payment ?? lastVerified;
   const wallets = useBrowserWallets(terms);
-  const { payment: live, highestBalance } = useLivePayment(known);
+  const [sent, setSent] = useState<SentTransfer & { readonly receivedBefore: bigint }>();
+  const [lastReceived, setLastReceived] = useState(0n);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const sentPending = sent !== undefined && sent.receivedBefore === lastReceived;
+  const rpcUrls = useMemo(
+    () => getRpcUrlsForNetwork(display.caip2, options.rpcOverrideUrls),
+    [display.caip2, options.rpcOverrideUrls],
+  );
+  const sentTxState = useSentTransaction({
+    caip2: display.caip2,
+    hash: sentPending ? sent.hash : undefined,
+    rpcUrls,
+    fetchFn,
+    onIncluded: () => {
+      setRefreshNonce((n) => n + 1);
+    },
+  });
+  const isSending = sentPending && sentTxState.kind !== 'failed';
+  const { payment: live, highestBalance } = useLivePayment(known, { isSending, refreshNonce });
   const progress = progressOf({ asked, payment: live, highestBalance });
   const { status, received, missing, due } = progress;
+  if (received !== lastReceived) setLastReceived(received);
   const receivedAtOpen = useFirstKnown(known === undefined ? undefined : received);
-  const [sent, setSent] = useState<SentTransfer & { readonly receivedBefore: bigint }>();
   const [isRevealed, setIsRevealed] = useState(false);
 
   const popupBridge = useMemo(
@@ -251,6 +271,7 @@ export function OpenCheckout({
           answers={answers}
           receivedAtOpen={receivedAtOpen}
           sent={sent}
+          sentTxState={sentTxState}
           isOnItsWay={isOnItsWay}
           popupBridge={popupBridge}
           payCard={payCard}
@@ -265,6 +286,7 @@ export function OpenCheckout({
           answers={answers}
           isWaiting={isWaiting}
           sent={sent}
+          sentTxState={sentTxState}
           isOnItsWay={isOnItsWay}
           popupBridge={popupBridge}
           onOpenReceipt={() => {

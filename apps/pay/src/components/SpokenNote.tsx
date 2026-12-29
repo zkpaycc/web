@@ -5,14 +5,15 @@ import type { LucideIcon } from 'lucide-react';
 interface SpokenNoteProps {
   readonly variant: AlertVariant;
   readonly Icon: LucideIcon;
+  readonly isSpinning?: boolean;
   readonly lines: readonly string[];
 }
 
-export function SpokenNote({ variant, Icon, lines }: SpokenNoteProps) {
+export function SpokenNote({ variant, Icon, isSpinning = false, lines }: SpokenNoteProps) {
   useSpoken(lines.join(' '));
   return (
     <Alert variant={variant}>
-      <Icon />
+      <Icon aria-hidden="true" className={isSpinning ? 'motion-safe:animate-spin' : undefined} />
       <AlertDescription>
         {lines.map((line) => (
           <p key={line}>{line}</p>

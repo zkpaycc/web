@@ -46,6 +46,17 @@ describe('createPopupBridge', () => {
       },
       'https://shop.example',
     );
+    valid.send('done', null);
+    expect(postMessage).toHaveBeenCalledWith(
+      {
+        type: 'zkpay:checkout:done',
+        paymentId: 'zkpay1abc',
+        status: undefined,
+        amountStatus: undefined,
+        sequence: undefined,
+      },
+      'https://shop.example',
+    );
 
     const blocked = createPopupBridge({
       mode: 'popup',
@@ -55,7 +66,7 @@ describe('createPopupBridge', () => {
     });
     expect(blocked.active).toBe(false);
     blocked.send('paid', null);
-    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(postMessage).toHaveBeenCalledTimes(2);
 
     const localhostOnMainnet = createPopupBridge({
       mode: 'popup',

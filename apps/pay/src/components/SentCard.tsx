@@ -1,7 +1,8 @@
 import { Fact, FactList } from '@zkpay/ui/components/fact-list';
-import { SendIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { AlertTriangleIcon, SendIcon } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ProgressSteps } from '../checkout/ProgressSteps.tsx';
+import type { SentTxState } from '../checkout/sent-tx.ts';
 import { useText } from '../language.tsx';
 import { StatusCard } from './StatusCard.tsx';
 import { TransactionLink } from './TransactionLink.tsx';
@@ -10,16 +11,59 @@ interface SentCardProps {
   readonly heading: string;
   readonly next: string;
   readonly caip2: string;
+  readonly networkName?: string | undefined;
   readonly hash: string;
+  readonly txState?: SentTxState | undefined;
   readonly children?: ReactNode;
 }
 
 /** Takes the focus from the button that sent the transaction and is gone now. */
-export function SentCard({ heading, next, caip2, hash, children }: SentCardProps) {
-  const { receipt: text } = useText();
+export function SentCard({ heading, next, caip2, networkName, hash, txState, children }: SentCardProps) {
+  const { receipt: text, wallet: walletText } = useText();
+  const [elapsed, setElapsed] = useState(0);
+  const isFailed = txState?.kind === 'failed';
+  const isIncluded = txState?.kind === 'included';
+
+  useEffect(() => {
+    setElapsed(0);
+    if (isFailed) return undefined;
+    const timer = window.setInterval(() => {
+      setElapsed((value) => value + 1);
+    }, 1_000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [hash, isFailed]);
+
+  const resolvedHeading = isFailed
+    ? walletText.txFailed(networkName ?? caip2)
+    : isIncluded
+      ? walletText.txIncluded(networkName ?? caip2)
+      : heading;
+  const resolvedNext = isFailed
+    ? walletText.txFailedNext
+    : isIncluded
+      ? walletText.txIncludedNext
+      : next;
+
   return (
-    <StatusCard takesFocus look={{ variant: 'info', Icon: SendIcon }} heading={heading} lines={[next]}>
-      <ProgressSteps done={0} />
+    <StatusCard
+      takesFocus
+      isActive={!isFailed}
+      look={isFailed ? { variant: 'warning', Icon: AlertTriangleIcon } : { variant: 'info', Icon: SendIcon }}
+      heading={resolvedHeading}
+      lines={[resolvedNext]}
+    >
+      {isFailed ? null : (
+        <div className="flex flex-col gap-2">
+          <ProgressSteps done={isIncluded ? 1 : 0} />
+          {networkName === undefined ? null : (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {walletText.watchingElapsed(networkName, elapsed)}
+            </p>
+          )}
+        </div>
+      )}
       {children}
       <FactList className="border-t pt-6">
         <Fact name={text.payment}>

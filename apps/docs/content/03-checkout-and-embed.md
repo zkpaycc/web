@@ -1,10 +1,10 @@
 # Checkout and embed
 
-zkpay supports hosted checkout redirects, a popup checkout overlay with automatic mobile/blocker fallback, and zero-framework web components. All options are in `@zkpay/checkout`. Try them live at [zkpay.cc/demo](https://zkpay.cc/demo).
+zkpay defaults to full-page hosted checkout redirects for the cleanest wallet focus and mobile UX, and also offers an optional desktop popup mode plus zero-framework web components. All options are in `@zkpay/checkout`. Try them live at [zkpay.cc/demo](https://zkpay.cc/demo).
 
 ## Why there are no iframes
 
-`pay.zkpay.cc` sends `frame-ancestors 'none'` and `X-Frame-Options: DENY`. An embedded iframe hides the real origin from the customer and makes phishing easy. Instead, use either a full redirect or `openZkpayCheckout`, which opens a real browser window showing `pay.zkpay.cc` in the address bar and communicates via origin-checked `postMessage`.
+`pay.zkpay.cc` sends `frame-ancestors 'none'` and `X-Frame-Options: DENY`. An embedded iframe hides the real origin from the customer and makes phishing easy. Instead, use either a full-page redirect (default) or opt-in `mode: 'popup'`, which opens a real browser window showing `pay.zkpay.cc` in the address bar and communicates via origin-checked `postMessage`.
 
 ## Fast Return
 
@@ -39,21 +39,29 @@ console.log(payment.id, checkoutUrl);
 
 Fast Return changes **only** browser redirect timing. `isPaid(payment)` and `payment.confirmed` webhooks still wait for confirmation before irreversible order fulfillment.
 
-## Popup checkout
+## Redirect checkout (default) and optional popup mode
 
-Install `@zkpay/checkout` and call `openZkpayCheckout` on a click handler. On narrow mobile viewports or if a browser blocks popups, it automatically falls back to redirecting the current tab:
+Install `@zkpay/checkout` and call `openZkpayCheckout` on a click handler. It defaults to full-page redirect (`mode: 'redirect'`) so wallet extension popups never lose focus and the browser Back button works naturally. Pass `mode: 'popup'` only when you want a desktop overlay window (narrow mobile viewports under `640px` and blocked popups still fall back to redirect automatically):
 
 ```ts
 import { openZkpayCheckout } from '@zkpay/checkout';
 
 export function startCheckout(checkoutUrl: string): void {
+  openZkpayCheckout({ checkoutUrl });
+}
+
+export function startPopupCheckout(checkoutUrl: string): void {
   openZkpayCheckout({
     checkoutUrl,
+    mode: 'popup',
     onSeen: (event) => {
       console.log('Detected on chain:', event.paymentId);
     },
     onPaid: (event) => {
       console.log('Confirmed:', event.paymentId);
+    },
+    onDone: (event) => {
+      console.log('Finished and closed:', event.paymentId);
     },
     onCancel: () => {
       console.log('Customer returned early');
@@ -61,6 +69,8 @@ export function startCheckout(checkoutUrl: string): void {
   });
 }
 ```
+
+When using `mode: 'popup'`, make sure your merchant page does not send `Cross-Origin-Opener-Policy: same-origin` (use `same-origin-allow-popups` or `unsafe-none`) so `window.opener` remains intact across origins. Keep `watchZkpayPayment` running after `onClose` if you want to continue tracking confirmation.
 
 ## Live payment updates in the browser
 

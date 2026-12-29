@@ -26,6 +26,7 @@ export type TransferOutcome =
 
 export interface SendOptions {
   readonly onExecutionMode?: (mode: PaymentExecutionMode) => void;
+  readonly onSubmitted?: () => void;
 }
 
 async function payFromEvmWallet(
@@ -53,6 +54,7 @@ async function payFromEvmWallet(
       amountAtomic: amount,
       ...(priorDepositBalance > 0n ? { priorDepositBalance } : {}),
       ...(sendOptions?.onExecutionMode === undefined ? {} : { onExecutionMode: sendOptions.onExecutionMode }),
+      ...(sendOptions?.onSubmitted === undefined ? {} : { onSubmitted: sendOptions.onSubmitted }),
     },
     addChainParams,
   );

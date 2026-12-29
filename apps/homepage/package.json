@@ -8,10 +8,10 @@
     "node": ">=26"
   },
   "dependencies": {
-    "@zkpay/checkout": "2.5.0",
+    "@zkpay/checkout": "2.6.0",
     "@zkpay/i18n": "workspace:*",
-    "@zkpay/registry": "2.5.0",
-    "@zkpay/sdk": "2.5.0",
+    "@zkpay/registry": "2.6.0",
+    "@zkpay/sdk": "2.6.0",
     "@zkpay/site": "workspace:*",
     "@zkpay/ui": "workspace:*",
     "cn": "0.5.2",
@@ -20,7 +20,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@zkpay/core": "2.5.0"
+    "@zkpay/core": "2.6.0"
   },
   "scripts": {
     "dev": "vite --port 5176",

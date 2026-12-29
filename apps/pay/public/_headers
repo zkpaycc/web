@@ -13,3 +13,11 @@
 
 /version.json
   Cache-Control: no-store
+
+/p/*
+  ! Cross-Origin-Opener-Policy
+  Cross-Origin-Opener-Policy: unsafe-none
+
+/P/*
+  ! Cross-Origin-Opener-Policy
+  Cross-Origin-Opener-Policy: unsafe-none

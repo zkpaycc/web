@@ -80,11 +80,34 @@ function singleFileMirrorCspPlugin(): Plugin {
   };
 }
 
+function payCoopMiddleware(): Plugin {
+  return {
+    name: 'zkpay-pay-coop-override',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (/^\/[pP]\//.test(req.url ?? '')) {
+          res.setHeader('Cross-Origin-Opener-Policy', 'unsafe-none');
+        }
+        next();
+      });
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (/^\/[pP]\//.test(req.url ?? '')) {
+          res.setHeader('Cross-Origin-Opener-Policy', 'unsafe-none');
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
   base: isMirrorBuild ? './' : '/',
   plugins: [
     react(),
     tailwindcss(),
+    payCoopMiddleware(),
     ...(isMirrorBuild ? [] : [brandIcons({ name: 'zkpay' })]),
     ...(isSingleFileMirror ? [viteSingleFile(), singleFileMirrorCspPlugin()] : []),
   ],

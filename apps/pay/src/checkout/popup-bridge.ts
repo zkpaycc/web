@@ -1,7 +1,7 @@
 import { validateReturnUrl } from '@zkpay/i18n';
 import type { Payment } from '@zkpay/sdk';
 
-export type PopupEventType = 'ready' | 'seen' | 'paid' | 'cancelled';
+export type PopupEventType = 'ready' | 'seen' | 'paid' | 'done' | 'cancelled';
 
 export interface PopupBridgeOptions {
   readonly mode: 'merchant' | 'popup' | undefined;

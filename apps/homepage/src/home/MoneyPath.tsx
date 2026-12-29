@@ -49,17 +49,17 @@ function TwoHalves() {
 }
 
 const STEP_CLASSES =
-  'relative rounded-xl border bg-card/65 p-5 ps-14 contrast-more:bg-card [counter-increment:step] before:absolute before:inset-s-4 before:top-5 before:flex before:size-7 before:items-center before:justify-center before:rounded-full before:border before:bg-background before:text-xs before:font-semibold before:text-foreground before:content-[counter(step)]';
+  'relative border-t border-border/70 py-5 ps-12 first:border-t-0 [counter-increment:step] before:absolute before:inset-s-0 before:top-5 before:flex before:size-7 before:items-center before:justify-center before:rounded-full before:border before:border-border/80 before:bg-background/60 before:font-mono before:text-xs before:font-medium before:text-foreground before:content-[counter(step,decimal-leading-zero)]';
 
 export function MoneyPath() {
   return (
-    <section data-theme="dark" className="border-y bg-background bg-dark-band text-foreground">
+    <section data-theme="dark" className="border-b bg-background bg-dark-band text-foreground">
       <Container className="grid grid-cols-1 items-center gap-x-16 gap-y-12 py-16 sm:py-20 lg:grid-cols-[7fr_5fr] lg:py-28">
         <div>
-          <h2 className="text-3xl/tight font-semibold tracking-tight text-balance sm:text-4xl/tight lg:text-5xl/[1.08]">
+          <h2 className="text-3xl/tight font-semibold tracking-[-0.03em] text-balance sm:text-4xl/tight lg:text-5xl/[1.06]">
             Your money never passes through us.
           </h2>
-          <ol role="list" className="mt-8 flex flex-col gap-3 text-pretty text-muted-foreground [counter-reset:step]">
+          <ol role="list" className="mt-8 flex flex-col text-pretty text-muted-foreground [counter-reset:step]">
             <li className={STEP_CLASSES}>
               <strong className="font-semibold text-foreground">Your customer pays {paid} USDC.</strong> They send a
               normal transfer, from their wallet or an exchange, to an address made for this one payment.

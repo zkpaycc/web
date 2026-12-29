@@ -3,17 +3,27 @@ import { useEffect, useState } from 'react';
 import { usePayEnvironment } from '../environment.ts';
 import { readReceivedBalance, sumOf, type VerifiedPayment } from '../pipeline.ts';
 import { isForwarded } from '../payment-progress.ts';
+import { readPayment } from '../zkpay-api.ts';
 import { watchPayment } from './watch-payment.ts';
 import { repeatWhileVisible } from './while-visible.ts';
 
 const READ_BALANCE_EVERY_MS = 15_000;
+const SENDING_SAFETY_POLL_MS = 3_000;
 
 export interface LivePayment {
   readonly payment: Payment | null;
   readonly highestBalance: bigint;
 }
 
-export function useLivePayment(verified: VerifiedPayment | undefined): LivePayment {
+export interface LivePaymentOptions {
+  readonly isSending?: boolean | undefined;
+  readonly refreshNonce?: number | undefined;
+}
+
+export function useLivePayment(
+  verified: VerifiedPayment | undefined,
+  { isSending = false, refreshNonce = 0 }: LivePaymentOptions = {},
+): LivePayment {
   const { apiBaseUrl, realtimeBaseUrl, fetchFn } = usePayEnvironment();
   const [news, setNews] = useState<Payment>();
   const [highestSeen, setHighestSeen] = useState(0n);
@@ -30,6 +40,31 @@ export function useLivePayment(verified: VerifiedPayment | undefined): LivePayme
     if (id === undefined || !apiBaseUrl || !canAskZkpay || isOver) return undefined;
     return watchPayment({ id, apiBaseUrl, realtimeBaseUrl, fetchFn, onPayment: setNews });
   }, [id, apiBaseUrl, realtimeBaseUrl, fetchFn, canAskZkpay, isOver]);
+
+  useEffect(() => {
+    if (id === undefined || !apiBaseUrl || !canAskZkpay || isOver) return undefined;
+    if (!isSending && refreshNonce === 0) return undefined;
+    let active = true;
+    const refresh = async (): Promise<void> => {
+      const answer = await readPayment(apiBaseUrl, id, { fetchFn });
+      if (active && answer.kind === 'payment') {
+        setNews((prev) =>
+          prev === undefined || answer.payment.sequence >= prev.sequence ? answer.payment : prev,
+        );
+      }
+    };
+    if (refreshNonce > 0) void refresh();
+    if (!isSending) {
+      return () => {
+        active = false;
+      };
+    }
+    const stop = repeatWhileVisible(() => void refresh(), SENDING_SAFETY_POLL_MS);
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [id, apiBaseUrl, fetchFn, canAskZkpay, isOver, isSending, refreshNonce]);
 
   const isUnknownToZkpay = payment === null;
   useEffect(() => {
