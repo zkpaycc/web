@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
+import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useFocusAfterAlert } from '@zkpay/ui/lib/use-focus-after-alert';
 
@@ -14,6 +15,16 @@ function Page({ hasAlert }: { readonly hasAlert: boolean }) {
   );
 }
 
+function nextChangeOf(element: HTMLElement): Promise<void> {
+  return new Promise((resolve) => {
+    const observer = new MutationObserver(() => {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(element, { childList: true, subtree: true });
+  });
+}
+
 describe('useFocusAfterAlert', () => {
   afterEach(cleanup);
 
@@ -24,6 +35,24 @@ describe('useFocusAfterAlert', () => {
     rerender(<Page hasAlert={false} />);
 
     expect(document.activeElement).toBe(screen.getByText('Balance'));
+  });
+
+  it('hands it on in the update that takes the alert away, and not a moment later', async () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(container);
+    const alertShown = nextChangeOf(container);
+    root.render(<Page hasAlert />);
+    await alertShown;
+    screen.getByRole('button', { name: 'Try again' }).focus();
+
+    const alertGone = nextChangeOf(container);
+    root.render(<Page hasAlert={false} />);
+    await alertGone;
+    const focused = document.activeElement?.textContent;
+    root.unmount();
+    container.remove();
+
+    expect(focused).toBe('Balance');
   });
 
   it('leaves the focus alone when it is somewhere else', () => {
