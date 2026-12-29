@@ -1,9 +1,10 @@
 import { encodeId, parse } from '@zkpay/core';
-import { isKind, isPaymentStatus } from './wording.ts';
+import { isException, isKind, isPaymentStatus } from './wording.ts';
 
 export interface PaymentFilters {
   readonly q: string;
   readonly status: string;
+  readonly exception: string;
   readonly network: string;
   readonly kind: string;
   readonly created_from: string;
@@ -16,6 +17,7 @@ export function readFilters(query: URLSearchParams): PaymentFilters {
   return {
     q: valueOf('q'),
     status: valueOf('status'),
+    exception: valueOf('exception'),
     network: valueOf('network'),
     kind: valueOf('kind'),
     created_from: valueOf('created_from'),
@@ -24,10 +26,11 @@ export function readFilters(query: URLSearchParams): PaymentFilters {
 }
 
 export function filtersForApi(filters: PaymentFilters) {
-  const { q, status, network, kind, created_from: from, created_to: to } = filters;
+  const { q, status, exception, network, kind, created_from: from, created_to: to } = filters;
   return {
     q,
     status: isPaymentStatus(status) ? status : undefined,
+    exception: exception === 'any' ? ('any' as const) : isException(exception) ? exception : undefined,
     network,
     kind: isKind(kind) ? kind : undefined,
     created_from: startOfDay(from, 0),

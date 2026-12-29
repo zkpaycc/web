@@ -177,9 +177,9 @@ export const SCREENS: readonly Screen[] = [
   }),
   registered('a payment that is partly paid', usdc, { status: 'partial', ...confirmed('20000000') }),
   registered(
-    'the arrivals at a reusable address',
+    'the arrivals at a channel address',
     open,
-    { kind: 'reusable', amount: null, status: 'arrivals', ...confirmed('3000000') },
+    { kind: 'per_customer', amount: null, status: 'arrivals', ...confirmed('3000000') },
     (page, { pay }) => page.getByRole('heading', { name: pay.arrivals.heading }),
   ),
 

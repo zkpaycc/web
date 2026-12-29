@@ -1,9 +1,9 @@
 import { Button } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { Skeleton } from '@zkpay/ui/components/skeleton';
+import { TableCell, TableRow } from '@zkpay/ui/components/table';
 import {
   AlertTriangleIcon,
-  ArrowLeftRightIcon,
   ArrowRightIcon,
   DownloadIcon,
   PlusIcon,
@@ -15,14 +15,22 @@ import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { AppLink } from '../components/AppLink.tsx';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
+import { Loaded } from '../components/Loaded.tsx';
 import { Page } from '../components/Page.tsx';
+import { Table } from '../components/Table.tsx';
+import { Code, Time } from '../components/values.tsx';
+import { useConfig } from '../config.ts';
 import { useLoad } from '../hooks/use-load.ts';
-import { useLocation, type RouteName } from '../router.ts';
+import { loadPayments } from '../payments/load-payments.ts';
+import { AskedAmount, Network, StatusBadge } from '../payments/parts.tsx';
+import { kindLabel } from '../payments/wording.ts';
+import { useLocation, type Target } from '../router.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAYS_SHOWN = 7;
 /** The most that one page of the API holds. */
 const MOST_COUNTED = 100;
+const RECENT_LIMIT = 5;
 
 interface Counted {
   readonly data: readonly unknown[];
@@ -31,39 +39,42 @@ interface Counted {
 
 export function HomeScreen(): ReactElement {
   const { client, destinations } = useAccount();
+  const { registry } = useConfig();
   const { testMode } = useLocation();
   const [since] = useState(() => new Date(Date.now() - DAYS_SHOWN * DAY_MS).toISOString());
   const query = { livemode: !testMode, limit: MOST_COUNTED };
   const active = destinations.filter(({ status }) => status === 'active').length;
+  const recent = useLoad(`recent-${String(testMode)}`, (signal) =>
+    loadPayments(
+      { client, destinations, registry },
+      { livemode: !testMode, limit: RECENT_LIMIT },
+      signal,
+    ),
+  );
+
   return (
     <Page
       title={testMode ? 'Home, test mode' : 'Home'}
       intro="The contract sends the money from each payment address straight to your address. zkpay never holds or controls it."
       action={
-        <AppLink to="newLink" buttonVariant="default">
+        <AppLink to="newPayment" buttonVariant="default">
           <PlusIcon />
-          Create payment link
+          New payment
         </AppLink>
       }
     >
-      <section aria-label="Overview metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Overview metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <CountCard
           label={`Payments created in ${String(DAYS_SHOWN)} days`}
-          to="payments"
+          target={{ to: 'payments' }}
           Icon={ReceiptIcon}
           load={(signal) =>
             client.get('/v2/payments', { query: { ...query, created_from: since }, signal })
           }
         />
         <CountCard
-          label={`Forwards in ${String(DAYS_SHOWN)} days`}
-          to="forwards"
-          Icon={ArrowLeftRightIcon}
-          load={(signal) => client.get('/v2/forwards', { query: { ...query, from: since }, signal })}
-        />
-        <CountCard
           label="Needs attention"
-          to="exceptions"
+          target={{ to: 'payments', query: { exception: 'any' } }}
           Icon={AlertTriangleIcon}
           load={(signal) =>
             client.get('/v2/payments', { query: { ...query, exception: 'any' }, signal })
@@ -88,22 +99,89 @@ export function HomeScreen(): ReactElement {
       </section>
 
       <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <div>
+            <CardTitle>Recent payments</CardTitle>
+            <CardDescription>Your latest five payments and channels.</CardDescription>
+          </div>
+          <AppLink to="payments" buttonVariant="outline" buttonSize="sm">
+            View all
+            <ArrowRightIcon />
+          </AppLink>
+        </CardHeader>
+        <CardContent className="px-0 pb-0">
+          <Loaded loading={recent}>
+            {({ rows }) => (
+              <Table
+                caption="Latest five payments"
+                columns={['Payment', 'Type', { label: 'Amount', align: 'end' }, 'Network', 'Status']}
+                empty="No payments yet."
+                emptyHint="Create a payment and share its checkout link with a customer."
+                emptyIcon={<ReceiptIcon />}
+                mobileCards={rows.map(({ payment }) => (
+                  <div key={payment.id} role="listitem" className="flex flex-col gap-2 border-t px-4 py-3 text-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <AppLink to="payment" id={payment.id} standalone className="font-medium">
+                        {payment.owner?.reference_id ?? <Code>{payment.ref}</Code>}
+                      </AppLink>
+                      <StatusBadge payment={payment} />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground">
+                        <AskedAmount payment={payment} />
+                      </span>
+                      <Network id={payment.network} />
+                    </div>
+                  </div>
+                ))}
+              >
+                {rows.map(({ payment }) => (
+                  <TableRow key={payment.id} className="transition-colors hover:bg-muted/50">
+                    <TableCell className="min-w-0">
+                      <AppLink to="payment" id={payment.id} standalone className="font-medium">
+                        {payment.owner?.reference_id ?? <Code>{payment.ref}</Code>}
+                      </AppLink>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Code>{payment.ref}</Code>
+                        <Time at={payment.created_at} />
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">{kindLabel(payment.kind)}</TableCell>
+                    <TableCell className="text-end font-medium whitespace-nowrap">
+                      <AskedAmount payment={payment} />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <Network id={payment.network} />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <StatusBadge payment={payment} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </Table>
+            )}
+          </Loaded>
+        </CardContent>
+      </Card>
+
+      <Card>
         <CardHeader>
           <CardTitle>Quick actions</CardTitle>
-          <CardDescription>Jump straight to your ledger, settings, or offline recovery tools.</CardDescription>
+          <CardDescription>Manage your payments, review exceptions, or export offline recovery tools.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <AppLink
-              to="forwards"
+              to="payments"
+              query={{ exception: 'any' }}
               className="flex min-h-11 items-center justify-between gap-3 rounded-xl border bg-background p-4 transition-colors hover:bg-accent"
             >
               <div className="flex min-w-0 items-start gap-3">
-                <ArrowLeftRightIcon className="mt-0.5 size-5 shrink-0 text-primary" />
+                <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-primary" />
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-sm font-medium text-foreground">Money that reached you</span>
+                  <span className="text-sm font-medium text-foreground">Review needs attention</span>
                   <span className="text-xs text-muted-foreground">
-                    Inspect forwarded transactions and export CSV reports.
+                    Filter payments that are partial, overpaid, late, or need manual follow-up.
                   </span>
                 </div>
               </div>
@@ -135,13 +213,13 @@ export function HomeScreen(): ReactElement {
 
 interface CountCardProps {
   readonly label: string;
-  readonly to: RouteName;
+  readonly target: Target;
   readonly Icon: LucideIcon;
   readonly load: (signal: AbortSignal) => Promise<Counted>;
 }
 
-function CountCard({ label, to, Icon, load }: CountCardProps): ReactElement {
-  const { state, reload } = useLoad(to, load);
+function CountCard({ label, target, Icon, load }: CountCardProps): ReactElement {
+  const { state, reload } = useLoad(`${target.to}:${JSON.stringify(target.query ?? {})}`, load);
   return (
     <Card size="sm">
       <CardContent className="relative gap-3">
@@ -150,7 +228,8 @@ function CountCard({ label, to, Icon, load }: CountCardProps): ReactElement {
           className="pointer-events-none absolute inset-e-4 top-0 size-4 text-muted-foreground"
         />
         <AppLink
-          to={to}
+          to={target.to}
+          {...(target.query === undefined ? {} : { query: target.query })}
           standalone
           className="pe-6 text-sm font-medium text-muted-foreground no-underline hover:text-foreground hover:underline"
         >

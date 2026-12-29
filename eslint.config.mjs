@@ -32,7 +32,7 @@ const SITE_FILES = ['packages/site/src/**/*.{ts,tsx}', 'apps/{docs,homepage}/src
 
 /** Exact machine values that break in RTL or get translated if passed into a message or rendered bare in JSX. */
 const EXACT_VALUE_NAME =
-  /^(?:address|depositAddress|destination|paymentId|paymentRef|txHash|tx_hash|hash|digest|signature|owner_signature|refund_tx_hash|id|ref)$|(?:Address|PaymentId|PaymentRef|TxHash|TransactionHash|Signature)$/;
+  /^(?:address|depositAddress|destination|paymentId|paymentRef|txHash|tx_hash|hash|digest|signature|owner_signature|id|ref)$|(?:Address|PaymentId|PaymentRef|TxHash|TransactionHash|Signature)$/;
 const ALLOWED_EXACT_VALUE_HELPER = /^(?:has|is|check|spell|format|short|shorten|copy|open|show|hide|validate|maybe)/;
 const MESSAGE_OBJECT_NAMES = new Set([
   'text',

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   closeBrowser,
@@ -24,7 +24,7 @@ describe('DestinationsScreen', () => {
 
   async function open(): Promise<HTMLElement> {
     openApp(world.api, '/test/settings/destinations');
-    return screen.findByRole('region', { name: 'EVM addresses' });
+    return screen.findByRole('region', { name: 'EVM destination' });
   }
 
   const states = (): (readonly [string, string])[] =>
@@ -33,7 +33,7 @@ describe('DestinationsScreen', () => {
       status,
     ]);
 
-  it('replaces the address that is changed, and names both in the text', async () => {
+  it('replaces the active address automatically, and names both in the signed text', async () => {
     await open();
     click('Change this address');
     fill('New EVM address', NEW_ADDRESS);
@@ -57,22 +57,15 @@ describe('DestinationsScreen', () => {
     });
   });
 
-  it('keeps both addresses when another one is added', async () => {
+  it('has no button to add a second active address for the same family', async () => {
     await open();
-    click('Add another EVM address');
-    fill('New EVM address', NEW_ADDRESS);
-    click('Add it with one signature');
 
-    const text = await signShownText();
-
-    await screen.findByText(/While you have more than one, you choose for each link/);
-    expect(text).not.toContain('Replaces:');
-    expect(states().map(([, status]) => status)).toEqual(['active', 'active']);
+    expect(screen.queryByRole('button', { name: /Add another/ })).toBeNull();
   });
 
-  it('retires after a question, and lists the links that still pay the address', async () => {
-    const link = await paymentWith();
-    world.merchant.payments = [link, await paymentWith({ amount: '1000000' })];
+  it('retires after a question, and lists the channels that still pay the address', async () => {
+    const channel = await paymentWith();
+    world.merchant.payments = [channel, await paymentWith({ amount: '1000000' })];
     await open();
     click('Retire');
     expect(screen.getByText(/so you are responsible for which links you share/)).toBeDefined();
@@ -82,8 +75,8 @@ describe('DestinationsScreen', () => {
     const text = await signShownText();
 
     expect(text).toContain(`Destination: ${MY_ADDRESSES.eip155}`);
-    await screen.findByText(/^One link can be paid again and again/);
-    expect(rowsOf('Reusable links to the retired address')).toHaveLength(1);
+    await screen.findByText(/^One payment channel can still receive payments/);
+    expect(rowsOf('Payment channels to the retired address')).toHaveLength(1);
     expect(states()).toEqual([[MY_ADDRESSES.eip155, 'retired']]);
   });
 
@@ -97,15 +90,35 @@ describe('DestinationsScreen', () => {
     expect(states()).toEqual([[MY_ADDRESSES.eip155, 'active']]);
   });
 
+  it('allows the owner to retire a replaced past address', async () => {
+    await open();
+    click('Change this address');
+    fill('New EVM address', NEW_ADDRESS);
+    click('Change it with one signature');
+    await signShownText();
+
+    const pastTable = await screen.findByRole('table', { name: 'Replaced and retired addresses' });
+    fireEvent.click(within(pastTable).getByRole('button', { name: 'Retire' }));
+    confirm('Retire this past address?', 'Retire it');
+    await signShownText();
+
+    await waitFor(() => {
+      expect(states()).toEqual([
+        [NEW_ADDRESS, 'active'],
+        [MY_ADDRESSES.eip155, 'retired'],
+      ]);
+    });
+  });
+
   it('says what zkpay refused, and keeps what was typed', async () => {
     await open();
-    click('Add another EVM address');
+    click('Change this address');
     fill('New EVM address', NEW_ADDRESS);
     world.api.failNext('POST', '/v2/destinations', {
       status: 409,
       body: { error: { code: 'destination_already_active', message: 'It is active already.' } },
     });
-    click('Add it with one signature');
+    click('Change it with one signature');
     await signShownText();
 
     expect(await screen.findByText('It is active already.')).toBeDefined();
@@ -139,16 +152,16 @@ describe('DestinationsScreen for staff', () => {
     const { api } = await signedInStaff();
     openApp(api, '/test/settings/destinations');
 
-    const evm = await screen.findByRole('region', { name: 'EVM addresses' });
+    const evm = await screen.findByRole('region', { name: 'EVM destination' });
     expect(within(evm).getByText(/^Your wallet isn't the owner's/)).toBeDefined();
     expect(screen.getByText(/Only the owner can change them/)).toBeDefined();
-    expect(screen.queryByRole('button', { name: /Change|Add|Retire/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Change|Set|Retire/ })).toBeNull();
   });
 
   it('shows an unconfirmed address when they ask for it', async () => {
     const { api } = await signedInStaff();
     openApp(api, '/test/settings/destinations');
-    const evm = await screen.findByRole('region', { name: 'EVM addresses' });
+    const evm = await screen.findByRole('region', { name: 'EVM destination' });
     const shown = () => evm.textContent.replaceAll(/\s/g, '');
     expect(shown()).not.toContain(MY_ADDRESSES.eip155);
 

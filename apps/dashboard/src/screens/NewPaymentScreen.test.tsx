@@ -20,10 +20,9 @@ import { button, click, clickWhenReady, fill, valueOf } from '../../test/page.ts
 import { registryWithOpen } from '../../test/registries.ts';
 import type { Payment } from '../api/types.ts';
 
-const SECOND_ADDRESS = '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65';
 const FOREIGN_ADDRESS = '0x90F79bf6EB2c4f870365E785982E1f101E93b906';
 
-describe('NewLinkScreen', () => {
+describe('NewPaymentScreen', () => {
   let world: World;
 
   beforeEach(async () => {
@@ -32,9 +31,9 @@ describe('NewLinkScreen', () => {
 
   afterEach(closeBrowser);
 
-  async function open(path = '/test/links/new'): Promise<void> {
+  async function open(path = '/test/payments/new'): Promise<void> {
     openApp(world.api, path);
-    await screen.findByRole('button', { name: 'Create the link' });
+    await screen.findByRole('button', { name: 'Create payment' });
   }
 
   const registrations = () => world.api.callsTo('POST', '/v2/payments');
@@ -65,22 +64,25 @@ describe('NewLinkScreen', () => {
     expect(screen.queryByRole('button', { name: 'Copy checkout link' })).toBeNull();
   }
 
-  it('suggests USDC on Base, to the address that the owner signed', async () => {
+  it('suggests USDC on Base, to the active destination, with no 0.5% fee hint', async () => {
     await open();
 
     expect(valueOf('Network')).toBe('eip155:84532');
     expect(valueOf('Token')).toBe('USDC');
     expect(valueOf('Amount in USDC')).toBe('10.00');
     expect(screen.getByText('The money goes to')).toBeDefined();
+    expect(screen.queryByText(/0\.5%/)).toBeNull();
+    expect(screen.queryByRole('radio', { name: /^Reusable/ })).toBeNull();
     expect(screen.getByRole('main').textContent.replaceAll(/\s/g, '')).toContain(
       MY_ADDRESSES.eip155,
     );
   });
 
-  it('makes the payment here, saves it, and shares what the id says', async () => {
+  it('makes the payment here, saves it with optional order ref, and shares what the id says', async () => {
     await open();
     fill('Amount in USDC', '25.5');
-    click('Create the link');
+    fill('Order or invoice reference (optional)', 'ORD-7');
+    click('Create payment');
     await isShared();
 
     const [sent] = registrations();
@@ -92,6 +94,7 @@ describe('NewLinkScreen', () => {
       id: saved?.id,
       deposit_address: saved?.deposit_address,
       kind: 'single',
+      reference_id: 'ORD-7',
     });
     expect(screen.getByText('It takes 25.50 USDC on Base Sepolia.')).toBeDefined();
     expect(screen.getByRole('main').textContent.replaceAll(/\s/g, '')).toContain(
@@ -102,7 +105,7 @@ describe('NewLinkScreen', () => {
   it('copies the link that opens the payment for the customer', async () => {
     const copied = copiedTexts();
     await open();
-    click('Create the link');
+    click('Create payment');
     await isShared();
 
     click('Copy checkout link');
@@ -112,14 +115,13 @@ describe('NewLinkScreen', () => {
     });
   });
 
-  it('makes a reusable link when the amount is left empty', async () => {
+  it('requires an amount for one-time payments', async () => {
     await open();
     fill('Amount in USDC', '');
-    click('Create the link');
+    click('Create payment');
 
-    await isShared();
-    expect(registrations()[0]?.body).toMatchObject({ kind: 'reusable' });
-    expect(screen.getByText('It takes any amount of USDC on Base Sepolia.')).toBeDefined();
+    expect(await screen.findByText('Enter an amount for a one-time payment.')).toBeDefined();
+    expect(registrations()).toEqual([]);
   });
 
   it.each([
@@ -129,7 +131,7 @@ describe('NewLinkScreen', () => {
   ])('refuses the amount %s', async (typed, message) => {
     await open();
     fill('Amount in USDC', typed);
-    click('Create the link');
+    click('Create payment');
 
     expect(await screen.findByText(message)).toBeDefined();
     expect(registrations()).toEqual([]);
@@ -138,7 +140,7 @@ describe('NewLinkScreen', () => {
   it('sends the same payment again when no answer came', async () => {
     await open();
     world.api.failNext('POST', '/v2/payments', 'lost');
-    click('Create the link');
+    click('Create payment');
 
     await clickWhenReady('Try again');
 
@@ -150,7 +152,7 @@ describe('NewLinkScreen', () => {
   it('makes another payment when a field was changed after a failure', async () => {
     await open();
     world.api.failNext('POST', '/v2/payments', 'lost');
-    click('Create the link');
+    click('Create payment');
     await screen.findByRole('button', { name: 'Try again' });
 
     fill('Amount in USDC', '11');
@@ -168,37 +170,33 @@ describe('NewLinkScreen', () => {
     await open();
     saveAs(changed);
 
-    click('Create the link');
+    click('Create payment');
 
     expect(
       await screen.findByText(new RegExp(`^This link can't be shared. The ${field} should be`)),
     ).toBeDefined();
     expectNothingShared();
-    expect(screen.queryByRole('button', { name: /Try again|Create the link/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Try again|Create payment/ })).toBeNull();
   });
 
-  it('takes an answer that differs only in the capitals of an address', async () => {
-    await open();
-    world.api.replyNext('POST', '/v2/payments', ({ body }) => ({
-      status: 201,
-      body: {
-        ...paymentFromId(String(body['id'])),
-        deposit_address: String(body['deposit_address']).toLowerCase(),
-      },
-    }));
-
-    click('Create the link');
-
-    expect(await isShared()).toBeDefined();
-  });
-
-  describe('for a customer', () => {
+  describe('per customer channel', () => {
     async function createFor(customer: string): Promise<void> {
       await open();
       fireEvent.click(screen.getByRole('radio', { name: /^Per customer/ }));
-      fill('Your reference for this customer', customer);
-      click('Create the link');
+      fill('Customer reference (optional)', customer);
+      click('Create payment');
     }
+
+    it('saves a standalone open-amount channel when customer reference is blank', async () => {
+      await createFor('');
+
+      await isShared();
+      expect(registrations()[0]?.body).toMatchObject({
+        kind: 'per_customer',
+      });
+      expect(registrations()[0]?.body).not.toHaveProperty('reference_id');
+      expect(screen.getByText('It takes any amount of USDC on Base Sepolia.')).toBeDefined();
+    });
 
     it('saves the reference with a payment of any amount', async () => {
       await createFor(' anna ');
@@ -232,69 +230,42 @@ describe('NewLinkScreen', () => {
       });
     });
 
-    it('does not share a known payment that pays another address', async () => {
-      world.merchant.payments = [
-        {
-          ...(await paymentWith({ destination: FOREIGN_ADDRESS })),
-          owner: ownerBlock({ reference_id: 'customer:anna' }),
-        },
-      ];
-
-      await createFor('anna');
-
-      await isShared();
-      expect(registrations()).toHaveLength(1);
-    });
-
-    it('shares nothing when the reference was not saved', async () => {
-      await open();
-      fireEvent.click(screen.getByRole('radio', { name: /^Per customer/ }));
-      fill('Your reference for this customer', 'anna');
-      saveAs({ owner: ownerBlock() });
-
-      click('Create the link');
-
-      expect(await screen.findByText(/The reference_id should be customer:anna/)).toBeDefined();
-      expectNothingShared();
-    });
-
-    it.each(['', 'a'.repeat(120)])('refuses a reference of the wrong length', async (customer) => {
-      await createFor(customer);
+    it('refuses a customer reference that is too long', async () => {
+      await createFor('a'.repeat(120));
 
       expect(
-        await screen.findByText('Enter a customer reference of 1 to 119 characters.'),
+        await screen.findByText('Enter a customer reference of at most 119 characters.'),
       ).toBeDefined();
       expect(registrations()).toEqual([]);
     });
   });
 
-  it('makes no link while one active address has no signature of the owner', async () => {
+  it('makes no payment while the active address has no signature of the owner', async () => {
     world.merchant.destinations = [
-      ...world.merchant.destinations,
       await signedDestination(world.merchant, world.owner, {
-        address: SECOND_ADDRESS,
+        address: MY_ADDRESSES.eip155,
         destination: `eip155:1:${FOREIGN_ADDRESS}`,
       }),
     ];
-    openApp(world.api, '/test/links/new');
+    openApp(world.api, '/test/payments/new');
 
     expect(
-      await screen.findByText(/^Your EVM address could not be confirmed, so no link can be created/),
+      await screen.findByText(/^Your EVM address could not be confirmed, so no payment can be created/),
     ).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Create the link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create payment' })).toBeNull();
   });
 
   it('checks again when no node could tell about a contract wallet', async () => {
     const signer = new EvmTestWallet(`0x${'77'.repeat(32)}`);
     world.merchant.destinations = [await signedDestination(world.merchant, signer)];
-    openApp(world.api, '/test/links/new');
+    openApp(world.api, '/test/payments/new');
     await screen.findByText(/The owner's signature for the EVM address could not be checked/);
-    expect(screen.queryByRole('button', { name: 'Create the link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create payment' })).toBeNull();
 
     answerAsNode({ eth_chainId: '0x2105', eth_call: '0x01' });
     click('Check again');
 
-    expect(await screen.findByRole('button', { name: 'Create the link' })).toBeDefined();
+    expect(await screen.findByRole('button', { name: 'Create payment' })).toBeDefined();
   });
 
   it('sends the merchant to add an address when there is none', async () => {
@@ -302,7 +273,7 @@ describe('NewLinkScreen', () => {
       ...row,
       status: 'retired',
     }));
-    openApp(world.api, '/test/links/new');
+    openApp(world.api, '/test/payments/new');
 
     await screen.findByText(/^You have no active address on an open network/);
     expect(
@@ -310,27 +281,15 @@ describe('NewLinkScreen', () => {
     ).toBe('/test/settings/destinations');
   });
 
-  it('starts another link with an empty share sheet', async () => {
+  it('starts another payment with an empty share sheet', async () => {
     await open();
-    click('Create the link');
+    click('Create payment');
     await isShared();
 
-    click('Create another link');
+    click('Create another payment');
 
-    expect(await screen.findByRole('button', { name: 'Create the link' })).toBeDefined();
+    expect(await screen.findByRole('button', { name: 'Create payment' })).toBeDefined();
     expectNothingShared();
-  });
-
-  it('lets the merchant choose between two addresses of one family', async () => {
-    const second = await signedDestination(world.merchant, world.owner, { address: SECOND_ADDRESS });
-    world.merchant.destinations = [...world.merchant.destinations, second];
-    await open();
-
-    fill('Which of your addresses gets the money', second.id);
-    click('Create the link');
-
-    await isShared();
-    expect(world.merchant.payments[0]?.destination).toBe(`eip155:84532:${SECOND_ADDRESS}`);
   });
 
   it('offers only networks where the merchant has an address', async () => {
@@ -346,7 +305,7 @@ describe('NewLinkScreen', () => {
     await open();
     saveAs({ warnings: [{ code: 'below_sweep_threshold', message: 'Below 5000000 base units.' }] });
 
-    click('Create the link');
+    click('Create payment');
 
     expect(
       await screen.findByText(/^This is below [\d.]+ USDC, the smallest amount that is forwarded/),
@@ -354,26 +313,26 @@ describe('NewLinkScreen', () => {
   });
 
   it('offers nothing in live mode while no live network is open', async () => {
-    openApp(world.api, '/links/new', registryWithOpen(NETWORKS.BASE_SEPOLIA));
+    openApp(world.api, '/payments/new', registryWithOpen(NETWORKS.BASE_SEPOLIA));
 
     expect(await screen.findByText(/^No live network is open yet/)).toBeDefined();
     const toTestMode = within(screen.getByRole('main')).getByRole('link', {
       name: 'Switch to test mode',
     });
-    expect(toTestMode.getAttribute('href')).toBe('/test/links/new');
+    expect(toTestMode.getAttribute('href')).toBe('/test/payments/new');
   });
 });
 
-describe('NewLinkScreen for staff', () => {
+describe('NewPaymentScreen for staff', () => {
   afterEach(closeBrowser);
 
-  it('says that the address is not confirmed for them, and still makes the link', async () => {
+  it('says that the address is not confirmed for them, and still creates the payment', async () => {
     const { api } = await signedInStaff();
-    openApp(api, '/test/links/new');
+    openApp(api, '/test/payments/new');
 
     expect(await screen.findByText(/^Your wallet isn't the owner's/)).toBeDefined();
-    expect(button('Create the link').disabled).toBe(false);
-    click('Create the link');
+    expect(button('Create payment').disabled).toBe(false);
+    click('Create payment');
 
     await waitFor(() => {
       expect(screen.getByText('Share your payment link')).toBeDefined();

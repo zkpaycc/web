@@ -23,7 +23,7 @@ export function addDestination({ family, address }: WalletAddress) {
   const destination = readAddress(family, address);
   return {
     action: 'destination.set',
-    params: { family, destination, replaces: null },
+    params: { family, destination },
     title: 'add a destination',
     lines: [`Network family: ${family}`, `New destination: ${destination}`, NEW_IDS_ONLY],
   } as const satisfies OwnerAction;
@@ -33,7 +33,7 @@ export function changeDestination({ family, address }: WalletAddress, replaced: 
   const destination = readAddress(family, address);
   return {
     action: 'destination.set',
-    params: { family, destination, replaces: replaced.id },
+    params: { family, destination },
     title: 'change your destination',
     lines: [
       `Network family: ${family}`,

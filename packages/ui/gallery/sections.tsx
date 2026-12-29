@@ -201,7 +201,7 @@ function Form({ onSent }: { readonly onSent: () => void }) {
   const [amount, setAmount] = useState('12,x');
   const [network, setNetwork] = useState<'base' | 'solana'>('base');
   const [ids, setIds] = useState('');
-  const [kind, setKind] = useState<'once' | 'reusable'>('once');
+  const [kind, setKind] = useState<'single' | 'per_customer'>('single');
   return (
     <Section title="Form">
       <Card>
@@ -240,8 +240,8 @@ function Form({ onSent }: { readonly onSent: () => void }) {
                 value={kind}
                 onValueChange={setKind}
                 choices={[
-                  { value: 'once', label: 'One payment', hint: 'For an order or an invoice.' },
-                  { value: 'reusable', label: 'Reusable', hint: 'For a shop counter or a donation page.' },
+                  { value: 'single', label: 'One-time', hint: 'For an order or an invoice.' },
+                  { value: 'per_customer', label: 'Per customer', hint: 'For a shop counter or a donation page.' },
                 ]}
               />
               <CheckboxField

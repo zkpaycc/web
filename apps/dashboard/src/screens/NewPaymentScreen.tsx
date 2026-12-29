@@ -20,25 +20,25 @@ import { describeAmount } from '../payments/amounts.ts';
 import { findAsset, networkName, openNetworks } from '../payments/registry.ts';
 import { useLocation } from '../router.ts';
 
-export default function NewLinkScreen(): ReactElement {
+export default function NewPaymentScreen(): ReactElement {
   const { registry } = useConfig();
   const { testMode } = useLocation();
   const [first, ...others] = openNetworks(registry, testMode);
   if (first === undefined) return <NoOpenNetwork />;
-  return <NewLink networks={[first, ...others]} />;
+  return <NewPayment networks={[first, ...others]} />;
 }
 
 function NoOpenNetwork(): ReactElement {
   return (
     <Page
-      title="Create a payment link"
+      title="New payment"
       breadcrumb={
         <AppLink
-          to="links"
+          to="payments"
           className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeftIcon className="size-4" />
-          <span>Back to Links</span>
+          <span>Back to Payments</span>
         </AppLink>
       }
     >
@@ -50,11 +50,11 @@ function NoOpenNetwork(): ReactElement {
           <EmptyTitle>Live networks open after the contract audits</EmptyTitle>
           <EmptyDescription>
             No live network is open yet. They open after the contract audits. Until then, you can
-            create links in test mode, with coins that are worth nothing.
+            create payments in test mode, with coins that are worth nothing.
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <AppLink to="newLink" testMode buttonVariant="default">
+          <AppLink to="newPayment" testMode buttonVariant="default">
             Switch to test mode
           </AppLink>
         </EmptyContent>
@@ -63,7 +63,7 @@ function NoOpenNetwork(): ReactElement {
   );
 }
 
-function NewLink({ networks }: { readonly networks: readonly Network[] }): ReactElement {
+function NewPayment({ networks }: { readonly networks: readonly Network[] }): ReactElement {
   const { destinations, merchant, session } = useAccount();
   const [shared, setShared] = useState<SharedPayment>();
   const checks = useLoad('owner signatures', () => checkActive(destinations, { merchant, session }));
@@ -80,15 +80,15 @@ function NewLink({ networks }: { readonly networks: readonly Network[] }): React
   }
   return (
     <Page
-      title="Create a payment link"
-      intro="Your browser verifies your pinned destination and mints the payment link locally."
+      title="New payment"
+      intro="Your browser verifies your active destination and creates the payment link locally."
       breadcrumb={
         <AppLink
-          to="links"
+          to="payments"
           className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeftIcon className="size-4" />
-          <span>Back to Links</span>
+          <span>Back to Payments</span>
         </AppLink>
       }
     >
@@ -130,7 +130,7 @@ function CheckedForm({
           <Alert key={id} variant="destructive">
             <AlertTriangleIcon />
             <AlertDescription>
-              Your {name} address could not be confirmed, so no link can be created. {reason}
+              Your {name} address could not be confirmed, so no payment can be created. {reason}
             </AlertDescription>
           </Alert>
         ))}
@@ -192,7 +192,7 @@ function SharedLink({ terms, warnings, onCreateAnother }: SharedLinkProps): Reac
                 See the payment
               </AppLink>
               <Button variant="ghost" onClick={onCreateAnother}>
-                Create another link
+                Create another payment
               </Button>
             </div>
           </CardContent>

@@ -71,6 +71,7 @@ export const payAr: PayMessages = {
     plainTransfer: 'معاملة دفع واحدة. لن يطلب من محفظتك أبدا الموافقة على الإنفاق أو توقيع رسالة.',
     confirm: (wallet, group) =>
       `أكد في ${isolate(wallet)}. تحقق من ظهور ${isolate(group)} في منتصف العنوان.`,
+    confirmDirect: (wallet) => `أكد الدفع في ${isolate(wallet)}.`,
     switched: (wallet, network) =>
       `تم تبديل ${isolate(wallet)} إلى ${network}. اضغط على زر الدفع مرة أخرى لتأكيد التحويل.`,
     sent: (wallet) => `تم الإرسال من ${isolate(wallet)}`,
@@ -171,7 +172,7 @@ export const payAr: PayMessages = {
         next: `أرسل ${isolate(missing)} أخرى إلى العنوان نفسه، على ${network}.`,
       }),
       overpaid: ({ surplus }: StatusFacts): StatusText => ({
-        happened: `أرسلت ${isolate(surplus)} زيادة عن المطلوب`,
+        happened: `تم الدفع - أرسلت ${isolate(surplus)} زيادة عن المطلوب`,
         safe: 'تذهب إلى المستلم مع بقية المبلغ. لا تحتفظ zkpay بالأموال أبدا.',
         next: 'البائع وحده يستطيع إعادتها. تواصل معه.',
       }),
@@ -236,18 +237,38 @@ export const payAr: PayMessages = {
   },
 
   arrivals: {
-    heading: 'التحويلات الواردة إلى هذا العنوان',
-    keepsWorking: 'يبقى هذا العنوان صالحا. كل ما يرسل لاحقا يذهب أيضا إلى المستلم.',
+    heading: 'الدفعات المستلمة',
+    keepsWorking: 'يبقى هذا العنوان مفتوحا لدفعات قادمة. كل ما يرسل لاحقا يذهب أيضا إلى المستلم.',
     from: 'من',
     senderUnknown: 'المرسل غير ظاهر',
-    unconfirmed: 'لم يتأكد بعد',
+    unconfirmed: 'جار التأكيد',
+    confirmed: 'مؤكدة',
+    sent: 'أرسلت للمستلم',
+    newPill: 'جديد',
+    liveArrival: (amount) => `تم رصد دفعة جديدة: ${isolate(amount)}`,
+    viewActivity: (latest) => `الأحدث: ${isolate(latest)}`,
+  },
+
+  channel: {
+    badge: 'قناة دفع',
+    totalReceived: 'إجمالي المستلم',
+    paymentsReceived: 'الدفعات المستلمة',
+    statusLabel: 'الحالة',
+    watching: 'مباشر - بانتظار الدفعات',
+    confirming: 'جار تأكيد دفعة',
+    setAmount: 'تحديد مبلغ معين',
+    hideAmount: 'إخفاء خانة المبلغ',
   },
 
   receipt: {
     amount: 'المبلغ',
+    requested: 'المطلوب',
+    totalReceived: 'إجمالي المستلم',
+    extraSent: 'المبلغ الإضافي',
     network: 'الشبكة',
     time: 'وقت الدفع',
     payment: 'معاملتك',
+    payments: 'معاملاتك',
     forward: 'التحويل إلى المستلم',
     paymentAndForward: 'الدفع والتحويل إلى المستلم',
     ref: 'مرجع الدفع',
@@ -501,7 +522,6 @@ export const payAr: PayMessages = {
     transfers: 'التحويلات الواردة، من zkpay',
     forwards: 'التحويلات إلى المستلم، من zkpay',
     unknownTokens: 'توكنات غير معروفة، من zkpay',
-    fee: 'رسوم zkpay',
     forwarded: 'أرسل إلى المستلم',
     notForwarded: 'تعذر تحويله',
 
@@ -575,7 +595,6 @@ export const payAr: PayMessages = {
     splitHint: 'حسب الرصيد الآن. تدفع محفظتك رسوم الشبكة.',
     balanceUnknown: 'من دونها لا تستطيع هذه الصفحة معرفة المبلغ المتاح للتحويل.',
     atAddress: 'في عنوان الدفع',
-    fee: `رسوم ${isolate('zkpay')} (0.5%)`,
     toRecipient: 'إلى المستلم',
     tooSmall: 'المبلغ أصغر من أن يحول. سيذهب مع الدفعة التالية.',
     nothing: 'لا يوجد ما يمكن تحويله من هذا العنوان الآن.',
@@ -615,11 +634,8 @@ export const payAr: PayMessages = {
     amount: 'المبلغ (اختياري)',
     amountHint: 'اتركه فارغا لقبول أي مبلغ وأي عدد من المرات.',
 
-    bill: 'ما ستستلمه',
-    payerSends: 'يرسل الدافع',
-    youReceive: 'تستلم',
+    summaryHeading: 'ملخص الرابط',
     anyAmount: 'يقبل هذا الرابط أي مبلغ وأي عدد من المرات. يعرض سجله كل دفعة تصل.',
-    fee: 'يدفع العقد إلى zkpay رسوما قدرها 0.5% عند تحويل الأموال، مقربة إلى أعلى حتى أصغر وحدة للعملة. ويذهب الباقي مباشرة إلى عنوانك.',
     lowGas:
       'ترسل بعض الخدمات العملة الأصلية بكمية غاز قليلة جدا. إذا فشل سحب الدافع من منصته، تبقى الأموال لدى المنصة.',
     submit: 'إنشاء رابط الدفع',

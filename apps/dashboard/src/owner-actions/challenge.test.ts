@@ -35,7 +35,7 @@ describe('requestText', () => {
     expect(await requestText(client, OWNER, ACTION)).toEqual({ text: API_TEXTS.add, nonce: NONCE });
     expect(JSON.parse(answer.mock.lastCall?.[1]?.body as string)).toEqual({
       action: 'destination.set',
-      params: { family: 'eip155', destination: ADDRESS, replaces: null },
+      params: { family: 'eip155', destination: ADDRESS },
     });
   });
 

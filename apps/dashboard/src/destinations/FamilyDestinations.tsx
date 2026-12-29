@@ -39,14 +39,16 @@ export function FamilyDestinations({
   onRetired,
 }: FamilyDestinationsProps): ReactElement {
   const { isOwner } = useAccount();
-  const [isAdding, setIsAdding] = useState(false);
+  const [isSetting, setIsSetting] = useState(false);
   const name = familyName(family);
   const save = useSaveDestination((message) => {
-    setIsAdding(false);
+    setIsSetting(false);
     onSaved(message);
   });
+  const current = active[0];
+
   return (
-    <section aria-label={`${name} addresses`}>
+    <section aria-label={`${name} destination`}>
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2.5">
@@ -55,60 +57,59 @@ export function FamilyDestinations({
           </CardTitle>
         </CardHeader>
         <CardContent className="gap-5">
-          {active.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No active address.</p>
-          ) : null}
-          {active.map((checked) => (
-            <div key={checked.destination.id} className="flex flex-col gap-3">
-              <DestinationAddress {...checked} label={`Your ${name} address`} />
+          {current === undefined ? (
+            <>
+              <p className="text-sm text-muted-foreground">No active address.</p>
+              {isOwner ? (
+                <div className="flex flex-col gap-3 border-t pt-4">
+                  <div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-expanded={isSetting}
+                      onClick={() => {
+                        setIsSetting((open) => !open);
+                      }}
+                    >
+                      <PlusIcon />
+                      {`Set ${name} address`}
+                    </Button>
+                  </div>
+                  {isSetting ? (
+                    <div className="rounded-xl border bg-muted p-4">
+                      <AddressForm
+                        label={`New ${name} address`}
+                        submitLabel="Set it with one signature"
+                        onSubmit={(address) =>
+                          save(
+                            addDestination({ family, address }),
+                            `Your ${name} address is saved. You can create payments that pay it now.`,
+                          )
+                        }
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <DestinationAddress {...current} label={`Your ${name} address`} />
               {isOwner ? (
                 <OwnerControls
                   family={family}
-                  destination={checked.destination}
+                  destination={current.destination}
                   onChange={(address) =>
                     save(
-                      changeDestination({ family, address }, idAndAddress(checked.destination)),
-                      `Your ${name} address is changed. New links pay the new one from now on.`,
+                      changeDestination({ family, address }, idAndAddress(current.destination)),
+                      `Your ${name} address is changed. The previous address is now inactive and kept in history.`,
                     )
                   }
                   onRetired={onRetired}
                 />
               ) : null}
             </div>
-          ))}
-          {isOwner ? (
-            <div className="flex flex-col gap-3 border-t pt-4">
-              <div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-expanded={isAdding}
-                  onClick={() => {
-                    setIsAdding((open) => !open);
-                  }}
-                >
-                  <PlusIcon />
-                  {active.length === 0 ? `Add your ${name} address` : `Add another ${name} address`}
-                </Button>
-              </div>
-              {isAdding ? (
-                <div className="rounded-xl border bg-muted p-4">
-                  <AddressForm
-                    label={`New ${name} address`}
-                    submitLabel="Add it with one signature"
-                    onSubmit={(address) =>
-                      save(
-                        addDestination({ family, address }),
-                        active.length === 0
-                          ? `Your ${name} address is saved. You can create links that pay it now.`
-                          : `Your ${name} address is saved. While you have more than one, you choose for each link which one gets the money, and the API needs its name.`,
-                      )
-                    }
-                  />
-                </div>
-              ) : null}
-            </div>
-          ) : null}
+          )}
         </CardContent>
       </Card>
     </section>
@@ -184,7 +185,7 @@ function OwnerControls({
           onConfirm={retire.run}
         >
           <p>
-            No new link can use it. Links you already shared still pay this address everywhere,
+            No new payment can use it. Payments you already shared still pay this address everywhere,
             including pay.zkpay.cc, because the address is part of the link. zkpay never pauses or
             stops payments to a link it has issued, so you are responsible for which links you share.
             If this address is compromised, stop sharing these links.

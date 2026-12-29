@@ -242,23 +242,6 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
-    readonly "/v2/forwards": {
-        readonly parameters: {
-            readonly query?: never;
-            readonly header?: never;
-            readonly path?: never;
-            readonly cookie?: never;
-        };
-        /** List the forwards that reached your destinations, as JSON or CSV */
-        readonly get: operations["ForwardsController_listForwards"];
-        readonly put?: never;
-        readonly post?: never;
-        readonly delete?: never;
-        readonly options?: never;
-        readonly head?: never;
-        readonly patch?: never;
-        readonly trace?: never;
-    };
     readonly "/v2/merchant/settings": {
         readonly parameters: {
             readonly query?: never;
@@ -425,7 +408,7 @@ export type paths = {
         };
         readonly get?: never;
         readonly put?: never;
-        /** Note how you closed a payment by hand: marked as paid, refunded or ignored */
+        /** Note how you closed a payment by hand: marked as paid or ignored */
         readonly post: operations["PaymentsController_setResolution"];
         readonly delete?: never;
         readonly options?: never;
@@ -511,7 +494,7 @@ export type paths = {
         /** List your webhook endpoints with their status */
         readonly get: operations["WebhookEndpointsController_listEndpoints"];
         readonly put?: never;
-        /** Register a webhook endpoint. zkpay verifies it with a signed webhook.ping */
+        /** Register a webhook endpoint. zkpay verifies it with a signed webhook.ping within 5s */
         readonly post: operations["WebhookEndpointsController_createEndpoint"];
         readonly delete?: never;
         readonly options?: never;
@@ -813,6 +796,27 @@ export type components = {
              * @example https://shop.example/webhooks/zkpay
              */
             readonly url?: string;
+        };
+        readonly ChannelPaymentDto: {
+            /** @example 2026-12-18T14:00:00Z */
+            readonly created_at: string;
+            /** @example zkpay1... */
+            readonly id: string;
+            /** @example per_customer */
+            readonly kind: string;
+            /** @example 7W301-Z651K */
+            readonly ref: string;
+            /** @example Counter 1 */
+            readonly reference_id: string | null;
+        };
+        readonly ChannelPaymentsDto: {
+            /** @description Newest first */
+            readonly data: readonly components["schemas"]["ChannelPaymentDto"][];
+            /**
+             * @description How many there are. `data` has at most the newest 100
+             * @example 1
+             */
+            readonly total: number;
         };
         readonly CreateActionChallengeRequestDto: {
             /**
@@ -1140,7 +1144,7 @@ export type components = {
             readonly forwarded_at: string | null;
             readonly id: string;
             /**
-             * @description Known values: `single`, `reusable`, `per_customer`
+             * @description Known values: `single`, `per_customer`
              * @example single
              */
             readonly kind: string;
@@ -1192,30 +1196,6 @@ export type components = {
         };
         readonly ExportedPaymentListDto: {
             readonly data: readonly components["schemas"]["ExportedPaymentDto"][];
-        };
-        readonly ForwardLedgerItemDto: {
-            readonly asset: string;
-            readonly block_time: string;
-            readonly destination: string;
-            readonly fee_amount: string;
-            readonly gross_amount: string;
-            readonly net_amount: string;
-            readonly network: string;
-            readonly payments: readonly components["schemas"]["ForwardPaymentItemDto"][];
-            readonly swept_by: string | null;
-            readonly tx_hash: string;
-        };
-        readonly ForwardListResponseDto: {
-            readonly data: readonly components["schemas"]["ForwardLedgerItemDto"][];
-            readonly next_cursor: string | null;
-        };
-        readonly ForwardPaymentItemDto: {
-            readonly digest: string;
-            readonly fee_amount: string;
-            readonly id: string;
-            readonly merchant_amount: string;
-            readonly ref: string;
-            readonly reference_id: string | null;
         };
         readonly FoundTransferDto: {
             /** @example 10000000 */
@@ -1373,7 +1353,7 @@ export type components = {
             readonly exceptions: readonly string[];
             readonly id: string;
             /**
-             * @description Known values: `single`, `reusable`, `per_customer`
+             * @description Known values: `single`, `per_customer`
              * @example single
              */
             readonly kind: string;
@@ -1467,12 +1447,10 @@ export type components = {
             readonly deliveries_url: string;
             /** @example order-4411 */
             readonly reference_id: string | null;
-            /** @example null */
-            readonly refund_tx_hash: string | null;
             /** @example api_key:Ab3dE6gH */
             readonly registered_via: string;
             /**
-             * @description Known values: `marked_paid`, `refunded`, `ignored`
+             * @description Known values: `marked_paid`, `ignored`
              * @example null
              */
             readonly resolution: string | null;
@@ -1506,7 +1484,7 @@ export type components = {
             readonly exceptions: readonly string[];
             readonly id: string;
             /**
-             * @description Known values: `single`, `reusable`, `per_customer`
+             * @description Known values: `single`, `per_customer`
              * @example single
              */
             readonly kind: string;
@@ -1651,16 +1629,16 @@ export type components = {
             readonly asset?: string;
             /** @description Only with id: the payment address that your own code worked out for it. If ours is different, the payment is refused */
             readonly deposit_address?: string;
-            /** @description The wallet that receives the money. Required without id if you send no token. With an API key or a sign-in it has to be a wallet you signed for in the dashboard, and you can leave it out if you have only one for the network */
+            /** @description The wallet that receives the money. Required without id if you send no token. With an API key or a sign-in it has to be your active wallet for the network, and you can leave it out */
             readonly destination?: string;
             /** @description An id you created yourself, as the SDK does. It already holds network, asset, amount, destination and quote_expiry, so send it without them */
             readonly id?: string;
             /**
-             * @description `single` is paid once and needs an amount. `reusable` and `per_customer` can be paid many times. Left out, it is `single` with an amount and `reusable` without one
+             * @description `single` is paid once and needs an amount. `per_customer` can be paid many times. Left out, it is `single` with an amount and `per_customer` without one
              * @example single
              * @enum {string}
              */
-            readonly kind?: "single" | "reusable" | "per_customer";
+            readonly kind?: "single" | "per_customer";
             /** @description Notes of your own, as text values. Everyone who has the payment id can read them, your customer included, so leave out personal data */
             readonly metadata?: {
                 readonly [key: string]: string;
@@ -1710,17 +1688,17 @@ export type components = {
             readonly deliveries: readonly string[];
         };
         readonly ResolutionRequestDto: {
-            /** @description The transaction that paid the customer back. Only with `refunded` */
-            readonly refund_tx_hash?: string | null;
             /**
              * @description What you did, or `null` to take an earlier note back
              * @enum {string|null}
              */
-            readonly resolution: "marked_paid" | "refunded" | "ignored" | null;
+            readonly resolution: "marked_paid" | "ignored" | null;
         };
         readonly RetiredDestinationDto: {
             /** @description The entry in `GET /v2/destinations/changes` */
             readonly change_id: string;
+            /** @description Payment channels that still send money to this wallet, because they can be paid many times. Take them down or replace them */
+            readonly channel_payments: components["schemas"]["ChannelPaymentsDto"];
             /** @example eip155:1:0x52908400098527886E0F7030069857D2E4169EE7 */
             readonly destination: string;
             /** @example eip155 */
@@ -1729,8 +1707,6 @@ export type components = {
             readonly id: string;
             /** @example 2026-12-18T14:00:00Z */
             readonly retired_at: string;
-            /** @description Links and stickers that still send money to this wallet, because they can be paid many times. Take them down or replace them */
-            readonly reusable_payments: components["schemas"]["ReusablePaymentsDto"];
             /** @example retired */
             readonly status: string;
         };
@@ -1739,27 +1715,6 @@ export type components = {
             readonly action_nonce?: string;
             /** @description The owner wallet's signature of the text that came with the nonce. The X-Zkpay-Action-Signature header works too */
             readonly action_signature?: string;
-        };
-        readonly ReusablePaymentDto: {
-            /** @example 2026-12-18T14:00:00Z */
-            readonly created_at: string;
-            /** @example zkpay1... */
-            readonly id: string;
-            /** @example reusable */
-            readonly kind: string;
-            /** @example 7W301-Z651K */
-            readonly ref: string;
-            /** @example Counter 1 */
-            readonly reference_id: string | null;
-        };
-        readonly ReusablePaymentsDto: {
-            /** @description Newest first */
-            readonly data: readonly components["schemas"]["ReusablePaymentDto"][];
-            /**
-             * @description How many there are. `data` has at most the newest 100
-             * @example 1
-             */
-            readonly total: number;
         };
         readonly SessionDto: {
             /** @example eip155:8453:0x52908400098527886e0f7030069857d2e4169ee7 */
@@ -1796,8 +1751,6 @@ export type components = {
              * @example eip155
              */
             readonly family: string;
-            /** @description An active wallet that new payments should no longer go to: its address, or the `id` of the destination. Leave it out to add a wallet next to the others */
-            readonly replaces?: string | null;
         };
         readonly SignInInputDto: {
             readonly address: string;
@@ -2611,66 +2564,7 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ExportedPaymentListDto"];
-                    /** @example id,ref,network,asset,amount,received_confirmed,status,settlement_status,livemode,reference_id,resolution,refund_tx_hash,created_at,digest,kind,asset_symbol,asset_decimals,payer_tx_hashes,forward_tx_hashes,merchant_amount,fee_amount,paid_at,forwarded_at */
-                    readonly "text/csv": string;
-                };
-            };
-            /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
-            readonly 403: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
-                };
-            };
-            /** @description Every error has this body. 429 and 503 also say when to try again */
-            readonly default: {
-                headers: {
-                    /** @description Seconds to wait, on 429 and 503 */
-                    readonly "Retry-After"?: number;
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ApiErrorEnvelopeDto"];
-                };
-            };
-        };
-    };
-    readonly ForwardsController_listForwards: {
-        readonly parameters: {
-            readonly query?: {
-                /** @description A symbol in any case, which means the asset on every network, or a CAIP-19 id */
-                readonly asset?: string;
-                /** @description The `next_cursor` of the answer before, to go on after it */
-                readonly cursor?: string;
-                /** @description JSON comes in pages. A CSV file has every forward of its days */
-                readonly format?: "json" | "csv";
-                /** @description Only forwards at this time or later. A CSV file covers at most 366 days, and the last ones when you leave this out */
-                readonly from?: string;
-                /** @description How many to send at most. Only with JSON */
-                readonly limit?: number;
-                /** @description `true` for mainnets only, `false` for testnets only. An API key always reads only its own kind */
-                readonly livemode?: boolean;
-                /** @description A network name in lower case, or a CAIP-2 id */
-                readonly network?: string;
-                /** @description Only forwards before this time */
-                readonly to?: string;
-            };
-            readonly header?: never;
-            readonly path?: never;
-            readonly cookie?: never;
-        };
-        readonly requestBody?: never;
-        readonly responses: {
-            /** @description One entry for each transaction, asset and wallet. JSON comes in pages, and a CSV file has all of them. You can ask for ten files a minute. One that takes longer than 15 minutes breaks off, so ask for fewer days at a time when you have millions of rows */
-            readonly 200: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ForwardListResponseDto"];
-                    /** @example network,tx_hash,asset,destination,swept_by,block_time,gross_amount,fee_amount,net_amount,payment_ids,payment_refs */
+                    /** @example id,ref,network,asset,amount,received_confirmed,status,settlement_status,livemode,reference_id,resolution,created_at,digest,kind,asset_symbol,asset_decimals,payer_tx_hashes,forward_tx_hashes,merchant_amount,fee_amount,paid_at,forwarded_at */
                     readonly "text/csv": string;
                 };
             };
@@ -3108,7 +3002,7 @@ export interface operations {
                 readonly cursor?: string;
                 /** @description Payments that need a decision from you, for one reason or for `any`. One that you gave a resolution is left out */
                 readonly exception?: "any" | "partial" | "below_minimum" | "forward_failed" | "held" | "late" | "overpaid" | "wrong_asset" | "wrong_network";
-                readonly kind?: "single" | "reusable" | "per_customer";
+                readonly kind?: "single" | "per_customer";
                 /** @description How many to send at most */
                 readonly limit?: number;
                 /** @description `true` for mainnets only, `false` for testnets only. An API key always reads only its own kind */
@@ -3496,15 +3390,6 @@ export interface operations {
                     readonly "application/json": components["schemas"]["WebhookEndpointDto"];
                 };
             };
-            /** @description The URL has not answered the ping yet. Read the endpoint again to see if it did */
-            readonly 202: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["WebhookEndpointDto"];
-                };
-            };
             /** @description `no_merchant`: the wallet that signed in has no account yet. `forbidden`: the API key or the role of the wallet does not allow this */
             readonly 403: {
                 headers: {
@@ -3587,15 +3472,6 @@ export interface operations {
         };
         readonly responses: {
             readonly 200: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["WebhookEndpointDto"];
-                };
-            };
-            /** @description The URL has not answered the ping yet. Read the endpoint again to see if it did */
-            readonly 202: {
                 headers: {
                     readonly [name: string]: unknown;
                 };

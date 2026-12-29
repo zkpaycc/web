@@ -7,14 +7,13 @@ import { SelectField } from '@zkpay/ui/components/select-field';
 import { TextField } from '@zkpay/ui/components/text-field';
 import { OctagonXIcon } from 'lucide-react';
 import { useRef, useState, type FocusEvent } from 'react';
-import { Bill } from '../components/Bill.tsx';
+import { Money } from '../components/Money.tsx';
 import { NetworkDown } from '../components/NetworkDown.tsx';
 import { Note } from '../components/Note.tsx';
 import { PageHeading } from '../components/PageHeading.tsx';
 import { SplitCard } from '../components/SplitCard.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useLanguage, usePageTitle, useText } from '../language.tsx';
-import { UNKNOWN_COIN } from '../money.ts';
 import { createLink, type CreatedLink } from './create-link.ts';
 import {
   OTHER_TOKEN,
@@ -148,18 +147,14 @@ function Summary({ reading: { network, amountText, amount, coin }, isChecking }:
   return (
     <div className="flex flex-col gap-5 border-t pt-5 md:border-t-0 md:pt-0">
       <div className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">{text.bill}</h2>
-        {amountText.trim() === '' ? (
+        <h2 className="text-base font-semibold">{text.summaryHeading}</h2>
+        {amountText.trim() === '' || amount === undefined || coin === undefined ? (
           <p className="text-sm text-pretty">{text.anyAmount}</p>
         ) : (
-          <Bill
-            amount={amount}
-            coin={coin ?? UNKNOWN_COIN}
-            from={text.payerSends}
-            to={text.youReceive}
-          />
+          <p className="text-lg font-semibold tabular-nums">
+            <Money amount={amount} coin={coin} />
+          </p>
         )}
-        <Note>{text.fee}</Note>
         {network.family === 'eip155' && coin?.isNative === true ? <Note>{text.lowGas}</Note> : null}
       </div>
       <Button type="submit" size="lg" busy={isChecking} className="w-full">

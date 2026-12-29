@@ -49,17 +49,17 @@ const FORWARD_STATES: Readonly<Record<string, string>> = {
 const EXCEPTIONS = {
   partial: {
     label: 'Paid in part',
-    meaning: 'Ask the customer for the rest, accept it as paid, or pay it back.',
+    meaning: 'Ask the customer for the rest, accept it as paid, or dismiss it.',
   },
   below_minimum: {
     label: 'Too small to forward',
     meaning: 'It waits at the payment address until more arrives there or you forward it yourself.',
   },
-  overpaid: { label: 'Overpaid', meaning: 'Pay the difference back, or accept it.' },
-  late: { label: 'Paid late', meaning: 'The price had expired. Accept it, or pay it back.' },
+  overpaid: { label: 'Overpaid', meaning: 'Accept it, or contact your customer about the difference.' },
+  late: { label: 'Paid late', meaning: 'The price had expired. Accept it, or dismiss it.' },
   wrong_asset: {
     label: 'Another token arrived',
-    meaning: 'Accept it, pay it back, or forward it yourself if zkpay does not list the token.',
+    meaning: 'Accept it, dismiss it, or forward it yourself if zkpay does not list the token.',
   },
   wrong_network: {
     label: 'Arrived on another network',
@@ -74,13 +74,11 @@ const EXCEPTIONS = {
 
 const RESOLUTIONS: Readonly<Record<string, string>> = {
   marked_paid: 'You accepted it as paid.',
-  refunded: 'You paid it back.',
   ignored: 'You dismissed it.',
 };
 
 const KINDS = {
   single: 'One-time',
-  reusable: 'Reusable',
   per_customer: 'Per customer',
 } as const;
 

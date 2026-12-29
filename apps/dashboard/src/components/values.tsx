@@ -1,8 +1,9 @@
 import { formatLocalTime } from '@zkpay/i18n';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
-import { ExternalLink } from '@zkpay/ui/components/link';
+import { ExternalLink, TEXT_LINK_CLASSES } from '@zkpay/ui/components/link';
 import { cn } from 'cn';
 import type { ReactElement } from 'react';
+import { shortAddress } from '../accounts.ts';
 import { useConfig } from '../config.ts';
 import { describeAmount } from '../payments/amounts.ts';
 import { explorerHref } from '../payments/registry.ts';
@@ -56,10 +57,21 @@ export interface TransactionLinkProps {
 export function TransactionLink({ network, hash }: TransactionLinkProps): ReactElement {
   const { registry } = useConfig();
   const href = explorerHref(registry, network, 'tx', hash);
-  if (href === undefined) return <Code long>{hash}</Code>;
+  const label = shortAddress(hash);
+  if (href === undefined) {
+    return (
+      <span title={hash}>
+        <Code>{label}</Code>
+      </span>
+    );
+  }
   return (
-    <ExternalLink href={href} standalone>
-      <Code long>{hash}</Code>
+    <ExternalLink
+      href={href}
+      title={hash}
+      className={cn(TEXT_LINK_CLASSES, 'inline-flex min-h-11 items-center whitespace-nowrap')}
+    >
+      <Code>{label}</Code>
     </ExternalLink>
   );
 }

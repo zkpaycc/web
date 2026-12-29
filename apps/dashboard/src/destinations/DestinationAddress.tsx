@@ -13,12 +13,14 @@ const STAFF_NOTE =
 
 export interface DestinationAddressProps extends CheckedDestination {
   readonly label: string;
+  readonly copyable?: boolean;
 }
 
 export function DestinationAddress({
   destination,
   proof,
   label,
+  copyable = true,
 }: DestinationAddressProps): ReactElement {
   const [isRevealed, setIsRevealed] = useState(false);
 
@@ -36,6 +38,7 @@ export function DestinationAddress({
         address={shownAddress}
         network={place}
         caseSensitive={family === 'solana'}
+        copyable={copyable}
       />
     );
   }
@@ -65,6 +68,7 @@ export function DestinationAddress({
           address={shownAddress}
           network={place}
           caseSensitive={family === 'solana'}
+          copyable={copyable}
         />
       ) : null}
     </div>

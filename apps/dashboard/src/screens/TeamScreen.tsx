@@ -40,7 +40,7 @@ export default function TeamScreen(): ReactElement {
   return (
     <Page
       title="Team"
-      intro="Wallets that work in this account. Staff see every payment, create links and send refunds. Only the owner changes where the money goes."
+      intro="Wallets that work in this account. Staff see every payment and create new payments. Only the owner changes where the money goes."
     >
       <Alert variant="info">
         <InfoIcon />

@@ -45,7 +45,7 @@ describe('forwarding a payment on Base', () => {
     payment = await mint({ amount: 100_000_000n });
   });
 
-  it('says who the page is for, where the money goes and what zkpay takes, without asking zkpay', async () => {
+  it('says who the page is for and where the money goes, without asking zkpay', async () => {
     const fetchFn = vi.fn<typeof fetch>();
     installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, () => HASH));
     openForward(payment.id, evmNetworkOf(payment, 100_000_000n), fetchFn);
@@ -54,7 +54,8 @@ describe('forwarding a payment on Base', () => {
     expect(screen.getByText(/^For merchants and operators: .+ it's a scam\.$/)).toBeDefined();
     expect(addressesInView()).toEqual([MERCHANT]);
     expect(screen.queryByRole('button', { name: /^Copy Base/ })).toBeNull();
-    expect(bill()).toMatch(/At the payment address.*100\.00 USDC.*zkpay fee \(0\.5%\).*0\.50 USDC.*To the recipient.*99\.50 USDC/);
+    expect(bill()).toMatch(/At the payment address.*100\.00 USDC/);
+    expect(bill()).not.toMatch(/0\.5%|zkpay fee/);
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(fetchFn).not.toHaveBeenCalled();
     for (const name of LOCAL_PARTS) {
@@ -141,7 +142,7 @@ describe('forwarding a payment on Base', () => {
     press('Try again');
 
     await focusMovesTo(() => screen.getByRole('group', { name: 'Goes to' }));
-    expect(bill()).toContain('99.50 USDC');
+    expect(bill()).toContain('100.00 USDC');
   });
 });
 
@@ -236,7 +237,7 @@ describe('forwarding a payment on Sui', () => {
     openForward(payment.id, reader);
 
     await screen.findByRole('heading', { name: 'Coin objects' });
-    expect(bill()).toMatch(/Coin objects.*14\.925 USDC.*Address balance.*9\.95 USDC/);
+    expect(bill()).toMatch(/Coin objects.*15\.00 USDC.*Address balance.*10\.00 USDC/);
   });
 
   it('gives the command a node that it can use, which is another one than the page asks', async () => {

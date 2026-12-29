@@ -1,8 +1,16 @@
-import { decodeFunctionData, erc20Abi, type Address } from 'viem';
+import { decodeId } from '@zkpay/core';
+import { getSnapshot } from '@zkpay/registry';
+import { anchorFromRegistry, mintId } from '@zkpay/sdk/mint';
+import { bytesToHex, decodeFunctionData, erc20Abi, type Address } from 'viem';
 import { describe, expect, it, vi } from 'vitest';
 import { evmTestWallet, type EvmTestWalletOptions } from '../../test/evm-wallet.ts';
 import { EvmNetworkMismatchError } from './network.ts';
-import { buildEvmPayerTransferTx, sendEvmPayerTransfer, sendEvmSweepTx } from './transfer.ts';
+import {
+  buildEvmPayerTransferTx,
+  sendEvmAtomicOrPlainPayment,
+  sendEvmPayerTransfer,
+  sendEvmSweepTx,
+} from './transfer.ts';
 
 const PAYER: Address = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
 const DEPOSIT: Address = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
@@ -154,6 +162,68 @@ describe('sending from an EVM wallet', () => {
       name: 'NotSentError',
       reason: 'other',
     });
+    expect(sendTransaction).not.toHaveBeenCalled();
+  });
+
+  it('uses plain-transfer when native priorDepositBalance > 0n without atomic support', async () => {
+    const minted = await mintId({ network: 'base-sepolia', asset: 'ETH', amount: '100000' }, { destination: DEPOSIT });
+    const decoded = decodeId(minted.id);
+    const anchor = anchorFromRegistry(getSnapshot(), 'eip155', 1, 'eip155:84532');
+    const onExecutionMode = vi.fn();
+    const wallet = walletWith({
+      chainId: () => 84532,
+      answers: { wallet_getCapabilities: () => ({}) },
+    });
+
+    const res = await sendEvmAtomicOrPlainPayment(wallet, {
+      id: decoded,
+      anchor,
+      chainId: 84532,
+      from: PAYER,
+      amountAtomic: 100_000n,
+      priorDepositBalance: 5n,
+      onExecutionMode,
+    });
+
+    expect(res).toEqual({ hash: HASH, executionMode: 'plain-transfer' });
+    expect(onExecutionMode).toHaveBeenCalledWith('plain-transfer');
+    expect(sendTransaction.mock.calls[0]?.[0]).toMatchObject([
+      { from: PAYER, to: minted.deposit.address },
+    ]);
+  });
+
+  it('uses EIP-5792 batch [transfer, sweep([zeroAddress])] when native priorDepositBalance > 0n with atomic support', async () => {
+    const minted = await mintId({ network: 'base-sepolia', asset: 'ETH', amount: '100000' }, { destination: DEPOSIT });
+    const decoded = decodeId(minted.id);
+    const anchor = anchorFromRegistry(getSnapshot(), 'eip155', 1, 'eip155:84532');
+    const onExecutionMode = vi.fn();
+    const sendCalls = vi.fn<(params: readonly unknown[]) => unknown>(() => ({ id: 'batch-1' }));
+    const wallet = walletWith({
+      chainId: () => 84532,
+      answers: {
+        wallet_getCapabilities: () => ({ '0x14a34': { atomic: { status: 'supported' } } }),
+        wallet_sendCalls: sendCalls,
+        wallet_getCallsStatus: () => ({ status: 200, receipts: [{ transactionHash: HASH }] }),
+      },
+    });
+
+    const res = await sendEvmAtomicOrPlainPayment(wallet, {
+      id: decoded,
+      anchor,
+      chainId: 84532,
+      from: PAYER,
+      amountAtomic: 100_000n,
+      priorDepositBalance: 5n,
+      onExecutionMode,
+    });
+
+    expect(res).toEqual({ hash: HASH, executionMode: 'direct-settle' });
+    expect(onExecutionMode).toHaveBeenCalledWith('direct-settle');
+    expect(sendCalls).toHaveBeenCalledOnce();
+    const payload = sendCalls.mock.calls[0]?.[0] as [{ calls: { to: string; data?: string; value?: string }[] }];
+    expect(payload[0].calls).toHaveLength(2);
+    expect(payload[0].calls[0]?.to.toLowerCase()).toBe(minted.deposit.address.toLowerCase());
+    expect(payload[0].calls[1]?.to.toLowerCase()).toBe(bytesToHex(decoded.fields.anchor).toLowerCase());
     expect(sendTransaction).not.toHaveBeenCalled();
   });
 });

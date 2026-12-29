@@ -4,11 +4,8 @@ import { NetworkBadge } from '@zkpay/ui/payment/network-badge';
 import { CircleCheckIcon, ShieldAlertIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import type { Payment } from '../api/types.ts';
-import { useAccount } from '../account/account.ts';
-import { shortAddress } from '../accounts.ts';
-import { Amount, Code } from '../components/values.tsx';
+import { Amount } from '../components/values.tsx';
 import { useConfig } from '../config.ts';
-import { isSameAddress } from '../families.ts';
 import type { PaymentCheck } from './payment-id.ts';
 import { findNetwork } from './registry.ts';
 import { wordsForPayment } from './wording.ts';
@@ -50,18 +47,4 @@ export function DestinationFlag({ check }: { readonly check: PaymentCheck }): Re
       <span>{check.reason}</span>
     </Badge>
   );
-}
-
-/** Anyone can forward a payment, so the wallet that did it is shown instead of a guess who it was. */
-export function ForwardedBy({
-  network,
-  wallet,
-}: {
-  readonly network: string;
-  readonly wallet: string | null;
-}): ReactElement {
-  const { family, address } = useAccount().session;
-  if (wallet === null) return <span className="text-muted-foreground">Unknown</span>;
-  const isYou = network.startsWith(`${family}:`) && isSameAddress(family, wallet, address);
-  return isYou ? <span>You</span> : <Code>{shortAddress(wallet)}</Code>;
 }

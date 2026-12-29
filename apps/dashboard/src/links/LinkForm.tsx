@@ -7,7 +7,7 @@ import { SelectField } from '@zkpay/ui/components/select-field';
 import { TextField } from '@zkpay/ui/components/text-field';
 import { useRef, useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
-import { addressOf, shortAddress } from '../accounts.ts';
+import { addressOf } from '../accounts.ts';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { useConfig } from '../config.ts';
 import type { CheckedDestination } from '../destinations/check-destinations.ts';
@@ -26,6 +26,7 @@ import {
   amountIn,
   keyOf,
   MOST_CUSTOMER_LETTERS,
+  MOST_REFERENCE_LETTERS,
   readDraft,
   type LinkDraft,
 } from './link-draft.ts';
@@ -34,17 +35,12 @@ const KINDS: readonly { readonly value: LinkKind; readonly label: string; readon
   {
     value: 'single',
     label: 'One-time',
-    hint: 'One payment of the amount you enter. Leave it empty to take any amount, any number of times.',
-  },
-  {
-    value: 'reusable',
-    label: 'Reusable',
-    hint: 'Always the same address, for tips, donations or a sticker on the counter.',
+    hint: 'Fixed amount for one order or invoice.',
   },
   {
     value: 'per_customer',
     label: 'Per customer',
-    hint: 'One address that stays with a customer, for top-ups and open accounts.',
+    hint: 'Open-amount payment channel that can be paid again and again.',
   },
 ];
 
@@ -60,16 +56,15 @@ export function LinkForm({ networks, wallets, onShared }: LinkFormProps): ReactE
   const [kind, setKind] = useState<LinkKind>('single');
   const [network, setNetwork] = useState(networks[0]);
   const [symbol, setSymbol] = useState<string>();
-  const [destinationId, setDestinationId] = useState<string>();
   const [amount, setAmount] = useState<string>();
+  const [reference, setReference] = useState('');
   const [customer, setCustomer] = useState('');
   const [mismatch, setMismatch] = useState<string>();
   const lastTry = useRef<{ readonly key: string; readonly minted: MintedPayment }>(null);
 
   const assets = assetsOn(registry, network.caip2);
   const asset = assets.find((one) => one.symbol === symbol) ?? assets[0];
-  const choices = wallets.filter(({ destination }) => destination.family === network.family);
-  const wallet = choices.find(({ destination }) => destination.id === destinationId) ?? choices[0];
+  const wallet = wallets.find(({ destination }) => destination.family === network.family);
 
   const create = useAction(async (draft: LinkDraft) => {
     const request = readDraft(draft);
@@ -95,6 +90,7 @@ export function LinkForm({ networks, wallets, onShared }: LinkFormProps): ReactE
     network,
     asset,
     destination: addressOf(wallet.destination.destination),
+    reference,
     customer,
     ...(amount === undefined ? {} : { amount }),
   };
@@ -109,7 +105,7 @@ export function LinkForm({ networks, wallets, onShared }: LinkFormProps): ReactE
           }}
         >
           <FieldGroup>
-            <ChoiceField label="Link type" value={kind} onValueChange={setKind} choices={KINDS} />
+            <ChoiceField label="Payment type" value={kind} onValueChange={setKind} choices={KINDS} />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <SelectField
                 label="Network"
@@ -127,39 +123,35 @@ export function LinkForm({ networks, wallets, onShared }: LinkFormProps): ReactE
               />
             </div>
             {kind === 'single' ? (
+              <>
+                <TextField
+                  label={`Amount in ${asset.symbol}`}
+                  kind="amount"
+                  suffix={asset.symbol}
+                  value={amountIn(draft)}
+                  onValueChange={setAmount}
+                />
+                <TextField
+                  label="Order or invoice reference (optional)"
+                  value={reference}
+                  onValueChange={setReference}
+                  placeholder="order_12345"
+                  hint={`At most ${String(MOST_REFERENCE_LETTERS)} characters. Visible only to your team.`}
+                />
+              </>
+            ) : (
               <TextField
-                label={`Amount in ${asset.symbol}`}
-                kind="amount"
-                suffix={asset.symbol}
-                value={amountIn(draft)}
-                onValueChange={setAmount}
-                hint="The contract pays zkpay a 0.5% fee when it forwards the money, rounded up to the token's smallest unit. The rest goes straight to your address."
-              />
-            ) : null}
-            {kind === 'per_customer' ? (
-              <TextField
-                label="Your reference for this customer"
+                label="Customer reference (optional)"
                 value={customer}
                 onValueChange={setCustomer}
                 placeholder="cust_12345"
-                hint={`At most ${String(MOST_CUSTOMER_LETTERS)} characters. The same reference gives the same link again.`}
+                hint={`At most ${String(MOST_CUSTOMER_LETTERS)} characters. The same reference returns the same channel. Leave empty for a standalone open-amount channel.`}
               />
-            ) : null}
-            {choices.length > 1 ? (
-              <SelectField
-                label="Which of your addresses gets the money"
-                value={wallet.destination.id}
-                options={choices.map(({ destination: { id, destination } }) => ({
-                  value: id,
-                  label: shortAddress(addressOf(destination)),
-                }))}
-                onValueChange={setDestinationId}
-              />
-            ) : null}
-            <DestinationAddress {...wallet} label="The money goes to" />
+            )}
+            <DestinationAddress {...wallet} label="The money goes to" copyable={false} />
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Button type="submit" busy={create.busy}>
-                {create.error === undefined ? 'Create the link' : 'Try again'}
+                {create.error === undefined ? 'Create payment' : 'Try again'}
               </Button>
             </div>
             <ErrorNotice message={create.error} />

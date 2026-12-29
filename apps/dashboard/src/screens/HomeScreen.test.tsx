@@ -66,15 +66,15 @@ describe('HomeScreen', () => {
 
   it('shows a failure in its own card, and no zero', async () => {
     world.merchant.payments = [payment];
-    world.api.failNext('GET', '/v2/forwards', { status: 503 });
+    world.api.failNext('GET', '/v2/payments', { status: 503 });
     openApp(world.api, '/test');
 
-    const forwards = await card('Forwards in 7 days');
-    await within(forwards).findByText(/zkpay answered with error 503/);
-    expect(within(forwards).queryByText('0')).toBeNull();
-    await numberOn('Payments created in 7 days', '1');
+    const created = await card('Payments created in 7 days');
+    await within(created).findByText(/zkpay answered with error 503/);
+    expect(within(created).queryByText('0')).toBeNull();
+    await numberOn('Needs attention', '0');
     click('Try again');
 
-    await numberOn('Forwards in 7 days', '0');
+    await numberOn('Payments created in 7 days', '1');
   });
 });

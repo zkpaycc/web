@@ -70,8 +70,6 @@ const RULES: Readonly<Record<string, Rule>> = {
     breach: /\d[.,]\d/,
     exceptions: {
       'pay.amount.notPlain': 'shows how to write any amount',
-      'pay.forward.fee': 'the fee is the same for every payment',
-      'pay.create.fee': 'the fee is the same for every payment',
       'pay.watchList.refusedFiles.too_many': 'the limit of this page',
     },
   },

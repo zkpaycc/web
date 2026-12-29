@@ -17,7 +17,7 @@ type Settlement = Payment['settlements'][number];
 
 function ForwardEvent({ settlement }: { readonly settlement: Settlement }) {
   const { record: text } = useText();
-  const { asset, block_time: time, fee_amount: fee, kind, merchant_amount: amount, network, tx_hash: hash } = settlement;
+  const { asset, block_time: time, kind, merchant_amount: amount, network, tx_hash: hash } = settlement;
   const coin = listedCoin(asset) ?? UNKNOWN_COIN;
   const isDeferred = kind === 'deferred';
   return (
@@ -28,13 +28,7 @@ function ForwardEvent({ settlement }: { readonly settlement: Settlement }) {
           <Badge variant={isDeferred ? 'warning' : 'success'}>{isDeferred ? text.notForwarded : text.forwarded}</Badge>
         </span>
       }
-      details={
-        isDeferred ? null : (
-          <>
-            {text.fee}: <Money amount={BigInt(fee)} coin={coin} />
-          </>
-        )
-      }
+      details={null}
       time={time}
       caip2={network}
       hash={hash}
@@ -90,13 +84,21 @@ interface RecordedEvents {
   readonly settlements: readonly Settlement[];
 }
 
+function newestFirst<T extends { readonly block_time: string }>(rows: readonly T[]): T[] {
+  return rows
+    .map((row, index) => ({ row, index, time: Date.parse(row.block_time) }))
+    .sort((a, b) => (Number.isFinite(a.time) && Number.isFinite(b.time) && a.time !== b.time ? b.time - a.time : b.index - a.index))
+    .map(({ row }) => row);
+}
+
 function eventsOf({ transfers, settlements }: Payment): RecordedEvents | undefined {
-  const arrived = transfers.filter(({ status }) => status !== 'dropped');
-  if (arrived.length === 0 && settlements.length === 0) return undefined;
+  const arrived = newestFirst(transfers.filter(({ status }) => status !== 'dropped'));
+  const orderedSettlements = newestFirst(settlements);
+  if (arrived.length === 0 && orderedSettlements.length === 0) return undefined;
   return {
     known: arrived.filter(({ match }) => match !== 'unknown_asset'),
     unknown: arrived.filter(({ match }) => match === 'unknown_asset'),
-    settlements,
+    settlements: orderedSettlements,
   };
 }
 

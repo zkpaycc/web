@@ -1,11 +1,8 @@
 import { cn } from 'cn';
 import {
-  AlertTriangleIcon,
-  ArrowLeftRightIcon,
   DownloadIcon,
   HomeIcon,
   KeyRoundIcon,
-  LinkIcon,
   ReceiptIcon,
   SlidersHorizontalIcon,
   UsersIcon,
@@ -29,14 +26,8 @@ const SECTIONS: readonly { readonly title: string; readonly items: readonly Navi
     title: 'Overview',
     items: [
       { to: 'home', label: 'Home', Icon: HomeIcon },
-      { to: 'payments', label: 'Payments', Icon: ReceiptIcon, covers: ['payment'] },
-      { to: 'forwards', label: 'Forwards', Icon: ArrowLeftRightIcon },
-      { to: 'exceptions', label: 'Exceptions', Icon: AlertTriangleIcon },
+      { to: 'payments', label: 'Payments', Icon: ReceiptIcon, covers: ['newPayment', 'payment'] },
     ],
-  },
-  {
-    title: 'Accept payments',
-    items: [{ to: 'links', label: 'Links', Icon: LinkIcon, covers: ['newLink'] }],
   },
   {
     title: 'Developers',

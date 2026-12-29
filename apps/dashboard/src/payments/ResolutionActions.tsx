@@ -27,8 +27,9 @@ export function ResolutionActions({
       }),
     );
   });
-  if (resolution === 'refunded') return null;
-  if (resolution === null && payment.exceptions.length === 0) return null;
+  if (resolution === null && payment.exceptions.length === 0 && payment.amount_status !== 'partial') {
+    return null;
+  }
   return (
     <div className="flex flex-col gap-2">
       {resolution === null ? (

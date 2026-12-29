@@ -12,7 +12,7 @@ import { kindLabel } from '../payments/wording.ts';
 
 export function RetiredNotice({
   destination,
-  reusable_payments: { total, data },
+  channel_payments: { total, data },
 }: RetiredDestination): ReactElement {
   return (
     <div role="status" className="flex flex-col gap-4">
@@ -27,16 +27,16 @@ export function RetiredNotice({
       {total === 0 ? null : (
         <Card>
           <CardHeader>
-            <CardTitle>Links that still pay it</CardTitle>
+            <CardTitle>Channels that still pay it</CardTitle>
             <CardDescription>
-              {total === 1 ? 'One link' : `${String(total)} links`} can be paid again and again. Send
-              your customers new links, and print new stickers.
+              {total === 1 ? 'One payment channel' : `${String(total)} payment channels`} can still
+              receive payments. Send your customers new links, and print new stickers.
               {total > data.length ? ` These are the newest ${String(data.length)}.` : ''}
             </CardDescription>
           </CardHeader>
           <CardContent className="px-0 pb-0">
             <Table
-              caption="Reusable links to the retired address"
+              caption="Payment channels to the retired address"
               columns={['Ref', 'Kind', 'Your reference', 'Created']}
               empty=""
               mobileCards={data.map((payment) => (

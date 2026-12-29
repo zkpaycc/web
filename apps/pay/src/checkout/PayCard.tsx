@@ -1,10 +1,12 @@
+import { Button } from '@zkpay/ui/components/button';
+import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { TextField } from '@zkpay/ui/components/text-field';
 import { useState, type ReactNode, type Ref } from 'react';
 import { AmountToPay } from '../components/AmountToPay.tsx';
 import { SplitCard } from '../components/SplitCard.tsx';
 import { UncheckedAddress } from '../components/UncheckedAddress.tsx';
 import { useLanguage } from '../language.tsx';
-import { coinName, isUnlisted } from '../money.ts';
+import { coinName, formatMoney, isUnlisted } from '../money.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import { useSolanaCosts, usualSolanaCosts } from '../solana-costs.ts';
 import { readTypedAmount } from '../typed-amount.ts';
@@ -42,9 +44,10 @@ export function PayCard({
 }: PayCardProps) {
   const language = useLanguage();
   const { text } = language;
-  const { coin } = terms;
+  const { coin, display } = terms;
   const costs = useSolanaCosts(payment) ?? usualSolanaCosts(terms);
   const [typed, setTyped] = useState('');
+  const [showAmountInput, setShowAmountInput] = useState(false);
   const isAmountUnknowable = due === undefined && isUnlisted(coin);
   const typedAmount = readTypedAmount(typed, coin, costs, language);
   const amount = due ?? typedAmount.amount;
@@ -52,22 +55,70 @@ export function PayCard({
     !isRemainder && due !== undefined && costs.minimum !== undefined && due < costs.minimum;
   const isTooSmallForWallet = isTooSmallForManual && costs.isRecipientEmpty === true;
   const hasWallet = wallets.length > 0 && !isAmountUnknowable;
+  const collapseAmount = isReusable && due === undefined && !hasWallet && !showAmountInput;
 
   const whatToSend = (
     <div className="flex flex-col gap-5">
       <AmountToPay terms={terms} due={due} isRemainder={isRemainder} isPageHeading={isPageHeading} />
-      {due !== undefined || isAmountUnknowable ? null : (
-        <TextField
-          kind="amount"
-          label={text.amount.typed}
-          hint={text.amount.typedHint}
-          error={typedAmount.problem}
-          suffix={coinName(coin, language)}
-          value={typed}
-          onValueChange={setTyped}
-          className="max-w-sm"
-        />
+      {due !== undefined || isAmountUnknowable ? null : collapseAmount ? (
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setShowAmountInput(true);
+            }}
+          >
+            {text.channel.setAmount}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <TextField
+            kind="amount"
+            label={text.amount.typed}
+            hint={text.amount.typedHint}
+            error={typedAmount.problem}
+            suffix={coinName(coin, language)}
+            value={typed}
+            onValueChange={setTyped}
+            className="max-w-sm"
+          />
+          {isReusable && !hasWallet ? (
+            <div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setShowAmountInput(false);
+                  setTyped('');
+                }}
+              >
+                {text.channel.hideAmount}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       )}
+    </div>
+  );
+
+  const disclosures = (
+    <div className="divide-y border-t">
+      <Disclosure title={text.address.walletWarning}>
+        {isReusable ? null : <p>{text.address.firstSend}</p>}
+        <p>{text.address.lookalike}</p>
+      </Disclosure>
+      <Disclosure title={text.address.fromExchange}>
+        <ul className="list-disc space-y-1 ps-5">
+          <li>{text.address.exchangeNetwork(display.networkName)}</li>
+          {due === undefined ? null : <li>{text.address.exchangeAmount(formatMoney(due, coin, language))}</li>}
+          <li>{text.address.exchangeMemo}</li>
+          <li>{text.address.exchangeMinimum}</li>
+        </ul>
+      </Disclosure>
     </div>
   );
 
@@ -80,7 +131,15 @@ export function PayCard({
     );
   }
   return (
-    <SplitCard side={<PaymentCode terms={terms} payment={payment} amount={amount} />} footer={footer}>
+    <SplitCard
+      side={
+        <div className="flex flex-col gap-4">
+          <PaymentCode terms={terms} payment={payment} amount={amount} />
+          {isReusable ? <div className="hidden md:block">{disclosures}</div> : null}
+        </div>
+      }
+      footer={footer}
+    >
       {whatToSend}
       {hasWallet ? (
         <WalletPay
@@ -102,7 +161,9 @@ export function PayCard({
           isReusable={isReusable}
           isMainWay={!hasWallet}
           costs={costs}
+          hideDisclosures={isReusable}
         />
+        {isReusable ? <div className="md:hidden">{disclosures}</div> : null}
       </div>
     </SplitCard>
   );

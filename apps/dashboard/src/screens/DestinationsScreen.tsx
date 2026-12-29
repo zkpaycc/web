@@ -5,9 +5,11 @@ import { HistoryIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { addressOf } from '../accounts.ts';
-import type { RetiredDestination } from '../api/types.ts';
+import type { Destination, RetiredDestination } from '../api/types.ts';
 import { AppLink } from '../components/AppLink.tsx';
+import { AskFirst } from '../components/AskFirst.tsx';
 import { DoneNotice } from '../components/DoneNotice.tsx';
+import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { Loaded } from '../components/Loaded.tsx';
 import { Page } from '../components/Page.tsx';
 import { Table } from '../components/Table.tsx';
@@ -15,8 +17,10 @@ import { Code, Time } from '../components/values.tsx';
 import { checkActive } from '../destinations/check-destinations.ts';
 import { FamilyDestinations } from '../destinations/FamilyDestinations.tsx';
 import { RetiredNotice } from '../destinations/RetiredNotice.tsx';
-import { FAMILY_IDS, familyName } from '../families.ts';
+import { FAMILY_IDS, familyName, isFamily } from '../families.ts';
+import { useAction } from '../hooks/use-action.ts';
 import { useLoad } from '../hooks/use-load.ts';
+import { retireDestination } from '../owner-actions/actions.ts';
 
 type LastStep =
   | { readonly saved: string }
@@ -32,9 +36,9 @@ export default function DestinationsScreen(): ReactElement {
   return (
     <Page
       title="Destinations"
-      intro={`The addresses that receive your money. ${
+      intro={`One active address per network family. Setting a new one replaces the previous address and keeps it in history. ${
         isOwner
-          ? 'A change needs a signature of your wallet and applies at once.'
+          ? 'Changes require a signature of your wallet and apply immediately.'
           : 'Only the owner can change them.'
       }`}
       action={
@@ -65,58 +69,128 @@ export default function DestinationsScreen(): ReactElement {
           </div>
         )}
       </Loaded>
-      <PastDestinations />
+      <PastDestinations
+        onRetired={(retired) => {
+          setLast({ retired });
+        }}
+      />
     </Page>
   );
 }
 
 const PAST: Readonly<Record<string, string>> = { replaced: 'Replaced', retired: 'Retired' };
 
-function PastDestinations(): ReactElement | null {
-  const past = useAccount().destinations.filter(({ status }) => status !== 'active');
+function PastDestinations({
+  onRetired,
+}: {
+  readonly onRetired: (retired: RetiredDestination) => void;
+}): ReactElement | null {
+  const { destinations, isOwner } = useAccount();
+  const past = destinations.filter(({ status }) => status !== 'active');
   if (past.length === 0) return null;
+  const columns = isOwner
+    ? (['Network', 'Address', 'State', 'Since', 'Action'] as const)
+    : (['Network', 'Address', 'State', 'Since'] as const);
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold">Not used for new links</h2>
+        <h2 className="text-base font-semibold">Previous destinations</h2>
         <p className="text-sm text-muted-foreground">
-          Links that were created with these addresses still pay them.
+          Past addresses stay here for tracking and verifying earlier payment links. Retire a
+          replaced address if it is compromised so payers see a warning.
         </p>
       </div>
       <Table
         caption="Replaced and retired addresses"
-        columns={['Network', 'Address', 'State', 'Since']}
+        columns={[...columns]}
         empty=""
-        mobileCards={past.map(({ id, family, destination, status, updated_at: since }) => (
-          <Card key={id} size="sm" role="listitem">
+        mobileCards={past.map((row) => (
+          <Card key={row.id} size="sm" role="listitem">
             <CardContent className="gap-2 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">{familyName(family)}</span>
-                <Badge>{PAST[status] ?? status}</Badge>
+                <span className="font-medium">{familyName(row.family)}</span>
+                <Badge>{PAST[row.status] ?? row.status}</Badge>
               </div>
-              <Code long>{addressOf(destination)}</Code>
+              <Code long>{addressOf(row.destination)}</Code>
               <span className="text-muted-foreground">
-                Since <Time at={since} />
+                Since <Time at={row.updated_at} />
               </span>
+              {isOwner && row.status === 'replaced' ? (
+                <div className="border-t pt-2">
+                  <RetirePastButton destination={row} onRetired={onRetired} />
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         ))}
       >
-        {past.map(({ id, family, destination, status, updated_at: since }) => (
-          <TableRow key={id}>
-            <TableCell className="font-medium">{familyName(family)}</TableCell>
+        {past.map((row) => (
+          <TableRow key={row.id}>
+            <TableCell className="font-medium">{familyName(row.family)}</TableCell>
             <TableCell>
-              <Code long>{addressOf(destination)}</Code>
+              <Code long>{addressOf(row.destination)}</Code>
             </TableCell>
             <TableCell>
-              <Badge>{PAST[status] ?? status}</Badge>
+              <Badge>{PAST[row.status] ?? row.status}</Badge>
             </TableCell>
             <TableCell className="text-muted-foreground">
-              <Time at={since} />
+              <Time at={row.updated_at} />
             </TableCell>
+            {isOwner ? (
+              <TableCell>
+                {row.status === 'replaced' ? (
+                  <RetirePastButton destination={row} onRetired={onRetired} />
+                ) : null}
+              </TableCell>
+            ) : null}
           </TableRow>
         ))}
       </Table>
     </section>
+  );
+}
+
+function RetirePastButton({
+  destination,
+  onRetired,
+}: {
+  readonly destination: Destination;
+  readonly onRetired: (retired: RetiredDestination) => void;
+}): ReactElement {
+  const { client, reload, signAsOwner } = useAccount();
+  const retire = useAction(async () => {
+    if (!isFamily(destination.family)) return;
+    const signature = await signAsOwner(
+      retireDestination({
+        id: destination.id,
+        family: destination.family,
+        address: addressOf(destination.destination),
+      }),
+    );
+    if (signature === undefined) return;
+    onRetired(
+      await client.post('/v2/destinations/{id}/retire', {
+        path: { id: destination.id },
+        body: signature,
+      }),
+    );
+    await reload();
+  });
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <AskFirst
+        label="Retire"
+        question="Retire this past address?"
+        confirmLabel="Retire it"
+        busy={retire.busy}
+        onConfirm={retire.run}
+      >
+        <p>
+          Payers opening earlier links to this address will see a warning that you retired it.
+          Existing links still point to it on chain because the address is part of the link.
+        </p>
+      </AskFirst>
+      <ErrorNotice message={retire.error} />
+    </div>
   );
 }

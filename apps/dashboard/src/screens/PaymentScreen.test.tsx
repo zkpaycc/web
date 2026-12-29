@@ -10,11 +10,12 @@ import {
 } from '../../test/open-app.tsx';
 import { paymentWith, transferOf } from '../../test/payments.ts';
 import { click, rowsOf } from '../../test/page.ts';
+import { addressOf, shortAddress } from '../accounts.ts';
 import type { Payment } from '../api/types.ts';
 
 const OTHER_ADDRESS = '0x90F79bf6EB2c4f870365E785982E1f101E93b906';
 const ARRIVED = 'Transfers to the payment address';
-const SENT = 'Forwards to your address';
+const SENT = 'Funds delivered to your address';
 
 describe('PaymentScreen', () => {
   let world: World;
@@ -84,8 +85,8 @@ describe('PaymentScreen', () => {
 
     const rows = rowsOf(ARRIVED).map(([, amount, , from, state]) => [amount, from, state]);
     expect(rows).toEqual([
-      ['10.00 USDC', OTHER_ADDRESS, 'Final'],
       ['5 smallest units of unknown token 0x90F7...b906', 'Unknown', 'Not final yet'],
+      ['10.00 USDC', shortAddress(OTHER_ADDRESS), 'Final'],
     ]);
   });
 
@@ -106,11 +107,16 @@ describe('PaymentScreen', () => {
       ],
     });
 
-    const rows = rowsOf(SENT).map((cells) => cells.slice(1, 5));
+    const destination = shortAddress(addressOf(payment.destination));
+    const table = screen.getByRole('table', { name: SENT });
+    const rows = rowsOf(SENT).map((cells) => cells.slice(1, 4));
     expect(rows).toEqual([
-      ['24.875 USDC', '0.125 USDC', '0x90F7...b906', 'Sent'],
-      ['24.875 USDC', '0.125 USDC', 'You', 'Could not be forwarded'],
+      ['24.875 USDC', destination, 'Could not deliver'],
+      ['24.875 USDC', destination, 'Sent'],
     ]);
+    expect(table.textContent).not.toContain('0.125 USDC');
+    expect(table.textContent).not.toContain('Forwarded by');
+    expect(table.textContent).not.toMatch(/\bYou\b/);
   });
 
   it('records a decision, and takes it back', async () => {

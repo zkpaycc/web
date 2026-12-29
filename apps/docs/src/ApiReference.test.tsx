@@ -29,7 +29,7 @@ const DOCUMENT: OpenApiDocument = {
         required: ['id'],
         properties: {
           id: { type: 'string', example: 'zkpay1abc' },
-          kind: { type: 'string', enum: ['single', 'reusable'] },
+          kind: { type: 'string', enum: ['single', 'per_customer'] },
           parent: { $ref: '#/components/schemas/Register' },
         },
       },
@@ -96,7 +96,7 @@ describe('sampleBody', () => {
   const schema = { $ref: '#/components/schemas/Register' };
 
   it('shows the body that the document gives as an example', () => {
-    expect(sampleBody(DOCUMENT, { schema, examples: { short: { value: { kind: 'reusable' } } } })).toEqual({ kind: 'reusable' });
+    expect(sampleBody(DOCUMENT, { schema, examples: { short: { value: { kind: 'per_customer' } } } })).toEqual({ kind: 'per_customer' });
   });
 
   it('builds one when the document gives none', () => {
@@ -126,7 +126,7 @@ describe('ApiReference', () => {
       'System',
       'Webhook events',
     ]);
-    expect(screen.getByText(/Known values: single, reusable\./)).toBeTruthy();
+    expect(screen.getByText(/Known values: single, per_customer\./)).toBeTruthy();
     expect(fetchMock.mock.calls[0]?.[0]).toBe(OPENAPI_URL);
   });
 

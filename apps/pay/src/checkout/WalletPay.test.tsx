@@ -181,7 +181,7 @@ describe('paying from an EVM wallet', () => {
     const anyAmount = await mint({ asset: 'ETH', amount: null });
     openCheckout(anyAmount, evmNetworkOf(anyAmount));
     const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Pay ETH with MetaMask' });
-    await screen.findByText('Waiting for your payment');
+    await screen.findByText('Live - watching for payments');
     expect(button.disabled).toBe(true);
     expect(screen.getByText('Enter an amount first.')).toBeDefined();
 
