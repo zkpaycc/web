@@ -3,6 +3,7 @@ import type { Page, Request, WebSocketRoute } from '@playwright/test';
 import type { Payment } from '@zkpay/sdk';
 import { schemeConstants } from '@zkpay/sdk/evm';
 import { concatHex, decodeFunctionData, getCreate2Address, hexToBigInt, parseAbi, type Address, type Hex } from 'viem';
+import { PAY_REGISTRY } from '../src/registry.ts';
 import { getRpcUrlsForNetwork } from '../src/rpc.ts';
 import { SANCTIONS_CONTRACT } from '../src/sanctions-check.ts';
 import {
@@ -74,6 +75,15 @@ function isNetworkUrl(url: string, caip2: string): boolean {
   return getRpcUrlsForNetwork(caip2).includes(url);
 }
 
+function depthForUrl(url: string): number {
+  for (const network of PAY_REGISTRY.getSnapshot().networks) {
+    if (network.finality.kind === 'depth' && typeof network.finality.value === 'number' && isNetworkUrl(url, network.caip2)) {
+      return network.finality.value;
+    }
+  }
+  return 0;
+}
+
 function evmAnswer({ method, params }: RpcCall, url: string, host: string, options: NetworkOptions): unknown {
   const { mode, balance = 0n, transactions = {} } = options;
   const isFactory = (address: unknown): boolean => String(address).toLowerCase() === factory.toLowerCase();
@@ -106,6 +116,8 @@ function evmAnswer({ method, params }: RpcCall, url: string, host: string, optio
       };
     case 'eth_getLogs':
       return options.sweptLogs ?? [];
+    case 'eth_blockNumber':
+      return quantity(NEWEST_BLOCK + depthForUrl(url));
     case 'eth_getBlockByNumber':
       return { number: quantity(NEWEST_BLOCK) };
     default:
