@@ -19,7 +19,7 @@ Then move the money to your wallet:
 npx zkpay-recover@2.6.0 sweep <id> --rpc <url> --key prompt
 ```
 
-The key only signs the transaction and pays the network fee. `--key prompt` asks for it, so it does not end up in the history of your shell. It does not have to be the key of the wallet that receives the money, so use one that holds nothing else.
+The key only signs the transaction and pays for it. `--key prompt` asks for it, so it does not end up in the history of your shell. It does not have to be the key of the wallet that receives the money, so use one that holds nothing else.
 
 With a hardware wallet, use `--print-unsigned --sender <address>` instead of `--key`. The command then prints the transaction, and you sign it yourself.
 
@@ -29,4 +29,4 @@ The [recovery guide](https://github.com/zkpaycc/spec/blob/main/recovery/README.m
 
 ## What it costs
 
-You pay the network fee. The contract still keeps the 0.5% fee, and it cannot send the rest anywhere but to your wallet.
+You pay the network fee. On Solana, that wallet also pays about 0.00075 SOL to open a token account when your wallet has never held the coin before. The contract still keeps the 0.5% fee, and it cannot send the rest anywhere but to your wallet.
