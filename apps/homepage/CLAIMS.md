@@ -35,7 +35,10 @@ The site only says what one of these sources shows. When a source changes, chang
 
 | Claim | Source |
 | --- | --- |
-| The checkout on the front page is the one that its QR code opens | The payment's terms and its address are tested. The texts are those of `apps/pay`, except for the QR code: this one opens the page, and the real one holds the payment |
+| The QR code on the front page opens the example checkout | A browser test scans it. The payment's terms are tested, and it is registered with the live API. The payment channel next to it is a drawing with made-up numbers |
+| The checkout ends with a receipt to print or save, and opens as a page, or in a popup on a desktop | `apps/pay/src/checkout`, and "Open a popup" in `apps/docs/content/checkout-and-embed.md` |
+| One HTML element shows a payment channel's address and checks it first | `<zkpay-channel>`, `ts-sdk/packages/checkout/src/elements.ts` |
+| You can download all of your payment ids from the dashboard | `apps/dashboard/src/screens/RecoveryKitScreen.tsx` |
 | The code examples compile against the SDK and checkout packages | `apps/docs/src/guides.test.ts` compiles every TypeScript snippet in `apps/docs/content/` |
 | Nobody needs an account to create a payment | `POST /v2/payments` is public (`app/apps/api/src/controllers/payments.controller.ts`) |
 | We never ask for an email address or a password | D-187 |
