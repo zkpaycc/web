@@ -43,7 +43,7 @@ export default function ReceiptView({ payment, live, received, onBack }: Receipt
       : Number.NaN;
   const paidAtDate = Number.isFinite(paidAtMs) ? new Date(paidAtMs) : undefined;
   const recipientAddress = payment.destination;
-  const verifyCommand = `npx zkpay-recover verify ${payment.id}`;
+  const verifyCommand = `npx zkpay-recover show ${payment.id}`;
 
   const handleDownload = (): void => {
     downloadJson(`zkpay-receipt-${payment.paymentRef}.json`, {

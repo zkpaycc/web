@@ -14,6 +14,7 @@ import { usePayEnvironment } from '../environment.ts';
 import { useLanguage, useText } from '../language.tsx';
 import type { VerifiedPayment } from '../pipeline.ts';
 import { isForwarded, type PaymentProgress } from '../payment-progress.ts';
+import { confirmationTimeOn, formatStopwatch } from './confirmation-time.ts';
 import { PAY_REGISTRY } from '../registry.ts';
 import type { PopupBridge } from './popup-bridge.ts';
 import { ProgressSteps } from './ProgressSteps.tsx';
@@ -23,17 +24,6 @@ import { sortTransfersNewestFirst, TransferActivity } from './TransferActivity.t
 function stepsDone(status: string, live: Payment): number | undefined {
   if (isPaid(live)) return 2;
   return status === 'seen' ? 1 : undefined;
-}
-
-function confirmationEta(caip2: string): string | undefined {
-  const network = PAY_REGISTRY.getNetwork(caip2);
-  if (network === undefined) return undefined;
-  if (network.family === 'solana') return '~15 sec';
-  if (network.family === 'sui') return '~2 sec';
-  if (network.name.startsWith('Ethereum')) return '~15 min';
-  if (network.name.startsWith('Base')) return '~1 to 3 min';
-  if (network.name.startsWith('BNB')) return '~5 sec';
-  return undefined;
 }
 
 function isFastReturnActive(live: Payment | null): boolean {
@@ -102,7 +92,7 @@ function ElapsedWaitingMeta({
   readonly networkName: string;
   readonly statusLink: string;
 }) {
-  const { fastReturn } = useText();
+  const { fastReturn, confirmationTimes } = useText();
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -112,14 +102,21 @@ function ElapsedWaitingMeta({
       window.clearInterval(timer);
     };
   }, []);
-  const eta = confirmationEta(caip2);
+  const network = PAY_REGISTRY.getNetwork(caip2);
+  const time = network && confirmationTimeOn(network);
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {eta === undefined ? null : <span>{fastReturn.etaHint(networkName, eta)}</span>}
-        <span className="tabular-nums">{fastReturn.elapsed(elapsed)}</span>
+        {time === undefined ? null : <span>{confirmationTimes[time](networkName)}</span>}
+        <span className="tabular-nums">{fastReturn.elapsed(formatStopwatch(elapsed))}</span>
       </div>
-      <CopyButton size="sm" variant="ghost" value={statusLink} label={fastReturn.copyStatusLink} />
+      <CopyButton
+        size="sm"
+        variant="ghost"
+        className="-mx-3"
+        value={statusLink}
+        label={fastReturn.copyStatusLink}
+      />
     </div>
   );
 }
@@ -285,7 +282,7 @@ function NextSteps({
           )}
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 max-sm:*:w-full">
         {isPopup ? (
           <>
             <Button

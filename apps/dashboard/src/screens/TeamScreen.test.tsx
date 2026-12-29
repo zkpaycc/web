@@ -44,7 +44,7 @@ describe('TeamScreen', () => {
   }
 
   it('says that nobody can bring back a lost owner wallet', () => {
-    expect(screen.getByText(/^There is no recovery of any kind/)).toBeDefined();
+    expect(screen.getByText(/^Nobody can restore a lost owner wallet/)).toBeDefined();
   });
 
   it('invites a wallet of the chosen kind, and names it in the text', async () => {

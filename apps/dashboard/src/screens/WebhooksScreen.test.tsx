@@ -78,8 +78,8 @@ describe('WebhooksScreen', () => {
   });
 
   it.each([
-    ['failing', { failing_since: '2026-12-18T10:00:00Z' }, /is failing: nothing got through/],
-    ['disabled', { disabled_at: '2026-12-19T10:00:00Z' }, /is disabled after 7 days/],
+    ['failing', { failing_since: '2026-12-18T10:00:00Z' }, /is failing\. Each new event gets one try/],
+    ['disabled', { disabled_at: '2026-12-19T10:00:00Z' }, /is disabled and gets no events/],
   ])('warns about an endpoint that is %s, and since when', async (status, since, words) => {
     world.merchant.endpoints = [endpointWith({ status, ...since })];
     await open();

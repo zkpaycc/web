@@ -15,7 +15,7 @@ import type { Payment } from '../api/types.ts';
 
 const OTHER_ADDRESS = '0x90F79bf6EB2c4f870365E785982E1f101E93b906';
 const ARRIVED = 'Transfers to the payment address';
-const SENT = 'Funds delivered to your address';
+const SENT = 'Transfers to your address';
 
 describe('PaymentScreen', () => {
   let world: World;
@@ -71,7 +71,7 @@ describe('PaymentScreen', () => {
     });
 
     expect(page.textContent).toContain('The customer sent less than you asked for.');
-    expect(page.textContent).toContain('10.00 USDC, and 2.50 USDC that is not final yet');
+    expect(page.textContent).toContain('10.00 USDC, and 2.50 USDC that is not confirmed yet');
   });
 
   it('lists what arrived, unknown tokens in their smallest unit', async () => {
@@ -85,8 +85,8 @@ describe('PaymentScreen', () => {
 
     const rows = rowsOf(ARRIVED).map(([, amount, , from, state]) => [amount, from, state]);
     expect(rows).toEqual([
-      ['5 smallest units of unknown token 0x90F7...b906', 'Unknown', 'Not final yet'],
-      ['10.00 USDC', shortAddress(OTHER_ADDRESS), 'Final'],
+      ['5 smallest units of unknown token 0x90F7...b906', 'Unknown', 'Not confirmed yet'],
+      ['10.00 USDC', shortAddress(OTHER_ADDRESS), 'Confirmed'],
     ]);
   });
 

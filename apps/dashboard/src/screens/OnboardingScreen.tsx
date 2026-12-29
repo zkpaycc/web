@@ -48,25 +48,22 @@ export function OnboardingScreen(): ReactElement {
     <Card className="shadow-sm">
       <title>Set your destinations - zkpay dashboard</title>
       <CardHeader>
-        <div className="flex items-center gap-2 pb-1">
+        <div className="pb-1">
           <Badge variant="info">Step 1 of 2</Badge>
-          <span className="text-xs text-muted-foreground">Destinations</span>
         </div>
         <CardTitle render={<h1 className="text-2xl font-semibold tracking-tight" />}>
-          Step 1 of 2: Set your destinations
+          Set your destinations
         </CardTitle>
         <CardDescription>
-          Enter at least one wallet address where your customer payments will be forwarded. An EVM
-          address receives on {mainnetNames(registry, 'eip155')}.
+          Where should your money go? One address is enough. An EVM address receives on {mainnetNames(registry, 'eip155')}.
         </CardDescription>
       </CardHeader>
       <CardContent className="gap-5">
         <Alert variant="warning">
           <ShieldAlertIcon />
           <AlertDescription>
-            Your connected wallet is for dashboard operations only. For production revenue, we
-            recommend replacing the prefilled address with a separate wallet (such as a cold wallet
-            or multisig) that never connects to the dashboard.
+            You sign in with this wallet. For real money, enter the address of another one, such as
+            a hardware wallet or a multisig that never connects to the dashboard.
           </AlertDescription>
         </Alert>
         <form
@@ -86,7 +83,7 @@ export function OnboardingScreen(): ReactElement {
                   value={typed[family] ?? ''}
                   hint={
                     isConnectedFamily
-                      ? `Prefilled from your connected wallet. ${NEW_LINKS_ONLY}`
+                      ? `This is the address of your connected wallet. ${NEW_LINKS_ONLY}`
                       : 'Optional. You can add this later in Settings.'
                   }
                   onValueChange={(address) => {
@@ -95,13 +92,10 @@ export function OnboardingScreen(): ReactElement {
                 />
               );
             })}
-            <p className="text-xs text-pretty text-muted-foreground">
-              One is enough. You can add the others later. {NEW_LINKS_ONLY}
-            </p>
             <DestinationGuideLink />
             <CheckboxField
-              label="Also generate starter API keys (Test + Live)"
-              hint="Shown once right after you sign so you can drop them into your server."
+              label="Also create an API key for test mode and one for live mode"
+              hint="You see them once, right after you sign."
               checked={wantsKeys}
               onCheckedChange={setWantsKeys}
             />

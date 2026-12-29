@@ -7,9 +7,9 @@ export const NEW_LINKS_ONLY =
 export function DestinationGuideLink(): ReactElement {
   return (
     <p className="text-sm text-pretty text-muted-foreground">
-      Using an exchange deposit address?{' '}
+      Do you want to use an address at an exchange?{' '}
       <ExternalLink href="https://docs.zkpay.cc/destinations">
-        Read the destination compatibility guide
+        Read which addresses work
       </ExternalLink>
       .
     </p>

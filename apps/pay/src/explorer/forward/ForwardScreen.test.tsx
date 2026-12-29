@@ -103,7 +103,7 @@ describe('forwarding a payment on Base', () => {
   it.each([
     [0n, 'There is nothing to forward at this address right now.'],
     [1n, 'Too small to forward. It will go with the next payment.'],
-  ])('offers no wallet for %s base units', async (balance, reason) => {
+  ])('offers no wallet for %s smallest units', async (balance, reason) => {
     installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, () => HASH));
     openForward(payment.id, evmNetworkOf(payment, balance));
 

@@ -80,8 +80,8 @@ export default function PaymentsScreen(): ReactElement {
   const tabs: readonly { readonly id: QuickTab; readonly label: string; readonly query: Record<string, string | undefined> }[] = [
     { id: 'all', label: 'All', query: {} },
     { id: 'attention', label: 'Needs attention', query: { exception: 'any' } },
-    { id: 'single', label: 'One-time payment', query: { kind: 'single' } },
-    { id: 'per_customer', label: 'Payment channel', query: { kind: 'per_customer' } },
+    { id: 'single', label: 'One-time', query: { kind: 'single' } },
+    { id: 'per_customer', label: 'Channels', query: { kind: 'per_customer' } },
   ];
 
   const onSavedPayment = (updated: Payment): void => {
@@ -91,11 +91,11 @@ export default function PaymentsScreen(): ReactElement {
   return (
     <Page
       title="Payments"
-      intro="Create payment links and channels, track every incoming payment, and resolve items that need attention."
+      intro="Every payment and every payment channel of your account."
       action={
         <div className="flex flex-wrap items-center gap-2">
           <DownloadButton
-            label="Export CSV (366d)"
+            label="Export 12 months"
             fileName={`zkpay-payments${testMode ? '-test' : ''}.csv`}
             load={() =>
               client.getFile('/v2/exports', {
@@ -121,7 +121,7 @@ export default function PaymentsScreen(): ReactElement {
               query={tab.query}
               current={isSelected}
               className={cn(
-                'inline-flex min-h-11 min-w-11 items-center justify-center border-b-2 px-3 text-sm font-medium no-underline transition-colors',
+                'inline-flex min-h-11 min-w-11 items-center justify-center border-b-2 px-2.5 text-sm font-medium no-underline transition-colors sm:px-3',
                 isSelected
                   ? 'border-primary text-foreground'
                   : 'border-transparent text-muted-foreground hover:text-foreground',
@@ -162,9 +162,9 @@ export default function PaymentsScreen(): ReactElement {
                 }
                 emptyHint={
                   isAttentionView
-                    ? 'Payments that are partial, overpaid, late, or failed to forward will appear here.'
+                    ? 'Payments that are too small, too large, late or not forwarded show up here.'
                     : filtered
-                      ? 'Try clearing or adjusting your search filters.'
+                      ? 'Change the filters, or clear them.'
                       : 'Create a payment and share its checkout link with a customer.'
                 }
                 emptyIcon={<ReceiptIcon />}
@@ -387,7 +387,7 @@ function FilterForm({
               <TextField
                 label="Search"
                 {...fieldFor('q')}
-                placeholder="Ref, customer reference, zkpay1... id, address, or tx hash"
+                placeholder="Reference, id, address or transaction"
               />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:items-end">

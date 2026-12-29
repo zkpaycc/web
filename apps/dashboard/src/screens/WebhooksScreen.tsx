@@ -56,7 +56,7 @@ export default function WebhooksScreen(): ReactElement {
           <CardHeader>
             <CardTitle>Add a webhook endpoint</CardTitle>
             <CardDescription>
-              Use an HTTPS URL. We send a signed test ping before enabling deliveries.
+              It gets a signed test ping first, and your events once it has answered.
             </CardDescription>
           </CardHeader>
           <CardContent className="gap-4">
@@ -79,8 +79,7 @@ export default function WebhooksScreen(): ReactElement {
       <Loaded loading={endpoints}>{({ data }) => <EndpointTable endpoints={data} />}</Loaded>
 
       <p className="text-sm text-pretty text-muted-foreground">
-        Ship goods on a webhook or on your own chain reads, never on the checkout&apos;s completed
-        event.
+        Ship an order when your server gets the webhook, not when the checkout says that it is done.
       </p>
 
       <VerifyingWebhooks merchantId={merchant.id} />
@@ -153,7 +152,7 @@ function EndpointTable({
         caption="Your webhook endpoints"
         columns={['Address', 'State', 'Events', 'Version', 'Test']}
         empty="No endpoints yet."
-        emptyHint="Add your first HTTPS endpoint above to receive signed payment notifications."
+        emptyHint="Add one above, and zkpay tells your server about each payment."
         emptyIcon={<WebhookIcon />}
         mobileCards={endpoints.map((endpoint) => (
           <Card key={endpoint.id} size="sm" role="listitem">

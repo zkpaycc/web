@@ -25,28 +25,29 @@ const FAST_RETURN_CHOICES: readonly {
 }[] = [
   {
     value: 'stablecoins_up_to',
-    label: 'Fast Return for small stablecoin payments',
-    hint: 'Let customers return once a full USDC or USDT transfer is detected on chain, up to your dollar limit.',
+    label: 'Stablecoins up to a limit',
+    hint: 'Customers can go back as soon as the network shows a full payment in USDC or USDT, up to your limit.',
   },
   {
     value: 'always',
-    label: 'Always allow Fast Return',
-    hint: 'Let customers return on detection for every payment on supported networks.',
+    label: 'Always',
+    hint: 'Customers can go back as soon as the network shows a full payment, whatever its size.',
   },
   {
     value: 'off',
     label: 'Wait for confirmation',
-    hint: 'Show the return button only after network confirmation completes.',
+    hint: 'Customers can go back once the network has confirmed the payment.',
   },
 ];
 
 const FAST_RETURN_LABELS: Readonly<Record<FastReturnMode, string>> = {
   off: 'Wait for confirmation',
-  stablecoins_up_to: 'Small stablecoins',
-  always: 'Always fast',
+  stablecoins_up_to: 'Stablecoins up to a limit',
+  always: 'Always',
 };
 
 const AUTO_REDIRECT_PRESETS = [0, 3, 5, 10] as const;
+const MOST_REDIRECT_SECONDS = 60;
 
 function centsToDollars(cents: number): string {
   return (cents / 100).toFixed(2);
@@ -67,10 +68,9 @@ function parseDollarsToCents(typed: string): number {
 
 function parseRedirectSeconds(typed: string): number {
   const clean = typed.trim();
-  if (!/^\d+$/.test(clean)) throw new Error('Enter a whole number of seconds between 0 and 30.');
   const seconds = Number(clean);
-  if (!Number.isInteger(seconds) || seconds < 0 || seconds > 30) {
-    throw new Error('Enter a whole number of seconds between 0 and 30.');
+  if (!/^\d+$/.test(clean) || seconds > MOST_REDIRECT_SECONDS) {
+    throw new Error(`Enter a whole number of seconds from 0 to ${String(MOST_REDIRECT_SECONDS)}.`);
   }
   return seconds;
 }
@@ -96,7 +96,7 @@ export default function PaymentSettingsScreen(): ReactElement {
   return (
     <Page
       title="Payment settings"
-      intro="Configure checkout return speed, default return links, and how short payments are handled across new payment links."
+      intro="When customers can go back to your shop, where they go, and when a short payment counts as paid."
     >
       <Loaded loading={settings}>
         {(initial) =>
@@ -122,14 +122,14 @@ function StaffSettingsSummary({ settings }: { readonly settings: Settings }): Re
         <CardContent>
           <Facts
             rows={[
-              ['Return timing', FAST_RETURN_LABELS[settings.fast_return_mode]],
+              ['Fast Return', FAST_RETURN_LABELS[settings.fast_return_mode]],
               ...(settings.fast_return_mode === 'stablecoins_up_to'
                 ? [['Fast Return limit', `$${centsToDollars(settings.fast_return_max_usd_cents)}`] as const]
                 : []),
               [
-                'Auto-redirect',
+                'Automatic return',
                 settings.auto_redirect_seconds === 0
-                  ? 'Manual click'
+                  ? 'Off'
                   : `After ${String(settings.auto_redirect_seconds)} seconds`,
               ],
             ]}
@@ -207,8 +207,8 @@ function CheckoutSpeedCard({ saved, onSaved }: CardProps): ReactElement {
       <CardHeader>
         <CardTitle>Checkout speed</CardTitle>
         <CardDescription>
-          Fast Return only controls when the customer sees the return button. It never changes{' '}
-          <code>payment.confirmed</code> webhooks or final delivery.
+          How soon customers can go back to your shop. Whatever you choose, ship the order when your
+          server gets <code>payment.confirmed</code>.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -221,7 +221,7 @@ function CheckoutSpeedCard({ saved, onSaved }: CardProps): ReactElement {
         >
           <FieldGroup>
             <ChoiceField
-              label="Return timing"
+              label="Fast Return"
               value={mode}
               onValueChange={(next) => {
                 setMode(next);
@@ -239,10 +239,21 @@ function CheckoutSpeedCard({ saved, onSaved }: CardProps): ReactElement {
                   setMaxUsd(next);
                   setIsSaved(false);
                 }}
-                hint="USDC and USDT payments up to this amount allow Fast Return when detected in full."
+                hint="A larger payment waits for its confirmation."
               />
             ) : null}
             <div className="flex flex-col gap-2">
+              <TextField
+                label="Automatic return after"
+                kind="amount"
+                suffix="sec"
+                value={autoSeconds}
+                onValueChange={(next) => {
+                  setAutoSeconds(next);
+                  setIsSaved(false);
+                }}
+                hint={`From 0 to ${String(MOST_REDIRECT_SECONDS)} seconds. With 0, customers go back when they click the button.`}
+              />
               <div className="flex flex-wrap gap-2">
                 {AUTO_REDIRECT_PRESETS.map((preset) => (
                   <Button
@@ -256,21 +267,10 @@ function CheckoutSpeedCard({ saved, onSaved }: CardProps): ReactElement {
                       setIsSaved(false);
                     }}
                   >
-                    {preset === 0 ? 'Manual click' : `${String(preset)}s`}
+                    {preset === 0 ? 'Off' : `${String(preset)}s`}
                   </Button>
                 ))}
               </div>
-              <TextField
-                label="Auto-redirect delay (seconds)"
-                kind="amount"
-                suffix="sec"
-                value={autoSeconds}
-                onValueChange={(next) => {
-                  setAutoSeconds(next);
-                  setIsSaved(false);
-                }}
-                hint="From 0 to 30 seconds. Set to 0 to let customers click Return manually."
-              />
             </div>
             <div>
               <Button type="submit" busy={save.busy}>
@@ -312,7 +312,7 @@ function ReturnLinksCard({ saved, onSaved }: CardProps): ReactElement {
       <CardHeader>
         <CardTitle>Default return links</CardTitle>
         <CardDescription>
-          Used automatically on new payments unless you set a different URL per payment.
+          For new payments that don't name links of their own.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -333,7 +333,7 @@ function ReturnLinksCard({ saved, onSaved }: CardProps): ReactElement {
                 setRedirectUrl(next);
                 setIsSaved(false);
               }}
-              hint="Shown after payment completes (or is detected when Fast Return is active)."
+              hint="Where customers go after they have paid."
             />
             <TextField
               label="Default cancel URL"
@@ -344,7 +344,7 @@ function ReturnLinksCard({ saved, onSaved }: CardProps): ReactElement {
                 setCancelUrl(next);
                 setIsSaved(false);
               }}
-              hint="Shown as a quiet back link while the customer has not paid yet."
+              hint="Where the back link goes as long as nothing is paid."
             />
             <div>
               <Button type="submit" variant="outline" busy={save.busy}>
@@ -352,7 +352,7 @@ function ReturnLinksCard({ saved, onSaved }: CardProps): ReactElement {
               </Button>
             </div>
             <DoneNotice>
-              {isSaved ? 'Saved. Used on new payments created from now on.' : undefined}
+              {isSaved ? 'Saved. Applies to payments created from now on.' : undefined}
             </DoneNotice>
             <ErrorNotice message={save.error} />
           </FieldGroup>
@@ -381,7 +381,7 @@ function ToleranceCard({ saved, onSaved }: CardProps): ReactElement {
       <CardHeader>
         <CardTitle>Underpayment allowance</CardTitle>
         <CardDescription>
-          Helpful when customers withdraw from exchanges that deduct a small withdrawal fee.
+          Some exchanges take their fee out of what they send, so a little less arrives.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -402,7 +402,7 @@ function ToleranceCard({ saved, onSaved }: CardProps): ReactElement {
                 setTyped(next);
                 setIsSaved(false);
               }}
-              hint="From 0 to 10. 1 is a good start when your customers pay from an exchange, which can take its fee out of what it sends."
+              hint="From 0 to 10. For customers who pay from an exchange, 1 is a good start."
             />
             <div>
               <Button type="submit" variant="outline" busy={save.busy}>
@@ -410,7 +410,7 @@ function ToleranceCard({ saved, onSaved }: CardProps): ReactElement {
               </Button>
             </div>
             <DoneNotice>
-              {isSaved ? 'Saved. It counts for payments you create from now on.' : undefined}
+              {isSaved ? 'Saved. Applies to payments created from now on.' : undefined}
             </DoneNotice>
             <ErrorNotice message={save.error} />
           </FieldGroup>

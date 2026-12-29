@@ -19,7 +19,7 @@ describe('SignInScreen', () => {
   it('says that the wallet only signs in, before anybody signs', () => {
     openApp(world.api, '/');
 
-    expect(screen.getByText(/This wallet is your operational wallet/)).toBeDefined();
+    expect(screen.getByText(/You use this wallet to sign in/)).toBeDefined();
     expect(screen.getByText(/zkpay never holds or controls your money/)).toBeDefined();
   });
 

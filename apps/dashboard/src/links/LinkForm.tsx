@@ -43,7 +43,7 @@ const KINDS: readonly { readonly value: LinkKind; readonly label: string; readon
   {
     value: 'per_customer',
     label: 'Payment channel',
-    hint: 'Reusable open-amount deposit address for a customer or app user.',
+    hint: 'One address for one customer, for any amount, again and again.',
   },
 ];
 
@@ -56,7 +56,7 @@ const EXPIRY_PRESETS: readonly { readonly value: string; readonly label: string 
 
 const RETURN_ON_OPTIONS: readonly { readonly value: ReturnOnOption | 'default'; readonly label: string }[] = [
   { value: 'default', label: 'Use account default' },
-  { value: 'detected', label: 'On detection (Fast Return)' },
+  { value: 'detected', label: 'As soon as it is seen (Fast Return)' },
   { value: 'confirmed', label: 'After confirmation' },
 ];
 
@@ -171,7 +171,7 @@ export function LinkForm({ networks, wallets, onShared }: LinkFormProps): ReactE
                 value={customer}
                 onValueChange={setCustomer}
                 placeholder="cust_12345"
-                hint={`At most ${String(MOST_CUSTOMER_LETTERS)} characters. Re-using the same reference returns the same payment channel.`}
+                hint={`At most ${String(MOST_CUSTOMER_LETTERS)} characters. The same reference gives you the same payment channel.`}
               />
             )}
 
@@ -200,7 +200,7 @@ export function LinkForm({ networks, wallets, onShared }: LinkFormProps): ReactE
                       onValueChange={setExpiryMinutes}
                     />
                     <SelectField
-                      label="Return timing"
+                      label="Fast Return"
                       value={returnOn}
                       options={RETURN_ON_OPTIONS}
                       onValueChange={(value) => {

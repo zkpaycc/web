@@ -37,14 +37,14 @@ test('a new merchant confirms an address with one signature and shares a payment
   await expectAccessible(page);
   await press(page, 'Create merchant account');
 
-  await expect(heading(page, 'Step 1 of 2: Set your destinations')).toBeVisible();
+  await expect(heading(page, 'Set your destinations')).toBeVisible();
   await expectAccessible(page);
   await press(page, 'Confirm with one signature');
   await expect(page.getByRole('dialog')).toContainText(extension.wallet.address, { ignoreCase: true });
   await expectAccessible(page);
   await press(page, 'Sign with my wallet');
 
-  await expect(heading(page, 'Step 2 of 2: Try it in test mode')).toBeVisible();
+  await expect(heading(page, 'Try it in test mode')).toBeVisible();
   await expectAccessible(page);
   await press(page, 'I saved it');
   await press(page, 'Create 10.00 USDC test payment');

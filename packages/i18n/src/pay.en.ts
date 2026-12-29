@@ -54,7 +54,7 @@ export const payEn = {
   coins: {
     unknownToken: 'Unknown token',
     nativeCoin: 'Native coin',
-    baseUnits: (amount: string) => `${amount} base units`,
+    baseUnits: (amount: string) => `${amount} smallest units`,
   },
 
   source: {
@@ -110,10 +110,10 @@ export const payEn = {
     sentNext: 'Waiting for the network to show it. This page updates by itself.',
     submitted: (wallet: string) => `Submitted in ${wallet}. Waiting for the transaction...`,
     txIncluded: (network: string) => `Included on ${network}`,
-    txIncludedNext: 'Syncing your payment status. This page updates automatically.',
+    txIncludedNext: 'Waiting for zkpay to see it. This page updates by itself.',
     txFailed: (network: string) => `Transaction failed on ${network}`,
     txFailedNext: 'The network rejected this transaction, so nothing was paid. You can try again below.',
-    watchingElapsed: (network: string, seconds: number) => `Checking ${network} (${String(seconds)}s)`,
+    watchingElapsed: (network: string, time: string) => `Checking ${network} (${time})`,
     payAgain: 'Pay again',
     payAgainHint: 'Only if your wallet says that the first transfer failed.',
     cancelled: (wallet: string) => `You cancelled this in ${wallet}. Nothing was sent.`,
@@ -290,7 +290,7 @@ export const payEn = {
   channel: {
     badge: 'Payment channel',
     totalReceived: 'Total received',
-    paymentsReceived: 'Payments received',
+    paymentsReceived: 'Payments',
     statusLabel: 'Status',
     checking: 'Checking',
     watching: 'Live',
@@ -313,8 +313,13 @@ export const payEn = {
     stayForReceipt: 'Stay for receipt',
     backTo: (host: string) => `Back to ${host}`,
     copyStatusLink: 'Copy status link',
-    etaHint: (network: string, eta: string) => `Typical confirmation on ${network}: ${eta}.`,
-    elapsed: (seconds: number) => `Elapsed: ${String(seconds)}s`,
+    elapsed: (time: string) => `Waiting for ${time}`,
+  },
+
+  confirmationTimes: {
+    seconds: (network: string) => `A confirmation on ${network} takes a few seconds.`,
+    minuteOrTwo: (network: string) => `A confirmation on ${network} takes a minute or two.`,
+    upToTwentyMinutes: (network: string) => `A confirmation on ${network} can take up to 20 minutes.`,
   },
 
   receipt: {
@@ -333,7 +338,7 @@ export const payEn = {
     depositAddress: 'Payment address',
     recipientAddress: "Recipient's address",
     recordId: 'Payment id',
-    verifyYourself: 'Check this receipt yourself',
+    verifyYourself: 'Read the payment id yourself',
     ref: 'Payment ref',
     refHint: "Use this when you contact the seller. It finds the payment but can't move money.",
     copyLink: 'Copy receipt link',
@@ -635,7 +640,7 @@ export const payEn = {
     anchor: 'Anchor',
     destination: 'Destination',
     nonce: 'Nonce',
-    amountAtomic: 'Amount in base units',
+    amountAtomic: 'Amount in the smallest unit',
     unknownTerm: 'Unknown terms',
     registryCommit: 'Registry commit',
     id: 'Payment id',

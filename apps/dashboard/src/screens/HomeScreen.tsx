@@ -63,7 +63,7 @@ export function HomeScreen(): ReactElement {
         </AppLink>
       }
     >
-      <section aria-label="Overview metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <section aria-label="At a glance" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <CountCard
           label={`Payments created in ${String(DAYS_SHOWN)} days`}
           target={{ to: 'payments' }}
@@ -167,7 +167,6 @@ export function HomeScreen(): ReactElement {
       <Card>
         <CardHeader>
           <CardTitle>Quick actions</CardTitle>
-          <CardDescription>Manage your payments, review exceptions, or export offline recovery tools.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -179,9 +178,9 @@ export function HomeScreen(): ReactElement {
               <div className="flex min-w-0 items-start gap-3">
                 <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-primary" />
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-sm font-medium text-foreground">Review needs attention</span>
+                  <span className="text-sm font-medium text-foreground">Payments that need attention</span>
                   <span className="text-xs text-muted-foreground">
-                    Filter payments that are partial, overpaid, late, or need manual follow-up.
+                    Too little, too much, late, or not forwarded.
                   </span>
                 </div>
               </div>
@@ -198,7 +197,7 @@ export function HomeScreen(): ReactElement {
                     Download the recovery kit
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    Keep an offline copy of your payment records and recovery steps.
+                    Your payments, and how to collect them without zkpay.
                   </span>
                 </div>
               </div>

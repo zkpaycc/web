@@ -3,6 +3,7 @@ import { AlertTriangleIcon, SendIcon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ProgressSteps } from '../checkout/ProgressSteps.tsx';
 import type { SentTxState } from '../checkout/sent-tx.ts';
+import { formatStopwatch } from '../checkout/confirmation-time.ts';
 import { useText } from '../language.tsx';
 import { StatusCard } from './StatusCard.tsx';
 import { TransactionLink } from './TransactionLink.tsx';
@@ -58,7 +59,7 @@ export function SentCard({ heading, next, caip2, networkName, hash, txState, chi
           <ProgressSteps done={isIncluded ? 1 : 0} />
           {networkName === undefined ? null : (
             <p className="text-xs text-muted-foreground tabular-nums">
-              {walletText.watchingElapsed(networkName, elapsed)}
+              {walletText.watchingElapsed(networkName, formatStopwatch(elapsed))}
             </p>
           )}
         </div>

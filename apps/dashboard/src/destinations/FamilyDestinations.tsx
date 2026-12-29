@@ -102,7 +102,7 @@ export function FamilyDestinations({
                   onChange={(address) =>
                     save(
                       changeDestination({ family, address }, idAndAddress(current.destination)),
-                      `Your ${name} address is changed. The previous address is now inactive and kept in history.`,
+                      `Your ${name} address is changed. The previous one stays in the history.`,
                     )
                   }
                   onRetired={onRetired}

@@ -96,7 +96,7 @@ export function ShareSheet({
           <Disclosure title="Embed in your app">
             <div className="flex flex-col gap-2 pt-2">
               <p className="text-xs text-muted-foreground">
-                Drop this element into your deposit page with <code>@zkpay/checkout/elements</code>.
+                Put this element on your page. It comes with <code>@zkpay/checkout/elements</code>.
               </p>
               <pre className="overflow-x-auto rounded-lg border bg-muted p-3 text-xs">
                 <code>{embedSnippet}</code>

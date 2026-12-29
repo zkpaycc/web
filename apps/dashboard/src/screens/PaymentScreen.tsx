@@ -188,7 +188,7 @@ function PaymentDetail({
             <CardTitle>{isChannel ? 'Share channel' : 'Share it'}</CardTitle>
             <CardDescription>
               {isChannel
-                ? 'Share this permanent deposit address, QR code, or embed snippet.'
+                ? 'Give your customer this address or its QR code, or put it on your own page.'
                 : 'Send the checkout link or show the QR code to your customer.'}
             </CardDescription>
           </CardHeader>
@@ -241,7 +241,7 @@ function WebhookDeliveries({ paymentId }: { readonly paymentId: string }): React
           <Table
             caption="Webhook events for this payment"
             columns={['Event', 'Status', 'Created', 'Action']}
-            empty="No webhook events recorded yet."
+            empty="No webhook events yet."
             mobileCards={data.map((event) => {
               const summary = deliverySummary(event.deliveries);
               return (
@@ -311,7 +311,7 @@ function Arrived({ payment }: { readonly payment: Payment }): ReactElement {
       <Amount asset={asset} amount={received.confirmed} />
       {received.pending === '0' ? null : (
         <>
-          , and <Amount asset={asset} amount={received.pending} /> that is not final yet
+          , and <Amount asset={asset} amount={received.pending} /> that is not confirmed yet
         </>
       )}
     </>
@@ -362,7 +362,7 @@ function Transfers({ payment }: { readonly payment: Payment }): ReactElement {
                     {matchBadge(transfer.match)}
                   </span>
                   <span className="text-muted-foreground">
-                    {transfer.status === 'confirmed' ? 'Final' : 'Not final yet'}
+                    {transfer.status === 'confirmed' ? 'Confirmed' : 'Not confirmed yet'}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -406,7 +406,7 @@ function Transfers({ payment }: { readonly payment: Payment }): ReactElement {
                 )}
               </TableCell>
               <TableCell className="whitespace-nowrap">
-                {transfer.status === 'confirmed' ? 'Final' : 'Not final yet'}
+                {transfer.status === 'confirmed' ? 'Confirmed' : 'Not confirmed yet'}
               </TableCell>
               <TableCell className="whitespace-nowrap">
                 <TransactionLink network={transfer.network} hash={transfer.tx_hash} />
@@ -419,7 +419,7 @@ function Transfers({ payment }: { readonly payment: Payment }): ReactElement {
       <section className="flex flex-col gap-3">
         <h2 className="text-base font-semibold">Sent to your address</h2>
         <Table
-          caption="Funds delivered to your address"
+          caption="Transfers to your address"
           columns={['Time', { label: 'Amount', align: 'end' }, 'Your address', 'State', 'Transaction']}
           empty="Nothing has been sent to your address yet."
           mobileCards={settlements.map((forward, index) => (

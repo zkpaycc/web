@@ -555,13 +555,13 @@ describe('the checkout of a payment that takes any amount', () => {
 });
 
 describe('the checkout of a link with something this page does not know', () => {
-  it('shows base units and the address of a token that the registry does not list', async () => {
+  it('shows smallest units and the address of a token that the registry does not list', async () => {
     const token = '0x1111111111111111111111111111111111111111';
     const payment = await mint({ asset: { address: token, decimals: 6 }, amount: 42_000_000n });
     openCheckout(payment, evmNetworkOf(payment));
 
     await screen.findByText('Waiting for your payment');
-    expect(screen.getByRole('heading', { level: 1, name: 'Send 42,000,000 base units' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Send 42,000,000 smallest units' })).toBeDefined();
     expect(screen.getByText('Unknown token on Base only')).toBeDefined();
     expect(screen.getByText('42000000')).toBeDefined();
     expect(screen.getByText(token)).toBeDefined();

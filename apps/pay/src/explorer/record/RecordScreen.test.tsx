@@ -406,7 +406,7 @@ describe('the history from zkpay', () => {
     expect(deferred?.textContent).toMatch(/5\.00 USDC.*Could not be forwarded/);
     expect(deferred?.textContent).not.toContain('zkpay fee');
     const [unknown] = within(part('unknown-tokens')).getAllByRole('listitem');
-    expect(unknown?.textContent).toMatch(/^777 base units/);
+    expect(unknown?.textContent).toMatch(/^777 smallest units/);
     expect(unknown?.textContent).toContain(unknownToken);
     expect(unknown?.textContent).not.toContain('USDC');
   });

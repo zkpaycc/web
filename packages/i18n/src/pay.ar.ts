@@ -23,7 +23,7 @@ export const payAr: PayMessages = {
   coins: {
     unknownToken: 'توكن غير معروف',
     nativeCoin: 'العملة الأصلية',
-    baseUnits: (amount) => `${amount} وحدة أساسية`,
+    baseUnits: (amount) => `${amount} من أصغر وحدة`,
   },
 
   source: {
@@ -77,10 +77,10 @@ export const payAr: PayMessages = {
     sentNext: 'في انتظار ظهور الدفعة على الشبكة. يتم تحديث هذه الصفحة تلقائيا.',
     submitted: (wallet) => `تم الإرسال في ${isolate(wallet)}. في انتظار المعاملة...`,
     txIncluded: (network) => `تم التضمين على ${network}`,
-    txIncludedNext: 'جار مزامنة حالة دفعتك. يتم تحديث هذه الصفحة تلقائيا.',
+    txIncludedNext: 'في انتظار أن ترصدها zkpay. يتم تحديث هذه الصفحة تلقائيا.',
     txFailed: (network) => `فشلت المعاملة على ${network}`,
     txFailedNext: 'رفضت الشبكة هذه المعاملة، لذلك لم يتم دفع أي مبلغ. يمكنك المحاولة مرة أخرى أدناه.',
-    watchingElapsed: (network, seconds) => `جار فحص ${network} (${String(seconds)} ث)`,
+    watchingElapsed: (network, time) => `جار فحص ${network} (${isolate(time)})`,
     payAgain: 'الدفع مرة أخرى',
     payAgainHint: 'فقط إذا أفادت محفظتك بأن التحويل الأول فشل.',
     cancelled: (wallet) => `ألغيت العملية في ${isolate(wallet)}. لم يرسل أي شيء.`,
@@ -265,7 +265,7 @@ export const payAr: PayMessages = {
   channel: {
     badge: 'قناة دفع',
     totalReceived: 'إجمالي المستلم',
-    paymentsReceived: 'الدفعات المستلمة',
+    paymentsReceived: 'الدفعات',
     statusLabel: 'الحالة',
     checking: 'جار التحقق',
     watching: 'مباشر',
@@ -288,8 +288,13 @@ export const payAr: PayMessages = {
     stayForReceipt: 'البقاء لعرض الإيصال',
     backTo: (host) => `العودة إلى ${isolate(host)}`,
     copyStatusLink: 'نسخ رابط الحالة',
-    etaHint: (network, eta) => `مدة التأكيد المعتادة على ${network}: ${eta}.`,
-    elapsed: (seconds) => `الوقت المنقضي: ${String(seconds)} ث`,
+    elapsed: (time) => `مدة الانتظار: ${isolate(time)}`,
+  },
+
+  confirmationTimes: {
+    seconds: (network) => `يستغرق التأكيد على ${network} بضع ثوان.`,
+    minuteOrTwo: (network) => `يستغرق التأكيد على ${network} دقيقة أو دقيقتين.`,
+    upToTwentyMinutes: (network) => `قد يستغرق التأكيد على ${network} ما يصل إلى 20 دقيقة.`,
   },
 
   receipt: {
@@ -308,7 +313,7 @@ export const payAr: PayMessages = {
     depositAddress: 'عنوان الدفع',
     recipientAddress: 'عنوان المستلم',
     recordId: 'معرف الدفع',
-    verifyYourself: 'تحقق من هذا الإيصال بنفسك',
+    verifyYourself: 'اقرأ معرف الدفع بنفسك',
     ref: 'مرجع الدفع',
     refHint: 'استخدمه عند التواصل مع البائع. يحدد الدفعة لكنه لا يستطيع نقل الأموال.',
     copyLink: 'نسخ رابط الإيصال',
@@ -600,7 +605,7 @@ export const payAr: PayMessages = {
     anchor: 'المرساة (anchor)',
     destination: 'الوجهة',
     nonce: 'الرقم العشوائي (nonce)',
-    amountAtomic: 'المبلغ بالوحدات الأساسية',
+    amountAtomic: 'المبلغ بأصغر وحدة',
     unknownTerm: 'شروط غير معروفة',
     registryCommit: 'إصدار الدليل (commit)',
     id: 'معرف الدفع',

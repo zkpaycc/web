@@ -19,8 +19,8 @@ export function EndpointHealth({
         <p>
           <Code long>{url}</Code>{' '}
           {isDisabled
-            ? 'is disabled after 7 days of failed deliveries and gets no new events.'
-            : 'is failing: nothing got through for at least 24 hours. After 7 days it is disabled.'}
+            ? 'is disabled and gets no events.'
+            : 'is failing. Each new event gets one try until one of them goes through.'}
           {since === null ? null : (
             <>
               {' '}
