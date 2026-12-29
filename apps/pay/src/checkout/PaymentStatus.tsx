@@ -1,10 +1,12 @@
 import { formatLocalTime, validateReturnUrl } from '@zkpay/i18n';
-import { isPaid, type Payment } from '@zkpay/sdk';
-import { buttonVariants } from '@zkpay/ui/components/button';
+import { isDetectedInFull, isPaid, type Payment } from '@zkpay/sdk';
+import { Button, buttonVariants } from '@zkpay/ui/components/button';
 import { CopyButton } from '@zkpay/ui/components/copy-button';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { Fact, FactList } from '@zkpay/ui/components/fact-list';
 import { statusLook } from '@zkpay/ui/lib/payment-status';
+import { CircleCheckIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Money } from '../components/Money.tsx';
 import { StatusCard } from '../components/StatusCard.tsx';
 import { TransactionLink } from '../components/TransactionLink.tsx';
@@ -12,13 +14,30 @@ import { usePayEnvironment } from '../environment.ts';
 import { useLanguage, useText } from '../language.tsx';
 import type { VerifiedPayment } from '../pipeline.ts';
 import { isForwarded, type PaymentProgress } from '../payment-progress.ts';
+import { PAY_REGISTRY } from '../registry.ts';
+import type { PopupBridge } from './popup-bridge.ts';
 import { ProgressSteps } from './ProgressSteps.tsx';
 import type { StatusAnswers } from './status-text.ts';
 import { sortTransfersNewestFirst, TransferActivity } from './TransferActivity.tsx';
 
 function stepsDone(status: string, live: Payment): number | undefined {
-  if (isPaid(live)) return isForwarded(live) ? 3 : 2;
+  if (isPaid(live)) return 2;
   return status === 'seen' ? 1 : undefined;
+}
+
+function confirmationEta(caip2: string): string | undefined {
+  const network = PAY_REGISTRY.getNetwork(caip2);
+  if (network === undefined) return undefined;
+  if (network.family === 'solana') return '~15 sec';
+  if (network.family === 'sui') return '~2 sec';
+  if (network.name.startsWith('Ethereum')) return '~15 min';
+  if (network.name.startsWith('Base')) return '~1 to 3 min';
+  if (network.name.startsWith('BNB')) return '~5 sec';
+  return undefined;
+}
+
+function isFastReturnActive(live: Payment | null): boolean {
+  return live !== null && live.return_on === 'detected' && isDetectedInFull(live) && !isPaid(live);
 }
 
 interface TransactionsProps {
@@ -59,6 +78,48 @@ function PartialProgressBar({ received, asked, label }: PartialProgressBarProps)
       className="h-2 w-full overflow-hidden rounded-full bg-secondary"
     >
       <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${String(clamped)}%` }} />
+    </div>
+  );
+}
+
+function DeliveryLine({ payment, live }: { readonly payment: VerifiedPayment; readonly live: Payment }) {
+  const { steps: text } = useText();
+  const isSameTx = payment.display.caip2.startsWith('solana:') || payment.display.caip2.startsWith('sui:');
+  const message = isSameTx
+    ? text.deliverySameTx
+    : isForwarded(live)
+      ? text.deliveryDone
+      : text.deliveryPending;
+  return <p className="text-xs text-muted-foreground">{message}</p>;
+}
+
+function ElapsedWaitingMeta({
+  caip2,
+  networkName,
+  statusLink,
+}: {
+  readonly caip2: string;
+  readonly networkName: string;
+  readonly statusLink: string;
+}) {
+  const { fastReturn } = useText();
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setElapsed((value) => value + 1);
+    }, 1_000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
+  const eta = confirmationEta(caip2);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {eta === undefined ? null : <span>{fastReturn.etaHint(networkName, eta)}</span>}
+        <span className="tabular-nums">{fastReturn.elapsed(elapsed)}</span>
+      </div>
+      <CopyButton size="sm" variant="ghost" value={statusLink} label={fastReturn.copyStatusLink} />
     </div>
   );
 }
@@ -150,21 +211,109 @@ function Facts({ payment, live, received, status }: FactsProps) {
   );
 }
 
-function NextSteps({ live }: { readonly live: Payment }) {
-  const { receipt: text } = useText();
+interface NextStepsProps {
+  readonly live: Payment;
+  readonly fastReturn: boolean;
+  readonly popupBridge?: PopupBridge | undefined;
+  readonly onOpenReceipt?: (() => void) | undefined;
+  readonly autoPaused: boolean;
+  readonly onPauseAuto: () => void;
+}
+
+function NextSteps({
+  live,
+  fastReturn,
+  popupBridge,
+  onOpenReceipt,
+  autoPaused,
+  onPauseAuto,
+}: NextStepsProps) {
+  const { receipt: text, fastReturn: fastText } = useText();
   const { href } = usePayEnvironment();
-  const { id, redirect_url: returnUrl } = live;
-  const back = returnUrl === null ? undefined : validateReturnUrl(returnUrl, { allowLocalhost: import.meta.env.DEV });
-  const receipt = isPaid(live) ? new URL(href(`/p/${id}`), window.location.href).href : undefined;
-  if (back?.ok !== true && receipt === undefined) return null;
+  const { id, redirect_url: returnUrl, livemode, auto_redirect_seconds: autoSeconds } = live;
+  const allowLocalhost = import.meta.env.DEV || !livemode;
+  const checkedBack = returnUrl === null ? undefined : validateReturnUrl(returnUrl, { allowLocalhost });
+  const returnBack = checkedBack?.ok === true ? checkedBack : undefined;
+  const returnTargetUrl = returnBack?.url ?? '';
+  const isPopup = popupBridge?.active === true;
+  const canAutoRedirect = !isPopup && returnBack !== undefined && autoSeconds > 0 && !autoPaused;
+  const [secondsLeft, setSecondsLeft] = useState(canAutoRedirect ? autoSeconds : 0);
+
+  useEffect(() => {
+    if (!canAutoRedirect || returnTargetUrl === '') {
+      setSecondsLeft(0);
+      return;
+    }
+    setSecondsLeft(autoSeconds);
+    const timer = window.setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(timer);
+          window.location.assign(returnTargetUrl);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1_000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [canAutoRedirect, autoSeconds, returnTargetUrl]);
+
+  const receiptUrl = isPaid(live) || fastReturn ? new URL(href(`/p/${id}`), window.location.href).href : undefined;
+  const hasActions = isPopup || returnBack !== undefined || onOpenReceipt !== undefined || receiptUrl !== undefined;
+  if (!hasActions) return null;
+
   return (
-    <div className="flex flex-col gap-2 sm:flex-row">
-      {back?.ok === true ? (
-        <a href={back.url} className={buttonVariants({ size: 'lg' })}>
-          {text.returnTo(back.domain.hostname)}
-        </a>
+    <div className="flex flex-col gap-3">
+      {canAutoRedirect && secondsLeft > 0 ? (
+        <p className="text-sm font-medium text-foreground tabular-nums" role="status">
+          {fastText.returningIn(returnBack.domain.hostname, secondsLeft)}
+        </p>
       ) : null}
-      {receipt === undefined ? null : <CopyButton size="lg" value={receipt} label={text.copyLink} />}
+      <div className="flex flex-wrap gap-2">
+        {isPopup ? (
+          <>
+            <Button
+              size="lg"
+              onClick={() => {
+                popupBridge.send(isPaid(live) ? 'paid' : 'seen', live);
+                window.close();
+              }}
+            >
+              {fastText.doneReturn(popupBridge.host ?? 'merchant')}
+            </Button>
+            {fastReturn ? (
+              <Button variant="outline" size="lg" onClick={onPauseAuto}>
+                {fastText.stayForReceipt}
+              </Button>
+            ) : null}
+          </>
+        ) : returnBack !== undefined ? (
+          <>
+            <a href={returnBack.url} className={buttonVariants({ size: 'lg' })}>
+              {canAutoRedirect ? fastText.returnNow : text.returnTo(returnBack.domain.hostname)}
+            </a>
+            {canAutoRedirect ? (
+              <Button variant="outline" size="lg" onClick={onPauseAuto}>
+                {fastText.stayForReceipt}
+              </Button>
+            ) : null}
+          </>
+        ) : null}
+        {onOpenReceipt !== undefined && isPaid(live) ? (
+          <Button variant="outline" size="lg" onClick={onOpenReceipt}>
+            {text.viewReceipt}
+          </Button>
+        ) : null}
+        {receiptUrl === undefined ? null : (
+          <CopyButton
+            size="lg"
+            value={receiptUrl}
+            label={fastReturn && !isPaid(live) ? fastText.copyStatusLink : text.copyLink}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -174,25 +323,72 @@ interface PaymentStatusProps {
   readonly live: Payment | null;
   readonly progress: PaymentProgress;
   readonly answers: StatusAnswers;
+  readonly popupBridge?: PopupBridge | undefined;
+  readonly onOpenReceipt?: (() => void) | undefined;
 }
 
-export function PaymentStatus({ payment, live, progress, answers }: PaymentStatusProps) {
+export function PaymentStatus({
+  payment,
+  live,
+  progress,
+  answers,
+  popupBridge,
+  onOpenReceipt,
+}: PaymentStatusProps) {
+  const { fastReturn: fastText } = useText();
+  const { href } = usePayEnvironment();
+  const [autoPaused, setAutoPaused] = useState(false);
   const { status, received } = progress;
   const asked = payment.decoded.terms.amount;
   const done = live === null ? undefined : stepsDone(status, live);
-  const { happened, safe, next, blindSpot } = answers;
-  const showProgressBar =
-    asked !== undefined && (status === 'partial' || status === 'below_minimum');
+  const fastReturn = isFastReturnActive(live);
+  const allowLocalhost = live === null ? import.meta.env.DEV : import.meta.env.DEV || !live.livemode;
+  const returnCheck =
+    live?.redirect_url == null ? undefined : validateReturnUrl(live.redirect_url, { allowLocalhost });
+  const returnHost = popupBridge?.active ? popupBridge.host : returnCheck?.ok ? returnCheck.domain.hostname : undefined;
+
+  const heading = fastReturn ? fastText.heading : answers.happened;
+  const lines = fastReturn
+    ? [
+        popupBridge?.active
+          ? fastText.subtextPopup(payment.display.networkName)
+          : returnHost !== undefined
+            ? fastText.subtext(payment.display.networkName, returnHost)
+            : answers.next,
+      ]
+    : [answers.safe, answers.next, answers.blindSpot].filter((line) => line !== undefined);
+  const look = fastReturn ? { variant: 'success' as const, Icon: CircleCheckIcon } : statusLook(status);
+  const showProgressBar = asked !== undefined && (status === 'partial' || status === 'below_minimum');
+  const statusLink = new URL(href(`/p/${payment.id}`), window.location.href).href;
 
   return (
-    <StatusCard
-      look={statusLook(status)}
-      heading={happened}
-      lines={[safe, next, blindSpot].filter((line) => line !== undefined)}
-    >
-      {showProgressBar ? <PartialProgressBar received={received} asked={asked} label={happened} /> : null}
-      {done === undefined ? null : <ProgressSteps done={done} />}
-      {live !== null && (isPaid(live) || status === 'arrivals') ? <NextSteps live={live} /> : null}
+    <StatusCard look={look} heading={heading} lines={lines}>
+      {showProgressBar ? <PartialProgressBar received={received} asked={asked} label={heading} /> : null}
+      {done === undefined ? null : (
+        <div className="flex flex-col gap-2">
+          <ProgressSteps done={done} />
+          {live !== null && isPaid(live) ? <DeliveryLine payment={payment} live={live} /> : null}
+        </div>
+      )}
+      {live !== null && status === 'seen' && !fastReturn ? (
+        <ElapsedWaitingMeta
+          caip2={payment.display.caip2}
+          networkName={payment.display.networkName}
+          statusLink={statusLink}
+        />
+      ) : null}
+      {live !== null && (isPaid(live) || fastReturn || status === 'arrivals') ? (
+        <NextSteps
+          live={live}
+          fastReturn={fastReturn}
+          popupBridge={popupBridge}
+          onOpenReceipt={onOpenReceipt}
+          autoPaused={autoPaused}
+          onPauseAuto={() => {
+            setAutoPaused(true);
+          }}
+        />
+      ) : null}
       {live === null ? null : <Facts payment={payment} live={live} received={received} status={status} />}
     </StatusCard>
   );

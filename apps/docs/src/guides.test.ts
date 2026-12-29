@@ -46,14 +46,24 @@ describe('guides', () => {
     expect(Object.fromEntries(documented)).toEqual(Object.fromEntries(inRegistry));
   });
 
-  it('sends whole numbers of the smallest unit in every example', () => {
-    const amounts = guides.flatMap(({ markdown }) =>
-      [...markdown.matchAll(/```(?:ts|sh)\n([\s\S]*?)```/g)].flatMap(([, code = '']) =>
+  it('sends whole numbers of the smallest unit or parseAssetAmount in every example', () => {
+    const shAmounts = guides.flatMap(({ markdown }) =>
+      [...markdown.matchAll(/```sh\n([\s\S]*?)```/g)].flatMap(([, code = '']) =>
         [...code.matchAll(/"?amount"?: (.+?),?$/gm)].map((match) => match[1] ?? ''),
       ),
     );
-    expect(amounts.length).toBeGreaterThan(0);
-    expect(amounts.filter((amount) => !/^(['"])[1-9]\d*\1$/.test(amount))).toEqual([]);
+    const tsAmounts = guides.flatMap(({ markdown }) =>
+      [...markdown.matchAll(/```ts\n([\s\S]*?)```/g)].flatMap(([, code = '']) =>
+        [...code.matchAll(/"?amount"?: (.+?),?$/gm)].map((match) => match[1] ?? ''),
+      ),
+    );
+    expect(shAmounts.length + tsAmounts.length).toBeGreaterThan(0);
+    expect(shAmounts.filter((amount) => !/^(['"])[1-9]\d*\1$/.test(amount))).toEqual([]);
+    expect(
+      tsAmounts.filter(
+        (amount) => !/^(['"])[1-9]\d*\1$/.test(amount) && !/^parseAssetAmount\(/.test(amount),
+      ),
+    ).toEqual([]);
   });
 
   it('sends valid JSON in every curl example', () => {

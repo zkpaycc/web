@@ -11,9 +11,19 @@ curl https://api.zkpay.cc/v2/payments \
   -H "Authorization: Bearer $ZKPAY_API_KEY"
 ```
 
-Create keys in the [dashboard](https://app.zkpay.cc). A `zk_test_` key only sees testnets and a `zk_live_` key only sees mainnets. Creating a payment with the wrong one gives `403` with the code `forbidden` and `details.reason` `key_mode_mismatch`.
+Create keys in the [dashboard](https://app.zkpay.cc). A `zk_test_` key only sees testnets and a `zk_live_` key only sees mainnets. Each network family has one active destination wallet per account.
 
-A key can create payments, read your payments and events, and note how you closed a payment by hand. It cannot change your account. Adding a webhook endpoint or a destination takes a sign-in to the dashboard with the owner's wallet. The [API reference](/api) says for each route whether it takes a key, a sign-in or nothing.
+## Checkout and channel fields
+
+When creating a payment with `POST /v2/payments`, you can also set:
+
+- `redirect_url`: return link shown after payment completes (or is detected when Fast Return is active).
+- `cancel_url`: back link shown before payment is sent.
+- `return_on`: `'detected'` or `'confirmed'` override for Fast Return.
+- `auto_redirect_seconds`: `0` to `30` seconds before checkout automatically navigates to `redirect_url`.
+- `reuse_channel`: boolean; with `kind: 'per_customer'` and `reference_id`, atomically returns the existing active channel for the same `(reference_id, network, asset, destination)`.
+
+Manage account-wide defaults via `GET` and `PATCH /v2/merchant/settings` (`fast_return_mode`, `fast_return_max_usd_cents`, `auto_redirect_seconds`, `default_redirect_url`, `default_cancel_url`, `tolerance_bps`).
 
 ## Errors
 
@@ -31,12 +41,9 @@ A key can create payments, read your payments and events, and note how you close
 
 Match on `code`. The `message` is for people and can change. Send us the `request_id` when you ask for help.
 
-`param` names the field to fix. These are the ones you are most likely to see when you create a payment. `invalid_request` comes with status 400, the others with 422:
-
 | `code` | Why |
 | --- | --- |
 | `invalid_request` | A field is missing or malformed, such as an `amount` with a decimal point, or no `destination` without a key |
-| `invalid_request` | Your account has several active wallets for the network and you did not say which with `destination` |
 | `invalid_request` | You sent an `id` together with `network`, `asset`, `amount`, `destination` or `quote_expiry`. The id already holds them |
 | `destination_not_pinned` | With a key: you did not sign for this wallet in the dashboard, or have none for the network |
 | `asset_not_supported` | The network does not have this coin. The message lists the ones it has |
@@ -44,7 +51,7 @@ Match on `code`. The `message` is for people and can change. Send us the `reques
 
 ## Retrying a request
 
-Send an `Idempotency-Key` header when you create a payment. For 24 hours the same key and body give back that payment as it is now, with `Idempotent-Replayed: true`, instead of creating another one. The same key with another body gives `409 idempotency_conflict`. No other route takes the header.
+Send an `Idempotency-Key` header when you create a payment. For 24 hours the same key and body give back that payment as it is now, with `Idempotent-Replayed: true`.
 
 ## Limits
 
@@ -53,12 +60,6 @@ Send an `Idempotency-Key` header when you create a payment. For 24 hours the sam
 | Creating payments | 10 requests in 10 seconds per IP, with or without a key |
 | Creating payments with a key | 600 a minute per merchant |
 
-The first limit answers `429` with an HTML page instead of the error above, so do not assume the body is JSON.
-
 ## Lists
 
-A list answers `{ "data": [...], "next_cursor": "..." }`. Pass `next_cursor` back as `cursor` for the next page, until it is `null`. `limit` is 25 unless you set it, or 50 for events, and 100 at most.
-
-## New values
-
-A network, asset, status, event type or error code you have never seen can appear at any time. Treat them as plain strings and have a default case.
+A list answers `{ "data": [...], "next_cursor": "..." }`. Pass `next_cursor` back as `cursor` for the next page, until it is `null`.

@@ -30,6 +30,8 @@ describe('parsePayLocation', () => {
     ['view=receipt', { view: 'receipt', open: [] }],
     ['open=anatomy,%20history,', { open: ['anatomy', 'history'] }],
     ['mode=merchant', { mode: 'merchant', open: [] }],
+    ['mode=popup&opener=https%3A%2F%2Fshop.example', { mode: 'popup', opener: 'https://shop.example', open: [] }],
+    ['mode=merchant&opener=https%3A%2F%2Fshop.example', { mode: 'merchant', open: [] }],
     ['area=admin&view=all&mode=root', { open: [] }],
   ])('reads the state "%s" of a page, and only what it knows', (query, state) => {
     const route = { kind: 'explorer_record', id: 'zkpay1abc', state };

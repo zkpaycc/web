@@ -21,6 +21,7 @@ interface MenuLink {
 }
 
 const MENU: readonly MenuLink[] = [
+  { href: '/demo', title: 'Live demo' },
   { href: DOCS_URL, title: 'Docs' },
   { href: '/fees', title: 'Fees' },
   { href: '/networks', title: 'Networks' },
@@ -33,6 +34,7 @@ const FOOTER: readonly { readonly title: string; readonly links: readonly MenuLi
   {
     title: 'Product',
     links: [
+      { href: '/demo', title: 'Live demo' },
       { href: CREATE_PAYMENT_URL, title: 'Create a payment' },
       { href: DASHBOARD_URL, title: 'Dashboard' },
       { href: EXPLORER_URL, title: 'Explorer' },

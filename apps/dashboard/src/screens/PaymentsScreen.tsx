@@ -80,8 +80,8 @@ export default function PaymentsScreen(): ReactElement {
   const tabs: readonly { readonly id: QuickTab; readonly label: string; readonly query: Record<string, string | undefined> }[] = [
     { id: 'all', label: 'All', query: {} },
     { id: 'attention', label: 'Needs attention', query: { exception: 'any' } },
-    { id: 'single', label: 'One-time', query: { kind: 'single' } },
-    { id: 'per_customer', label: 'Per customer', query: { kind: 'per_customer' } },
+    { id: 'single', label: 'One-time payment', query: { kind: 'single' } },
+    { id: 'per_customer', label: 'Payment channel', query: { kind: 'per_customer' } },
   ];
 
   const onSavedPayment = (updated: Payment): void => {
@@ -259,13 +259,16 @@ function PaymentRow({ payment, check, showResolution, onSaved }: RowProps): Reac
         {check.status !== 'mine' ? (
           <DestinationFlag check={check} />
         ) : showResolution ? (
-          <ResolutionActions payment={payment} onSaved={onSaved} />
+          <div className="shrink-0 whitespace-nowrap">
+            <ResolutionActions payment={payment} onSaved={onSaved} />
+          </div>
         ) : (
           <CopyButton
             value={checkoutLink(payHost, payment.id)}
             label="Copy link"
             variant="outline"
             size="sm"
+            className="shrink-0 whitespace-nowrap"
           />
         )}
       </TableCell>

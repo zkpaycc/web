@@ -24,10 +24,10 @@ interface ScreenProps {
   readonly opened: number;
 }
 
-function Screen({ route, opened }: ScreenProps) {
+function Screen({ route, opened, onNavigate }: ScreenProps & { readonly onNavigate: (href: string) => void }) {
   switch (route.kind) {
     case 'pay':
-      return <CheckoutScreen idText={route.id} />;
+      return <CheckoutScreen idText={route.id} state={route.state} onNavigate={onNavigate} />;
     case 'unsupported_order':
       return <UnsupportedOrderScreen />;
     case 'create':
@@ -115,7 +115,7 @@ export function PayApp({
               />
             </LoadBoundary>
             <LoadBoundary key={route.kind}>
-              <Screen route={route} opened={opened} />
+              <Screen route={route} opened={opened} onNavigate={navigate} />
             </LoadBoundary>
           </main>
           {isHosted() ? <AppFooter className="max-w-4xl" /> : null}

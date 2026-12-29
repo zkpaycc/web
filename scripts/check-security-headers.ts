@@ -35,6 +35,7 @@ const OWN_HOSTS: ReadonlySet<string> = new Set([
   'pay.zkpay.cc',
   'app.zkpay.cc',
   'api.zkpay.cc',
+  'rt.zkpay.cc',
 ]);
 
 function problemsOfPolicy(csp: string, required: Headers): string[] {

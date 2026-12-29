@@ -120,7 +120,12 @@ export function removeWallet({ id, family, address, role }: Pinned & { readonly 
 
 export function addWebhookEndpoint(typed: string) {
   const url = typed.trim();
-  if (!URL.canParse(url) || new URL(url).protocol !== 'https:') {
+  const parsed = URL.canParse(url) ? new URL(url) : undefined;
+  const isDevLocal =
+    import.meta.env.DEV &&
+    parsed?.protocol === 'http:' &&
+    (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+  if (parsed === undefined || (parsed.protocol !== 'https:' && !isDevLocal)) {
     throw new Error('Enter the whole address of your endpoint. It has to start with https://.');
   }
   const params = { url, types: null };

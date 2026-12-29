@@ -36,13 +36,13 @@ The site only says what one of these sources shows. When a source changes, chang
 | Claim | Source |
 | --- | --- |
 | The request on the front page works as it is, and made the payment that is shown next to it | Run against the live API on 25 December 2026. That the payment asks for what the request asks for is tested |
-| The code sample works with the SDK on npm | `pnpm typecheck` compiles `samples/` against the version in `package.json` |
+| The code examples compile against the SDK and checkout packages | `apps/docs/src/guides.test.ts` compiles every TypeScript snippet in `apps/docs/content/` |
 | Nobody needs an account to create a payment | `POST /v2/payments` is public (`app/apps/api/src/controllers/payments.controller.ts`) |
 | We never ask for an email address or a password | D-187 |
 | The SDK makes the payment id on the merchant's server and checks every answer | `ts-sdk/packages/sdk/src/mint.ts` and `client.ts` |
 | Webhooks are signed, and tried again for 72 hours | `app/apps/relay/src/signing-service.ts` and `backoff.ts` |
 | With an account, a merchant can accept small differences | `tolerance_bps` in `app/apps/api/src/controllers/merchants.controller.ts` |
-| A payment can show until when its price holds | `quote_expiry`, in `apps/docs/content/2-amounts.md` |
+| A payment can show until when its price holds | `quote_expiry`, in `apps/docs/content/02-amounts.md` |
 | The explorer checks the contract on every network, and compares the address on Ethereum, Base and BNB Smart Chain | `apps/pay/src/pipeline.ts`, `checkAnchor` of each adapter in `@zkpay/sdk` |
 | The pay page warns when a recipient on Ethereum, Base or BNB Smart Chain is on a sanctions list, and blocks nothing | `apps/pay/src/sanctions-check.ts`, D-160 |
 | The licence lets anyone run the pay page, the dashboard and the backend, on zkpay's own contracts | `LICENSE`, D-148 |

@@ -28,7 +28,8 @@ export function displayDomain(rawUrl: string): DisplayDomainResult | null {
   const labels = hostname.split('.');
   const isPunycode = labels.some((l) => l.startsWith('xn--'));
   const isIp = IPV4_RE.test(hostname) || hostname.startsWith('[') || hostname.includes(':');
-  const isLocalhost = hostname === 'localhost' || hostname.endsWith('.localhost');
+  const isLocalhost =
+    hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '127.0.0.1';
 
   return {
     hostname,
@@ -67,7 +68,7 @@ export function validateReturnUrl(
     return { ok: false, reason: 'Only HTTPS return URLs are allowed' };
   }
 
-  if (domain.isIp) {
+  if (domain.isIp && !(options.allowLocalhost === true && domain.isLocalhost)) {
     return { ok: false, reason: 'IP-literal return URLs are not allowed' };
   }
 

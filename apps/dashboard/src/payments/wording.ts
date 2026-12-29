@@ -78,8 +78,8 @@ const RESOLUTIONS: Readonly<Record<string, string>> = {
 };
 
 const KINDS = {
-  single: 'One-time',
-  per_customer: 'Per customer',
+  single: 'One-time payment',
+  per_customer: 'Payment channel',
 } as const;
 
 export function isPaymentStatus(name: string): name is keyof typeof PAYMENT_STATES {

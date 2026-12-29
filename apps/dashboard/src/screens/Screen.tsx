@@ -17,6 +17,7 @@ const SCREENS: Readonly<Record<RouteName | 'notFound', ComponentType>> = {
   payment: lazy(() => import('./PaymentScreen.tsx')),
   webhooks: lazy(() => import('./WebhooksScreen.tsx')),
   webhook: lazy(() => import('./WebhookScreen.tsx')),
+  quickstart: lazy(() => import('./QuickstartScreen.tsx')),
   apiKeys: lazy(() => import('./ApiKeysScreen.tsx')),
   destinations: lazy(() => import('./DestinationsScreen.tsx')),
   destinationHistory: lazy(() => import('./DestinationHistoryScreen.tsx')),

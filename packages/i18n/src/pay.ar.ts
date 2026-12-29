@@ -85,6 +85,10 @@ export const payAr: PayMessages = {
     changed: 'غيرت محفظتك هذه الدفعة، لذلك لم ترسلها هذه الصفحة. انسخ العنوان بدلا من ذلك.',
     failed: 'لم يتم الإرسال؟ حاول مرة أخرى أو استخدم طريقة دفع أخرى.',
     walletSays: (wallet) => `رسالة ${isolate(wallet)}`,
+    balanceShort: (have, need) =>
+      `رصيد محفظتك ${isolate(have)}، وتطلب هذه الدفعة ${isolate(need)}.`,
+    noGas: (coin) => `لا يوجد ${coin} في محفظتك لتغطية رسوم الشبكة.`,
+    quickAmounts: 'مبلغ سريع',
   },
 
   address: {
@@ -108,7 +112,7 @@ export const payAr: PayMessages = {
     exchangeMemo: 'اترك خانة المذكرة (memo أو tag) فارغة.',
     exchangeMinimum: 'إذا كان الحد الأدنى في المنصة أعلى، فأرسل من محفظة أو اسأل البائع.',
     lowGas: 'ترسل بعض الخدمات بكمية غاز قليلة جدا. إذا حدث ذلك، يفشل السحب وتبقى الأموال لديها.',
-    reusable: 'انسخ هذا العنوان دائما من صفحة البائع، وليس من سجل محفظتك.',
+    channelNote: 'انسخ هذا العنوان دائما من صفحة البائع، وليس من سجل محفظتك.',
     accountMinimum: (amount) =>
       `أرسل ${isolate(amount)} على الأقل. ترفض الشبكة أي دفعة أصغر إلى هذا العنوان، وتبقى أموالك لديك.`,
     recipientMinimum: (amount) =>
@@ -230,10 +234,13 @@ export const payAr: PayMessages = {
 
   steps: {
     label: 'تقدم دفعتك',
-    seen: 'تم رصدها',
+    seen: 'تم رصد الدفعة',
     confirmed: 'تم تأكيدها',
     sent: 'أرسلت إلى المستلم',
     done: 'اكتملت',
+    deliveryPending: 'سيتم التحويل إلى المستلم قريبا.',
+    deliveryDone: 'تم التحويل إلى المستلم.',
+    deliverySameTx: 'تم التحويل في المعاملة نفسها.',
   },
 
   arrivals: {
@@ -245,7 +252,8 @@ export const payAr: PayMessages = {
     confirmed: 'مؤكدة',
     sent: 'أرسلت للمستلم',
     newPill: 'جديد',
-    liveArrival: (amount) => `تم رصد دفعة جديدة: ${isolate(amount)}`,
+    liveArrival: (amount) => `تم رصد دفعة: ${isolate(amount)} - جار التأكيد على الشبكة`,
+    liveArrivalConfirmed: (amount) => `تم تأكيد الدفعة: +${isolate(amount)}`,
     viewActivity: (latest) => `الأحدث: ${isolate(latest)}`,
   },
 
@@ -254,26 +262,55 @@ export const payAr: PayMessages = {
     totalReceived: 'إجمالي المستلم',
     paymentsReceived: 'الدفعات المستلمة',
     statusLabel: 'الحالة',
-    watching: 'مباشر - بانتظار الدفعات',
-    confirming: 'جار تأكيد دفعة',
+    checking: 'جار التحقق',
+    watching: 'مباشر',
+    confirming: 'جار التأكيد',
     setAmount: 'تحديد مبلغ معين',
     hideAmount: 'إخفاء خانة المبلغ',
+    payFromWallet: 'الدفع من المحفظة المتصلة',
+  },
+
+  fastReturn: {
+    heading: 'تم استلام الدفعة',
+    subtext: (network, host) =>
+      `جار التأكيد على ${network}. يمكنك العودة إلى ${isolate(host)} الآن.`,
+    subtextPopup: (network) =>
+      `جار التأكيد على ${network}. يمكنك إغلاق هذه النافذة أو البقاء للاطلاع على الإيصال.`,
+    returningIn: (host, seconds) =>
+      `العودة إلى ${isolate(host)} خلال ${String(seconds)} ث`,
+    returnNow: 'العودة الآن',
+    doneReturn: (host) => `تم، العودة إلى ${isolate(host)}`,
+    stayForReceipt: 'البقاء لعرض الإيصال',
+    backTo: (host) => `العودة إلى ${isolate(host)}`,
+    copyStatusLink: 'نسخ رابط الحالة',
+    etaHint: (network, eta) => `مدة التأكيد المعتادة على ${network}: ${eta}.`,
+    elapsed: (seconds) => `الوقت المنقضي: ${String(seconds)} ث`,
   },
 
   receipt: {
+    title: 'إيصال',
     amount: 'المبلغ',
     requested: 'المطلوب',
     totalReceived: 'إجمالي المستلم',
     extraSent: 'المبلغ الإضافي',
     network: 'الشبكة',
     time: 'وقت الدفع',
+    timeUtc: 'وقت التأكيد (UTC)',
     payment: 'معاملتك',
     payments: 'معاملاتك',
     forward: 'التحويل إلى المستلم',
     paymentAndForward: 'الدفع والتحويل إلى المستلم',
+    depositAddress: 'عنوان الدفع',
+    recipientAddress: 'عنوان المستلم',
+    recordId: 'معرف الدفع',
+    verifyYourself: 'تحقق من هذا الإيصال بنفسك',
     ref: 'مرجع الدفع',
     refHint: 'استخدمه عند التواصل مع البائع. يحدد الدفعة لكنه لا يستطيع نقل الأموال.',
     copyLink: 'نسخ رابط الإيصال',
+    viewReceipt: 'عرض الإيصال',
+    printPdf: 'طباعة أو حفظ PDF',
+    downloadJson: 'تنزيل JSON',
+    backToPayment: 'العودة إلى الدفعة',
     returnTo: (host) => `العودة إلى ${isolate(host)}`,
   },
 

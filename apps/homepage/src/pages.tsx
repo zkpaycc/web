@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { DESCRIPTION, markdownPage, staticTextPage, type Page, type Site } from '@zkpay/site';
 import { Container } from './Container.tsx';
+import { Demo } from './Demo.tsx';
 import { Fees, FeesOpening } from './Fees.tsx';
 import { Home } from './Home.tsx';
 import { Networks, NetworksOpening } from './Networks.tsx';
@@ -28,6 +29,12 @@ export const site: Site = {
       title: 'Get paid in crypto, straight to your own wallet',
       description: `${DESCRIPTION} The fee is 0.5%.`,
       content: <Home />,
+    },
+    {
+      path: '/demo',
+      title: 'Live checkout demo',
+      description: 'Try one-time checkout with Fast Return and reusable payment channels end to end on test networks.',
+      content: <Demo />,
     },
     {
       path: '/fees',

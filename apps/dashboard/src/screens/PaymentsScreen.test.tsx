@@ -42,7 +42,7 @@ describe('PaymentsScreen', () => {
 
     const [row = []] = rowsOf(TABLE);
     expect(row[0]?.replaceAll(/\W/g, '')).toContain('order7');
-    expect(row.slice(1, 3)).toEqual(['One-time', '25.00 USDC']);
+    expect(row.slice(1, 3)).toEqual(['One-time payment', '25.00 USDC']);
     expect(row[3]).toContain('Base Sepolia');
     expect(row[4]).toContain('Paid in part');
     expect(row[5]).toContain('Copy link');

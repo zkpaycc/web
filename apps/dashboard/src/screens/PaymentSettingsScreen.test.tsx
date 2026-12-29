@@ -28,7 +28,7 @@ describe('PaymentSettingsScreen', () => {
   it('shows the saved percentage, and saves another one', async () => {
     expect(valueOf(FIELD)).toBe('1.5');
     fill(FIELD, '0.25');
-    click('Save');
+    click('Save allowance');
 
     expect(await screen.findByText(/^Saved\. It counts for payments you create/)).toBeDefined();
     expect(world.merchant.toleranceBps).toBe(25);
@@ -37,7 +37,7 @@ describe('PaymentSettingsScreen', () => {
 
   it('saves nothing when the field holds no percentage', async () => {
     fill(FIELD, 'abc');
-    click('Save');
+    click('Save allowance');
 
     expect(await screen.findByText(/^Enter a percentage from 0 to 10/)).toBeDefined();
     expect(changes()).toEqual([]);
@@ -46,7 +46,7 @@ describe('PaymentSettingsScreen', () => {
   it('does not call a failed change saved', async () => {
     fill(FIELD, '1');
     world.api.failNext('PATCH', '/v2/merchant/settings', 'lost');
-    click('Save');
+    click('Save allowance');
 
     expect(await screen.findByText(/^No answer from zkpay/)).toBeDefined();
     expect(screen.queryByText(/^Saved/)).toBeNull();
@@ -55,7 +55,7 @@ describe('PaymentSettingsScreen', () => {
 
   it('takes the note about the last change away when the field changes', async () => {
     fill(FIELD, '1');
-    click('Save');
+    click('Save allowance');
     await screen.findByText(/^Saved/);
 
     fill(FIELD, '2');

@@ -9,6 +9,7 @@ import { familyName } from '../families.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOTICE_DAYS = 7;
+const ONBOARDING_GRACE_MS = 10 * 60 * 1000;
 
 const VERBS: Readonly<Record<DestinationChange['action'], string>> = {
   add: 'was added',
@@ -17,10 +18,22 @@ const VERBS: Readonly<Record<DestinationChange['action'], string>> = {
 };
 
 export function ChangeNotice(): ReactElement | null {
-  const { changes } = useAccount();
-  const recent = changes.filter(
-    ({ applied_at: at }) => Date.now() - Date.parse(at) <= NOTICE_DAYS * DAY_MS,
-  );
+  const { changes, merchant } = useAccount();
+  const createdAtMs = Date.parse(merchant.created_at);
+  const recent = changes.filter(({ action, applied_at: at }) => {
+    const appliedMs = Date.parse(at);
+    if (Date.now() - appliedMs > NOTICE_DAYS * DAY_MS) return false;
+    if (
+      action === 'add' &&
+      Number.isFinite(createdAtMs) &&
+      Number.isFinite(appliedMs) &&
+      appliedMs - createdAtMs >= 0 &&
+      appliedMs - createdAtMs <= ONBOARDING_GRACE_MS
+    ) {
+      return false;
+    }
+    return true;
+  });
   if (recent.length === 0) return null;
   return (
     <Alert variant="warning">

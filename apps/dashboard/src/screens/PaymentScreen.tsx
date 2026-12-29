@@ -1,12 +1,14 @@
 import { Alert, AlertDescription, AlertTitle } from '@zkpay/ui/components/alert';
 import { Badge } from '@zkpay/ui/components/badge';
+import { Button } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
+import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { ExternalLink, TEXT_LINK_CLASSES } from '@zkpay/ui/components/link';
 import { TableCell, TableRow } from '@zkpay/ui/components/table';
 import { statusLook } from '@zkpay/ui/lib/payment-status';
 import { cn } from 'cn';
-import { ArrowLeftIcon } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { ArrowLeftIcon, RefreshCwIcon } from 'lucide-react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { addressOf, shortAddress } from '../accounts.ts';
 import type { Payment } from '../api/types.ts';
@@ -18,6 +20,7 @@ import { Page } from '../components/Page.tsx';
 import { Table } from '../components/Table.tsx';
 import { Amount, Code, Time, TransactionLink } from '../components/values.tsx';
 import { useConfig } from '../config.ts';
+import { useAction } from '../hooks/use-action.ts';
 import { useLoad } from '../hooks/use-load.ts';
 import { ShareSheet } from '../links/ShareSheet.tsx';
 import { forwardLink, recordLink } from '../payments/links.ts';
@@ -26,6 +29,8 @@ import { AskedAmount, DestinationFlag, Network, StatusBadge } from '../payments/
 import { ResolutionActions } from '../payments/ResolutionActions.tsx';
 import { forwardLabel, kindLabel, wordsForPayment } from '../payments/wording.ts';
 import { useLocation } from '../router.ts';
+
+const AUTO_REFRESH_MS = 5_000;
 
 export default function PaymentScreen(): ReactElement {
   const { client, destinations } = useAccount();
@@ -37,7 +42,11 @@ export default function PaymentScreen(): ReactElement {
       registry,
     }),
   );
-  return <Loaded loading={loading}>{(row) => <PaymentDetail {...row} />}</Loaded>;
+  return (
+    <Loaded loading={loading}>
+      {(row) => <PaymentDetail {...row} onRefresh={() => void loading.reload()} />}
+    </Loaded>
+  );
 }
 
 function newestFirst<T extends { readonly block_time: string }>(rows: readonly T[]): T[] {
@@ -51,15 +60,55 @@ function newestFirst<T extends { readonly block_time: string }>(rows: readonly T
     .map(({ row }) => row);
 }
 
-function PaymentDetail({ payment: loadedPayment, check }: CheckedPayment): ReactElement {
+function isSettledOneTime(payment: Payment): boolean {
+  return (
+    payment.kind === 'single' &&
+    ['paid', 'paid_within_tolerance', 'paid_late', 'overpaid'].includes(payment.status) &&
+    payment.settlement_status === 'forwarded'
+  );
+}
+
+function PaymentDetail({
+  payment: loadedPayment,
+  check,
+  onRefresh,
+}: CheckedPayment & { readonly onRefresh: () => void }): ReactElement {
   const [saved, setSaved] = useState<Payment>();
   const payment = saved ?? loadedPayment;
   const { label, meaning } = wordsForPayment(payment);
   const { variant, Icon } = statusLook(payment.status);
+  const isChannel = payment.kind === 'per_customer';
+  const isPaidOneTime =
+    !isChannel &&
+    ['paid', 'paid_within_tolerance', 'paid_late', 'overpaid'].includes(payment.status);
+  const shouldPoll = !isSettledOneTime(payment);
+
+  useEffect(() => {
+    if (!shouldPoll) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') onRefresh();
+    }, AUTO_REFRESH_MS);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [shouldPoll, onRefresh]);
+
+  const confirmedTransfers = payment.transfers.filter((t) => t.status === 'confirmed');
+  const latestTransfer = newestFirst(payment.transfers)[0];
+
+  const shareContent =
+    check.status === 'mine' ? (
+      <>
+        <ShareSheet terms={check.terms} isChannel={isChannel} />
+        <ExplorerLinks id={check.terms.id} />
+      </>
+    ) : (
+      <ErrorNotice message={`Don't share or pay this payment. ${check.reason}`} />
+    );
 
   return (
     <Page
-      title={`Payment ${payment.ref}`}
+      title={isChannel ? `Channel ${payment.ref}` : `Payment ${payment.ref}`}
       breadcrumb={
         <AppLink
           to="payments"
@@ -76,6 +125,35 @@ function PaymentDetail({ payment: loadedPayment, check }: CheckedPayment): React
         <AlertTitle>{label}</AlertTitle>
         <AlertDescription>{meaning}</AlertDescription>
       </Alert>
+
+      {isChannel ? (
+        <section aria-label="Channel totals" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Card size="sm">
+            <CardContent className="gap-1">
+              <span className="text-xs font-medium text-muted-foreground">Total confirmed</span>
+              <span className="text-2xl font-semibold tabular-nums">
+                <Amount asset={payment.asset} amount={payment.received.confirmed} />
+              </span>
+            </CardContent>
+          </Card>
+          <Card size="sm">
+            <CardContent className="gap-1">
+              <span className="text-xs font-medium text-muted-foreground">Confirmed deposits</span>
+              <span className="text-2xl font-semibold tabular-nums">
+                {String(confirmedTransfers.length)}
+              </span>
+            </CardContent>
+          </Card>
+          <Card size="sm">
+            <CardContent className="gap-1">
+              <span className="text-xs font-medium text-muted-foreground">Last deposit</span>
+              <span className="text-sm font-medium">
+                {latestTransfer === undefined ? 'None yet' : <Time at={latestTransfer.block_time} />}
+              </span>
+            </CardContent>
+          </Card>
+        </section>
+      ) : null}
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Card className="min-w-0">
@@ -107,26 +185,122 @@ function PaymentDetail({ payment: loadedPayment, check }: CheckedPayment): React
 
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>Share it</CardTitle>
+            <CardTitle>{isChannel ? 'Share channel' : 'Share it'}</CardTitle>
             <CardDescription>
-              Send the checkout link or show the QR code to your customer.
+              {isChannel
+                ? 'Share this permanent deposit address, QR code, or embed snippet.'
+                : 'Send the checkout link or show the QR code to your customer.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="gap-5">
-            {check.status === 'mine' ? (
-              <>
-                <ShareSheet terms={check.terms} />
-                <ExplorerLinks id={check.terms.id} />
-              </>
+            {isPaidOneTime ? (
+              <Disclosure title="Show link and QR code">
+                <div className="flex flex-col gap-4 pt-3">{shareContent}</div>
+              </Disclosure>
             ) : (
-              <ErrorNotice message={`Don't share or pay this payment. ${check.reason}`} />
+              shareContent
             )}
           </CardContent>
         </Card>
       </div>
 
       <Transfers payment={payment} />
+      <WebhookDeliveries paymentId={payment.id} />
     </Page>
+  );
+}
+
+function deliverySummary(
+  deliveries: readonly { readonly status: string }[],
+): { readonly label: string; readonly variant: 'success' | 'warning' | 'outline' } {
+  if (deliveries.some((d) => d.status === 'delivered')) {
+    return { label: 'delivered', variant: 'success' };
+  }
+  const failing = deliveries.find((d) => d.status === 'failed' || d.status === 'dead');
+  if (failing !== undefined) {
+    return { label: failing.status, variant: 'warning' };
+  }
+  return { label: deliveries[0]?.status ?? 'pending', variant: 'outline' };
+}
+
+function WebhookDeliveries({ paymentId }: { readonly paymentId: string }): ReactElement {
+  const { client } = useAccount();
+  const events = useLoad(`events-${paymentId}`, (signal) =>
+    client.get('/v2/events', { query: { payment: paymentId, limit: 20 }, signal }),
+  );
+  const resend = useAction(async (eventId: string) => {
+    await client.post('/v2/events/{id}/resend', { path: { id: eventId }, body: {} });
+    await events.reload();
+  });
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-base font-semibold">Webhook deliveries</h2>
+      <Loaded loading={events}>
+        {({ data }) => (
+          <Table
+            caption="Webhook events for this payment"
+            columns={['Event', 'Status', 'Created', 'Action']}
+            empty="No webhook events recorded yet."
+            mobileCards={data.map((event) => {
+              const summary = deliverySummary(event.deliveries);
+              return (
+                <Card key={event.id} size="sm" role="listitem">
+                  <CardContent className="gap-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <Code>{event.type}</Code>
+                      <Badge variant={summary.variant}>{summary.label}</Badge>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <Time at={event.created_at} />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        busy={resend.busy}
+                        onClick={() => { resend.run(event.id); }}
+                      >
+                        <RefreshCwIcon />
+                        Resend
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          >
+            {data.map((event) => {
+              const summary = deliverySummary(event.deliveries);
+              return (
+                <TableRow key={event.id}>
+                  <TableCell className="whitespace-nowrap">
+                    <Code>{event.type}</Code>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <Badge variant={summary.variant}>{summary.label}</Badge>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">
+                    <Time at={event.created_at} />
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0 whitespace-nowrap"
+                      busy={resend.busy}
+                      onClick={() => { resend.run(event.id); }}
+                    >
+                      <RefreshCwIcon />
+                      Resend
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </Table>
+        )}
+      </Loaded>
+      <ErrorNotice message={resend.error} />
+    </section>
   );
 }
 

@@ -350,9 +350,9 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
     });
 
     it.each<[string, Partial<Payment>, readonly string[], string | undefined]>([
-      ['has only been seen', { status: 'seen' }, ['Seen'], 'Confirmed'],
-      ['is paid', {}, ['Seen', 'Confirmed'], 'Sent to the recipient'],
-      ['has been sent on', { settlement_status: 'forwarded' }, ['Seen', 'Confirmed', 'Sent to the recipient'], undefined],
+      ['has only been seen', { status: 'seen' }, ['Payment seen'], 'Confirmed'],
+      ['is paid', {}, ['Payment seen', 'Confirmed'], undefined],
+      ['has been sent on', { settlement_status: 'forwarded' }, ['Payment seen', 'Confirmed'], undefined],
     ])('marks what is done, and what comes next, for a payment that %s', async (_what, changes, done, next) => {
       openPaid(changes);
 
@@ -497,7 +497,7 @@ describe('the checkout of a payment that takes any amount', () => {
 
     answer();
 
-    expect(await screen.findByText('Live - watching for payments')).toBeDefined();
+    expect(await screen.findByText('Checking')).toBeDefined();
     expect(document.activeElement).toBe(field);
     expect(field.value).toBe('12.5');
   });
@@ -505,7 +505,7 @@ describe('the checkout of a payment that takes any amount', () => {
   it('puts the amount that the payer types into the QR code', async () => {
     const payment = await mint({ amount: null });
     openCheckout(payment, evmNetworkOf(payment));
-    await screen.findByText('Live - watching for payments');
+    await screen.findByText('Checking');
     expect(screen.getByRole('heading', { level: 1, name: 'Send any amount of USDC' })).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: 'Set a specific amount' }));
@@ -548,7 +548,7 @@ describe('the checkout of a payment that takes any amount', () => {
   ])('says for %s whether a service may send with too little gas: %s', async (asset, isNoted) => {
     const payment = await mint({ asset, amount: null });
     openCheckout(payment, evmNetworkOf(payment));
-    await screen.findByText('Live - watching for payments');
+    await screen.findByText('Checking');
 
     expect(pageText().includes('A few services send with too little gas.')).toBe(isNoted);
   });

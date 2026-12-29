@@ -182,9 +182,9 @@ describe('NewPaymentScreen', () => {
   describe('per customer channel', () => {
     async function createFor(customer: string): Promise<void> {
       await open();
-      fireEvent.click(screen.getByRole('radio', { name: /^Per customer/ }));
+      fireEvent.click(screen.getByRole('radio', { name: /^Payment channel/ }));
       fill('Customer reference (optional)', customer);
-      click('Create payment');
+      click('Create payment channel');
     }
 
     it('saves a standalone open-amount channel when customer reference is blank', async () => {
@@ -205,7 +205,9 @@ describe('NewPaymentScreen', () => {
       expect(registrations()[0]?.body).toMatchObject({
         kind: 'per_customer',
         reference_id: 'customer:anna',
+        reuse_channel: true,
       });
+      expect(registrations()[0]?.body).not.toHaveProperty('id');
     });
 
     it('shares the payment that this customer already has', async () => {
@@ -219,15 +221,17 @@ describe('NewPaymentScreen', () => {
       await createFor('anna');
 
       await isShared();
-      expect(registrations()).toEqual([]);
+      expect(registrations()[0]?.body).toMatchObject({
+        network: known.network,
+        asset: known.asset,
+        kind: 'per_customer',
+        reference_id: 'customer:anna',
+        reuse_channel: true,
+      });
+      expect(registrations()[0]?.body).not.toHaveProperty('id');
       expect(screen.getByRole('main').textContent.replaceAll(/\s/g, '')).toContain(
         known.deposit_address,
       );
-      expect(world.api.callsTo('GET', '/v2/payments')[0]?.query).toMatchObject({
-        reference_id: 'customer:anna',
-        network: known.network,
-        asset: known.asset,
-      });
     });
 
     it('refuses a customer reference that is too long', async () => {

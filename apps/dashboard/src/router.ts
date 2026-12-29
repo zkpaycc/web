@@ -9,6 +9,7 @@ const ROUTES = {
   payment: '/payments/:id',
   webhooks: '/webhooks',
   webhook: '/webhooks/:id',
+  quickstart: '/developers/quickstart',
   apiKeys: '/developers/keys',
   destinations: '/settings/destinations',
   destinationHistory: '/settings/destinations/history',

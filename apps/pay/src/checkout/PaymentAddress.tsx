@@ -14,7 +14,7 @@ interface PaymentAddressProps {
   readonly terms: PaymentTerms;
   readonly payment: VerifiedPayment | undefined;
   readonly due: bigint | undefined;
-  readonly isReusable: boolean;
+  readonly isChannel: boolean;
   readonly isMainWay: boolean;
   readonly costs: SolanaCosts;
   readonly hideDisclosures?: boolean;
@@ -25,7 +25,7 @@ export function PaymentAddress({
   terms,
   payment,
   due,
-  isReusable,
+  isChannel,
   isMainWay,
   costs,
   hideDisclosures = false,
@@ -51,12 +51,12 @@ export function PaymentAddress({
         />
       )}
       {isComputedHere(terms, payment, apiBaseUrl) ? <Note>{text.computedHere}</Note> : null}
-      {isReusable ? <Note>{text.reusable}</Note> : null}
+      {isChannel ? <Note>{text.channelNote}</Note> : null}
       <AddressNotes terms={terms} costs={costs} />
       {hideDisclosures ? null : (
         <div className="mt-1 divide-y border-t">
           <Disclosure title={text.walletWarning}>
-            {isReusable ? null : <p>{text.firstSend}</p>}
+            {isChannel ? null : <p>{text.firstSend}</p>}
             <p>{text.lookalike}</p>
           </Disclosure>
           <Disclosure title={text.fromExchange}>

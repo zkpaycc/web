@@ -1,9 +1,8 @@
 import { parseExactDecimal } from '@zkpay/i18n';
 import { getSnapshot } from '@zkpay/registry';
-import { AGENT_PROMPT, brokenLinks, DESCRIPTION, renderSite } from '@zkpay/site';
+import { DESCRIPTION, brokenLinks, renderSite } from '@zkpay/site';
 import { describe, expect, it } from 'vitest';
 import { readGuides } from '../../docs/src/guides.ts';
-import { CREATE_COMMAND } from './example-payment.ts';
 import { listNetworkFacts } from './networks.ts';
 import { site } from './pages.tsx';
 
@@ -176,14 +175,9 @@ describe('what the site says about fees', () => {
 });
 
 describe('the front page', () => {
-  it('shows the prompt that the docs give to coding agents', () => {
-    expect(read('index.md')).toContain(AGENT_PROMPT);
-  });
-
-  it('shows the command, and the payment that it makes', () => {
-    expect(read('index.md')).toContain(`\`\`\`sh\n${CREATE_COMMAND}\n\`\`\``);
-    expect(read('index.md')).toContain('### What your customer sees\n\n[Open this payment](https://pay.zkpay.cc/p/zkpay1');
-    expect(read('index.md')).toContain('10.00 USDC\n\nBase Sepolia\n\nWaiting for your payment');
+  it('links to the live demo and has no walls of code', () => {
+    expect(read('index.html')).toContain('href="/demo"');
+    expect(read('index.html')).not.toContain('<pre');
   });
 
   it('answers six questions in the words of the FAQ', () => {
@@ -196,6 +190,6 @@ describe('the front page', () => {
   });
 
   it('has no trace of drawings or tabs in its Markdown copy', () => {
-    expect(read('index.md')).not.toMatch(/<(?:svg|path|text|input)|QR code that opens|How do you want to make it/);
+    expect(read('index.md')).not.toMatch(/<(?:svg|path|text|input)|QR code that opens|Checkout modes/);
   });
 });

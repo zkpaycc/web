@@ -3,13 +3,21 @@ import hljs from 'highlight.js/lib/core';
 import json from 'highlight.js/lib/languages/json';
 import plaintext from 'highlight.js/lib/languages/plaintext';
 import shell from 'highlight.js/lib/languages/bash';
+import go from 'highlight.js/lib/languages/go';
+import php from 'highlight.js/lib/languages/php';
+import python from 'highlight.js/lib/languages/python';
 import typescript from 'highlight.js/lib/languages/typescript';
+import xml from 'highlight.js/lib/languages/xml';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { buttonVariants } from '@zkpay/ui/components/button';
 
 /** A program that turns the page into Markdown reads the language from the class. */
 const LANGUAGES = {
+  go: { title: 'Go', syntax: go, className: 'language-go' },
+  html: { title: 'HTML', syntax: xml, className: 'language-html' },
   json: { title: 'JSON', syntax: json, className: 'language-json' },
+  php: { title: 'PHP', syntax: php, className: 'language-php' },
+  python: { title: 'Python', syntax: python, className: 'language-python' },
   sh: { title: 'Shell', syntax: shell, className: 'language-sh' },
   text: { title: 'Text', syntax: plaintext, className: 'language-text' },
   ts: { title: 'TypeScript', syntax: typescript, className: 'language-ts' },

@@ -5,7 +5,8 @@ export interface PayStateParams {
   /** The CAIP-2 name of a network. */
   readonly row?: string | undefined;
   readonly open: readonly string[];
-  readonly mode?: 'merchant' | undefined;
+  readonly mode?: 'merchant' | 'popup' | undefined;
+  readonly opener?: string | undefined;
 }
 
 /** One type for each kind, so that a check of the kind narrows a route. */
@@ -19,21 +20,32 @@ export type PayRoute =
   | (PageOf<'explorer_address'> & { readonly family: string; readonly address: string });
 
 const VIEWS = ['export', 'receipt'] as const;
+const MODES = ['merchant', 'popup'] as const;
 
 function readState(query: string): PayStateParams {
   const params = new URLSearchParams(query);
   const open = params.get('open') ?? '';
+  const mode = MODES.find((known) => known === params.get('mode'));
+  const opener = mode === 'popup' ? (params.get('opener') ?? undefined) : undefined;
   return {
     area: params.get('area') === 'forward' || params.has('forward') ? 'forward' : undefined,
     view: VIEWS.find((known) => known === params.get('view')),
     row: params.get('row') ?? undefined,
     open: open.split(',').flatMap((part) => part.trim() || []),
-    mode: params.get('mode') === 'merchant' ? 'merchant' : undefined,
+    mode,
+    opener,
   };
 }
 
-function writeState({ area, view, row, open = [], mode }: Partial<PayStateParams>): string {
-  const params = Object.entries({ area, view, row, open: open.join(','), mode });
+function writeState({ area, view, row, open = [], mode, opener }: Partial<PayStateParams>): string {
+  const params = Object.entries({
+    area,
+    view,
+    row,
+    open: open.join(','),
+    mode,
+    opener: mode === 'popup' ? opener : undefined,
+  });
   return new URLSearchParams(params.flatMap(([name, value]) => (value ? [[name, value]] : []))).toString();
 }
 
