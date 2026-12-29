@@ -80,8 +80,8 @@ export function PaymentKinds() {
           title="One-time payments"
           link={{ href: `${DOCS_URL}/checkout-and-embed`, title: 'Add a checkout' }}
         >
-          The checkout shows the amount, the address and a QR code, and follows the payment until it is confirmed. Then
-          it sends your customer back to your shop, and a signed webhook tells your server.
+          The checkout shows the amount, the address and a QR code, and follows the payment. Your customer can go back
+          to your shop once the money is seen or confirmed, and a signed webhook tells your server when to ship.
         </Kind>
         <Kind
           picture={<DepositsPicture />}

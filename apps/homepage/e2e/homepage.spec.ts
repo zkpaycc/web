@@ -1,8 +1,10 @@
 import { expect, type Page } from '@playwright/test';
+import type { Payment } from '@zkpay/sdk';
 import { testSite } from '@zkpay/site/browser-tests';
 import { doubleLetters, scanQrCode, test } from '@zkpay/ui/browser-checks';
 import { CHECKOUT_URL } from '../src/example-payment.ts';
 import { site } from '../src/pages.tsx';
+import { paymentAnswer, transferAnswer, type NewPaymentBody } from '../test/demo-api.ts';
 
 /** Without a click, because the keyboard test starts at the element that was clicked last. */
 async function openDetails(page: Page, title: string): Promise<void> {
@@ -34,7 +36,7 @@ testSite(
       name: 'the demo payment channel',
       show: async (page) => {
         await page.goto('/demo#channel');
-        await expect(page.getByRole('button', { name: 'Create the address' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Show the address' })).toBeVisible();
       },
     },
   ],
@@ -95,34 +97,34 @@ test('switching the demo to a payment channel loads nothing from elsewhere', asy
 
   await page.getByRole('radio', { name: 'Payment channel' }).click();
 
-  await expect(page.getByRole('button', { name: 'Create the address' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show the address' })).toBeVisible();
   expect(elsewhere).toEqual([]);
 });
 
 test.describe('buying in the demo shop', () => {
-  interface Registered {
-    readonly id: string;
-    readonly redirect_url: string;
-    readonly cancel_url: string;
-  }
-  const registered: Registered[] = [];
+  const registered: NewPaymentBody[] = [];
+  let changes: Partial<Payment>;
 
   test.beforeEach(async ({ page }) => {
     registered.length = 0;
+    changes = {};
     await page.routeWebSocket('wss://rt.zkpay.cc/**', () => undefined);
     await page.context().route('https://pay.zkpay.cc/**', (route) =>
       route.fulfill({ contentType: 'text/html', body: '<h1>The checkout</h1>' }),
     );
     await page.route('https://api.zkpay.cc/v2/payments**', async (route) => {
-      if (route.request().method() === 'POST') {
-        registered.push(route.request().postDataJSON() as Registered);
-        await route.fulfill({ status: 201, json: {} });
-        return;
-      }
-      await route.fulfill({ status: 404, json: {} });
+      if (route.request().method() === 'POST') registered.push(route.request().postDataJSON() as NewPaymentBody);
+      const latest = registered.at(-1);
+      await route.fulfill(latest === undefined ? { status: 404, json: {} } : { json: paymentAnswer(latest, changes) });
     });
     await page.goto('/demo');
   });
+
+  const seen: Partial<Payment> = {
+    status: 'seen',
+    received: { confirmed: '0', pending: '12000000' },
+    transfers: [transferAnswer('12000000', 'detected')],
+  };
 
   async function buyBeans(page: Page) {
     await page.getByRole('radio', { name: /Espresso beans/ }).click();
@@ -137,17 +139,55 @@ test.describe('buying in the demo shop', () => {
     const payment = await buyBeans(page);
     expect(page.url()).toBe(`https://pay.zkpay.cc/p/${payment.id}`);
 
-    await page.goto(payment.redirect_url);
+    changes = seen;
+    await page.goto(payment.redirect_url ?? '');
 
     await expect(page.getByRole('heading', { name: 'Thank you for your order' })).toBeVisible();
-    await expect(page.getByText('5.00 USDC on Base Sepolia')).toBeVisible();
+    await expect(page.getByText('12.00 USDC on Base Sepolia')).toBeVisible();
     await expect(page.getByText(payment.id)).toBeVisible();
+  });
+
+  test('shows the shop how the payment moves along, without a live connection', async ({ page }) => {
+    await page.routeWebSocket('wss://rt.zkpay.cc/**', (socket) => socket.close());
+    const payment = await buyBeans(page);
+    changes = seen;
+    await page.goto(payment.redirect_url ?? '');
+    await expect(page.getByText('12.00 USDC seen')).toBeVisible();
+    await expect(page.getByText('The shop ships it when the payment is confirmed.')).toBeVisible();
+
+    changes = {
+      sequence: 2,
+      status: 'paid',
+      amount_status: 'paid',
+      received: { confirmed: '12000000', pending: '0' },
+      transfers: [transferAnswer('12000000', 'confirmed')],
+    };
+
+    await expect(page.getByText('12.00 USDC confirmed')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Paid', { exact: true })).toBeVisible();
+    await expect(page.getByText('The payment is confirmed, so the shop can ship it.')).toBeVisible();
+  });
+
+  test('gives a customer the same address again, in the theme of the page', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.getByRole('button', { name: 'Switch between light and dark' }).click();
+    await page.getByRole('radio', { name: 'Payment channel' }).click();
+    await page.getByRole('button', { name: 'Show the address' }).click();
+    const channel = page.locator('zkpay-channel');
+    await expect(channel).toHaveAttribute('theme', 'dark');
+    await expect(channel.getByText('0x', { exact: false }).first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Choose another customer' }).click();
+    await page.getByRole('button', { name: 'Show the address' }).click();
+
+    await expect(channel).toHaveAttribute('payment-id', registered[0]?.id ?? '');
+    expect(registered).toHaveLength(1);
   });
 
   test('keeps the checkout open for somebody who cancelled', async ({ page }) => {
     const payment = await buyBeans(page);
 
-    await page.goto(payment.cancel_url);
+    await page.goto(payment.cancel_url ?? '');
 
     await expect(page.getByRole('link', { name: 'Open the checkout' })).toHaveAttribute(
       'href',
@@ -197,7 +237,7 @@ test.describe('buying in the demo shop', () => {
     await popup.close();
 
     await page.getByRole('radio', { name: 'Payment channel' }).click();
-    await expect(page.getByRole('button', { name: 'Create the address' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show the address' })).toBeVisible();
     await expect(page.getByText('You left the checkout', { exact: true })).toBeHidden();
     await page.getByRole('radio', { name: 'One-time payment' }).click();
 

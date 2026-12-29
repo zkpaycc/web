@@ -52,8 +52,9 @@ export function Networks() {
     <>
       <Heading title="Open today" />
       <p>
-        These are testnets. Their coins are worth nothing, and there is no USDT. Everything else works as it will
-        with real money.
+        These are testnets. Their coins are worth nothing, there is no USDT, and payments{' '}
+        <a href={`${DOCS_URL}/testing#how-long-a-confirmation-takes`}>confirm faster</a> than they will on Ethereum and
+        Base. Everything else works as it will with real money.
       </p>
       <NetworkTable label="Networks that are open" networks={networks.filter(({ isOpen }) => isOpen)} />
       <p>

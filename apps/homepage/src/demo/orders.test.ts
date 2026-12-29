@@ -74,20 +74,30 @@ describe('what the shop says about an order', () => {
     ['paying', undefined, 'The checkout is open'],
     ['paying', waiting, 'The checkout is open'],
     ['left', waiting, 'You left the checkout'],
+    ['returned', waiting, 'You left the checkout'],
   ])('asks for the money while the customer is %s and nothing has come', (stage, payment, title) => {
     expect(describeOrder(stage, payment)).toMatchObject({ title, needsPayment: true });
   });
 
-  it.each<[Stage, typeof waiting | undefined]>([
-    ['returned', undefined],
-    ['paying', seen],
-    ['left', seen],
-  ])('thanks a customer who is %s once the money is seen, and waits with the shipping', (stage, payment) => {
-    expect(describeOrder(stage, payment)).toEqual({
-      title: 'Thank you for your order',
-      text: 'The shop ships it when the payment is confirmed.',
-      needsPayment: false,
-    });
+  const thanks = {
+    title: 'Thank you for your order',
+    text: 'The shop ships it when the payment is confirmed.',
+    needsPayment: false,
+  };
+
+  it.each<Stage>(['paying', 'left', 'returned'])(
+    'thanks the customer who is %s once the money is seen, and waits with the shipping',
+    (stage) => {
+      expect(describeOrder(stage, seen)).toEqual(thanks);
+    },
+  );
+
+  it('thanks the customer when the checkout has seen the money before the shop has', () => {
+    expect(describeOrder('seen', waiting)).toEqual(thanks);
+  });
+
+  it('thanks a customer who comes back while the payment is still loading', () => {
+    expect(describeOrder('returned', undefined)).toEqual(thanks);
   });
 
   it('ships when the payment is confirmed', () => {

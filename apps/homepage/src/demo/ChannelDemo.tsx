@@ -7,6 +7,7 @@ import { ActionButton } from './ActionButton.tsx';
 import { ShopView } from './ShopView.tsx';
 import { createChannel } from './payments.ts';
 import type { Endpoints } from './settings.ts';
+import { usePageTheme } from './use-page-theme.ts';
 import { usePaymentNews } from './use-payment-news.ts';
 import type { Wallet } from './use-wallet.tsx';
 
@@ -26,15 +27,19 @@ interface ChannelDemoProps {
 
 export function ChannelDemo({ endpoints, wallet }: ChannelDemoProps) {
   const [customer, setCustomer] = useState<Customer>('Alice');
+  const [channels, setChannels] = useState<ReadonlyMap<string, Channel>>(new Map());
   const [channel, setChannel] = useState<Channel>();
+  const theme = usePageTheme();
   const news = usePaymentNews(channel?.paymentId, endpoints);
 
   const open = async (): Promise<void> => {
     registerZkpayElements();
     const { network, address: destination } = wallet;
-    const reference = `customer:${customer.toLowerCase()}`;
-    const paymentId = await createChannel(endpoints.apiUrl, { network: network.caip2, destination, reference });
-    setChannel({ paymentId, destination });
+    const owner = [customer, network.caip2, destination].join(' ');
+    const existing = channels.get(owner);
+    const channelOfCustomer = existing ?? { paymentId: await createChannel(wallet, endpoints), destination };
+    setChannels(new Map(channels).set(owner, channelOfCustomer));
+    setChannel(channelOfCustomer);
   };
 
   return (
@@ -59,7 +64,7 @@ export function ChannelDemo({ endpoints, wallet }: ChannelDemoProps) {
               />
               {wallet.networkField}
               {wallet.addressField}
-              <ActionButton onAction={open}>Create the address</ActionButton>
+              <ActionButton onAction={open}>Show the address</ActionButton>
             </>
           ) : (
             <>
@@ -69,6 +74,7 @@ export function ChannelDemo({ endpoints, wallet }: ChannelDemoProps) {
                 'api-base-url': endpoints.apiUrl,
                 'realtime-base-url': endpoints.realtimeUrl,
                 'pay-origin': endpoints.payOrigin,
+                theme,
               })}
               <Button
                 type="button"

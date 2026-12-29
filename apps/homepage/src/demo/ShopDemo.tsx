@@ -10,15 +10,9 @@ import { ActionButton } from './ActionButton.tsx';
 import { ShopView } from './ShopView.tsx';
 import { describeOrder, newReference, readReturn, returnUrls, saveOrder, type Visit } from './orders.ts';
 import { createOneTimePayment } from './payments.ts';
-import { COIN, type Endpoints } from './settings.ts';
+import { COIN, ITEMS, type Endpoints } from './settings.ts';
 import { usePaymentNews } from './use-payment-news.ts';
 import type { Wallet } from './use-wallet.tsx';
-
-const ITEMS = [
-  { name: 'Espresso beans', price: '5.00' },
-  { name: 'Coffee mug', price: '12.00' },
-  { name: 'Studio hoodie', price: '19.00' },
-] as const;
 
 type ItemName = (typeof ITEMS)[number]['name'];
 
@@ -83,16 +77,16 @@ export function ShopDemo({ endpoints, wallet }: ShopDemoProps) {
   const buy = async (): Promise<void> => {
     const { price } = ITEMS.find(({ name }) => name === itemName) ?? ITEMS[0];
     const reference = newReference();
-    const paymentId = await createOneTimePayment(
-      endpoints.apiUrl,
-      { network: wallet.network.caip2, destination: wallet.address, reference },
-      { amount: price, ...returnUrls(window.location.origin, reference), returnsWhenSeen },
-    );
+    const paymentId = await createOneTimePayment(wallet, endpoints, {
+      amount: price,
+      ...returnUrls(window.location.origin, reference),
+      returnsWhenSeen,
+    });
     const order = { reference, paymentId, item: itemName, price, network: wallet.network.name };
     saveOrder(order);
     if (mode === 'popup') setVisit({ order, stage: 'paying' });
     const hasPaid = (): void => {
-      setVisit({ order, stage: 'returned' });
+      setVisit({ order, stage: 'seen' });
     };
     openZkpayCheckout({
       checkoutUrl: checkoutUrlOf(paymentId),

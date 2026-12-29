@@ -186,6 +186,11 @@ describe('the front page', () => {
     }
   });
 
+  it('has words for every link and space between the coins in its Markdown copy', () => {
+    expect(read('index.md')).not.toContain('[](');
+    expect(read('index.md')).toContain('| BNB Smart Chain | USDC, USDT, BNB |');
+  });
+
   it('has no trace of its pictures in its Markdown copy', () => {
     expect(read('index.md')).not.toMatch(/<(?:svg|path|text)|Copy Base Sepolia address|Total received/);
   });

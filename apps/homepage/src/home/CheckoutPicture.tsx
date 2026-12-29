@@ -68,7 +68,6 @@ function Status() {
   );
 }
 
-/** The checkout as `apps/pay` draws it. */
 export function CheckoutPicture() {
   return (
     <a href={CHECKOUT_URL} className="group rounded-2xl">

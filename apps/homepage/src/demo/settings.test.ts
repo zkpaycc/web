@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { findEndpoints, listDemoNetworks } from './settings.ts';
+import { getSnapshot } from '@zkpay/registry';
+import { parseAssetAmount } from '@zkpay/sdk';
+import { COIN, ITEMS, findEndpoints, listDemoNetworks } from './settings.ts';
 
 describe('findEndpoints', () => {
   const search = '?api=http://localhost:3000/&pay=http://localhost:5173&rt=ws://localhost:8787';
@@ -29,5 +31,26 @@ describe('listDemoNetworks', () => {
       'Solana Devnet',
       'Sui Testnet',
     ]);
+  });
+});
+
+describe('the prices of the demo shop', () => {
+  const MINIMUMS = new Map(
+    getSnapshot()
+      .assets.filter(({ symbol }) => symbol === COIN)
+      .map(({ network, sweepThreshold }) => [network, BigInt(sweepThreshold)]),
+  );
+  const FROM_THE_FAUCET = '20.00';
+
+  it.each(listDemoNetworks())('are forwarded, and covered by the faucet, on $name', ({ caip2 }) => {
+    const least = MINIMUMS.get(caip2) ?? 0n;
+    expect(least).toBeGreaterThan(0n);
+    const most = BigInt(parseAssetAmount(FROM_THE_FAUCET, caip2, COIN));
+
+    for (const { price } of ITEMS) {
+      const amount = BigInt(parseAssetAmount(price, caip2, COIN));
+      expect(amount).toBeGreaterThanOrEqual(least);
+      expect(amount).toBeLessThanOrEqual(most);
+    }
   });
 });

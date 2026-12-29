@@ -44,6 +44,12 @@ describe('toMarkdown', () => {
     );
   });
 
+  it('names a picture that is a link, so that the link has words', () => {
+    const html = '<p><a href="/checkout"><span role="img" aria-label="Open the checkout"><b>10 USDC</b></span></a></p>';
+
+    expect(toMarkdown(html)).toBe('[Open the checkout](/checkout)\n');
+  });
+
   it('leaves out drawings, controls and lists of links to the page itself', () => {
     const html =
       '<p>Before</p><nav><details><summary>On this page</summary><a href="#fees">Fees</a></details></nav>' +

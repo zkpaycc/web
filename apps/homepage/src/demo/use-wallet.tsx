@@ -4,11 +4,10 @@ import { TextField } from '@zkpay/ui/components/text-field';
 import { suggestedFirst } from '@zkpay/ui/lib/suggested-networks';
 import { useState, type ReactNode } from 'react';
 import { DOCS_URL } from '../links.ts';
+import type { Receiver } from './payments.ts';
 import { COIN, type DemoNetwork } from './settings.ts';
 
-export interface Wallet {
-  readonly network: DemoNetwork;
-  readonly address: string;
+export interface Wallet extends Receiver {
   readonly networkField: ReactNode;
   readonly addressField: ReactNode;
 }

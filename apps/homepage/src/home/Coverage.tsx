@@ -1,6 +1,7 @@
 import { RowHead, TextTable } from '@zkpay/site';
 import { STANDALONE_LINK_CLASSES } from '@zkpay/ui/components/link';
 import { TableCell, TableRow } from '@zkpay/ui/components/table';
+import { Fragment } from 'react';
 import { CoinName, NetworkName } from '../names.tsx';
 import { listNetworkFacts } from '../networks.ts';
 import { Section } from './Section.tsx';
@@ -22,8 +23,11 @@ export function Coverage() {
             </RowHead>
             <TableCell>
               <span className="flex flex-wrap gap-x-6 gap-y-2">
-                {network.coins.map(({ symbol }) => (
-                  <CoinName key={symbol}>{symbol}</CoinName>
+                {network.coins.map(({ symbol }, index) => (
+                  <Fragment key={symbol}>
+                    {index > 0 && <span className="sr-only">, </span>}
+                    <CoinName>{symbol}</CoinName>
+                  </Fragment>
                 ))}
               </span>
             </TableCell>

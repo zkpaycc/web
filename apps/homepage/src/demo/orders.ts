@@ -45,7 +45,7 @@ export function returnUrls(origin: string, reference: string) {
   return { returnUrl: `${demo}?order=${reference}`, cancelUrl: `${demo}?cancelled=${reference}` };
 }
 
-export type Stage = 'paying' | 'left' | 'returned';
+export type Stage = 'paying' | 'seen' | 'left' | 'returned';
 
 export interface Visit {
   readonly order: Order;
@@ -68,8 +68,11 @@ type PaidSoFar = Parameters<typeof isDetectedInFull>[0];
 
 export function describeOrder(stage: Stage, payment: PaidSoFar | undefined) {
   const isConfirmed = payment !== undefined && isPaid(payment);
-  const isSeen = payment !== undefined && isDetectedInFull(payment);
-  if (stage !== 'returned' && !isConfirmed && !isSeen) return { ...UNPAID[stage], needsPayment: true };
+  const isSeen = stage === 'seen' || (payment !== undefined && isDetectedInFull(payment));
+  const isStillLoading = stage === 'returned' && payment === undefined;
+  if (!isConfirmed && !isSeen && !isStillLoading) {
+    return { ...UNPAID[stage === 'paying' ? 'paying' : 'left'], needsPayment: true };
+  }
   return {
     title: 'Thank you for your order',
     text: isConfirmed
