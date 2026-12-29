@@ -51,7 +51,7 @@ function SearchButton() {
       aria-keyshortcuts="/ Meta+K Control+K"
       className={cn(
         buttonVariants({ variant: 'outline' }),
-        'text-muted-foreground max-md:size-11 max-md:p-0 md:w-72 md:justify-start xl:w-96 noscript:hidden',
+        'text-muted-foreground max-md:size-11 max-md:p-0 md:w-72 md:justify-start lg:w-60 xl:w-96 noscript:hidden',
       )}
     >
       <SearchIcon />
@@ -73,7 +73,7 @@ function PartsOfTheDocs({ path, className, linkClassName }: { readonly path: str
           key={href}
           href={href}
           aria-current={isCurrent ? 'true' : undefined}
-          className={cn('flex items-center text-sm font-medium text-muted-foreground hover:text-foreground', linkClassName)}
+          className={cn('flex items-center text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground', linkClassName)}
         >
           {title}
         </a>

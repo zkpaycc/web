@@ -188,9 +188,8 @@ test('the theme that a reader chose is there before the next page is drawn', asy
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
-const WIDE_WINDOWS = [1100, 1440, 1920];
+const WIDE_WINDOWS = [1024, 1440, 1920];
 
-/** The left and right edges of what a reader sees, without the padding around it. */
 async function edgesOf(locator: Locator): Promise<{ readonly left: number; readonly right: number }> {
   const { left, right } = await locator.evaluate((element) => {
     const range = document.createRange();
@@ -199,6 +198,14 @@ async function edgesOf(locator: Locator): Promise<{ readonly left: number; reado
     return { left: range.getBoundingClientRect().left, right: box.right };
   });
   return { left: Math.round(left), right: Math.round(right) };
+}
+
+function countLines(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getClientRects().length;
+  });
 }
 
 for (const width of WIDE_WINDOWS) {
@@ -216,6 +223,7 @@ for (const width of WIDE_WINDOWS) {
 
     expect((await edgesOf(menuLink)).left).toBe(logo.left);
     expect(title.left).toBe(guides.left);
+    expect(await countLines(header.getByRole('link', { name: 'API reference' }))).toBe(1);
     expect((await edgesOf(cards)).right).toBe(dashboard.right);
     expect((await edgesOf(page.getByRole('main').locator('footer'))).right).toBe(dashboard.right);
   });
