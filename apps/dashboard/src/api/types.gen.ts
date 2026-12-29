@@ -1,4 +1,4 @@
-// Made from openapi.json by `pnpm generate:api`. Do not edit.
+// Made by `pnpm generate:api`. Do not edit.
 
 export type paths = {
     readonly "/livez": {
