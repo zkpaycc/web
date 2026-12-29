@@ -3,8 +3,8 @@ import { screen } from '@testing-library/react';
 import type { SuiReader } from '@zkpay/core';
 import { schemeConstants } from '@zkpay/sdk/evm';
 import type { MintedId } from '@zkpay/sdk/mint';
+import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { dependencies } from '../../../package.json' with { type: 'json' };
 import {
   SILENT_READER,
   SOL_DEST,
@@ -116,7 +116,7 @@ describe('forwarding a payment on Base', () => {
 
     expect(await screen.findByText(/^No wallet found in this browser\. Use the command below/)).toBeDefined();
     expect(await command()).toMatch(
-      new RegExp(`^npx zkpay-recover@${dependencies['@zkpay/sdk']} sweep ${payment.id} --rpc 'https://\\S+' --key env:SWEEPER_KEY$`),
+      new RegExp(`^${RECOVER_CLI} sweep ${payment.id} --rpc 'https://\\S+' --key env:SWEEPER_KEY$`),
     );
   });
 
