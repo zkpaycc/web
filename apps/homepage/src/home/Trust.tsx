@@ -2,19 +2,18 @@ import { RowHead } from '@zkpay/site';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@zkpay/ui/components/table';
 import { CircleCheckIcon, CircleXIcon } from 'lucide-react';
 import { DOCS_URL } from '../links.ts';
-import { ArrowLink } from './ArrowLink.tsx';
-import { SectionHead } from './SectionHead.tsx';
+import { ArrowLink } from '../parts/ArrowLink.tsx';
+import { Section } from '../parts/Section.tsx';
 
 const PEOPLE = ['You', 'zkpay', 'Somebody who breaks into our servers', 'Anybody else'];
 
 export function Trust() {
   return (
-    <section className="py-14 sm:py-20 lg:py-28">
-      <SectionHead title="You don't have to trust us.">
-        Your wallet is part of the payment address. Apart from our 0.5% fee, the money can go nowhere else, no matter
-        who starts the transfer.
-      </SectionHead>
-      <div className="mt-10 grid grid-cols-1 gap-5 lg:mt-14 lg:grid-cols-12 lg:gap-6">
+    <Section
+      title="You don't have to trust us."
+      lead="Your wallet is part of the payment address. Apart from our 0.5% fee, the money can go nowhere else, no matter who starts the transfer."
+    >
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
         <div className="flex min-w-0 rounded-3xl border bg-card shadow-xs [--table-inset:--spacing(5)] sm:[--table-inset:--spacing(8)] lg:col-span-7">
           <Table label="Who can do what at your payment address" className="h-full">
             <TableHeader>
@@ -70,6 +69,6 @@ export function Trust() {
           </div>
         </div>
       </div>
-    </section>
+    </Section>
   );
 }

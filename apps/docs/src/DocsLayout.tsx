@@ -218,18 +218,20 @@ export function DocsLayout({ menu, path, children }: DocsLayoutProps) {
     <UiProvider strings={uiEn}>
       <SkipLink targetId="content" />
       <DocsHeader path={path} />
-      <div className="mx-auto max-w-[90rem] lg:flex lg:px-3">
-        <DocsMenu menu={menu} path={path} />
-        <main id="content" className="min-w-0 grow px-4 py-8 sm:px-8 lg:py-10 lg:ps-12 lg:pe-5">
-          {children}
-          {path === API_PATH || path === OVERVIEW_PATH ? (
-            <PageEnd menu={menu} path={path} />
-          ) : (
-            <TextColumns>
-              <PageEnd menu={menu} path={path} className="max-w-3xl" />
-            </TextColumns>
-          )}
-        </main>
+      <div className={path === OVERVIEW_PATH ? 'bg-hero-surface bg-size-[100%_40rem] bg-no-repeat' : undefined}>
+        <div className="mx-auto max-w-[90rem] lg:flex lg:px-3">
+          <DocsMenu menu={menu} path={path} />
+          <main id="content" className="min-w-0 grow px-4 py-8 sm:px-8 lg:py-10 lg:ps-12 lg:pe-5">
+            {children}
+            {path === API_PATH || path === OVERVIEW_PATH ? (
+              <PageEnd menu={menu} path={path} />
+            ) : (
+              <TextColumns>
+                <PageEnd menu={menu} path={path} className="max-w-3xl" />
+              </TextColumns>
+            )}
+          </main>
+        </div>
       </div>
     </UiProvider>
   );

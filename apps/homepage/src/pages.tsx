@@ -1,22 +1,35 @@
 import type { ReactElement } from 'react';
-import { DESCRIPTION, markdownPage, staticTextPage, type Page, type Site } from '@zkpay/site';
-import { Container } from './Container.tsx';
+import { DESCRIPTION, markdownPage, type Page, type Site } from '@zkpay/site';
 import { Demo } from './Demo.tsx';
-import { Fees, FeesOpening } from './Fees.tsx';
+import { Faq } from './Faq.tsx';
+import { Fees } from './Fees.tsx';
 import { Home } from './Home.tsx';
-import { Networks, NetworksOpening } from './Networks.tsx';
+import { Networks } from './Networks.tsx';
+import { NotFound } from './NotFound.tsx';
+import { Security } from './Security.tsx';
 import { SiteLayout } from './SiteLayout.tsx';
+import { Support } from './Support.tsx';
 import { readPage } from './content.ts';
 import { API_URL, DOCS_URL } from './links.ts';
+import { Container } from './parts/Container.tsx';
+import { PageHead } from './parts/PageHead.tsx';
 import { renderSecurityTxt } from './security-txt.ts';
 
-function toRead(text: ReactElement): ReactElement {
-  return <Container className="py-10 sm:py-14 lg:py-20">{text}</Container>;
+function pageFrom(name: string, title: string, content: ReactElement): Page {
+  const { description, markdown } = readPage(name);
+  return { path: `/${name}`, title, description, markdown, content };
 }
 
-function pageFrom(name: string): Page {
-  const { title, description, markdown, ...html } = readPage(name);
-  return { path: `/${name}`, title, description, markdown, content: toRead(markdownPage(html)) };
+function legalPage(name: string): Page {
+  const { title, lead, text } = readPage(name);
+  return pageFrom(
+    name,
+    title,
+    <>
+      <PageHead title={title} lead={lead} />
+      <Container className="py-10 sm:py-14 lg:py-16">{markdownPage({ text })}</Container>
+    </>,
+  );
 }
 
 export const site: Site = {
@@ -41,33 +54,23 @@ export const site: Site = {
       path: '/fees',
       title: 'Fees',
       description: 'zkpay costs 0.5% of each payment and nothing else. See what you get in numbers and who pays the network fees.',
-      content: toRead(staticTextPage(<FeesOpening />, <Fees />)),
+      content: <Fees />,
     },
     {
       path: '/networks',
       title: 'Networks and coins',
       description: 'The networks and coins you can take payments in, which of them are open today, and the smallest amount our bot forwards.',
-      content: toRead(staticTextPage(<NetworksOpening />, <Networks />)),
+      content: <Networks />,
     },
-    ...['faq', 'security', 'support', 'terms', 'privacy'].map(pageFrom),
+    pageFrom('faq', 'Questions and answers', <Faq />),
+    pageFrom('security', 'Security', <Security />),
+    pageFrom('support', 'Support', <Support />),
+    legalPage('terms'),
+    legalPage('privacy'),
   ],
   notFound: {
     title: 'Page not found',
-    content: toRead(
-      staticTextPage(
-        <h1>Page not found</h1>,
-        <>
-          <p>
-            There is no page at this address. Start from <a href="/">the front page</a>, or look in{' '}
-            <a href="/faq">the answers</a>.
-          </p>
-          <p>
-            If you followed a link to a payment, it has to start with pay.zkpay.cc. Ask the person who sent it for the
-            whole link.
-          </p>
-        </>,
-      ),
-    ),
+    content: <NotFound />,
   },
   llmsLinks: [
     {

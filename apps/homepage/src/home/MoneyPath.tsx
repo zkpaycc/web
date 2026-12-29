@@ -1,6 +1,6 @@
 import { HALF_PATH, HALF_TURN } from '@zkpay/ui/brand/mark';
 import { splitUsdc } from '../amounts.ts';
-import { Container } from '../Container.tsx';
+import { Container } from '../parts/Container.tsx';
 import { EXAMPLE_REQUEST } from '../example-payment.ts';
 
 const { paid, fee, received } = splitUsdc(BigInt(EXAMPLE_REQUEST.amount));

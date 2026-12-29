@@ -24,11 +24,15 @@ export function staticTextPage(opening: ReactElement, text: ReactElement): React
 type PageHead = Pick<ComponentProps<typeof TextPage>, 'actions' | 'eyebrow'>;
 
 export function markdownPage(
-  { opening, text }: Pick<RenderedMarkdown, 'opening' | 'text'>,
+  { opening, text }: Pick<RenderedMarkdown, 'text'> & Partial<Pick<RenderedMarkdown, 'opening'>>,
   head: PageHead = {},
 ): ReactElement {
   return (
-    <TextPage {...head} opening={<Opening dangerouslySetInnerHTML={{ __html: opening }} />} sections={sectionsOf(text)}>
+    <TextPage
+      {...head}
+      opening={opening === undefined ? null : <Opening dangerouslySetInnerHTML={{ __html: opening }} />}
+      sections={sectionsOf(text)}
+    >
       <Prose dangerouslySetInnerHTML={{ __html: text }} />
     </TextPage>
   );

@@ -25,7 +25,8 @@
     "./section-in-view": "./src/section-in-view.ts",
     "./site.css": "./src/site.css",
     "./text-page": "./src/text-page.tsx",
-    "./theme-switch": "./src/theme-switch.ts"
+    "./theme-switch": "./src/theme-switch.ts",
+    "./to-markdown": "./src/to-markdown.ts"
   },
   "dependencies": {
     "@tailwindcss/typography": "0.5.20",

@@ -84,12 +84,12 @@ function TopicLinks({ topics }: { readonly topics: readonly Topic[] }) {
   return (
     <ul role="list" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {topics.map(({ href, title, text }) => (
-        <li key={href} className="relative rounded-xl border bg-card p-4 pe-10 hover:border-primary">
-          <a href={href} className="rounded-xs font-medium after:absolute after:inset-0">
+        <li key={href} className="relative rounded-2xl border bg-card p-5 pe-12 shadow-xs transition-colors hover:border-primary">
+          <a href={href} className="rounded-xs text-lg font-semibold tracking-tight after:absolute after:inset-0">
             {title}
           </a>
           <p className="mt-1 text-sm text-pretty text-muted-foreground">{text}</p>
-          <ArrowRightIcon aria-hidden="true" className="absolute inset-e-4 top-5 size-4 text-muted-foreground" />
+          <ArrowRightIcon aria-hidden="true" className="absolute inset-e-5 top-6.5 size-4 text-muted-foreground" />
         </li>
       ))}
     </ul>
@@ -99,16 +99,16 @@ function TopicLinks({ topics }: { readonly topics: readonly Topic[] }) {
 export function Overview() {
   return (
     <div className="flex flex-col gap-14">
-      <div>
-        <Opening className="max-w-3xl">
+      <div className="lg:pt-4">
+        <Opening className="max-w-3xl prose-h1:text-4xl/[1.05] prose-h1:tracking-[-0.035em] sm:prose-h1:text-5xl/[1.05]">
           <h1>Accept crypto payments</h1>
           <p>{DESCRIPTION}</p>
         </Opening>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <a href="/quickstart" className={buttonVariants()}>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <a href="/quickstart" className={buttonVariants({ size: 'lg' })}>
             Create a test payment
           </a>
-          <a href={API_PATH} className={buttonVariants({ variant: 'outline' })}>
+          <a href={API_PATH} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
             API reference
           </a>
         </div>

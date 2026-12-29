@@ -1,6 +1,6 @@
 import { DESCRIPTION } from '@zkpay/site';
-import { Actions } from '../Actions.tsx';
-import { Container } from '../Container.tsx';
+import { Actions } from '../parts/Actions.tsx';
+import { Container } from '../parts/Container.tsx';
 import { countCoins, listMainnets } from '../networks.ts';
 import { ProductShowcase } from './ProductShowcase.tsx';
 
