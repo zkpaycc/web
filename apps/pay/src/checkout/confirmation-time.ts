@@ -3,13 +3,12 @@ import type { Network } from '@zkpay/registry';
 
 type ConfirmationTime = keyof Messages['pay']['confirmationTimes'];
 
-export function confirmationTimeOn({
-  finality,
-  name,
-}: Pick<Network, 'finality' | 'name'>): ConfirmationTime | undefined {
-  if (finality.kind === 'commitment' || finality.kind === 'checkpoint') return 'seconds';
-  if (finality.kind === 'tag' && finality.value === 'safe') return 'minuteOrTwo';
-  return name === 'Ethereum' ? 'upToTwentyMinutes' : undefined;
+export function confirmationTimeOn({ finality }: Pick<Network, 'finality'>): ConfirmationTime | undefined {
+  const seconds = finality.estimatedSeconds;
+  if (typeof seconds !== 'number') return undefined;
+  if (seconds <= 30) return 'seconds';
+  if (seconds <= 180) return 'minuteOrTwo';
+  return 'upToTwentyMinutes';
 }
 
 export function formatStopwatch(seconds: number): string {

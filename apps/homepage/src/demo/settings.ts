@@ -1,4 +1,4 @@
-import { getSnapshot, isOpen, listNetworks } from '@zkpay/registry';
+import { DEFAULT_ENDPOINTS, getSnapshot, isOpen, listNetworks } from '@zkpay/registry';
 import type { Destinations } from '@zkpay/sdk';
 import { API_URL, PAY_URL } from '../links.ts';
 
@@ -7,10 +7,14 @@ export const COIN = 'USDC';
 const LIVE = {
   apiUrl: API_URL,
   payOrigin: PAY_URL,
-  realtimeUrl: 'wss://rt.zkpay.cc',
+  realtimeUrl: DEFAULT_ENDPOINTS.realtime,
 };
 
-export type Endpoints = Readonly<typeof LIVE>;
+export interface Endpoints {
+  readonly apiUrl: string;
+  readonly payOrigin: string;
+  readonly realtimeUrl: string;
+}
 
 export function findEndpoints({ hostname, search }: Pick<Location, 'hostname' | 'search'>): Endpoints {
   if (hostname !== 'localhost' && hostname !== '127.0.0.1') return LIVE;

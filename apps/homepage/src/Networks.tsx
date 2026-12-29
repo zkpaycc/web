@@ -106,9 +106,9 @@ export function Networks() {
             <Text
               of={
                 <p>
-                  These are testnets. Their coins are worth nothing, there is no USDT, and payments{' '}
-                  <a href={`${DOCS_URL}/testing#how-long-a-confirmation-takes`}>confirm faster</a> than they will on
-                  Ethereum and Base. Everything else works as it will with real money.
+                  These are testnets. Their coins are worth nothing, there is no USDT, and payments follow the{' '}
+                  <a href={`${DOCS_URL}/testing#how-long-a-confirmation-takes`}>same confirmation rules</a> as mainnet.
+                  Everything else works as it will with real money.
                 </p>
               }
             />

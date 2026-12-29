@@ -18,7 +18,7 @@ A wallet or an exchange account with the coin you ask for, and enough to cover t
 
 ### How long does it take?
 
-The checkout page usually shows the payment within seconds. It counts as paid once the network has confirmed it, which takes a few seconds on Solana, Sui and BNB Smart Chain, a minute or two on Base, and 13 to 19 minutes on Ethereum. Then our bot calls the contract, which sends the money to your wallet.
+The checkout page usually shows the payment within seconds. It counts as paid once the network has confirmed it, which takes a few seconds on Solana, Sui and BNB Smart Chain, about 20 seconds on Base (100 blocks), and a minute or two on Ethereum (6 blocks). Then our bot calls the contract, which sends the money to your wallet.
 
 ### What if a customer sends too little, too much or too late?
 
@@ -52,7 +52,7 @@ Base, BNB Smart Chain, Ethereum, Solana and Sui, with USDC, USDT and each networ
 
 ### Can I take real payments today?
 
-Soon. Today only testnets are open, and their coins are worth nothing. A testnet has fewer coins than mainnet, often confirms faster, and otherwise works the same way, so you can build and try everything now.
+Soon. Today only testnets are open, and their coins are worth nothing. A testnet has fewer coins than mainnet and uses the same confirmation rules, so you can build and try everything now.
 
 ### Why is my money still at the payment address?
 

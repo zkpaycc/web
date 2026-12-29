@@ -14,7 +14,7 @@ To pay in a token such as USDC, your wallet also needs a little of the network's
 | Solana Devnet | `solana-devnet` | [Solana faucet](https://faucet.solana.com) | [Circle faucet](https://faucet.circle.com) |
 | Sui Testnet | `sui-testnet` | [Sui faucet](https://faucet.sui.io) | [Circle faucet](https://faucet.circle.com) |
 
-Base Sepolia is the easiest to start with: any Ethereum wallet works, and a payment confirms in about half a minute.
+Base Sepolia is the easiest to start with: any Ethereum wallet works, and a payment confirms in about 20 seconds.
 
 > [!WARNING]
 > Send test coins only to a test payment. A coin that you send on another network than the one on the checkout page does not count for the payment.
@@ -54,10 +54,10 @@ The test suite of your own project needs no network. The SDK checks a signed bod
 
 | Testnet | From payment to `paid` |
 | --- | --- |
-| Base Sepolia | About 30 seconds |
-| Ethereum Sepolia | About a minute |
+| Base Sepolia | About 20 seconds (100 blocks) |
+| Ethereum Sepolia | About 1 to 2 minutes (6 blocks) |
 | BNB Smart Chain Testnet | Seconds |
 | Solana Devnet | Seconds |
 | Sui Testnet | Seconds |
 
-Mainnets are stricter and can take longer. See [when a payment is confirmed](/payment-statuses#when-a-payment-is-confirmed).
+Mainnets use the same confirmation rules as testnets. See [when a payment is confirmed](/payment-statuses#when-a-payment-is-confirmed).

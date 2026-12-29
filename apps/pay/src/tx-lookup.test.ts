@@ -64,15 +64,23 @@ interface EvmScene {
   readonly tx?: Readonly<Record<string, unknown>>;
   readonly receipt?: Readonly<Record<string, unknown>> | null;
   readonly blocks?: Readonly<Record<string, number>>;
+  readonly head?: number | null;
 }
 
-function evmNode({ tx, receipt, blocks = { safe: TRANSFER_BLOCK } }: EvmScene = {}): Nodes {
+function evmNode({
+  tx,
+  receipt,
+  blocks = { finalized: TRANSFER_BLOCK, safe: TRANSFER_BLOCK },
+  head = TRANSFER_BLOCK + 100,
+}: EvmScene = {}): Nodes {
   return (_url, { method, params }) => {
     switch (method) {
       case 'eth_getTransactionByHash':
         return result({ to: DEPOSIT, value: '0x1', blockNumber: hex(TRANSFER_BLOCK), ...tx });
       case 'eth_getTransactionReceipt':
         return result(receipt === null ? null : { status: '0x1', logs: [], ...receipt });
+      case 'eth_blockNumber':
+        return result(head === null ? null : hex(head));
       case 'eth_getBlockByNumber': {
         const height = blocks[params[0] as string];
         return result(height === undefined ? null : { number: hex(height) });
@@ -174,33 +182,76 @@ describe('classifyTxHash', () => {
 it('knows how every network of the registry says that a transaction is final', () => {
   const policies = PAY_REGISTRY.listNetworks().map(({ family, finality }) => `${family} ${finality.kind}`);
 
-  expect(new Set(policies)).toEqual(new Set(['eip155 tag', 'solana commitment', 'sui checkpoint']));
+  expect(new Set(policies)).toEqual(
+    new Set(['eip155 depth', 'eip155 tag', 'solana commitment', 'sui checkpoint']),
+  );
 });
 
 describe.each([
-  ['eip155:1', 'Ethereum', 'finalized'],
-  ['eip155:56', 'BNB Smart Chain', 'finalized'],
-  ['eip155:8453', 'Base', 'safe'],
-])('a transfer on %s (%s)', (caip2, networkName, tag) => {
+  ['eip155:1', 'Ethereum', 6],
+  ['eip155:8453', 'Base', 100],
+])('a transfer on %s (%s, depth %i)', (caip2, networkName, depth) => {
   const expected = payment({ caip2, networkName });
 
-  it(`is pending until the "${tag}" block has reached it, as zkpay counts it`, async () => {
-    expect(await lookUp(EVM_HASH, expected, evmNode({ blocks: { [tag]: TRANSFER_BLOCK - 1, latest: 10_000 } }))).toMatchObject({
+  it('is pending until head reaches txBlock + depth', async () => {
+    expect(
+      await lookUp(EVM_HASH, expected, evmNode({ head: TRANSFER_BLOCK + depth - 1 })),
+    ).toMatchObject({
       status: 'pending',
       headline: `Pending on ${networkName}`,
       explanation: `We see your ETH going to the payment address on ${networkName}, but no confirmation yet. Check again in a few minutes.`,
     });
   });
 
-  it(`is confirmed once the "${tag}" block has reached it`, async () => {
-    expect(await lookUp(EVM_HASH, expected, evmNode({ blocks: { [tag]: TRANSFER_BLOCK } }))).toMatchObject({
+  it('is confirmed once head reaches txBlock + depth', async () => {
+    expect(
+      await lookUp(EVM_HASH, expected, evmNode({ head: TRANSFER_BLOCK + depth })),
+    ).toMatchObject({
       status: 'matched',
       headline: `Confirmed on ${networkName}`,
       explanation: `Your ETH reached the payment address on ${networkName}. It can only go to the recipient.`,
     });
   });
 
-  it(`is pending when no node knows the "${tag}" block`, async () => {
+  it('is pending when head is below depth', async () => {
+    expect((await lookUp(EVM_HASH, expected, evmNode({ head: depth - 1 }))).status).toBe('pending');
+  });
+
+  it('is pending when no node answers eth_blockNumber', async () => {
+    expect((await lookUp(EVM_HASH, expected, evmNode({ head: null }))).status).toBe('pending');
+  });
+});
+
+describe('a transfer on eip155:56 (BNB Smart Chain)', () => {
+  const expected = payment({ caip2: 'eip155:56', networkName: 'BNB Smart Chain' });
+
+  it('is pending until the "finalized" block has reached it', async () => {
+    expect(
+      await lookUp(
+        EVM_HASH,
+        expected,
+        evmNode({ blocks: { finalized: TRANSFER_BLOCK - 1, latest: 10_000 } }),
+      ),
+    ).toMatchObject({
+      status: 'pending',
+      headline: 'Pending on BNB Smart Chain',
+      explanation:
+        'We see your ETH going to the payment address on BNB Smart Chain, but no confirmation yet. Check again in a few minutes.',
+    });
+  });
+
+  it('is confirmed once the "finalized" block has reached it', async () => {
+    expect(
+      await lookUp(EVM_HASH, expected, evmNode({ blocks: { finalized: TRANSFER_BLOCK } })),
+    ).toMatchObject({
+      status: 'matched',
+      headline: 'Confirmed on BNB Smart Chain',
+      explanation:
+        'Your ETH reached the payment address on BNB Smart Chain. It can only go to the recipient.',
+    });
+  });
+
+  it('is pending when no node knows the "finalized" block', async () => {
     expect((await lookUp(EVM_HASH, expected, evmNode({ blocks: {} }))).status).toBe('pending');
   });
 });
@@ -208,7 +259,7 @@ describe.each([
 describe('an EVM transaction', () => {
   it.each([
     ['no block holds it', { tx: { blockNumber: null }, receipt: null }],
-    ['its block is so new that no node has the receipt', { receipt: null, blocks: { safe: TRANSFER_BLOCK - 1 } }],
+    ['its block is so new that no node has the receipt', { receipt: null, head: TRANSFER_BLOCK }],
   ])('is pending while %s', async (_case, scene) => {
     expect(await lookUp(EVM_HASH, payment(), evmNode(scene))).toMatchObject({
       status: 'pending',
@@ -237,7 +288,7 @@ describe('an EVM transaction', () => {
   });
 
   it('failed in a block that can still change, so the payer waits before paying again', async () => {
-    const nodes = evmNode({ receipt: { status: '0x0' }, blocks: { safe: TRANSFER_BLOCK - 1 } });
+    const nodes = evmNode({ receipt: { status: '0x0' }, head: TRANSFER_BLOCK + 50 });
 
     expect((await lookUp(EVM_HASH, payment(), nodes)).explanation).toBe(
       "This transaction failed, so it moved no money, apart from the network fee. Base hasn't confirmed that yet, so check again in a few minutes before you pay again.",
@@ -295,8 +346,8 @@ describe('an EVM transaction', () => {
   });
 
   it.each([
-    ['another coin', evmNode({ blocks: { safe: TRANSFER_BLOCK - 1 } })],
-    ['nothing', evmNode({ tx: { to: SOMEBODY_ELSE }, blocks: { safe: TRANSFER_BLOCK - 1 } })],
+    ['another coin', evmNode({ head: TRANSFER_BLOCK + 50 })],
+    ['nothing', evmNode({ tx: { to: SOMEBODY_ELSE }, head: TRANSFER_BLOCK + 50 })],
   ])('that brought %s is said to be unconfirmed while its block can still change', async (_coin, nodes) => {
     expect((await lookUp(EVM_HASH, USDC_PAYMENT, nodes)).explanation).toMatch(/ Base hasn't confirmed this transaction yet\.$/);
   });

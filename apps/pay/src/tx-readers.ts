@@ -130,8 +130,20 @@ function nativeCredits({ to, value }: EvmTx): Credit[] {
 }
 
 async function newestConfirmedBlock(node: string, { network, nodes, fetchFn }: TxQuestion): Promise<number | undefined> {
+  const { kind, value } = network.finality;
+  if (kind === 'depth' && typeof value === 'number') {
+    const depth = BigInt(value);
+    for (const next of new Set([node, ...nodes])) {
+      const headHex = await askNode<string>(next, 'eth_blockNumber', [], fetchFn);
+      if (typeof headHex === 'string') {
+        const head = BigInt(headHex);
+        return head >= depth ? Number(head - depth) : -1;
+      }
+    }
+    return undefined;
+  }
   for (const next of new Set([node, ...nodes])) {
-    const block = await askNode<{ readonly number: string }>(next, 'eth_getBlockByNumber', [network.finality.value, false], fetchFn);
+    const block = await askNode<{ readonly number: string }>(next, 'eth_getBlockByNumber', [value, false], fetchFn);
     if (block) return Number(block.number);
   }
   return undefined;
