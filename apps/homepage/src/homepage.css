@@ -20,23 +20,3 @@
     }
   }
 }
-
-@utility bg-hero-surface {
-  background-image:
-    radial-gradient(60rem 36rem at 82% -8%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 68%),
-    radial-gradient(42rem 28rem at 12% 10%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 72%);
-
-  @media (forced-colors: active), (prefers-contrast: more) {
-    background-image: none;
-  }
-}
-
-@utility bg-dark-band {
-  background-image:
-    radial-gradient(48rem 32rem at 85% 15%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 70%),
-    radial-gradient(38rem 26rem at 10% 90%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 72%);
-
-  @media (forced-colors: active), (prefers-contrast: more) {
-    background-image: none;
-  }
-}

@@ -24,9 +24,9 @@ The checkout page usually shows the payment within seconds. It counts as paid on
 
 Nothing is lost. The payment shows what happened, and whatever arrived goes to your wallet as soon as it reaches the [minimum](/networks) our bot waits for. A customer who sent too little can send the rest to the same address. With an account, you can also choose to accept small differences.
 
-### How do I refund someone?
+### Can zkpay refund a payment?
 
-You send the money back from your own wallet. Ask the customer for an address first, because money that came from an exchange often can't go back to where it came from. We can't refund anyone, since we never have the money.
+No. zkpay never holds the money. That is between you and your customer.
 
 ### Are there chargebacks?
 
@@ -52,7 +52,7 @@ Base, BNB Smart Chain, Ethereum, Solana and Sui, with USDC, USDT and each networ
 
 ### Can I take real payments today?
 
-Not yet. Only test networks are open, and their coins are worth nothing. Mainnets, where the money is real, open after the contract audits. A test network has fewer coins and otherwise works the same way, so you can build and try it now.
+Soon. Today only testnets are open, and their coins are worth nothing. A testnet has fewer coins than mainnet and otherwise works the same way, so you can build and try everything now.
 
 ### Why is my money still at the payment address?
 
@@ -67,10 +67,6 @@ No. The address your customer pays is a contract with one rule: send the money t
 ### Who moves the money to my wallet?
 
 The contract does. Our bot calls the contract for you and pays the network fee. It can't change where the money goes, and anyone else can make the same call.
-
-### Have the contracts been audited?
-
-Not yet. The audits come first, and mainnets open after them. Nobody can change a contract once it is live, us included, so a mistake in one could not be repaired. That is why only test networks are open until then.
 
 ### What if zkpay shuts down?
 

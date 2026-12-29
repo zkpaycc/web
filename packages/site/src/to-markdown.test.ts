@@ -47,7 +47,7 @@ describe('toMarkdown', () => {
   it('leaves out drawings, controls and lists of links to the page itself', () => {
     const html =
       '<p>Before</p><nav><details><summary>On this page</summary><a href="#fees">Fees</a></details></nav>' +
-      '<svg><title>Logo</title></svg><button>Copy</button>' +
+      '<svg><title>Logo</title></svg><button>Copy</button><div role="img"><p>A screen</p></div>' +
       '<fieldset><legend>Pick one</legend><label><input type="radio">By hand</label></fieldset><p>After</p>';
 
     expect(toMarkdown(html)).toBe('Before\n\nAfter\n');

@@ -4,7 +4,7 @@ Write to [support@zkpay.cc](mailto:support@zkpay.cc). It is one address for ques
 
 ## If you paid somebody
 
-Open your payment link again. It shows what arrived and what to do next. For a refund or a question about your order, write to the shop. The money went to them and never to us.
+Open your payment link again. It shows what arrived and what to do next. For anything about your order, write to the shop. The money went to them and never to us, so zkpay can't refund a payment.
 
 ## If you take payments
 

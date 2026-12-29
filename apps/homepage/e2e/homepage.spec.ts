@@ -1,62 +1,73 @@
 import { expect, type Page } from '@playwright/test';
 import { testSite } from '@zkpay/site/browser-tests';
 import { doubleLetters, scanQrCode, test } from '@zkpay/ui/browser-checks';
+import { CHECKOUT_URL } from '../src/example-payment.ts';
 import { site } from '../src/pages.tsx';
 
-const MODES = [
-  { tab: 'One-time checkout', text: 'Fast Return on detection' },
-  { tab: 'Payment channel', text: 'Permanent deposit channel' },
-];
-
-async function chooseMode(page: Page, tab: string): Promise<void> {
-  await page.goto('/');
-  await page.getByRole('radio', { name: tab }).check();
+/** Without a click, because the keyboard test starts at the element that was clicked last. */
+async function openDetails(page: Page, title: string): Promise<void> {
+  await page
+    .locator('details', { has: page.getByText(title, { exact: true }) })
+    .evaluate((details: HTMLDetailsElement) => {
+      details.open = true;
+    });
 }
 
 testSite(
   site.pages.map(({ path }) => path),
   [
-    { name: 'the tab "Payment channel"', show: (page) => chooseMode(page, 'Payment channel') },
     {
-      name: 'the demo store tab',
+      name: 'an open question',
+      show: async (page) => {
+        await page.goto('/');
+        await openDetails(page, 'What does it cost?');
+      },
+    },
+    {
+      name: 'the demo shop with its options',
       show: async (page) => {
         await page.goto('/demo');
-        await expect(page.getByRole('tab', { name: 'Online store (one-time)' })).toBeVisible();
+        await openDetails(page, 'Options');
+      },
+    },
+    {
+      name: 'the demo payment channel',
+      show: async (page) => {
+        await page.goto('/demo#channel');
+        await expect(page.getByRole('button', { name: 'Create the address' })).toBeVisible();
       },
     },
   ],
 );
 
-function testShowcase(): void {
-  for (const { tab, text } of MODES) {
-    test(`the tab "${tab}" shows its preview, and only that one`, async ({ page }) => {
-      await chooseMode(page, tab);
-      const card = page.getByRole('region', { name: 'One checkout, two ways to accept money' });
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
 
-      await expect(card.getByText(text)).toBeVisible();
-      for (const other of MODES.filter((mode) => mode.tab !== tab)) {
-        await expect(card.getByText(other.text)).toBeHidden();
-      }
-    });
-  }
-}
+  test('a question opens its answer', async ({ page }) => {
+    await page.goto('/');
+    const answer = page.getByText('0.5% of each payment, and nothing else.');
+    await expect(answer).toBeHidden();
 
-testShowcase();
+    await page.getByText('What does it cost?').click();
 
-test.describe('on a phone without JavaScript', () => {
-  test.use({ viewport: { width: 360, height: 740 }, javaScriptEnabled: false });
-  testShowcase();
+    await expect(answer).toBeVisible();
+  });
+});
+
+test('the example checkout is a link to the real one', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(page.getByRole('link', { name: /^Open the checkout of an example payment/ })).toHaveAttribute('href', CHECKOUT_URL);
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`a phone reads the link from the QR code in the ${colorScheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto('/');
-    const link = await page.getByRole('link', { name: 'Open example checkout' }).getAttribute('href');
 
-    const scanned = await scanQrCode(page.getByRole('img', { name: 'QR code that opens the example checkout' }));
+    const scanned = await scanQrCode(page.locator('[data-slot="qr-image"]'));
 
-    expect(scanned).toBe(link?.toUpperCase());
+    expect(scanned).toBe(CHECKOUT_URL.toUpperCase());
   });
 }
 
@@ -89,11 +100,80 @@ test('the front page has no walls of code and /demo makes zero external requests
   expect(external).toEqual([]);
 
   await page.goto('/demo');
-  await expect(page.getByRole('tab', { name: 'Online store (one-time)' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Exchange / app (payment channel)' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Exchange / app (payment channel)' }).click();
-  await expect(page.getByRole('button', { name: 'Generate deposit channel' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pay with zkpay' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Payment channel' }).click();
+  await expect(page.getByRole('button', { name: 'Create the address' })).toBeVisible();
   expect(external).toEqual([]);
+});
+
+test.describe('buying in the demo shop', () => {
+  interface Registered {
+    readonly id: string;
+    readonly redirect_url: string;
+    readonly cancel_url: string;
+  }
+  const registered: Registered[] = [];
+
+  test.beforeEach(async ({ page }) => {
+    registered.length = 0;
+    await page.routeWebSocket('wss://rt.zkpay.cc/**', () => undefined);
+    await page.route('https://pay.zkpay.cc/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>The checkout</h1>' }),
+    );
+    await page.route('https://api.zkpay.cc/v2/payments**', async (route) => {
+      if (route.request().method() === 'POST') {
+        registered.push(route.request().postDataJSON() as Registered);
+        await route.fulfill({ status: 201, json: {} });
+        return;
+      }
+      await route.fulfill({ status: 404, json: {} });
+    });
+    await page.goto('/demo');
+  });
+
+  async function buyBeans(page: Page) {
+    await page.getByRole('radio', { name: /Espresso beans/ }).click();
+    await page.getByRole('button', { name: 'Pay with zkpay' }).click();
+    await expect(page.getByRole('heading', { name: 'The checkout' })).toBeVisible();
+    const [payment] = registered;
+    if (payment === undefined) throw new Error('The demo registered no payment');
+    return payment;
+  }
+
+  test('opens the checkout and shows the order after it', async ({ page }) => {
+    const payment = await buyBeans(page);
+    expect(page.url()).toBe(`https://pay.zkpay.cc/p/${payment.id}`);
+
+    await page.goto(payment.redirect_url);
+
+    await expect(page.getByRole('heading', { name: 'Thank you for your order' })).toBeVisible();
+    await expect(page.getByText('5.00 USDC on Base Sepolia')).toBeVisible();
+    await expect(page.getByText(payment.id)).toBeVisible();
+  });
+
+  test('keeps the checkout open for somebody who cancelled', async ({ page }) => {
+    const payment = await buyBeans(page);
+
+    await page.goto(payment.cancel_url);
+
+    await expect(page.getByRole('link', { name: 'Open the checkout' })).toHaveAttribute(
+      'href',
+      `https://pay.zkpay.cc/p/${payment.id}`,
+    );
+    await page.getByRole('button', { name: 'Buy something else' }).click();
+    await expect(page.getByRole('button', { name: 'Pay with zkpay' })).toBeVisible();
+    expect(new URL(page.url()).search).toBe('');
+  });
+
+  test('says what is wrong with the wallet address', async ({ page }) => {
+    await page.getByText('Options', { exact: true }).click();
+    await page.getByLabel('Wallet of the shop').fill('0x123');
+
+    await page.getByRole('button', { name: 'Pay with zkpay' }).click();
+
+    await expect(page.getByRole('alert')).toContainText('0x123');
+    expect(registered).toEqual([]);
+  });
 });
 
 test('a short page still ends with the footer at the bottom of the window', async ({ page }) => {

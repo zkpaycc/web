@@ -12,23 +12,18 @@ export function Coverage() {
   return (
     <Section
       title={`${String(coins.size)} coins on ${String(networks.length)} networks`}
-      lead="The test networks are open now, with fewer coins. The main networks open after the contract audits."
+      lead="The testnets are open now, with fewer coins. Mainnet is coming soon."
     >
       <TextTable label="Coins on each network" columns={['Network', 'Coins']}>
         {networks.map((network) => (
-          <TableRow key={network.name}>
-            <RowHead>
+          <TableRow key={network.name} className="sm:text-base">
+            <RowHead className="sm:text-base">
               <NetworkName>{network.name}</NetworkName>
             </RowHead>
             <TableCell>
-              <span className="flex flex-wrap gap-2">
+              <span className="flex flex-wrap gap-x-6 gap-y-2">
                 {network.coins.map(({ symbol }) => (
-                  <span
-                    key={symbol}
-                    className="inline-flex items-center rounded-full border bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground"
-                  >
-                    <CoinName>{symbol}</CoinName>
-                  </span>
+                  <CoinName key={symbol}>{symbol}</CoinName>
                 ))}
               </span>
             </TableCell>
@@ -37,7 +32,7 @@ export function Coverage() {
       </TextTable>
       <p>
         <a className={STANDALONE_LINK_CLASSES} href="/networks">
-          See what is open, and how much our bot waits for
+          See which networks are open
         </a>
       </p>
     </Section>

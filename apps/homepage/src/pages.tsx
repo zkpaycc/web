@@ -32,8 +32,8 @@ export const site: Site = {
     },
     {
       path: '/demo',
-      title: 'Live checkout demo',
-      description: 'Try one-time checkout with Fast Return and reusable payment channels end to end on test networks.',
+      title: 'Live demo',
+      description: 'Buy something in a small test shop, pay with test coins, and watch what the shop sees at the same time.',
       content: <Demo />,
     },
     {

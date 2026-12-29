@@ -17,7 +17,7 @@ function TwoHalves() {
       viewBox="0 0 320 320"
       role="img"
       aria-label={`Your customer pays ${paid} USDC and you get ${received} USDC.`}
-      className="mx-auto w-full max-w-[30rem] fill-foreground [view-timeline:--drawing]"
+      className="mx-auto w-full max-w-64 fill-foreground [view-timeline:--drawing] sm:max-w-sm lg:max-w-none"
     >
       <g transform="scale(10)">
         <path d={HALF_PATH} />
@@ -48,35 +48,38 @@ function TwoHalves() {
   );
 }
 
-const STEP_CLASSES =
-  'relative border-t border-border/70 py-5 ps-12 first:border-t-0 [counter-increment:step] before:absolute before:inset-s-0 before:top-5 before:flex before:size-7 before:items-center before:justify-center before:rounded-full before:border before:border-border/80 before:bg-background/60 before:font-mono before:text-xs before:font-medium before:text-foreground before:content-[counter(step,decimal-leading-zero)]';
+const STEPS = [
+  {
+    title: `Your customer pays ${paid} USDC.`,
+    text: 'They send a normal transfer, from their wallet or an exchange, to an address made for this one payment.',
+  },
+  {
+    title: 'Our bot calls the contract',
+    text: "and pays the network fee. It can't change where the money goes, and anyone else can make the same call.",
+  },
+  {
+    title: `The contract pays you ${received} USDC,`,
+    text: `and zkpay its 0.5% fee of ${fee} USDC, in the same transaction. That is all the contract can do.`,
+  },
+];
 
 export function MoneyPath() {
   return (
-    <section data-theme="dark" className="border-b bg-background bg-dark-band text-foreground">
-      <Container className="grid grid-cols-1 items-center gap-x-16 gap-y-12 py-16 sm:py-20 lg:grid-cols-[7fr_5fr] lg:py-28">
-        <div>
-          <h2 className="text-3xl/tight font-semibold tracking-[-0.03em] text-balance sm:text-4xl/tight lg:text-5xl/[1.06]">
+    <section data-theme="dark" className="bg-background pt-32 text-foreground sm:pt-48">
+      <Container className="grid grid-cols-1 items-center gap-x-20 gap-y-10 py-12 sm:py-20 lg:grid-cols-[6fr_5fr] lg:py-28">
+        <div className="flex flex-col gap-7 lg:gap-10">
+          <h2 className="text-3xl/tight font-semibold tracking-[-0.03em] text-balance sm:text-5xl/[1.06] lg:text-6xl/[1.04]">
             Your money never passes through us.
           </h2>
-          <ol role="list" className="mt-8 flex flex-col text-pretty text-muted-foreground [counter-reset:step]">
-            <li className={STEP_CLASSES}>
-              <strong className="font-semibold text-foreground">Your customer pays {paid} USDC.</strong> They send a
-              normal transfer, from their wallet or an exchange, to an address made for this one payment.
-            </li>
-            <li className={STEP_CLASSES}>
-              <strong className="font-semibold text-foreground">Our bot calls the contract</strong> and pays the network
-              fee. It can&apos;t change where the money goes, and anyone else can make the same call.
-            </li>
-            <li className={STEP_CLASSES}>
-              <strong className="font-semibold text-foreground">The contract pays you {received} USDC,</strong> and
-              zkpay its 0.5% fee of {fee} USDC, in the same transaction. That is all the contract can do.
-            </li>
+          <ol role="list" className="flex flex-col gap-4 text-base text-pretty text-muted-foreground sm:text-lg lg:gap-6">
+            {STEPS.map(({ title, text }) => (
+              <li key={title}>
+                <strong className="font-semibold text-foreground">{title}</strong> {text}
+              </li>
+            ))}
           </ol>
         </div>
-        <div className="rounded-3xl border bg-card/55 p-6 shadow-lg contrast-more:bg-card sm:p-8">
-          <TwoHalves />
-        </div>
+        <TwoHalves />
       </Container>
     </section>
   );

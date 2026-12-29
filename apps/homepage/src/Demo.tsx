@@ -1,45 +1,34 @@
 import { buttonVariants } from '@zkpay/ui/components/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { Container } from './Container.tsx';
 import { CREATE_PAYMENT_URL, DOCS_URL } from './links.ts';
 
 export function Demo() {
   return (
-    <Container className="py-10 sm:py-14 lg:py-20">
-      <div className="mx-auto flex max-w-4xl flex-col gap-6">
-        <div className="flex flex-col gap-3">
-          <p className="inline-flex w-fit items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
-            <span aria-hidden="true" className="size-2 rounded-full bg-warning" />
-            Testnets only. No real money moves here.
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Live checkout demo</h1>
-          <p className="max-w-2xl text-base text-pretty text-muted-foreground">
-            Experience both one-time checkout with Fast Return and reusable payment channels end to end using real
-            testnet payments. Nothing connects to the network until you click a button.
-          </p>
-        </div>
-
-        <div id="live-demo">
-          <span id="channel" className="sr-only" />
-          <noscript>
-            <Card>
-              <CardHeader>
-                <CardTitle>Interactive demo</CardTitle>
-                <CardDescription>
-                  Enable JavaScript to launch the interactive store and payment channel sandbox in your browser.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-wrap gap-3">
-                <a href={CREATE_PAYMENT_URL} className={buttonVariants()}>
-                  Create a test payment
-                </a>
-                <a href={`${DOCS_URL}/integrations`} className={buttonVariants({ variant: 'outline' })}>
-                  Read integration guides
-                </a>
-              </CardContent>
-            </Card>
-          </noscript>
-        </div>
+    <Container className="flex flex-col gap-10 py-10 sm:py-14 lg:py-20">
+      <div className="flex max-w-3xl flex-col gap-3">
+        <h1 className="text-4xl/[1.05] font-semibold tracking-[-0.035em] text-balance sm:text-5xl/[1.05]">
+          Try a payment from both sides
+        </h1>
+        <p className="text-lg text-pretty text-muted-foreground">
+          Buy something in a small test shop, pay with test coins, and watch what the shop sees at the same time.
+          Everything runs on testnets, so no real money moves.
+        </p>
+      </div>
+      {/* The full height of the demo, so the footer doesn't jump when the script has loaded. */}
+      <div id="live-demo" className="min-h-192 noscript:min-h-0">
+        <noscript>
+          <div className="flex flex-col items-start gap-4">
+            <p>The demo needs JavaScript. You can also create a test payment, or read how it works.</p>
+            <div className="flex flex-wrap gap-3">
+              <a href={CREATE_PAYMENT_URL} className={buttonVariants()}>
+                Create a test payment
+              </a>
+              <a href={`${DOCS_URL}/integrations`} className={buttonVariants({ variant: 'outline' })}>
+                Read the guides
+              </a>
+            </div>
+          </div>
+        </noscript>
       </div>
     </Container>
   );

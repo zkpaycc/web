@@ -1,6 +1,7 @@
 import { RowHead, TextTable } from '@zkpay/site';
+import { STANDALONE_LINK_CLASSES } from '@zkpay/ui/components/link';
 import { TableCell, TableRow } from '@zkpay/ui/components/table';
-import { CircleCheckIcon, CircleXIcon, ShieldAlertIcon } from 'lucide-react';
+import { DOCS_URL } from '../links.ts';
 import { Section } from './Section.tsx';
 
 const PEOPLE = ['You', 'zkpay', 'Somebody who breaks into our servers', 'Anyone else'];
@@ -13,30 +14,38 @@ export function Control() {
     >
       <TextTable label="Who can do what" columns={['Who', 'Can start the transfer', 'Can change where it goes']}>
         {PEOPLE.map((who) => (
-          <TableRow key={who}>
-            <RowHead>{who}</RowHead>
-            <TableCell>
-              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0 text-success" />
-                Yes
-              </span>
-            </TableCell>
-            <TableCell>
-              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                <CircleXIcon aria-hidden="true" className="size-4 shrink-0" />
-                No
-              </span>
-            </TableCell>
+          <TableRow key={who} className="sm:text-base">
+            <RowHead className="sm:text-base">{who}</RowHead>
+            <TableCell>Yes</TableCell>
+            <TableCell className="font-semibold">No</TableCell>
           </TableRow>
         ))}
       </TextTable>
-      <div className="mt-6 flex items-start gap-3 rounded-xl border bg-card p-4 text-sm shadow-xs">
-        <ShieldAlertIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning" />
-        <p className="m-0 text-pretty text-muted-foreground">
-          The contracts have not been audited yet, which is why only test networks are open. And somebody who breaks into
-          our servers could give out wrong details for new payments, so the SDK makes them on your own server and checks
-          every answer. <a href="/security">Read more about security</a>.
-        </p>
+      <div className="grid grid-cols-1 gap-10 text-pretty text-muted-foreground md:grid-cols-2">
+        <div className="flex flex-col gap-3">
+          <h3 className="text-xl font-semibold tracking-tight text-foreground">You don&apos;t need us to collect it</h3>
+          <p>
+            Keep your payment ids. With one of them and a wallet that can pay the network fee, anyone can have the
+            contract pay you, even if every server of zkpay is gone.
+          </p>
+          <p>
+            <a className={STANDALONE_LINK_CLASSES} href={`${DOCS_URL}/recovery`}>
+              See how to collect it yourself
+            </a>
+          </p>
+        </div>
+        <div className="flex flex-col gap-3">
+          <h3 className="text-xl font-semibold tracking-tight text-foreground">You don&apos;t need to trust our servers</h3>
+          <p>
+            Somebody who breaks into them could give out wrong details for new payments. So the SDK creates each payment
+            on your own server and checks every answer.
+          </p>
+          <p>
+            <a className={STANDALONE_LINK_CLASSES} href="/security">
+              Read more about security
+            </a>
+          </p>
+        </div>
       </div>
     </Section>
   );

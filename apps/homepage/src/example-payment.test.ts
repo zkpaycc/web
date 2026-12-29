@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { decodeId } from '@zkpay/core';
 import { createRegistryClient, getSnapshot } from '@zkpay/registry';
-import { mintId, resolveNetwork } from '@zkpay/sdk/mint';
+import { eip155Adapter } from '@zkpay/sdk/evm';
+import { anchorFromRegistry, mintId, resolveNetwork } from '@zkpay/sdk/mint';
 import { describe, expect, it } from 'vitest';
 import { CREATE_COMMAND, EXAMPLE_PAYMENT, EXAMPLE_REQUEST } from './example-payment.ts';
 import { listNetworkFacts } from './networks.ts';
@@ -27,6 +28,14 @@ describe('the example payment', () => {
     const { id } = await mintId(terms, { destination });
 
     expect(termsOf(EXAMPLE_PAYMENT.id)).toEqual(termsOf(id));
+  });
+
+  it('has the address that the contract derives for it', async () => {
+    const id = decodeId(EXAMPLE_PAYMENT.id);
+    const { caip2 } = resolveNetwork(createRegistryClient(getSnapshot()), EXAMPLE_REQUEST.network);
+    const anchor = anchorFromRegistry(getSnapshot(), 'eip155', id.fields.scheme, caip2);
+
+    expect(await eip155Adapter.deriveDeposit(id, anchor)).toMatchObject({ address: EXAMPLE_PAYMENT.address });
   });
 
   it('is on a network that is open, and names it', () => {

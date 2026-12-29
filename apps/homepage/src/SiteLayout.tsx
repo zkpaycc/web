@@ -1,6 +1,6 @@
 import { cn } from 'cn';
 import { uiEn } from '@zkpay/i18n';
-import { MenuButton, SiteMenu, type LayoutProps } from '@zkpay/site';
+import { MenuButton, SiteMenu, ThemeButton, type LayoutProps } from '@zkpay/site';
 import { ZkpayLogo } from '@zkpay/ui/brand/logo';
 import { buttonVariants } from '@zkpay/ui/components/button';
 import { SkipLink } from '@zkpay/ui/components/skip-link';
@@ -71,7 +71,6 @@ function SiteHeader({ path }: { readonly path: string | undefined }) {
         <a href="/" className="me-auto flex min-h-11 items-center rounded-xs lg:me-0">
           <ZkpayLogo />
         </a>
-        <MenuButton className="lg:hidden" />
         <SiteMenu className="lg:static lg:me-auto lg:block lg:max-h-none lg:overflow-visible lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
           <nav aria-label="Main">
             <ul role="list" className="flex flex-col lg:flex-row lg:gap-1">
@@ -98,6 +97,8 @@ function SiteHeader({ path }: { readonly path: string | undefined }) {
             Create a test payment
           </a>
         </SiteMenu>
+        <ThemeButton />
+        <MenuButton className="lg:hidden" />
         <a
           href={DASHBOARD_URL}
           className="hidden min-h-11 items-center px-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
@@ -123,9 +124,9 @@ function SiteFooter() {
             private key.
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
+        <div className="columns-2 gap-x-6 sm:columns-3">
           {FOOTER.map(({ title, links }) => (
-            <nav key={title} aria-label={title}>
+            <nav key={title} aria-label={title} className="mb-8 break-inside-avoid">
               <p aria-hidden="true" className="mb-2 font-semibold text-foreground">
                 {title}
               </p>

@@ -26,7 +26,7 @@ The site only says what one of these sources shows. When a source changes, chang
 | --- | --- |
 | The networks, coins, minimums, and what is open | `@zkpay/registry`, tested. A test also fails when a main network opens, and lists the sentences that then have to change |
 | On BNB Smart Chain, USDC and USDT are Binance's versions | [CoinGecko on USDT](https://www.coingecko.com/en/coins/binance-bridged-usdt-bnb-smart-chain) and [on USDC](https://www.coingecko.com/en/coins/binance-bridged-usdc-bnb-smart-chain) name the contracts in the registry. That they are the same contracts is tested |
-| The contracts have not been audited yet | D-190 |
+| No outside firm has audited the contracts | D-190 |
 | A payment counts as paid after about 17 minutes on Ethereum, a minute or two on Base, and a few seconds on BNB Smart Chain, Solana and Sui | Measured on 25 December 2026: 999 to 1039 s, 19 to 100 s depending on the node (77 to 201 s on Base Sepolia), 1 to 2 s, 2 s, and 1 to 2 s. What our monitor waits for is in `docs/05-backend/monitor.md`. On Base that is `safe`, which is not final yet, so don't write "final" |
 | An example payment of 10 USDC is enough to be forwarded automatically on every network | The minimums in `@zkpay/registry`. The create tool starts with the same amount, and its test compares the two |
 | Circle gives out 20 test USDC at a time | [faucet.circle.com](https://faucet.circle.com), read on 25 December 2026 |
@@ -35,14 +35,14 @@ The site only says what one of these sources shows. When a source changes, chang
 
 | Claim | Source |
 | --- | --- |
-| The request on the front page works as it is, and made the payment that is shown next to it | Run against the live API on 25 December 2026. That the payment asks for what the request asks for is tested |
+| The checkout on the front page is the one that its QR code opens | The payment's terms and its address are tested. The texts are those of `apps/pay` |
 | The code examples compile against the SDK and checkout packages | `apps/docs/src/guides.test.ts` compiles every TypeScript snippet in `apps/docs/content/` |
 | Nobody needs an account to create a payment | `POST /v2/payments` is public (`app/apps/api/src/controllers/payments.controller.ts`) |
 | We never ask for an email address or a password | D-187 |
 | The SDK makes the payment id on the merchant's server and checks every answer | `ts-sdk/packages/sdk/src/mint.ts` and `client.ts` |
-| Webhooks are signed, and tried again for 72 hours | `app/apps/relay/src/signing-service.ts` and `backoff.ts` |
+| Webhooks are signed, and sent up to 20 times over about 8 hours | `app/apps/relay/src/signing-service.ts` and `backoff.ts` |
 | With an account, a merchant can accept small differences | `tolerance_bps` in `app/apps/api/src/controllers/merchants.controller.ts` |
-| A payment can show until when its price holds | `quote_expiry`, in `apps/docs/content/02-amounts.md` |
+| A payment can show until when its price holds | `quote_expiry`, in `apps/docs/content/amounts.md` |
 | The explorer checks the contract on every network, and compares the address on Ethereum, Base and BNB Smart Chain | `apps/pay/src/pipeline.ts`, `checkAnchor` of each adapter in `@zkpay/sdk` |
 | The pay page warns when a recipient on Ethereum, Base or BNB Smart Chain is on a sanctions list, and blocks nothing | `apps/pay/src/sanctions-check.ts`, D-160 |
 | The licence lets anyone run the pay page, the dashboard and the backend, on zkpay's own contracts | `LICENSE`, D-148 |

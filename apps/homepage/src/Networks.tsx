@@ -52,7 +52,7 @@ export function Networks() {
     <>
       <Heading title="Open today" />
       <p>
-        These are test networks. Their coins are worth nothing, and there is no USDT. Everything else works as it will
+        These are testnets. Their coins are worth nothing, and there is no USDT. Everything else works as it will
         with real money.
       </p>
       <NetworkTable label="Networks that are open" networks={networks.filter(({ isOpen }) => isOpen)} />
@@ -62,10 +62,10 @@ export function Networks() {
         own test coin for the network fee.
       </p>
 
-      <Heading title="Open after the audits" />
+      <Heading title="Coming soon" />
       <p>
-        The money on these networks is real, so they open after the contract audits. On BNB Smart Chain, USDC and USDT
-        are Binance&apos;s versions of the coins, not the ones that Circle and Tether issue themselves.
+        These are the mainnets, where the money is real. On BNB Smart Chain, USDC and USDT are Binance&apos;s versions
+        of the coins, not the ones that Circle and Tether issue themselves.
       </p>
       <NetworkTable label="Networks that are not open yet" networks={networks.filter(({ isOpen }) => !isOpen)} />
 

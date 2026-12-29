@@ -38,7 +38,7 @@ const WORDS: readonly Rule[] = [
   ),
   wording(
     'there is no report to link to yet',
-    /(?<!(?:\bnot|\bnever|n't)(?: yet)?(?: been)? )\baudited\b(?![^.]*\?)/,
+    /(?<!\bno (?:outside )?firm has |(?:\bnot|\bnever|n't)(?: yet)?(?: been)? )\baudited\b(?![^.]*\?)/,
   ),
 ];
 
