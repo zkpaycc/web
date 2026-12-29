@@ -40,3 +40,11 @@ export function listNetworkFacts(snapshot: Snapshot = getSnapshot()): NetworkFac
     }))
     .sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }
+
+export function listMainnets(): NetworkFacts[] {
+  return listNetworkFacts().filter(({ isTestnet }) => !isTestnet);
+}
+
+export function countCoins(networks: readonly NetworkFacts[]): number {
+  return new Set(networks.flatMap(({ coins }) => coins.map(({ symbol }) => symbol))).size;
+}

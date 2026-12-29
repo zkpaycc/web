@@ -31,11 +31,10 @@ export function Control() {
         ))}
       </TextTable>
       <div className="mt-6 flex items-start gap-3 rounded-xl border bg-card p-4 text-sm shadow-xs">
-        <ShieldAlertIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning" />
-        <p className="m-0 text-pretty text-muted-foreground">
-          The contracts have not been audited yet, which is why only test networks are open. And somebody who breaks into
-          our servers could give out wrong details for new payments, so the SDK makes them on your own server and checks
-          every answer. <a href="/security">Read more about security</a>.
+        <ShieldAlertIcon aria-hidden="true" className="size-5 shrink-0 text-warning" />
+        <p className="my-0! text-pretty text-muted-foreground">
+          Somebody who breaks into our servers could give out wrong details for new payments. So the SDK creates each
+          payment on your own server and checks every answer. <a href="/security">Read more about security</a>.
         </p>
       </div>
     </Section>

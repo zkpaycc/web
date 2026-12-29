@@ -56,6 +56,7 @@ describe('checkText', () => {
     'The contracts are not audited yet',
     "The contracts haven't been audited yet",
     'The contracts have not yet been audited',
+    'No outside firm has audited the contracts.',
     'Have the contracts been audited?',
     'Read `payment.settlements` or `settlement_status`.',
     '```ts\nconst settlements = payment.settlements;\n```',

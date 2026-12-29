@@ -1,3 +1,4 @@
+export const API_URL = 'https://api.zkpay.cc';
 export const PAY_URL = 'https://pay.zkpay.cc';
 export const CREATE_PAYMENT_URL = `${PAY_URL}/new`;
 export const EXPLORER_URL = `${PAY_URL}/x`;

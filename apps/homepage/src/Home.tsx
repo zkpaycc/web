@@ -36,7 +36,8 @@ export function Home() {
               Try it with test money
             </h2>
             <p className="text-base text-pretty text-muted-foreground sm:text-lg">
-              Try the live checkout demo or start taking testnet payments with no account required.
+              Play a customer and a shop in the live demo, or create your first payment with one request. You need no
+              account for either.
             </p>
             <div className="pt-2">
               <Actions />

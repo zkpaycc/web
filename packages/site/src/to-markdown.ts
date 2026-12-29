@@ -8,6 +8,10 @@ const turndown = new TurndownService({
 })
   .remove(['button', 'figcaption', 'input', 'label', 'legend', 'nav', 'script', 'style'])
   .remove((node) => node.nodeName === 'svg')
+  .addRule('picture', {
+    filter: (node) => node.getAttribute('role') === 'img',
+    replacement: (_, node) => (node.parentElement?.nodeName === 'A' ? (node.getAttribute('aria-label') ?? '') : ''),
+  })
   .addRule('linkToItself', {
     filter: (node) => node.nodeName === 'A' && /^H[1-6]$/.test(node.parentNode?.nodeName ?? ''),
     replacement: (content) => content,

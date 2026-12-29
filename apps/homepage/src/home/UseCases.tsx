@@ -4,27 +4,25 @@ import { Section } from './Section.tsx';
 
 const CASES = [
   {
-    index: '01',
     title: 'One-time payments',
-    description: 'Fixed amount, clear countdown, instant return options, and printable receipt.',
+    description: 'A fixed amount for one order or invoice, with a receipt at the end.',
     points: [
-      'Fast Return lets small stablecoin buyers return as soon as payment is detected.',
-      'Hosted redirect by default, with optional desktop popup mode.',
-      'Final fulfillment always waits for signed confirmation webhooks.',
+      'Your customer can go back to your shop once the money is seen or confirmed.',
+      'The checkout opens as a page, or in a popup on a desktop.',
+      'A signed webhook tells your server when to ship.',
     ],
-    linkLabel: 'Checkout guide',
+    linkLabel: 'Add a checkout',
     href: `${DOCS_URL}/checkout-and-embed`,
   },
   {
-    index: '02',
     title: 'Payment channels',
-    description: 'Give every customer a permanent deposit address with live balance updates.',
+    description: 'An address for each customer, for balances and top-ups.',
     points: [
-      'Accept any amount, any number of times, with no memo or destination tag needed.',
-      'Drop in a single web component that verifies the address in the browser.',
-      'Receive per-transfer webhooks for seen, confirmed, and dropped deposits.',
+      'They send any amount at any time, with no memo or tag to forget.',
+      'One HTML element shows the address on your page and checks it first.',
+      'You get a webhook for each transfer.',
     ],
-    linkLabel: 'Channels guide',
+    linkLabel: 'Set up a payment channel',
     href: `${DOCS_URL}/payment-channels`,
   },
 ] as const;
@@ -33,13 +31,12 @@ export function UseCases() {
   return (
     <Section
       title="Built for stores and platforms"
-      lead="Use one-time checkouts for orders and invoices, or reusable payment channels for customer balances and exchanges."
+      lead="Ask for a fixed amount for one order, or give each customer an address that they can pay again and again."
     >
       <div className="not-prose grid grid-cols-1 divide-y rounded-2xl border bg-card md:grid-cols-2 md:divide-x md:divide-y-0">
         {CASES.map((item) => (
-          <div key={item.index} className="flex flex-col justify-between gap-6 p-6 sm:p-7">
+          <div key={item.title} className="flex flex-col justify-between gap-6 p-6 sm:p-7">
             <div className="flex flex-col gap-3">
-              <span className="font-mono text-xs font-medium text-muted-foreground">{item.index}</span>
               <h3 className="text-xl font-semibold tracking-tight text-foreground">{item.title}</h3>
               <p className="text-sm text-pretty text-muted-foreground">{item.description}</p>
               <ul role="list" className="mt-2 space-y-2.5 text-sm text-muted-foreground">

@@ -7,7 +7,7 @@ import { Home } from './Home.tsx';
 import { Networks, NetworksOpening } from './Networks.tsx';
 import { SiteLayout } from './SiteLayout.tsx';
 import { readPage } from './content.ts';
-import { DOCS_URL } from './links.ts';
+import { API_URL, DOCS_URL } from './links.ts';
 import { renderSecurityTxt } from './security-txt.ts';
 
 function toRead(text: ReactElement): ReactElement {
@@ -23,6 +23,7 @@ export const site: Site = {
   url: 'https://zkpay.cc',
   name: 'zkpay',
   Layout: SiteLayout,
+  scriptBlocksPaint: true,
   pages: [
     {
       path: '/',
@@ -32,8 +33,8 @@ export const site: Site = {
     },
     {
       path: '/demo',
-      title: 'Live checkout demo',
-      description: 'Try one-time checkout with Fast Return and reusable payment channels end to end on test networks.',
+      title: 'Live demo',
+      description: 'Buy something in a small test shop, pay with test coins, and watch what the shop sees at the same time.',
       content: <Demo />,
     },
     {
@@ -76,7 +77,7 @@ export const site: Site = {
     },
     {
       title: 'OpenAPI document',
-      url: 'https://api.zkpay.cc/v2/openapi.json',
+      url: `${API_URL}/v2/openapi.json`,
       description: 'Every route and webhook event of the live API, for tools.',
     },
   ],

@@ -1,14 +1,17 @@
 import { DESCRIPTION } from '@zkpay/site';
 import { Actions } from '../Actions.tsx';
 import { Container } from '../Container.tsx';
+import { countCoins, listMainnets } from '../networks.ts';
 import { ProductShowcase } from './ProductShowcase.tsx';
 
-const PROOF_POINTS = [
+const mainnets = listMainnets();
+
+const FACTS = [
   { value: '0.5%', label: 'Flat fee' },
-  { value: '0', label: 'Custody' },
-  { value: '5', label: 'Launch networks' },
-  { value: 'None', label: 'Account needed' },
-] as const;
+  { value: String(mainnets.length), label: 'Networks' },
+  { value: String(countCoins(mainnets)), label: 'Coins' },
+  { value: 'No', label: 'Account needed' },
+];
 
 export function Hero() {
   return (
@@ -20,7 +23,7 @@ export function Hero() {
               aria-hidden="true"
               className="size-2 shrink-0 rounded-full bg-warning forced-colors:bg-[CanvasText]"
             />
-            <span>Test networks are open. Mainnets open after the contract audits.</span>
+            <span>Testnets are open today. Mainnet is coming soon.</span>
           </p>
           <h1 className="text-4xl/[1.04] font-semibold tracking-[-0.035em] text-balance sm:text-5xl/[1.03] xl:text-[3.75rem]/[1.02]">
             Get paid in crypto, straight to your own wallet.
@@ -30,7 +33,7 @@ export function Hero() {
           </p>
           <Actions />
           <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-5 border-t pt-6 sm:grid-cols-4">
-            {PROOF_POINTS.map(({ value, label }) => (
+            {FACTS.map(({ value, label }) => (
               <div key={label} className="flex flex-col gap-0.5">
                 <dt className="text-xs text-muted-foreground">{label}</dt>
                 <dd className="order-first text-xl font-semibold tracking-tight text-foreground tabular-nums">

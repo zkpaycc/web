@@ -9,7 +9,7 @@ export function Actions() {
   return (
     <p className="not-prose flex flex-wrap items-center gap-3">
       <a href="/demo" className={cn(buttonVariants({ size: 'lg' }), SIZE_CLASSES, 'shadow-sm')}>
-        Try live demo
+        Try the live demo
         <ArrowRightIcon aria-hidden="true" className="size-4" />
       </a>{' '}
       <a href={DOCS_URL} className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), SIZE_CLASSES)}>

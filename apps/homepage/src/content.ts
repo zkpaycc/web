@@ -12,7 +12,6 @@ export function readPage(name: string): RenderedMarkdown {
   return renderMarkdown(readContent(name));
 }
 
-/** The entry of the FAQ for each question, heading included. */
 export function readAnswers(questions: readonly string[]): RenderedMarkdown[] {
   const entries = readContent('faq').split(/^(?=##+ )/m);
   return questions.map((question) => {

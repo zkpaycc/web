@@ -5,18 +5,18 @@ import { Section } from './Section.tsx';
 const STEPS = [
   {
     index: '01',
-    title: 'Keep your payment IDs',
-    body: 'Download your recovery kit anytime from the dashboard, or store payment IDs in your own database.',
+    title: 'Keep your payment ids',
+    body: 'Store them in your own database, or download all of them from the dashboard.',
   },
   {
     index: '02',
-    title: 'Use any gas wallet',
-    body: 'Run the open-source recovery tool or open the explorer with any wallet to pay network gas. Hardware wallets work too.',
+    title: 'Use any wallet',
+    body: "Run our open-source tool, or open the payment in the explorer. The wallet needs a little of the network's own coin.",
   },
   {
     index: '03',
-    title: 'Funds arrive in your wallet',
-    body: 'The contract only sends to the destination locked inside the payment ID. Nobody can redirect it.',
+    title: 'The contract pays you',
+    body: 'Your wallet is part of the payment address. Apart from the 0.5% fee, the money can go nowhere else.',
   },
 ] as const;
 
@@ -24,7 +24,7 @@ export function Recovery() {
   return (
     <Section
       title="You can collect your money without us."
-      lead="The contracts never depend on our servers. If zkpay disappeared tomorrow, your payment IDs remain enough to collect every deposit."
+      lead="The contracts don't need our servers. If zkpay disappeared tomorrow, your payment ids would be enough to collect every payment."
     >
       <div className="not-prose grid grid-cols-1 divide-y rounded-2xl border bg-card md:grid-cols-3 md:divide-x md:divide-y-0">
         {STEPS.map(({ index, title, body }) => (

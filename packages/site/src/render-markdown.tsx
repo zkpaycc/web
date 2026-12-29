@@ -159,6 +159,7 @@ export interface RenderedMarkdown {
   readonly description: string;
   readonly markdown: string;
   readonly opening: string;
+  readonly lead: string;
   readonly text: string;
 }
 
@@ -173,6 +174,7 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
     description: plainText(paragraph.tokens),
     markdown,
     opening: marked.parser([heading, paragraph]),
+    lead: marked.parser([paragraph]),
     text: renderText(marked, text),
   };
 }

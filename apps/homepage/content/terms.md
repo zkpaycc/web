@@ -1,6 +1,6 @@
 # Terms of use
 
-What zkpay does, what it doesn't do, and what is up to you. This version is from 25 December 2026.
+What zkpay does, what it doesn't do, and what is up to you. This version is from 29 December 2026.
 
 ## What zkpay is
 
@@ -17,7 +17,7 @@ The networks charge their own fees. The payer pays for their own transfer, and w
 ## What we do
 
 - We watch the networks for payments and show what we see on the pay page, in the dashboard and through the API.
-- We send signed webhooks for the payments you registered, and try again for 72 hours if your server doesn't accept them.
+- We send signed webhooks for the payments you registered, and try up to 20 times over about 7.5 hours if your server doesn't accept them. Once it has failed for an hour, each event gets one last try.
 - Our bot calls the contract for you and pays the network fee, once a [minimum](/networks) has arrived. It can't change where the money goes, and anyone else can make the same call.
 
 ## What we don't do
@@ -36,9 +36,9 @@ The networks charge their own fees. The payer pays for their own transfer, and w
 - Tell your customers who you are. A zkpay link doesn't prove it.
 - Don't use zkpay to cheat people or to break the law, and don't attack or flood our servers. Research in good faith is welcome, as the [security page](/security) explains.
 
-## Test networks
+## Testnets
 
-Only test networks are open today, and their coins are worth nothing. We may reset our test data and delete test payments and accounts at any time. The contracts have not been audited yet, and mainnets open after the audits.
+Only testnets are open today, and their coins are worth nothing. We may reset our test data and delete test payments and accounts at any time. No outside firm has audited the contracts.
 
 ## No warranty
 

@@ -138,17 +138,14 @@ describe('what the site says about networks', () => {
 
   it('is right in these sentences that no main network is open (rewrite each of them when this fails)', () => {
     expect(networks.filter(({ isOpen, isTestnet }) => isOpen && !isTestnet)).toEqual([]);
-    expect(read('index.md')).toContain('Test networks are open. Mainnets open after the contract audits.');
-    expect(read('index.md')).toContain('The contracts have not been audited yet, which is why only test networks are open.');
-    expect(read('index.md')).toContain('The test networks are open now, with fewer coins.');
+    expect(read('index.md')).toContain('Testnets are open today. Mainnet is coming soon.');
+    expect(read('index.md')).toContain('The testnets are open now, with fewer coins. Mainnet is coming soon.');
     expect(read('index.md')).toContain('## Try it with test money');
     expect(read('index.html')).toContain('Create a test payment');
-    expect(read('networks.md')).toContain('These are test networks.');
-    expect(read('networks.md')).toContain('The money on these networks is real, so they open after the contract audits.');
-    expect(read('faq.md')).toContain('### Can I take real payments today?\n\nNot yet.');
-    expect(read('faq.md')).toContain('### Have the contracts been audited?\n\nNot yet.');
-    expect(read('security.md')).toContain('Only test networks are open until they are.');
-    expect(read('terms.md')).toContain('Only test networks are open today');
+    expect(read('networks.md')).toContain('These are testnets.');
+    expect(read('networks.md')).toContain('## Coming soon');
+    expect(read('faq.md')).toContain('### Can I take real payments today?\n\nSoon.');
+    expect(read('terms.md')).toContain('Only testnets are open today');
   });
 });
 
@@ -189,7 +186,12 @@ describe('the front page', () => {
     }
   });
 
-  it('has no trace of drawings or tabs in its Markdown copy', () => {
-    expect(read('index.md')).not.toMatch(/<(?:svg|path|text|input)|QR code that opens|Checkout modes/);
+  it('has words for every link and space between the coins in its Markdown copy', () => {
+    expect(read('index.md')).not.toContain('[](');
+    expect(read('index.md')).toContain('| BNB Smart Chain | USDC, USDT, BNB |');
+  });
+
+  it('has no trace of its pictures in its Markdown copy', () => {
+    expect(read('index.md')).not.toMatch(/<(?:svg|path|text|input)|QR code that opens|Kinds of payments/);
   });
 });

@@ -26,8 +26,8 @@ The site only says what one of these sources shows. When a source changes, chang
 | --- | --- |
 | The networks, coins, minimums, and what is open | `@zkpay/registry`, tested. A test also fails when a main network opens, and lists the sentences that then have to change |
 | On BNB Smart Chain, USDC and USDT are Binance's versions | [CoinGecko on USDT](https://www.coingecko.com/en/coins/binance-bridged-usdt-bnb-smart-chain) and [on USDC](https://www.coingecko.com/en/coins/binance-bridged-usdc-bnb-smart-chain) name the contracts in the registry. That they are the same contracts is tested |
-| The contracts have not been audited yet | D-190 |
-| A payment counts as paid after about 17 minutes on Ethereum, a minute or two on Base, and a few seconds on BNB Smart Chain, Solana and Sui | Measured on 25 December 2026: 999 to 1039 s, 19 to 100 s depending on the node (77 to 201 s on Base Sepolia), 1 to 2 s, 2 s, and 1 to 2 s. What our monitor waits for is in `docs/05-backend/monitor.md`. On Base that is `safe`, which is not final yet, so don't write "final" |
+| No outside firm has audited the contracts | `docs/audits/README.md`: every audit so far was internal |
+| A payment counts as paid after 13 to 19 minutes on Ethereum, a minute or two on Base, and a few seconds on BNB Smart Chain, Solana and Sui | Ethereum finalizes a block after 2 to 3 epochs of 6.4 minutes. Measured on 25 December 2026: 999 to 1039 s on Ethereum and 1 to 2 s on Sui. On 29 December 2026: 80 to 118 s on Base, 1 to 2 s on BNB Smart Chain and under 1 s on Solana. What our monitor waits for is in `docs/05-backend/monitor.md`. On Base that is `safe`, which is not final yet, so don't write "final" |
 | An example payment of 10 USDC is enough to be forwarded automatically on every network | The minimums in `@zkpay/registry`. The create tool starts with the same amount, and its test compares the two |
 | Circle gives out 20 test USDC at a time | [faucet.circle.com](https://faucet.circle.com), read on 25 December 2026 |
 
@@ -35,14 +35,19 @@ The site only says what one of these sources shows. When a source changes, chang
 
 | Claim | Source |
 | --- | --- |
-| The request on the front page works as it is, and made the payment that is shown next to it | Run against the live API on 25 December 2026. That the payment asks for what the request asks for is tested |
+| The QR code on the front page opens the example checkout | A browser test scans it. The payment's terms are tested, and it is registered with the live API. The payment channel next to it is a drawing with made-up numbers |
+| The checkout ends with a receipt to print or save, and opens as a page, or in a popup on a desktop | `apps/pay/src/checkout`, and "Open a popup" in `apps/docs/content/checkout-and-embed.md` |
+| One HTML element shows a payment channel's address and checks it first | `<zkpay-channel>`, `ts-sdk/packages/checkout/src/elements.ts` |
+| You can download all of your payment ids from the dashboard | `apps/dashboard/src/screens/RecoveryKitScreen.tsx` |
 | The code examples compile against the SDK and checkout packages | `apps/docs/src/guides.test.ts` compiles every TypeScript snippet in `apps/docs/content/` |
 | Nobody needs an account to create a payment | `POST /v2/payments` is public (`app/apps/api/src/controllers/payments.controller.ts`) |
 | We never ask for an email address or a password | D-187 |
 | The SDK makes the payment id on the merchant's server and checks every answer | `ts-sdk/packages/sdk/src/mint.ts` and `client.ts` |
-| Webhooks are signed, and tried again for 72 hours | `app/apps/relay/src/signing-service.ts` and `backoff.ts` |
+| Your customer can go back to the shop once the money is seen or confirmed | `return_on` and the Fast Return settings, D-203 |
+| A payment channel sends a webhook for each transfer | `app/libs/domain/src/projection`, and "Credit each deposit" in `apps/docs/content/payment-channels.md` |
+| Webhooks are signed, and sent up to 20 times over about 7.5 hours | `app/apps/relay/src/signing-service.ts` and `core/retry-policy.ts` |
 | With an account, a merchant can accept small differences | `tolerance_bps` in `app/apps/api/src/controllers/merchants.controller.ts` |
-| A payment can show until when its price holds | `quote_expiry`, in `apps/docs/content/02-amounts.md` |
+| A payment can show until when its price holds | `quote_expiry`, in `apps/docs/content/amounts.md` |
 | The explorer checks the contract on every network, and compares the address on Ethereum, Base and BNB Smart Chain | `apps/pay/src/pipeline.ts`, `checkAnchor` of each adapter in `@zkpay/sdk` |
 | The pay page warns when a recipient on Ethereum, Base or BNB Smart Chain is on a sanctions list, and blocks nothing | `apps/pay/src/sanctions-check.ts`, D-160 |
 | The licence lets anyone run the pay page, the dashboard and the backend, on zkpay's own contracts | `LICENSE`, D-148 |
@@ -52,9 +57,9 @@ The site only says what one of these sources shows. When a source changes, chang
 | Claim | Source |
 | --- | --- |
 | What we store about a payment and an account | `app/libs/db/src/entities/index.ts` |
-| An IP address is stored only as a keyed hash, and an API key only as a hash | `app/apps/api/src/common/errors.filter.ts`, `app/apps/api/src/auth/auth.service.ts` |
+| An IP address is stored only as a keyed hash, and an API key only as a hash | `app/apps/api/src/common/request-context.ts`, `app/apps/api/src/auth/api-key-token.ts` |
 | Request logs are kept for 30 days, load balancer logs for 90, backups for 14 | Google Cloud's default for logs, `app/terraform/modules/gcp/edge`, `app/terraform/modules/gcp/data` |
 | No analytics and no cookies | D-124, `scripts/check-no-analytics.ts` |
-| What stays in the browser | Everything that calls `saveSetting` in `packages/ui/src/lib/settings.ts`, `apps/pay/src/explorer/watch/watch-store.ts`, `apps/dashboard/src/api-client.ts` |
+| What stays in the browser | Everything that calls `saveSetting` in `packages/ui/src/lib/settings.ts`, `apps/pay/src/explorer/watch/watch-store.ts`, `apps/dashboard/src/session/session.ts`, `packages/site/src/code-language.ts` and `apps/homepage/src/demo/orders.ts` |
 | Who runs the nodes that we and the pay page ask | `app/terraform/live/rpc-config.json`, `@zkpay/registry/public-rpcs` |
 | How fast we answer a security report, and when it can be published | `SECURITY.md` |
