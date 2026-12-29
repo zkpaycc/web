@@ -236,8 +236,8 @@ export async function findKeyboardProblems(page: Page): Promise<readonly string[
         const y = middleInWindow(top, bottom, innerHeight);
         return control.contains(document.elementFromPoint(x, y));
       };
-      // Safari's engine scrolls to a control only a moment after it got the focus.
-      const deadline = performance.now() + 500;
+      // Safari's engine scrolls to a control with the next frame, which can take a second right after a page has loaded.
+      const deadline = performance.now() + 3_000;
       while (!isInView() && performance.now() < deadline) await new Promise(requestAnimationFrame);
       return !isInView();
     }, index);
