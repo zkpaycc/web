@@ -4,7 +4,6 @@ import { lookupTransaction, type TxLookupOptions, type TxLookupResult } from './
 export interface TxLookup {
   readonly isLooking: boolean;
   readonly result: TxLookupResult | null;
-  /** Resolves to undefined when the answer is no longer wanted. */
   readonly lookUp: (hash: string) => Promise<TxLookupResult | undefined>;
   readonly clear: () => void;
 }

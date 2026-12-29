@@ -94,7 +94,6 @@ export function isKind(name: string): name is keyof typeof KINDS {
   return Object.hasOwn(KINDS, name);
 }
 
-/** The API can add a name before this page knows it. It is then shown as it is. */
 function asItIs(name: string): string {
   return name.replaceAll('_', ' ');
 }

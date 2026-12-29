@@ -23,7 +23,6 @@ for (const locale of SUPPORTED_LOCALES) {
   });
 }
 
-/** Two Latin words in a row that name nothing are a text that nobody translated. */
 async function findEnglish(page: Page): Promise<readonly string[]> {
   const texts = await page.evaluate(() => {
     const isForReaders = (element: Element | null): boolean =>
@@ -59,7 +58,6 @@ function isReadFromTheLeft(amount: Locator): Promise<boolean> {
   });
 }
 
-/** A long value fills several lines, and each of them has to start on the left, like in a wallet or a terminal. */
 function findCrookedValues(page: Page): Promise<readonly string[]> {
   return page.evaluate(() => {
     const startsOfLines = (value: Element): readonly number[] => {

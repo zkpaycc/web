@@ -53,13 +53,13 @@ describe('the lint rules', { timeout: 30_000 }, () => {
     'export const msgs = { found: (paymentRef: string) => `Ref ${paymentRef}` };',
     'export const msgs = { signed: (signature: string) => `Sig ${signature}` };',
     'export const msgs = { link: (id: string) => `Id ${id}` };',
-  ])('refuse exact machine values in i18n messages: %s', async (code) => {
+  ])('refuse a message that takes an address, an id or a hash: %s', async (code) => {
     expect(await listBrokenRules(code, 'packages/i18n/src/pay.en.ts')).toEqual([
       'zkpay/no-bare-exact-values-in-messages',
     ]);
   });
 
-  it('allow safe prose parameters in i18n messages', async () => {
+  it('let a message take an amount and a network', async () => {
     const ok = 'export const msgs = { pay: (amount: string, network: string) => `Pay ${amount} on ${network}` };';
     expect(await listBrokenRules(ok, 'packages/i18n/src/pay.en.ts')).toEqual([]);
   });
@@ -77,7 +77,7 @@ describe('the lint rules', { timeout: 30_000 }, () => {
   it.each([
     'import { CopyValue } from "@zkpay/ui/components/copy-value"; export function View({ address }: { address: string }) { return <p><CopyValue>{address}</CopyValue></p>; }',
     'export function View({ address }: { address: string }) { return <p><bdi dir="ltr">{address}</bdi></p>; }',
-  ])('allow exact machine values inside CopyValue or bdi: %s', async (code) => {
+  ])('let an address stand inside CopyValue or bdi: %s', async (code) => {
     expect(await listBrokenRules(code, 'apps/pay/src/App.tsx')).toEqual([]);
   });
 });

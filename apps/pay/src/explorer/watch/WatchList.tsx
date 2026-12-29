@@ -43,7 +43,7 @@ interface WatchedPaymentProps {
   readonly onRemove: (digestHex: string, row: HTMLLIElement | null) => Promise<void>;
 }
 
-/** Takes plain values, because each change of the list makes new entries, and those would draw every row again. */
+/** Takes plain values, because each change of the list makes new entry objects. */
 const WatchedPayment = memo(function WatchedPayment({ digestHex, id, label, canForward, onRemove }: WatchedPaymentProps) {
   const language = useLanguage();
   const { watchList: text } = language.text;

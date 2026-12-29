@@ -111,7 +111,6 @@ interface EventRowProps {
   readonly endpointId: string;
 }
 
-/** An endpoint gets the events of both modes, so each one says which it belongs to. */
 function EventRow({ event, endpointId }: EventRowProps): ReactElement {
   const { registry } = useConfig();
   const { isOwner } = useAccount();

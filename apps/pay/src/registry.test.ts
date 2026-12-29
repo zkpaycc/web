@@ -15,7 +15,6 @@ import {
 
 const BASE = 'eip155:8453';
 
-/** Has contracts only on Base. */
 function registryWith(statuses: readonly string[]): RegistryClient {
   const snapshot = getSnapshot();
   const onBase = snapshot.schemeDeployments.find(({ caip2 }) => caip2 === BASE);
@@ -40,28 +39,28 @@ describe('a network is closed for new payments', () => {
   });
 });
 
-describe('registry helpers', () => {
-  it('knows which networks share a deployed contract and which do not', () => {
+describe('the registry', () => {
+  it('knows which networks share a contract', () => {
     expect(sharesContract(NETWORKS.BASE_SEPOLIA, NETWORKS.SEPOLIA)).toBe(true);
     expect(sharesContract(NETWORKS.BASE_SEPOLIA, 'eip155:999999')).toBe(false);
     expect(sharesContract('eip155:999999', 'eip155:999999')).toBe(false);
   });
 
-  it('builds explorer URLs and returns undefined for unknown networks', () => {
+  it('links to the block explorer of a network, and to none when the network is not listed', () => {
     expect(transactionUrl(BASE, '0xabc/1')).toBe('https://basescan.org/tx/0xabc%2F1');
     expect(addressUrl(BASE, '0xdef?x')).toBe('https://basescan.org/address/0xdef%3Fx');
     expect(transactionUrl('eip155:999999', '0xabc')).toBeUndefined();
     expect(addressUrl('eip155:999999', '0xabc')).toBeUndefined();
   });
 
-  it('returns native decimals by family', () => {
+  it('knows the decimals of the native coin in each family', () => {
     expect(nativeDecimals('eip155')).toBe(18);
     expect(nativeDecimals('solana')).toBe(9);
     expect(nativeDecimals('sui')).toBe(9);
     expect(nativeDecimals(undefined)).toBe(9);
   });
 
-  it('resolves networkOf for both listed and unknown network refs', () => {
+  it('has no name but the id for a network that is not listed', () => {
     const unknownEvm = decodeId(
       encodeId({
         family: FAMILY_CODES.eip155,
@@ -75,7 +74,7 @@ describe('registry helpers', () => {
     expect(networkOf(unknownEvm)).toEqual({ caip2: 'eip155:999999', networkName: 'eip155:999999', testnet: false });
   });
 
-  it('resolves payment display across EVM, Solana, Sui, native, and unlisted assets', async () => {
+  it('finds the coin and the contract of a payment in every family, also of an unlisted token', async () => {
     const [evmUsdc, evmEth, solUsdc, suiUsdc, unlisted] = await Promise.all([
       mint({ asset: 'USDC' }),
       mint({ asset: 'ETH' }),

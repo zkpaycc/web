@@ -69,10 +69,7 @@ function useUi(): Ui {
   return ui;
 }
 
-/**
- * Makes a screen reader say what the app announces. The page has one and an open dialog another, because
- * browsers hide the rest of the page from screen readers while a dialog is open.
- */
+/** An open dialog needs one of its own, because browsers hide the rest of the page from screen readers. */
 function LiveRegion() {
   const { number, message } = useContext(AnnouncementContext);
   const [saidBefore] = useState(number);
@@ -84,7 +81,7 @@ function LiveRegion() {
       aria-atomic="true"
       className="sr-only select-none"
     >
-      {/* Every announcement is a new element, because a text that stays the same is not said again. */}
+      {/* A text that stays the same is not said again, so every announcement is a new element. */}
       {number === saidBefore ? null : <span key={number}>{message}</span>}
     </div>
   );
@@ -122,10 +119,7 @@ const useUiStrings = (): UiStrings => useUi().strings;
 const useNavigate = (): Ui['navigate'] => useUi().navigate;
 const useAnnounce = (): Ui['announce'] => useUi().announce;
 
-/**
- * Says a message that the page shows, whenever it appears or changes. A message in a live region of its own would
- * stay silent, because a screen reader only follows the regions that were there before their text.
- */
+/** Not a live region of its own, because a screen reader only follows those that were there before their text. */
 function useSpoken(message: string | undefined): void {
   const announce = useAnnounce();
   useEffect(() => {

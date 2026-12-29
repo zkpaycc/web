@@ -13,7 +13,6 @@ function paymentsUrl(apiBaseUrl: string): string {
   return `${apiBaseUrl.replace(/\/+$/, '')}/v2/payments`;
 }
 
-/** This page can be older or newer than the API, so it checks what it is going to read. */
 export function isPayment(body: unknown): body is Payment {
   if (typeof body !== 'object' || body === null) return false;
   const { digest, deposit_address, status, received, transfers, settlements } = body as Partial<Payment>;
@@ -51,7 +50,6 @@ export async function readPayment(
 
 export type RegisterAnswer =
   | { readonly kind: 'registered' }
-  /** `reason` is what zkpay says, in English. */
   | { readonly kind: 'refused'; readonly reason: string }
   | { readonly kind: 'failed' };
 

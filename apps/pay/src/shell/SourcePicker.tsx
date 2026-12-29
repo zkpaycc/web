@@ -20,7 +20,6 @@ const OTHER = 'other';
 
 interface SourceFormProps {
   readonly networkName: string;
-  /** The first is the one in use. */
   readonly urls: readonly string[];
   readonly onChoose: (url: string) => void;
 }

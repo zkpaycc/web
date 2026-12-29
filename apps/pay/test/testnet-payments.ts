@@ -30,7 +30,6 @@ export const SUI_TESTNET_PAYMENT = {
   }),
 };
 
-/** Payments of contracts that zkpay has replaced, so that nobody should pay them any more. */
 export const REPLACED_PAYMENTS = [
   {
     network: 'Base Sepolia',

@@ -78,7 +78,6 @@ async function askWallet({ wallet }: Extension, request: WalletRequest): Promise
   }
 }
 
-/** Runs in the page, where it does what a wallet extension does (EIP-6963). */
 function offerTestWallet(): void {
   const provider = {
     request: async (request: WalletRequest): Promise<unknown> => {

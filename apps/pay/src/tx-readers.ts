@@ -407,7 +407,6 @@ const READERS: Readonly<Record<TxLookupFamily, ReadTx>> = {
   sui: readSuiTx,
 };
 
-/** Asks one node after the other until one can say what the transaction did, or that it still waits. */
 export async function readTx(family: TxLookupFamily, question: TxQuestion): Promise<NodeAnswer<TxFacts>> {
   let best: NodeAnswer<TxFacts>;
   for (const node of question.nodes) {

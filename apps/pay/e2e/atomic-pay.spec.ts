@@ -18,7 +18,7 @@ async function openCheckout(page: Page, id: string, options: NetworkOptions = {}
   await page.goto(`${base}/p/${id}`);
 }
 
-test('an EIP-5792 wallet sends one atomic batch of transfer and sweep without approve or signature', async ({ page }) => {
+test('a wallet that can batch calls pays and forwards in one batch, without a signature', async ({ page }) => {
   const walletCalls = await installWallet(page, 'SmartMask', { atomicCapability: 'supported' });
   await openCheckout(page, usdc.id);
 
@@ -37,7 +37,7 @@ test('an EIP-5792 wallet sends one atomic batch of transfer and sweep without ap
   expect(calls.filter(({ method }) => /sign/i.test(method))).toEqual([]);
 });
 
-test('a pre-submission EIP-5792 refusal falls back to a plain ERC-20 transfer', async ({ page }) => {
+test('a wallet that refuses the batch sends a plain transfer instead', async ({ page }) => {
   const walletCalls = await installWallet(page, 'FallbackMask', {
     atomicCapability: 'supported',
     sendCallsErrorCode: 5700,
@@ -52,7 +52,7 @@ test('a pre-submission EIP-5792 refusal falls back to a plain ERC-20 transfer', 
   expect(calls.filter(({ method }) => method === 'eth_sendTransaction')).toHaveLength(1);
 });
 
-test('a native ETH wallet payment calls factory payNative in a single transaction', async ({ page }) => {
+test('a payment in ETH is one call to the zkpay contract, without a signature', async ({ page }) => {
   const walletCalls = await installWallet(page, 'TestMask');
   await openCheckout(page, eth.id);
 
@@ -69,7 +69,7 @@ test('a native ETH wallet payment calls factory payNative in a single transactio
   expect(calls.filter(({ method }) => /sign/i.test(method))).toEqual([]);
 });
 
-test('receipt merges identical arrival and forward hashes and separates distinct ones', async ({ page }) => {
+test('the receipt shows one transaction when the payment and the forward share it, and two when they do not', async ({ page }) => {
   const sameHash = `0x${'55'.repeat(32)}`;
   const arrivalHash = `0x${'66'.repeat(32)}`;
   const forwardHash = `0x${'77'.repeat(32)}`;
@@ -101,7 +101,7 @@ test('receipt merges identical arrival and forward hashes and separates distinct
   await expect(page.locator('dt', { hasText: 'Transfer to the recipient' })).toBeVisible();
 });
 
-test('offline checkout sees a swept payment via historical Swept logs when deposit balance is zero', async ({ page }) => {
+test('without zkpay, the checkout still sees a payment that has been forwarded', async ({ page }) => {
   const sweptData = encodeAbiParameters(
     [{ type: 'bytes32' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'bool' }],
     [`0x${'01'.repeat(32)}`, 24_875_000n, 125_000n, true],
@@ -111,7 +111,7 @@ test('offline checkout sees a swept payment via historical Swept logs when depos
   await expect(page.getByRole('heading', { level: 1, name: 'We see your payment: 25.00 USDC' })).toBeVisible();
 });
 
-test('problem solver recognizes an atomic factory Received transaction as matched', async ({ page }) => {
+test('the problem solver recognizes a payment that went straight through the zkpay contract', async ({ page }) => {
   const receivedTopic = toEventSelector('Received(address,address,address,uint256)');
   await openCheckout(page, usdc.id, {
     balance: 0n,
@@ -143,7 +143,7 @@ test('problem solver recognizes an atomic factory Received transaction as matche
   await expect(page.getByTestId('tx-lookup-result')).toHaveAttribute('data-tx-status', 'matched');
 });
 
-test('a Solana integrated wallet signs an atomic pay_token instruction', async ({ page }) => {
+test('a Solana wallet pays USDC through the zkpay program', async ({ page }) => {
   const signedTxs = await installSolanaWallet(page, 'Phantom', SOL_DEST, Array.from(decodeBase58(SOL_DEST)));
   await openCheckout(page, solana.id);
 
@@ -156,7 +156,7 @@ test('a Solana integrated wallet signs an atomic pay_token instruction', async (
   expect(instructions.some(({ programId, data }) => programId === SOL_PROGRAM_ID && data[0] === 3)).toBe(true);
 });
 
-test('a Sui integrated wallet executes an atomic deposit::pay transaction', async ({ page }) => {
+test('a Sui wallet pays USDC through the zkpay package', async ({ page }) => {
   const sentTxs = await installSuiWallet(page, 'Slush', SUI_DEST);
   await openCheckout(page, sui.id);
 

@@ -22,7 +22,6 @@ interface WalletBasics {
 interface EvmWallet extends WalletBasics {
   readonly family: 'eip155';
   readonly provider: Eip1193Provider;
-  /** For a wallet that doesn't tell when its connection changes. */
   readonly refresh: () => void;
 }
 

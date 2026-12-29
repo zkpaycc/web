@@ -42,7 +42,7 @@ function Switcher() {
 }
 
 describe('LanguageProvider', () => {
-  it('ignores a slower earlier language choice when a newer choice has already won', async () => {
+  it('keeps the last choice when an earlier one loads after it', async () => {
     render(
       <LanguageProvider initial={ENGLISH} navigate={() => undefined}>
         <Switcher />

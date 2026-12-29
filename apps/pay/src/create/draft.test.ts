@@ -101,7 +101,7 @@ describe('the token of a draft', () => {
     expect(terms?.amount).toBe(20n * 10n ** 18n);
   });
 
-  it('recognizes a listed Sui coin type even when typed with %3A%3A', () => {
+  it('is found in the registry when the colons of a Sui coin are typed as %3A', () => {
     const suiUsdc = getSnapshot()
       .assets.find(({ network, symbol }) => network === SUI && symbol === 'USDC')
       ?.id.split('coin:')[1];

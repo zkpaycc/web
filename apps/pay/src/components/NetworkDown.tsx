@@ -9,7 +9,6 @@ import type { Retry } from '../use-verification.ts';
 
 interface NetworkActionsProps {
   readonly caip2: string;
-  /** Said aloud after an attempt that changed nothing, because the page looks the same as before. */
   readonly problem: string;
   readonly retry: Retry;
 }

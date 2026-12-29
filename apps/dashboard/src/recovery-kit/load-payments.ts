@@ -12,7 +12,6 @@ export interface KitSource {
   readonly livemode: boolean;
 }
 
-/** One export covers at most 366 days, and a month at a time keeps each answer small. */
 export async function loadKitRows(
   { client, since, livemode }: KitSource,
   now: Date = new Date(),

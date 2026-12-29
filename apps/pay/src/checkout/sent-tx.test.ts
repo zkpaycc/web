@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { probeSentTransaction } from './sent-tx.ts';
 
 describe('probeSentTransaction', () => {
-  it('detects EVM included receipt and reverted receipt', async () => {
+  it('tells an included EVM transaction from one that failed and one that waits', async () => {
     const okFetch = vi.fn(() =>
       Promise.resolve(
         Response.json({ jsonrpc: '2.0', id: 1, result: { status: '0x1', blockNumber: '0x10' } }),
@@ -46,7 +46,7 @@ describe('probeSentTransaction', () => {
     ).toEqual({ kind: 'pending' });
   });
 
-  it('detects Solana confirmed and failed signatures', async () => {
+  it('tells a confirmed Solana transaction from one that failed', async () => {
     const okFetch = vi.fn(() =>
       Promise.resolve(
         Response.json({
@@ -86,7 +86,7 @@ describe('probeSentTransaction', () => {
     ).toEqual({ kind: 'failed' });
   });
 
-  it('detects Sui GraphQL success and failure without throwing on RPC errors', async () => {
+  it('knows an included Sui transaction, and calls it pending when no node answers', async () => {
     const okFetch = vi.fn(() =>
       Promise.resolve(Response.json({ data: { transactionBlock: { effects: { status: 'SUCCESS' } } } })),
     );

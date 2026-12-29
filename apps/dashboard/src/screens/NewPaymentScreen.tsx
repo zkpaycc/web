@@ -113,7 +113,7 @@ interface CheckedFormProps {
   readonly onShared: (payment: SharedPayment) => void;
 }
 
-/** One address that nobody could confirm is enough to stop: it says that something is wrong. */
+/** One address that nobody could confirm stops them all, because it says that something is wrong. */
 function CheckedForm({
   networks,
   checked,

@@ -8,7 +8,7 @@ const HISTORY_KEY = 'zkpay.explorer.history';
 
 export interface FasterHistory {
   readonly isAvailable: boolean;
-  /** Null until the visitor turns it on. Before that, zkpay must not learn what they look up. */
+  /** Null until the visitor turns it on, because zkpay must not learn what they look up. */
   readonly apiBaseUrl: string | null;
   readonly turn: (isOn: boolean) => void;
 }

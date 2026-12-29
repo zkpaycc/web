@@ -5,7 +5,6 @@ export interface Session {
   readonly family: Family;
   /** Read from the wallet itself, never from the API. */
   readonly address: string;
-  /** The network of an EVM sign-in. A contract wallet exists only there. */
   readonly chainId?: number;
   readonly walletKey: string;
 }
@@ -17,7 +16,6 @@ export function readSession(): Session | undefined {
     const stored: unknown = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null');
     return isSession(stored) ? stored : undefined;
   } catch {
-    // A page without storage starts signed out.
     return undefined;
   }
 }

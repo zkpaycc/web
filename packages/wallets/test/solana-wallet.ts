@@ -34,7 +34,6 @@ export function rewritten(change: (transaction: SolanaTransaction) => Partial<So
   };
 }
 
-/** The first signature stands right after the byte that counts them. */
 export function withSignature(transaction: Uint8Array): Uint8Array {
   return transaction.map((byte, index) => SIGNATURE[index - 1] ?? byte);
 }

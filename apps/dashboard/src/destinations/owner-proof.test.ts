@@ -35,7 +35,6 @@ function withoutNetwork({ token, family, address, walletKey }: Session): Session
   return { token, family, address, walletKey };
 }
 
-/** Sees the account of a contract wallet. */
 function staffOf({ merchant, session }: Reader): Reader {
   const account = { ...merchant, role: 'staff' as const, owner_wallet: `eip155:${CONTRACT_WALLET}` };
   return { merchant: account, session };

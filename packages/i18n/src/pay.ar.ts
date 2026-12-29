@@ -1,6 +1,5 @@
 import type { PayMessages, StatusFacts, StatusText } from './pay.en.ts';
 
-/** Keeps the characters of an amount or a name in their own order between right-to-left words. */
 const isolate = (text: string): string => `\u2068${text}\u2069`;
 
 const CONFIRMED_AND_BOUND = 'تم التأكيد على عنوان الدفع الذي لا يرسل إلا إلى المستلم.';

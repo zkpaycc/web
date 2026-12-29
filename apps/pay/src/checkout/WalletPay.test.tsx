@@ -27,7 +27,6 @@ const HASH = `0x${'ab'.repeat(32)}`;
 
 const payButton = () => screen.findByRole<HTMLButtonElement>('button', { name: 'Pay 25.00 USDC with MetaMask' });
 
-/** The visitor has never connected this wallet to the page. */
 const strangerTo = (wallet: EvmWalletStub): Pick<EvmWalletStub, 'request'> => ({
   request: (asked) => (asked.method === 'eth_accounts' ? Promise.resolve([]) : wallet.request(asked)),
 });

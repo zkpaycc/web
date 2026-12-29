@@ -1,4 +1,4 @@
-/** It sits in the fragment, so no server ever hears of it. */
+/** Sits in the fragment, so no server ever sees it. */
 export interface PayStateParams {
   readonly area?: 'forward' | undefined;
   readonly view?: 'export' | 'receipt' | undefined;
@@ -9,7 +9,6 @@ export interface PayStateParams {
   readonly opener?: string | undefined;
 }
 
-/** One type for each kind, so that a check of the kind narrows a route. */
 type PageOf<Kind extends string> = Kind extends string
   ? { readonly kind: Kind; readonly state: PayStateParams }
   : never;
@@ -103,7 +102,6 @@ function readAddress(pathname: string, hash: string): PageAddress {
   return { path, query: query.join('?'), isFragmentRoute: true };
 }
 
-/** A mirror can sit in any folder, such as `/ipfs/<cid>/`, so its links hold only the fragment. */
 export function formatPayHref(
   path: string,
   state: Partial<PayStateParams> | undefined,

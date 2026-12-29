@@ -120,7 +120,7 @@ describe('forwarding a payment on Base', () => {
     );
   });
 
-  it('shell-quotes a source URL with query parameters so & does not cut off the command', async () => {
+  it('quotes a source URL in the command, where a bare & would cut it off', async () => {
     saveCustomRpcUrl(BASE, 'https://rpc.example.test/v1?key=abc&mode=fast');
     try {
       openForward(payment.id, evmNetworkOf(payment, 100_000_000n));

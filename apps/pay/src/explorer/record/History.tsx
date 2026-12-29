@@ -36,7 +36,6 @@ function ForwardEvent({ settlement }: { readonly settlement: Settlement }) {
   );
 }
 
-/** A token can call itself anything, so one that the registry doesn't list only shows its address. */
 function UnknownTokenEvent({ transfer }: { readonly transfer: Transfer }) {
   const { coins: text } = useText();
   const { asset, amount, block_time: time, network, status, tx_hash: hash } = transfer;

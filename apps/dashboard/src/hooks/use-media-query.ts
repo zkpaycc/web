@@ -20,7 +20,6 @@ function getSnapshot(): boolean {
   return typeof media.addEventListener === 'function' ? media.matches : true;
 }
 
-/** True from Tailwind's `md` breakpoint up; defaults to true when matchMedia is stubbed (jsdom). */
 export function useIsDesktop(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, () => true);
 }

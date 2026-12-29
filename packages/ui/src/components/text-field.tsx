@@ -12,7 +12,6 @@ const INPUT_TYPES: Readonly<Partial<Record<TextKind, HTMLInputTypeAttribute>>> =
   date: 'date',
 };
 
-/** Keeps the browser from correcting, translating or mirroring what has to stay exactly as typed. */
 const EXACT_TEXT = {
   dir: 'ltr',
   translate: 'no',
@@ -30,7 +29,6 @@ interface TextFieldProps
   readonly label: ReactNode;
   readonly value: string;
   readonly onValueChange: (value: string) => void;
-  /** `code` is an address, id or hash. */
   readonly kind?: TextKind;
   readonly rows?: number;
   readonly hint?: ReactNode;

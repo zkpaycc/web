@@ -17,7 +17,6 @@ interface SentCardProps {
   readonly children?: ReactNode;
 }
 
-/** Takes the focus from the button that sent the transaction and is gone now. */
 export function SentCard({ heading, next, caip2, networkName, hash, txState, children }: SentCardProps) {
   const { receipt: text, wallet: walletText } = useText();
   const [elapsed, setElapsed] = useState(0);

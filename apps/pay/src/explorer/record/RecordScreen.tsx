@@ -83,7 +83,7 @@ interface CheckedScreenProps {
 }
 
 function CheckedScreen({ terms, state: { area, open, view } }: CheckedScreenProps) {
-  // Whatever zkpay says about the address, this area works without asking it.
+  // This area has to work without asking zkpay.
   const { result, retry } = useVerification(terms, null);
   const [isRevealed, setIsRevealed] = useState(false);
   const payment = result?.ok === true ? result : undefined;

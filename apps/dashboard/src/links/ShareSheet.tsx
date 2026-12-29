@@ -19,7 +19,6 @@ import type { Warnings } from './create-link.ts';
 
 export interface ShareSheetProps {
   readonly terms: PaymentTerms;
-  /** When true, the copy link button uses primary emphasis (e.g. right after creating a link). */
   readonly primaryCopy?: boolean;
   readonly isChannel?: boolean;
 }

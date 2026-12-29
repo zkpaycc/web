@@ -37,8 +37,8 @@ const render = (verdict: ReturnType<typeof judge>) => ({
   paymentAddress: verdict.paymentAddress,
 });
 
-describe('tx-verdict edge branches', () => {
-  it('distinguishes confirmed vs unconfirmed failed transactions', () => {
+describe('the verdict on a transaction', () => {
+  it('adds a warning while a failed transaction is not final', () => {
     const confirmed = render(judge({ outcome: 'failed', isConfirmed: true }, BASE, EXPECTED_BASE));
     const pending = render(judge({ outcome: 'failed', isConfirmed: false }, BASE, EXPECTED_BASE));
 
@@ -47,7 +47,7 @@ describe('tx-verdict edge branches', () => {
     expect(pending.explanation).toHaveLength(2);
   });
 
-  it('handles unknown outcome when confirmed vs pending and when expected is omitted', () => {
+  it('calls an unknown outcome pending until it is confirmed, and matches any transaction when no payment is given', () => {
     const confirmedUnknown = render(judge({ outcome: 'unknown', isConfirmed: true }, BASE, EXPECTED_BASE));
     expect(confirmedUnknown.status).toBe('not_seen');
 
@@ -58,14 +58,14 @@ describe('tx-verdict edge branches', () => {
     expect(freeConfirmed.status).toBe('matched');
   });
 
-  it('prepends network mismatch when a failed or unrelated transaction is found on another network', () => {
+  it('names both networks first when a failed transaction is on the wrong one', () => {
     const res = render(judge({ outcome: 'failed', isConfirmed: true }, ETHEREUM, EXPECTED_BASE));
     expect(res.status).toBe('failed');
     expect(res.explanation[0]).toContain('Ethereum');
     expect(res.explanation[0]).toContain('Base');
   });
 
-  it('explains wrong network both when contracts are shared and when they are not', () => {
+  it('explains a transfer on the wrong network in other words when that network has the same contract', () => {
     const sharedExpected: TxLookupExpectedContext = {
       ...EXPECTED_BASE,
       caip2: NETWORKS.BASE_SEPOLIA,
@@ -85,7 +85,7 @@ describe('tx-verdict edge branches', () => {
     expect(unshared.explanation[1]).not.toEqual(shared.explanation[1]);
   });
 
-  it('flags wrong token account on Solana when depositAta does not match, and adds unconfirmed caution', () => {
+  it('says when a Solana token went to another token account, and warns while that is not confirmed', () => {
     const solExpected: TxLookupExpectedContext = {
       family: 'solana',
       caip2: NETWORKS.SOLANA_MAINNET,
@@ -111,7 +111,7 @@ describe('tx-verdict edge branches', () => {
     expect(wrongAta.explanation).toHaveLength(2);
   });
 
-  it('judges fruitless searches across silent expected, all silent, complete not found, and incomplete search', () => {
+  it('tells a search that found nothing from one that some networks did not answer', () => {
     expect(judgeFruitlessSearch({ unaware: ['Ethereum'], silent: ['Base'] }, EXPECTED_BASE).status).toBe('rpc_error');
     expect(judgeFruitlessSearch({ unaware: [], silent: ['Base'] }).status).toBe('rpc_error');
     expect(judgeFruitlessSearch({ unaware: ['Base', 'Ethereum'], silent: [] }).status).toBe('not_found');
@@ -120,7 +120,7 @@ describe('tx-verdict edge branches', () => {
     expect(partial.explanation[0]?.(IN_ENGLISH)).toContain('Ethereum');
   });
 
-  it('produces invalid_hash verdicts for unrecognised hashes and wrong families', () => {
+  it('refuses a text that is no hash, and the hash of another kind of network', () => {
     expect(UNRECOGNISED_HASH.status).toBe('invalid_hash');
     expect(UNRECOGNISED_HASH.headline(IN_ENGLISH)).toBeTruthy();
     const other = hashOfAnotherFamily('solana', EXPECTED_BASE);

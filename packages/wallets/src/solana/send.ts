@@ -22,10 +22,7 @@ const TRANSACTION_CHANGED = "Your wallet changed this transaction, so this page 
 interface SendOptions extends RpcNodes {
   readonly wallet: SolanaWalletAdapter;
   readonly testnet: boolean;
-  /**
-   * Gets the signed transaction before it goes out, and holds it back until its promise resolves. Whoever keeps
-   * it can go on with `resumeSolanaTransaction` later. A wallet that sends by itself hands nothing out.
-   */
+  /** The transaction goes out once this resolves. A wallet that sends by itself never calls it. */
   readonly onSigned?: (signed: SignedSolanaTransaction) => void | Promise<void>;
 }
 
@@ -34,10 +31,7 @@ interface Operation {
   readonly instructions: readonly SolanaWireInstruction[];
 }
 
-/**
- * Resolves with the signature once the network has confirmed the payment, or as soon as a wallet that sends by
- * itself has named it.
- */
+/** With a wallet that sends by itself, this resolves before the network has confirmed the payment. */
 export function sendSolanaPayerTransfer({
   depositAddress,
   amountAtomic,
@@ -128,7 +122,7 @@ interface PreparedTransaction {
   readonly nodes: RpcNodeList;
 }
 
-/** Prefers to send by itself, because only then the page can check first what the wallet has signed. */
+/** Only a wallet that hands the signed transaction back lets the page check it before it goes out. */
 function senderFor(
   { wallet, onSigned }: SendOptions,
   changedText: string,

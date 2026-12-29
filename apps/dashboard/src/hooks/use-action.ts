@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { messageOf } from '../error-message.ts';
 
 export interface Action<Args extends readonly unknown[]> {
-  /** Does nothing while the last run is still busy. */
   readonly run: (...args: Args) => void;
   readonly busy: boolean;
   readonly error: string | undefined;

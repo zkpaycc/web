@@ -46,7 +46,6 @@ const API_URL = hostedUrl('VITE_API_URL');
 const REALTIME_URL = hostedUrl('VITE_REALTIME_URL');
 const NO_OPTIONS: PipelineOptions = {};
 
-/** While something loads, the footer waits below the window, where nobody sees it move. */
 const LOADING_CLASSES = 'has-data-[slot=skeleton]:min-h-dvh';
 
 export interface PayAppProps {

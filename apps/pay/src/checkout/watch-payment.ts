@@ -13,7 +13,6 @@ interface SocketEvents {
   readonly onClose: () => void;
 }
 
-/** Differs from page to page, so that they don't all return at once. */
 function pauseAfter(failures: number): number {
   const pause = Math.min(LONGEST_PAUSE_MS, FIRST_PAUSE_MS * 2 ** failures);
   return Math.floor(pause * (0.8 + Math.random() * 0.4));

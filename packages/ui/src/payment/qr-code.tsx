@@ -15,7 +15,6 @@ function tryDrawQr(payload: string, ecc: 'M' | 'H'): QrDrawing | null {
 
 interface QrCodeProps {
   readonly payload: string;
-  /** How much of the code may be damaged: 15% with `M` and 30% with `H`, which needs more squares. */
   readonly ecc: 'M' | 'H';
   readonly caption: string;
 }

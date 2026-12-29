@@ -114,7 +114,6 @@ export function forwardMoney(wallet: BrowserWallet, forward: Forward): Promise<s
   }
 }
 
-/** Until this account exists, some exchanges can't send the token. */
 export async function createTokenAccount(wallet: BrowserWallet, forward: Forward): Promise<string> {
   const { address, extras } = forward.payment.deposit;
   const { depositAta: ata, mint, tokenProgram: tokenProgramId } = extras;

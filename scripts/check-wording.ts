@@ -11,7 +11,6 @@ const PUNCTUATION: Rule = {
   pattern: /[\u00b7\u2013\u2014\u2192\u2212\u2248]|&(?:mdash|middot|minus|ndash|rarr);/g,
 };
 
-/** A space in `pattern` also matches the line break and the indent where text wraps. */
 function wording(hint: string, pattern: RegExp): Rule {
   return { hint, pattern: new RegExp(pattern.source.replaceAll(' ', '\\s+'), 'gi') };
 }
@@ -47,7 +46,6 @@ interface Passage {
   readonly text: string;
 }
 
-/** The labels and sentences in code. A string like 'settled' is an API value, and those keep their names. */
 function textInCode(file: string, source: string): Passage[] {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const passages: Passage[] = [];

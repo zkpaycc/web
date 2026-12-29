@@ -58,7 +58,6 @@ function Answer({ result }: { readonly result: TxLookupResult }) {
   );
 }
 
-/** In a dialog this has to be inside its content, or no screen reader says it. */
 export function TxLookupReport({ lookup: { isLooking, result } }: { readonly lookup: TxLookup }) {
   const language = useLanguage();
   const { looking } = language.text.lookup;

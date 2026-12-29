@@ -11,7 +11,6 @@ const MARKED_GROUP = groups[markedIndex] ?? '';
 
 const copyButton = (page: Page) => page.getByRole('button', { name: 'Copy Base address' });
 
-/** Only Chromium lets a test read the clipboard, so this pastes it into a field instead. */
 async function readClipboard(page: Page): Promise<string> {
   const field = page.locator('#clipboard');
   await page.evaluate(() => {
@@ -29,7 +28,7 @@ async function refuseToCopy(page: Page): Promise<void> {
 }
 
 test.beforeEach(async ({ page, context, browserName }) => {
-  // Without a window, Chromium refuses what every real one allows after a click. The others don't know the permission.
+  // Headless Chromium refuses the clipboard without this, and the other engines don't know the permission.
   if (browserName === 'chromium') await context.grantPermissions(['clipboard-write']);
   await mockNetworks(page);
 });

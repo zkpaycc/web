@@ -28,7 +28,6 @@
   }
 }
 
-/* The states that shadcn/ui components style, from shadcn/tailwind.css. */
 @custom-variant data-checked {
   &:where([data-checked]:not([data-checked='false'])) {
     @slot;
@@ -61,10 +60,10 @@
   --font-mono:
     ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
 
-  /* On a phone the letters grow with the reader's font size, but not the space around them, which they need. */
+  /* On a phone the space must not grow with the reader's font size, because the letters need the room. */
   --spacing: clamp(4px, 1.25vw, 0.25rem);
 
-  /* Titles grow with the reader's font size too, until a word of a title no longer fits on a line of a phone. */
+  /* Up to 12.5vw, a long word of a title still fits on one line of a phone. */
   --text-2xl: min(1.5rem, 12.5vw);
   --text-3xl: min(1.875rem, 12.5vw);
   --text-4xl: min(2.25rem, 12.5vw);

@@ -10,7 +10,6 @@ import { isClosedForNewPayments } from '../registry.ts';
 import { hasSanctionsList, isSanctioned } from '../sanctions-check.ts';
 import type { Retry } from '../use-verification.ts';
 
-/** No answer means no warning, because a warning never blocks a payment. */
 function useSanctionsWarning({ destination, display }: PaymentTerms): boolean {
   const { apiBaseUrl, fetchFn } = usePayEnvironment();
   const [isListed, setIsListed] = useState(false);

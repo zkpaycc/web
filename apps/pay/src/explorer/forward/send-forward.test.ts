@@ -11,8 +11,8 @@ async function verify(id: string, reader: unknown): Promise<VerifiedPayment> {
   return res;
 }
 
-describe('send-forward edge cases', () => {
-  it('refuses createTokenAccount on non-Solana wallets or native SOL payments', async () => {
+describe('forwarding from a wallet', () => {
+  it('opens no token account for an EVM payment or a payment in SOL', async () => {
     const [evmMinted, solNativeMinted] = await Promise.all([
       mint(),
       mint({ network: SOLANA, asset: 'SOL', amount: 10_000_000n }),
@@ -49,7 +49,7 @@ describe('send-forward edge cases', () => {
     ).rejects.toThrow('Only a token payment on Solana has a token account');
   });
 
-  it('throws a clear error when a Sui wallet returns no account during forwardMoney', async () => {
+  it('says so when a Sui wallet opens no account', async () => {
     const suiMinted = await mint({ network: SUI });
     const payment = await verify(suiMinted.id, createSuiFixtureReader());
 
@@ -74,7 +74,7 @@ describe('send-forward edge cases', () => {
     ).rejects.toThrow('Slush returned no account');
   });
 
-  it('always refreshes an EVM wallet even when forwardMoney fails', async () => {
+  it('refreshes an EVM wallet after a forward that failed', async () => {
     const evmMinted = await mint();
     const payment = await verify(evmMinted.id, evmNetworkOf(evmMinted, 25_000_000n));
     const refresh = vi.fn();

@@ -614,7 +614,7 @@ it('never ends the price hold of a payment that has none, however far away it is
   expect(pageText()).not.toMatch(/Price held until|price hold has ended/);
 });
 
-it('switches the price hold message live once the expiry time passes', async () => {
+it('says that the price hold has ended as soon as it does', async () => {
   vi.useFakeTimers();
   try {
     vi.setSystemTime(new Date('2026-06-01T12:00:00Z'));
@@ -633,7 +633,7 @@ it('switches the price hold message live once the expiry time passes', async () 
   }
 });
 
-it('checks the sanctions list as soon as the terms are read, before verification finishes', async () => {
+it('warns of a recipient on the sanctions list before the address is checked', async () => {
   const payment = await mint();
   const { reader } = slowNetwork(evmNetworkOf(payment));
   const fetchFn: typeof fetch = (_url, init) =>
@@ -650,7 +650,7 @@ it('checks the sanctions list as soon as the terms are read, before verification
   expect(screen.getByText('Your browser compares it with the network before it shows it here.')).toBeDefined();
 });
 
-it('counts only confirmed matching transfers for Paid at', async () => {
+it('takes the time of "Paid at" only from confirmed transfers of the right coin', async () => {
   const payment = await mint();
   const answer = paymentAnswer(payment, {
     status: 'paid',
@@ -675,7 +675,7 @@ it('counts only confirmed matching transfers for Paid at', async () => {
   expect(paidAt).not.toContain('Apr 3');
 });
 
-it('gives the status dot forced-colors styling so it remains visible in high-contrast OS themes', async () => {
+it('gives the status dot a system colour for forced colours', async () => {
   const payment = await mint();
   openCheckout(payment, evmNetworkOf(payment));
   const status = await screen.findByText('Waiting for your payment');

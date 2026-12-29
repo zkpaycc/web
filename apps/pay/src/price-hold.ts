@@ -1,4 +1,4 @@
-/** The last second that a `Date` can show with a year of four digits. An id can hold far more. */
+/** The end of the year 9999. An id can hold far more. */
 const LAST_SHOWN_SECOND = 253_402_300_799n;
 
 export function readPriceHold(

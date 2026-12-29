@@ -14,7 +14,6 @@ export interface SuiPayerTransferRequest {
   readonly coinType?: string;
 }
 
-/** Loads the Sui SDK only now, so that a page which sends nothing on Sui never downloads it. */
 export async function buildSuiPayerTransferTx({
   sender,
   depositAddress,

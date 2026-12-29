@@ -55,7 +55,7 @@ async function proveEvmAccount(
   return { address, chainId, proof: { message, signature: await sign(message) } };
 }
 
-/** zkpay asks a contract wallet about its signature on the network that the text names. */
+/** zkpay checks a contract wallet's signature on the network that the text names. */
 async function connectOnServedNetwork(
   wallet: Wallet,
   registry: Snapshot,

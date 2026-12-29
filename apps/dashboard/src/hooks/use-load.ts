@@ -8,7 +8,6 @@ export type Loadable<T> =
 
 export interface Loading<T> {
   readonly state: Loadable<T>;
-  /** Loads again. What is on screen stays there until the answer comes. */
   readonly reload: () => Promise<void>;
 }
 

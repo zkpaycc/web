@@ -35,7 +35,6 @@ type FamilyName = keyof typeof MY_ADDRESSES;
 export interface PaymentToMake {
   readonly family?: FamilyName;
   readonly symbol?: string;
-  /** In the smallest unit. */
   readonly amount?: string;
   readonly destination?: string;
 }

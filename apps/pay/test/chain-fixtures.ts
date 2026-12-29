@@ -44,7 +44,6 @@ const MAINNET_ANCHORS = [
   },
 ] as const;
 
-/** The bundled registry snapshot as it will look once the mainnet contracts are live. */
 export function buildActiveSnapshot(): Snapshot {
   const snapshot = structuredClone(getSnapshot());
   const isActivated = (caip2: string, scheme: string): boolean =>
@@ -93,7 +92,6 @@ export const SILENT_READER: Eip155Reader & SolanaReader & SuiReader = {
   listCoins: noAnswer,
 };
 
-/** Holds every answer back until the test calls `answer`. */
 export function slowNetwork(prepared: object): { readonly reader: object; readonly answer: () => void } {
   const { promise, resolve } = Promise.withResolvers<undefined>();
   return {
@@ -136,7 +134,6 @@ export interface SolanaProgramOptions {
   readonly upgradeable?: boolean;
 }
 
-/** The two accounts of an upgradeable-loader program, keyed by address. */
 export function solanaProgramAccounts({
   programId = SOL_PROGRAM_ID,
   elf = publishedSolanaElf(),
@@ -194,7 +191,6 @@ export function publishedSuiModule(): Uint8Array {
   return patchMoveModuleSelfAddress(module, parseSuiAddress(SUI_PACKAGE_ID));
 }
 
-/** BCS bytes of `Registry { id: UID, treasury: address }`. */
 function suiRegistryContents(registryId: string = SUI_REGISTRY_ID): Uint8Array {
   return Uint8Array.from([
     ...parseSuiAddress(registryId),
@@ -260,7 +256,6 @@ export interface SuiGraphqlOptions {
   readonly sweptEvents?: readonly { readonly type: string; readonly bcs: string }[];
 }
 
-/** The `data` that a Sui mainnet GraphQL endpoint answers to a query of the SDK reader. */
 export function suiGraphqlData(
   requestBody: string,
   {

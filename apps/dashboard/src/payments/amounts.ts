@@ -5,7 +5,6 @@ import { findAsset } from './registry.ts';
 
 const MIN_DECIMALS_SHOWN = 2;
 
-/** A token that zkpay doesn't list has no known decimals, so its amount stays in the smallest unit. */
 export function describeAmount(registry: Snapshot, assetId: string, amount: bigint): string {
   const asset = findAsset(registry, assetId);
   if (asset === undefined) {

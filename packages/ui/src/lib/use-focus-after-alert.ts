@@ -1,10 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { focusTarget } from '@zkpay/ui/lib/focus-target';
 
-/**
- * A button that goes away with the alert around it takes the focus along, and a keyboard starts over at the top of
- * the page. The element that gets this ref takes the focus instead.
- */
+/** A button that goes away with its alert takes the focus along, and a keyboard starts over at the top of the page. */
 export function useFocusAfterAlert(hasAlert: boolean): RefObject<HTMLDivElement | null> {
   const successor = useRef<HTMLDivElement>(null);
   const hadAlert = useRef(hasAlert);

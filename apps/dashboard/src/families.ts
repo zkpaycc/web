@@ -41,7 +41,6 @@ export function isFamily(name: string): name is Family {
   return Object.hasOwn(FAMILIES, name);
 }
 
-/** Families can be added on the server, so an unknown one shows under its own name. */
 export function familyName(family: string): string {
   return isFamily(family) ? FAMILIES[family].name : family;
 }

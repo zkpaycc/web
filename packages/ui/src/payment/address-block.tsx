@@ -9,9 +9,9 @@ import { useUiStrings } from '@zkpay/ui/components/ui-provider';
 
 const BLOCK_CLASSES = 'flex min-w-0 flex-col gap-2';
 const FRAME_CLASSES = 'flex flex-col gap-3 rounded-xl border bg-muted p-3 sm:p-4';
-/** Inline groups with a margin between them, so that a copy by hand has no spaces or line breaks. */
+/** Margins instead of spaces, so that a copy by hand gets the address in one piece. */
 const GROUP_CLASSES = 'me-2 inline-block last:me-0';
-/** Padding and borders come out of the gaps, so that every address wraps like its placeholder. */
+/** The margins make up for the padding and the borders, so that an address wraps like its placeholder. */
 const MARK_CLASSES =
   '-ms-1.25 me-0.75 rounded-sm border-s border-e border-b-2 border-mark-line bg-mark px-1 leading-normal font-semibold';
 
@@ -98,7 +98,7 @@ interface AddressPlaceholderProps {
   readonly characters: number;
 }
 
-/** Keeps the place of an address that is still being checked, and so must not be in the page yet. */
+/** An address that is still being checked must not be in the page yet. */
 function AddressPlaceholder({ network, characters }: AddressPlaceholderProps) {
   const strings = useUiStrings();
   const { groups } = markedGroup('0'.repeat(characters));

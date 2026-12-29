@@ -111,7 +111,7 @@ describe('the form for a payment link', () => {
     expect(screen.getByText('It takes 10.00 USDC on Base Sepolia.')).toBeDefined();
   });
 
-  it('shows the link summary without repeating fee math, and switches to open amount when cleared', () => {
+  it('sums up the link without mentioning a fee, and says when it takes any amount', () => {
     openForm();
     expect(screen.getByRole('heading', { name: 'Link summary' })).toBeDefined();
     expect(screen.queryByText(/0\.5%|zkpay fee|You receive/i)).toBeNull();

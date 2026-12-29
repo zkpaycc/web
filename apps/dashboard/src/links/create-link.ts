@@ -17,7 +17,7 @@ export interface LinkRequest {
   readonly kind: LinkKind;
   readonly network: string;
   readonly asset: string;
-  /** In the smallest unit. Without one the link takes any amount. */
+  /** In the smallest unit. Undefined takes any amount. */
   readonly amount: bigint | undefined;
   readonly destination: string;
   readonly referenceId: string | undefined;
@@ -27,7 +27,6 @@ export interface LinkRequest {
   readonly returnOn?: ReturnOnOption | undefined;
 }
 
-/** A payment made in this browser. A second try sends the same one, so it can't become two. */
 export interface MintedPayment {
   readonly terms: PaymentTerms;
   readonly digest: string;
@@ -40,7 +39,6 @@ export interface SharedPayment {
   readonly warnings: Warnings;
 }
 
-/** zkpay has saved something else than what was made here, so trying again can't help. */
 export class MismatchError extends Error {}
 
 export async function mintPayment(

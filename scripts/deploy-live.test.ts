@@ -15,7 +15,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const VERSION = 'v2.0.20261225-0123456789ab';
 
-/** Stand-ins for every command that reaches git, GitHub, Cloudflare, Google or a live site. */
 const COMMANDS = {
   date: `[ "$2" = +%Y%m%d ] && echo 20261225 || echo 2026-12-25T00:00:00Z`,
   sleep: ``,

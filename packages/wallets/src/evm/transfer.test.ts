@@ -165,7 +165,7 @@ describe('sending from an EVM wallet', () => {
     expect(sendTransaction).not.toHaveBeenCalled();
   });
 
-  it('uses plain-transfer when native priorDepositBalance > 0n without atomic support', async () => {
+  it('sends a plain transfer when the address already holds money and the wallet can not batch calls', async () => {
     const minted = await mintId({ network: 'base-sepolia', asset: 'ETH', amount: '100000' }, { destination: DEPOSIT });
     const decoded = decodeId(minted.id);
     const anchor = anchorFromRegistry(getSnapshot(), 'eip155', 1, 'eip155:84532');
@@ -192,7 +192,7 @@ describe('sending from an EVM wallet', () => {
     ]);
   });
 
-  it('uses EIP-5792 batch [transfer, sweep([zeroAddress])] when native priorDepositBalance > 0n with atomic support', async () => {
+  it('sends the transfer and the forward in one batch when the address already holds money', async () => {
     const minted = await mintId({ network: 'base-sepolia', asset: 'ETH', amount: '100000' }, { destination: DEPOSIT });
     const decoded = decodeId(minted.id);
     const anchor = anchorFromRegistry(getSnapshot(), 'eip155', 1, 'eip155:84532');

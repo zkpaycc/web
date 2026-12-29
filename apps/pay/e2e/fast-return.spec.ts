@@ -7,7 +7,7 @@ import { WITH_ZKPAY } from './screens.ts';
 
 test.use({ baseURL: WITH_ZKPAY });
 
-test('one-time Fast Return shows cancel link, positive return state with pause, and printable receipt', async ({
+test('a checkout with Fast Return links back to the shop, offers to stay and ends with a receipt', async ({
   page,
 }) => {
   const minted = await mint({ amount: 25_000_000n });
@@ -51,7 +51,7 @@ test('one-time Fast Return shows cancel link, positive return state with pause, 
   await expect(page.getByRole('button', { name: 'Download JSON' })).toBeVisible();
 });
 
-test('channel checkout keeps compact 3-col KPIs and deposit address above the fold on mobile', async ({
+test('a channel on a phone shows its address without scrolling, and tells of each new payment', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });

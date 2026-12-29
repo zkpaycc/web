@@ -14,7 +14,6 @@ export function pageText(): string {
   return document.body.textContent;
 }
 
-/** A screen reader is told a moment after the page has changed. */
 export function hears(text: string | RegExp): Promise<void> {
   return waitFor(() => {
     const regionOfThePage = screen.getAllByRole('status').at(-1);
@@ -28,14 +27,12 @@ export function focusMovesTo(find: () => Element): Promise<void> {
   });
 }
 
-/** Presses a button the way a keyboard does, which has to reach it first. */
 export function press(name: string | RegExp): void {
   const button = screen.getByRole('button', { name });
   button.focus();
   fireEvent.click(button);
 }
 
-/** For a button that the page loads after its first screen. */
 export async function pressOnceThere(name: string): Promise<void> {
   await screen.findByRole('button', { name });
   press(name);

@@ -13,7 +13,6 @@ const SNAPSHOT = buildActiveSnapshot();
 
 interface WantedPayment extends Omit<Partial<MintParams>, 'network' | 'amount'> {
   readonly network?: string;
-  /** Null for a payment that takes any amount. */
   readonly amount?: bigint | null;
 }
 

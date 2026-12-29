@@ -1,6 +1,5 @@
 export type Headers = Readonly<Record<string, string>>;
 
-/** Reads a Cloudflare `_headers` file: each route, followed by its headers with an indent. */
 export function parseHeadersFile(content: string): ReadonlyMap<string, Headers> {
   const routes = new Map<string, Record<string, string>>();
   let headers: Record<string, string> = {};

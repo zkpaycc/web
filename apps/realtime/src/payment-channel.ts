@@ -5,7 +5,6 @@ const MAX_PAGES = 1_000;
 const MAX_UNREAD_BYTES = 64 * 1024;
 const TRY_AGAIN_LATER = 1013;
 
-/** Holds the connections of all checkout pages that show one payment, also while it sleeps. */
 export class PaymentChannelDO extends DurableObject {
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
@@ -24,7 +23,6 @@ export class PaymentChannelDO extends DurableObject {
     connection.close();
   }
 
-  /** Answers with the number of pages that it sent the update to. */
   publish(update: string): number {
     let delivered = 0;
     for (const connection of this.ctx.getWebSockets()) {

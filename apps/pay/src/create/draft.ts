@@ -13,7 +13,6 @@ const MAX_DECIMALS = 18;
 
 export interface LinkDraft {
   readonly network: string;
-  /** A CAIP-19 name from the registry, or `OTHER_TOKEN`. */
   readonly asset: string;
   readonly tokenAddress: string;
   readonly tokenDecimals: string;
@@ -30,7 +29,6 @@ export interface UnlistedToken {
 
 export interface LinkTerms {
   readonly network: Network;
-  /** A CAIP-19 name from the registry, or a token that it does not list. */
   readonly asset: string | UnlistedToken;
   readonly destination: Uint8Array;
   readonly amount: bigint | undefined;

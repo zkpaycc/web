@@ -1,16 +1,13 @@
 import type { Payment } from '@zkpay/sdk';
 import { isPaymentStatus, type PaymentStatus } from '@zkpay/ui/lib/payment-status';
 
-/** Folded away, the address is one click from view, so that nobody pays twice by accident. */
 export type PayControls = 'open' | 'folded' | 'none';
 
 export interface PaymentProgress {
   readonly status: string;
-  /** Only zkpay can say that a payment is paid. */
   readonly source: 'zkpay' | 'network';
   readonly received: bigint;
   readonly missing: bigint;
-  /** What a wallet or QR code asks for. Undefined when the payment takes any amount. */
   readonly due: bigint | undefined;
   readonly controls: PayControls;
 }
@@ -37,7 +34,6 @@ const CONTROLS: Readonly<Record<PaymentStatus, PayControls>> = {
   arrivals: 'open',
 };
 
-/** What decides between these is whether the amount is complete once everything on its way has arrived. */
 const ON_THE_WAY: readonly string[] = ['seen', 'partial', 'below_minimum'] satisfies PaymentStatus[];
 
 export function isForwarded({ settlement_status }: Payment): boolean {

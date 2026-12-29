@@ -19,7 +19,6 @@ interface ExportRecordProps {
   readonly isChecking: boolean;
 }
 
-/** Upper case makes the code smaller, and ids allow it. */
 export function ExportRecord({ terms, address, isChecking }: ExportRecordProps) {
   const { record: text, details } = useText();
   const { href } = usePayEnvironment();

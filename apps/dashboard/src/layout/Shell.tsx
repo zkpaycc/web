@@ -75,7 +75,6 @@ export function Shell({ onSignOut, children }: ShellProps): ReactElement {
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <SkipLink />
 
-      {/* Mobile sticky top bar with left Sheet navigation */}
       {isDesktop ? null : (
         <div
           role="region"
@@ -111,7 +110,6 @@ export function Shell({ onSignOut, children }: ShellProps): ReactElement {
       )}
 
       <div className="flex flex-1">
-        {/* Desktop fixed sidebar designed to keep account, display settings & sign-out visible at 1280x800 */}
         {isDesktop ? (
           <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto border-e bg-card p-3.5 md:flex lg:w-64">
             <div className="flex items-center justify-between gap-2 pb-2.5">

@@ -30,7 +30,6 @@ function tile(width: number, height: number, shapes: string): string {
   return svg(width, height, ground + shapes);
 }
 
-/** The gap is painted white, so that the dark mark still shows on a dark tab. */
 export function faviconSvg(): string {
   const gap = `<path fill="${PAPER}" stroke="${PAPER}" d="${GAP_PATH}"/>`;
   return svg(MARK_SIZE, MARK_SIZE, `${gap}<g fill="${INK}">${MARK}</g>`);

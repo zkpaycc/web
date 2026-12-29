@@ -7,7 +7,6 @@ import { PayEnvironmentContext, type PayEnvironment } from '../src/environment.t
 import { ENGLISH, LanguageProvider } from '../src/language.tsx';
 import { formatPayHref } from '../src/router.ts';
 
-/** jsdom has no layout to scroll, and complains about every try. */
 window.scrollTo = () => undefined;
 
 afterEach(cleanup);

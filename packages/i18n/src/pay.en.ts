@@ -5,7 +5,6 @@ export interface StatusFacts {
   readonly asked: string;
   readonly missing: string;
   readonly surplus: string;
-  /** What arrived although the payment didn't ask for it. */
   readonly stray: string | undefined;
   readonly strayNetwork: string | undefined;
   readonly canStrayMove: boolean;
@@ -39,10 +38,6 @@ export const statusNames = {
   arrivals: 'Arrivals',
 };
 
-/**
- * An address, id, ref or transaction hash never comes in here: the page shows it next to the text, where it
- * stays left to right and untranslated.
- */
 export const payEn = {
   pages: {
     navigation: 'Main navigation',

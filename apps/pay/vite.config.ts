@@ -32,8 +32,7 @@ function singleFileMirrorCspPlugin(): Plugin {
       const htmlPath = path.join(outDir, 'index.html');
       if (!fs.existsSync(htmlPath)) return;
 
-      // Escape raw NUL bytes inside inline <script> blocks so HTML5 parsers never replace
-      // U+0000 with U+FFFD (which both corrupts JS literals and invalidates CSP sha256 hashes).
+      // HTML parsers replace a raw NUL in an inline script, which breaks the script and its CSP hash.
       const html = fs
         .readFileSync(htmlPath, 'utf8')
         .replaceAll('\r\n', '\n')

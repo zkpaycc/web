@@ -12,7 +12,6 @@ export interface LinkDraft {
   readonly network: Network;
   readonly asset: Asset;
   readonly destination: string;
-  /** Missing until someone types into the field, which shows a suggestion before that. */
   readonly amount?: string;
   readonly reference: string;
   readonly customer: string;

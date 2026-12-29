@@ -6,7 +6,6 @@ export interface QrDrawing {
   readonly path: string;
 }
 
-/** One rectangle for each run of dark squares, so a page that ships the drawing stays small. */
 function drawRow(row: readonly boolean[], y: number): string {
   let path = '';
   let start = 0;
@@ -19,7 +18,6 @@ function drawRow(row: readonly boolean[], y: number): string {
   return path;
 }
 
-/** Throws when the payload does not fit into a QR code. */
 export function drawQr(payload: string, ecc: 'L' | 'M' | 'H', border = 4): QrDrawing {
   const { data, size, version } = encode(payload, { ecc, border });
   return { size, version, path: data.map(drawRow).join('') };

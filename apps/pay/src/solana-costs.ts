@@ -7,12 +7,12 @@ import type { Language } from './language.tsx';
 import { formatMoney, type Coin } from './money.ts';
 import { sumOf, type PaymentTerms, type VerifiedPayment } from './pipeline.ts';
 
-/** What Solana charged for an empty account, a token account and a Token-2022 account when this was written. */
+/** What Solana charged when this was written, for when no node answers. */
 const EMPTY_ACCOUNT_LAMPORTS = 329_600n;
 const TOKEN_ACCOUNT_LAMPORTS = 754_000n;
 const TOKEN_2022_ACCOUNT_LAMPORTS = 770_000n;
 
-/** In lamports, the smallest unit of SOL. */
+/** In lamports. */
 export interface SolanaCosts {
   /** The network refuses a smaller payment to an address that holds nothing yet. */
   readonly minimum?: bigint;
@@ -62,7 +62,6 @@ async function readTokenCosts(payment: VerifiedPayment, fetchFn: typeof fetch): 
   };
 }
 
-/** What a first payment to an address usually costs, to show until the network has said it. */
 export function usualSolanaCosts({ coin, decoded }: PaymentTerms): SolanaCosts {
   if (decoded.familyName !== 'solana') return {};
   return coin.isNative ? { minimum: EMPTY_ACCOUNT_LAMPORTS } : { tokenAccountRent: TOKEN_ACCOUNT_LAMPORTS };

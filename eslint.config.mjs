@@ -7,7 +7,6 @@ import tseslint from 'typescript-eslint';
 
 const CLASS_CONSTANTS = { kind: 'variable', name: '_CLASSES$', match: [{ type: 'strings' }] };
 
-/** Up, down and sizes are the same in every language. Only left and right swap on a page read from the right. */
 const NOT_MIRRORED = '^(?:.*:)?-?(?:(?:scroll-)?[mp][tb]|top|bottom|border-[tb]|(?:min-|max-)?[hw]|size)(?:-|$)';
 
 const NETWORK_ID = '(?:eip155:\\d+|solana:[1-9A-HJ-NP-Za-km-z]{32}|sui:(?:mainnet|testnet|devnet))(?:$|[:\\/])';
@@ -21,7 +20,6 @@ const NO_NAMED_NETWORK = [
   "ExportNamedDeclaration[source.value='@zkpay/registry'] > ExportSpecifier[local.name='NETWORKS']",
 ].map((selector) => ({ selector, message: FROM_THE_REGISTRY }));
 
-/** The networks we suggest, and the only one with a list of sanctioned addresses. */
 const FILES_THAT_CHOOSE_A_NETWORK = ['packages/ui/src/lib/suggested-networks.ts', 'apps/pay/src/sanctions-check.ts'];
 
 const DESIGN_SYSTEM_FILES = [
@@ -30,7 +28,6 @@ const DESIGN_SYSTEM_FILES = [
 ];
 const SITE_FILES = ['packages/site/src/**/*.{ts,tsx}', 'apps/{docs,homepage}/src/**/*.{ts,tsx}'];
 
-/** Exact machine values that break in RTL or get translated if passed into a message or rendered bare in JSX. */
 const EXACT_VALUE_NAME =
   /^(?:address|depositAddress|destination|paymentId|paymentRef|txHash|tx_hash|hash|digest|signature|owner_signature|id|ref)$|(?:Address|PaymentId|PaymentRef|TxHash|TransactionHash|Signature)$/;
 const ALLOWED_EXACT_VALUE_HELPER = /^(?:has|is|check|spell|format|short|shorten|copy|open|show|hide|validate|maybe)/;

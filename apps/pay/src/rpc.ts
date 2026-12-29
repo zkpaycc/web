@@ -29,16 +29,12 @@ export function saveCustomRpcUrl(caip2: string, url: string): void {
   saveSetting(SAVED_SOURCES_KEY, JSON.stringify({ ...saved, [caip2]: [url, ...others] }));
 }
 
-/** The public Sui gRPC URLs: `zkpay-recover sweep` needs one, and this page reads only GraphQL. */
+/** The registry lists gRPC nodes too, but this page reads Sui only through GraphQL. */
 function publicSuiFullnodes(caip2: string): readonly string[] {
   if (!caip2.startsWith('sui:')) return [];
   return getPublicRpcs(caip2).filter((url) => !/\/graphql\/?(\?|$)/.test(url));
 }
 
-/**
- * The overrides of that network alone if it has any. Otherwise the sources that this browser saved, then the public
- * ones from `@zkpay/registry/public-rpcs`, which need no key.
- */
 export function getRpcUrlsForNetwork(caip2: string, overrides: RpcOverrides = {}): string[] {
   const chosen = overrides[caip2] ?? [];
   if (chosen.length > 0) return [...new Set(chosen)];

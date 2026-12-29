@@ -87,7 +87,6 @@ describe('the check of a transaction', () => {
     });
 
     check(FIRST_HASH);
-    // The button is busy with the first hash until the field changes.
     check(SECOND_HASH);
     await dialog().findByText('Transaction not found');
     firstAnswer.resolve(undefined);

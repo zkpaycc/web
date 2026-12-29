@@ -19,39 +19,39 @@ const NATIVE_NO_SYMBOL: Coin = { symbol: undefined, decimals: 9, isNative: true 
 const ZERO_DEC: Coin = { symbol: 'PTS', decimals: 0, isNative: false };
 const ONE_DEC: Coin = { symbol: 'DEC', decimals: 1, isNative: false };
 
-describe('money helpers', () => {
-  it('identifies unlisted tokens only when symbol is missing and coin is not native', () => {
+describe('coins and amounts', () => {
+  it('calls a token unlisted when it has no symbol and is not the native coin', () => {
     expect(isUnlisted(UNKNOWN_COIN)).toBe(true);
     expect(isUnlisted(USDC)).toBe(false);
     expect(isUnlisted(NATIVE_NO_SYMBOL)).toBe(false);
   });
 
-  it('names listed, native, and unknown coins', () => {
+  it('names a listed coin, a native coin without a symbol and an unknown token', () => {
     expect(coinName(USDC, IN_ENGLISH)).toBe('USDC');
     expect(coinName(NATIVE_NO_SYMBOL, IN_ENGLISH)).toBe('Native coin');
     expect(coinName(UNKNOWN_COIN, IN_ENGLISH)).toBe('Unknown token');
   });
 
-  it('formats amounts respecting minimum fraction digits capped at decimals', () => {
+  it('shows at least two decimals, or fewer when the coin has fewer', () => {
     expect(formatAmount(5n, ZERO_DEC, IN_ENGLISH).display).toBe('5');
     expect(formatAmount(50n, ONE_DEC, IN_ENGLISH).display).toBe('5.0');
     expect(formatAmount(5_000_000n, USDC, IN_ENGLISH).display).toBe('5.00');
   });
 
-  it('formats money as base units for unlisted coins and symbol for listed coins', () => {
+  it('shows an unlisted token in base units and every other coin with its name', () => {
     expect(formatMoney(12_345n, UNKNOWN_COIN, IN_ENGLISH)).toBe('12,345 base units');
     expect(formatMoney(25_000_000n, USDC, IN_ENGLISH)).toBe('25.00 USDC');
     expect(formatMoney(1_000_000_000n, NATIVE_NO_SYMBOL, IN_ENGLISH)).toBe('1.00 Native coin');
   });
 
-  it('describes fixed and open amounts and requests', () => {
+  it('describes a payment of a fixed amount and one of any amount', () => {
     expect(describeAmount(undefined, USDC, IN_ENGLISH)).toBe('USDC');
     expect(describeAmount(25_000_000n, USDC, IN_ENGLISH)).toBe('25.00 USDC');
     expect(describeRequest(25_000_000n, USDC, 'Base', IN_ENGLISH)).toBe('Pay 25.00 USDC on Base');
     expect(describeRequest(undefined, USDC, 'Base', IN_ENGLISH)).toBe('Pay USDC on Base');
   });
 
-  it('looks up listed coins and native coins with family fallbacks', () => {
+  it('finds a listed token, and the native coin of a network that is not listed', () => {
     expect(listedCoin('eip155:8453/erc20:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913')).toEqual(USDC);
     expect(listedCoin('eip155:8453/erc20:0x0000000000000000000000000000000000000000')).toBeUndefined();
 

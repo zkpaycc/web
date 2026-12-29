@@ -5,8 +5,8 @@ import { SolanaNodeError, askSolanaNode } from './nodes.ts';
 const LOOK_AGAIN_AFTER_MS = 2_000;
 const MOST_SILENT_LOOKS = 60;
 /**
- * A node remembers a transaction for 300 blocks, and a transaction is valid for 150. So "not found" is reliable
- * for 150 blocks after the last valid one, less a margin of 50. Later only a node with a history can tell.
+ * For so long after the last valid block, "not found" is proof: nodes remember 300 blocks and a transaction is valid for
+ * 150, less a margin of 50.
  */
 const RELIABLE_FOR_BLOCKS = 100;
 
@@ -17,10 +17,9 @@ const PARAMS_ARE_INVALID = -32602;
 const HTTP_REQUEST_TIMEOUT = 408;
 const HTTP_TOO_MANY_REQUESTS = 429;
 
-/** Whoever has it can send it, as often as they like: it arrives once or never. */
 export interface SignedSolanaTransaction {
   readonly signature: string;
-  /** The signed bytes in base64. */
+  /** In base64. */
   readonly transaction: string;
   readonly lastValidBlockHeight: number;
 }
@@ -43,7 +42,6 @@ function expired(): NotSentError {
   return new NotSentError('expired', "The network didn't take the transaction in time. Nothing was sent.");
 }
 
-/** A user can look at the request of the wallet for longer than the transaction is valid. */
 async function isSignedTooLate(signed: SignedSolanaTransaction, nodes: RpcNodeList): Promise<boolean> {
   const lastFinal = await Promise.any(nodes.map(fetchLastFinalBlock)).catch(() => undefined);
   return lastFinal !== undefined && lastFinal.blockHeight > signed.lastValidBlockHeight;
@@ -86,7 +84,7 @@ function refusedFor(problem: unknown): NotSentError {
   return new NotSentError('refused', messageOf(problem), { cause: problem });
 }
 
-/** Whether the node has tried the transaction, so that every other node would say the same. */
+/** Every other node would say the same. */
 function isVerdict(problem: unknown): boolean {
   if (!(problem instanceof SolanaNodeError)) return false;
   if (problem.code !== SIMULATION_FAILED) {
@@ -96,7 +94,7 @@ function isVerdict(problem: unknown): boolean {
   return failure !== undefined && failure !== 'AlreadyProcessed' && failure !== 'BlockhashNotFound';
 }
 
-/** Whether the node has surely not passed the transaction on. */
+/** The node has surely not passed the transaction on. */
 function isTurnedAway(problem: unknown): problem is SolanaNodeError {
   return problem instanceof SolanaNodeError && (isBusy(problem) || isClosed(problem));
 }

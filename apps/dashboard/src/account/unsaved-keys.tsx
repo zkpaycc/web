@@ -16,7 +16,6 @@ export interface UnsavedKeys {
 
 export const UnsavedKeysContext = createContext<UnsavedKeys | undefined>(undefined);
 
-/** The API shows a new key once, so the page holds it until the merchant says that it is saved. */
 export function useUnsavedKeysStore(): UnsavedKeys {
   const [batches, setBatches] = useState<readonly KeyBatch[]>([]);
   return useMemo(
@@ -91,7 +90,6 @@ function UnsavedBatch({ batch, onSaved }: UnsavedBatchProps): ReactElement {
   );
 }
 
-/** One server uses one key at a time, so of a pair the live one waits behind a comment sign. */
 function envLines(batch: KeyBatch): string {
   const [first, ...others] = batch.toSorted((a, b) => Number(b.test_mode) - Number(a.test_mode));
   return [

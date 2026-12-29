@@ -408,8 +408,8 @@ describe('what the page knows of the network', () => {
   });
 });
 
-describe('offline mirror historical swept totals (TEST-04)', () => {
-  it('counts EVM Swept logs when deposit balance is already zero', async () => {
+describe('a payment that was forwarded, read without zkpay', () => {
+  it('is counted from the logs of the EVM contract', async () => {
     const { encodeAbiParameters } = await import('viem');
     const data = encodeAbiParameters(
       [{ type: 'bytes32' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'bool' }],
@@ -435,7 +435,7 @@ describe('offline mirror historical swept totals (TEST-04)', () => {
     expect(await readReceivedBalance(payment, fetchFn)).toBe(25_000_000n);
   });
 
-  it('counts Solana zkpay.swept logs from trusted program when deposit balance is zero', async () => {
+  it('is counted from the logs of the Solana program', async () => {
     const { SOL_DEST, SOL_PROGRAM_ID, createSolanaFixtureReader } = await import('../test/chain-fixtures.ts');
     const { SOLANA } = await import('../test/payments.ts');
     const { decodeId, digest } = await import('@zkpay/core');
@@ -501,7 +501,7 @@ describe('offline mirror historical swept totals (TEST-04)', () => {
     expect(await readReceivedBalance(verifiedSol, fetchFn)).toBe(2_000_000n);
   });
 
-  it('counts Sui Swept events from trusted package when deposit balance is zero', async () => {
+  it('is counted from the events of the Sui package', async () => {
     const { bcs } = await import('@mysten/sui/bcs');
     const { SUI_DEST, SUI_PACKAGE_ID, SUI_REGISTRY_ID, createSuiFixtureReader } = await import('../test/chain-fixtures.ts');
     const { SUI } = await import('../test/payments.ts');

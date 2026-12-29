@@ -20,7 +20,6 @@ const CONTRACT = '0x40a2accbd92bca938b02010e17a5b8929b49130d';
 const BASE_USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
 const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 const APPROVAL_TOPIC = '0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925';
-/** Networks with EIP-7708 log every transfer of the native coin in the name of this address. */
 const EIP7708_SYSTEM_ADDRESS = '0xfffffffffffffffffffffffffffffffffffffffe';
 const TRANSFER_BLOCK = 100;
 
@@ -301,6 +300,22 @@ describe('an EVM transaction', () => {
   ])('that brought %s is said to be unconfirmed while its block can still change', async (_coin, nodes) => {
     expect((await lookUp(EVM_HASH, USDC_PAYMENT, nodes)).explanation).toMatch(/ Base hasn't confirmed this transaction yet\.$/);
   });
+
+  it('counts as a payment when our own contract logs it, but not when another contract does', async () => {
+    const { schemeConstants } = await import('@zkpay/sdk/evm');
+    const { toEventSelector, zeroAddress } = await import('viem');
+    const factory = schemeConstants().factory;
+    const receivedTopic = toEventSelector('Received(address,address,address,uint256)');
+    const receivedLog = (address: string, asset: string) => ({
+      address,
+      topics: [receivedTopic, word(DEPOSIT), word(SOMEBODY_ELSE), word(asset)],
+      data: word('5'),
+    });
+    const trusted = { ...payment(), anchor: factory };
+
+    expect((await lookUp(EVM_HASH, trusted, evmNode(contractCall(receivedLog(factory, zeroAddress))))).status).toBe('matched');
+    expect((await lookUp(EVM_HASH, trusted, evmNode(contractCall(receivedLog(CONTRACT, zeroAddress))))).status).toBe('not_seen');
+  });
 });
 
 describe('the coin of the network that a contract sends, such as a Safe or the batch of an exchange', () => {
@@ -429,7 +444,6 @@ describe('a Solana signature', () => {
   };
   const status = (confirmationStatus: string, err: unknown = null): unknown => ({ value: [{ err, confirmationStatus }] });
   const NO_STATUS = { value: [null] };
-  /** Like a real node, it forgets a status after minutes, unless it is asked to search its history. */
   const solanaNode =
     (tx: unknown, statuses = status('finalized')): Nodes =>
     (_url, { method, params }) => {
@@ -488,7 +502,7 @@ describe('a Solana signature', () => {
     expect(notYetFinal.explanation).toContain("Solana hasn't confirmed that yet");
   });
 
-  it('matches trusted Solana zkpay.swept native and SPL logs and ignores forged logs', async () => {
+  it('counts as a payment when our program logs the forward, but not when another program does', async () => {
     const { SOL_DEST, SOL_PROGRAM_ID } = await import('../test/chain-fixtures.ts');
     const { TOKEN_PROGRAM_ID, decodeSolanaPubkeyRaw, deriveSolanaAta, deriveSolanaDepositPda } = await import('@zkpay/sdk/solana');
     const programBytes = decodeSolanaPubkeyRaw(SOL_PROGRAM_ID);
@@ -591,22 +605,6 @@ describe('a Solana signature', () => {
     });
   });
 
-  it('matches a direct EVM factory Received log and ignores spoofed non-factory emitters', async () => {
-    const { schemeConstants } = await import('@zkpay/sdk/evm');
-    const { toEventSelector, zeroAddress } = await import('viem');
-    const factory = schemeConstants().factory;
-    const receivedTopic = toEventSelector('Received(address,address,address,uint256)');
-    const receivedLog = (address: string, asset: string) => ({
-      address,
-      topics: [receivedTopic, word(DEPOSIT), word(SOMEBODY_ELSE), word(asset)],
-      data: word('5'),
-    });
-    const trusted = { ...payment(), anchor: factory };
-
-    expect((await lookUp(EVM_HASH, trusted, evmNode(contractCall(receivedLog(factory, zeroAddress))))).status).toBe('matched');
-    expect((await lookUp(EVM_HASH, trusted, evmNode(contractCall(receivedLog(CONTRACT, zeroAddress))))).status).toBe('not_seen');
-  });
-
   it('is not looked for any further when the node answers only half of the question', async () => {
     const nodes: Nodes = (url, question, signal) =>
       question.method === 'getSignatureStatuses' ? tooManyRequests() : solanaNode(usdcTransfer)(url, question, signal);
@@ -647,7 +645,6 @@ describe('a Sui digest', () => {
     'repr',
     'bcs',
   ]);
-  /** Sui's nodes answer 200 with `data: null` when a query names a field that they don't have. */
   const suiNode =
     (found: unknown): Nodes =>
     (_url, { query = '' }) => {
@@ -703,7 +700,7 @@ describe('a Sui digest', () => {
     expect((await lookUp(SUI_DIGEST, usdc, suiNode(null))).status).toBe('not_found');
   });
 
-  it('matches a direct deposit::pay Swept event from the trusted package and ignores forged packages', async () => {
+  it('counts as a payment when our package reports it, but not when another package does', async () => {
     const { bcs } = await import('@mysten/sui/bcs');
     const { SUI_PACKAGE_ID } = await import('../test/chain-fixtures.ts');
     const SweptEvent = bcs.struct('Swept', {

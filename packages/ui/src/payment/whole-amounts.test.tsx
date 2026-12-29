@@ -25,7 +25,7 @@ describe('a sentence with amounts', () => {
     expect(amountsOf('Paid in full')).toEqual([]);
   });
 
-  it('wraps each bdi in a text-start inline-block so multi-line RTL amounts align with the title', () => {
+  it('puts each amount in a box of its own that starts where the text starts', () => {
     const { container } = render(<WholeAmounts>{'وصل \u206820.00 USDC\u2069'}</WholeAmounts>);
     const wrapper = container.querySelector('span');
     expect(wrapper?.className).toContain('inline-block');

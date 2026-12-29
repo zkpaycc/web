@@ -2,7 +2,6 @@ import { SUPPORTED_LOCALES, type SupportedLocale } from '@zkpay/i18n';
 import { DisplaySettings } from '@zkpay/ui/components/display-settings';
 import { useLanguage } from '../language.tsx';
 
-/** Each in its own words, for a reader who doesn't know the language of the page. */
 const LANGUAGE_NAMES: Readonly<Record<SupportedLocale, string>> = { en: 'English', ar: 'العربية' };
 
 export default function Settings() {

@@ -92,7 +92,7 @@ describe('the check of the GitHub workflows', () => {
     });
   });
 
-  it('refuses a .yaml workflow that uses secrets or id-token', () => {
+  it('looks at files that end in .yaml too', () => {
     const root = repoWith({
       [CI]: workflow(),
       '.github/workflows/deploy.yaml': 'name: deploy\non: push\npermissions:\n  id-token: write\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n',
@@ -107,7 +107,7 @@ describe('the check of the GitHub workflows', () => {
     ]);
   });
 
-  it('accepts id-token: none, read-all, plain text mentioning secrets and non-secret expressions', () => {
+  it('accepts a workflow that asks for no token and only mentions secrets', () => {
     const content = workflow(
       [
         "      - if: contains(github.event.pull_request.title, 'secrets') && needs.check-secrets.result == 'success'",
@@ -133,7 +133,7 @@ describe('the check of the GitHub workflows', () => {
     ]);
   });
 
-  it('covers every E2E package and Playwright project with balanced grep/shard partitions, matching Playwright container, safe artifacts, and a full verify gate', async () => {
+  it('leaves out no package, browser or shard, and waits for every job', async () => {
     interface MatrixEntry {
       readonly label: string;
       readonly artifact: string;

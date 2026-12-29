@@ -3,7 +3,7 @@ import { actionText } from '../test/fake-texts.ts';
 import { destinationRow, MY_ADDRESSES } from '../test/payments.ts';
 import { test } from './fixtures.ts';
 
-test('owner updates checkout speed settings and views pre-filled Quickstart', async ({
+test('the owner changes the checkout speed and opens the Quickstart for a payment channel', async ({
   page,
   extension,
   api,
@@ -31,7 +31,7 @@ test('owner updates checkout speed settings and views pre-filled Quickstart', as
   await expect(page.getByText(/getOrCreateChannel/)).toBeVisible();
 });
 
-test('owner creates a keyed payment channel with embed snippet on ShareSheet', async ({
+test('the owner creates a payment channel for a customer and gets the code to embed it', async ({
   page,
   extension,
   api,
