@@ -187,3 +187,36 @@ test('the theme that a reader chose is there before the next page is drawn', asy
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
+
+const WIDE_WINDOWS = [1100, 1440, 1920];
+
+/** The left and right edges of what a reader sees, without the padding around it. */
+async function edgesOf(locator: Locator): Promise<{ readonly left: number; readonly right: number }> {
+  const { left, right } = await locator.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const box = element.getBoundingClientRect();
+    return { left: range.getBoundingClientRect().left, right: box.right };
+  });
+  return { left: Math.round(left), right: Math.round(right) };
+}
+
+for (const width of WIDE_WINDOWS) {
+  test(`the header, the menu and the page share their edges in a window of ${String(width)} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const header = page.getByRole('banner');
+    const menuLink = page.getByRole('navigation', { name: 'Get started' }).getByRole('link', { name: 'Overview' });
+    const cards = page.getByRole('main').getByRole('list').last();
+
+    const logo = await edgesOf(header.getByRole('link', { name: 'zkpay' }));
+    const guides = await edgesOf(header.getByRole('link', { name: 'Guides' }));
+    const title = await edgesOf(page.getByRole('heading', { level: 1 }));
+    const dashboard = await edgesOf(header.getByRole('link', { name: 'Dashboard' }));
+
+    expect((await edgesOf(menuLink)).left).toBe(logo.left);
+    expect(title.left).toBe(guides.left);
+    expect((await edgesOf(cards)).right).toBe(dashboard.right);
+    expect((await edgesOf(page.getByRole('main').locator('footer'))).right).toBe(dashboard.right);
+  });
+}

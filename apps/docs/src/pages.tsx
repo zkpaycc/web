@@ -6,10 +6,10 @@ import { MENU_SECTIONS, readGuides } from './guides.ts';
 import { OPENAPI_URL } from './openapi-url.ts';
 import { Overview } from './Overview.tsx';
 import { PageActions } from './PageActions.tsx';
-import { API_PATH } from './paths.ts';
+import { API_PATH, OVERVIEW_PATH } from './paths.ts';
 
 const overviewPage: Page = {
-  path: '/',
+  path: OVERVIEW_PATH,
   title: 'Accept crypto payments',
   description: 'Guides and reference for zkpay: create a payment, show the checkout, verify the webhook, go live.',
   section: 'Get started',
