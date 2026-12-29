@@ -56,7 +56,7 @@ A channel is for one coin on one network. To accept more, create one channel for
 Send your customer to `checkoutUrl`, or show the channel on your own page:
 
 ```html
-<script type="module" src="https://unpkg.com/@zkpay/checkout@2/dist/browser.js"></script>
+<script type="module" src="https://unpkg.com/@zkpay/checkout@2.6.0/dist/browser.js"></script>
 
 <zkpay-channel
   payment-id="zkpay1..."
@@ -79,7 +79,7 @@ A channel is never "paid", so `isPaid` is always false for it. Handle the transf
 | `payment.dropped` | Remove the pending deposit. The network undid it |
 
 ```ts
-import { createZkpay } from '@zkpay/sdk';
+import { WebhookVerificationError, createZkpay } from '@zkpay/sdk';
 
 const zkpay = createZkpay({
   destinations: { evm: '0x1111111111111111111111111111111111111111' },
@@ -90,13 +90,21 @@ interface Accounts {
   creditOnce(deposit: { webhookId: string; paymentId: string; amount: string }): Promise<void>;
 }
 
-export async function handleDeposit(request: Request, accounts: Accounts): Promise<void> {
-  const { event, webhookId } = await zkpay.verifyWebhook(await request.text(), request.headers, {
-    isMyPayment: (id) => accounts.hasChannel(id),
-  });
-  const { payment, transfer } = event.data;
-  if (event.type !== 'payment.confirmed' || payment === undefined || transfer === undefined) return;
-  await accounts.creditOnce({ webhookId, paymentId: payment.id, amount: transfer.amount });
+export async function handleDeposit(request: Request, accounts: Accounts): Promise<Response> {
+  try {
+    const { event, webhookId } = await zkpay.verifyWebhook(await request.text(), request.headers, {
+      isMyPayment: (id) => accounts.hasChannel(id),
+      expectedMerchantId: process.env['ZKPAY_MERCHANT_ID'] ?? '',
+    });
+    const { payment, transfer } = event.data;
+    if (event.type === 'payment.confirmed' && payment !== undefined && transfer !== undefined) {
+      await accounts.creditOnce({ webhookId, paymentId: payment.id, amount: transfer.amount });
+    }
+    return new Response(null, { status: 204 });
+  } catch (error) {
+    if (error instanceof WebhookVerificationError) return new Response(null, { status: 400 });
+    throw error;
+  }
 }
 ```
 

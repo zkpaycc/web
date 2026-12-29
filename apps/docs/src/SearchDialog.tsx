@@ -10,12 +10,15 @@ interface SearchDialogProps {
   readonly visit: (href: string) => void;
 }
 
-function useRoutes(loadRoutes: SearchDialogProps['loadRoutes']): readonly Passage[] {
+function useRoutes(loadRoutes: SearchDialogProps['loadRoutes']): { routes: readonly Passage[]; isMissing: boolean } {
   const [routes, setRoutes] = useState<readonly Passage[]>([]);
+  const [isMissing, setIsMissing] = useState(false);
   useEffect(() => {
-    loadRoutes().then(setRoutes, () => undefined);
+    loadRoutes().then(setRoutes, () => {
+      setIsMissing(true);
+    });
   }, [loadRoutes]);
-  return routes;
+  return { routes, isMissing };
 }
 
 interface HitLinkProps {
@@ -54,7 +57,7 @@ function HitLink({ hit: { href, title, partOf, excerpt }, id, isSelected, onPoin
 
 export function SearchDialog({ pages, loadRoutes, onClose, visit }: SearchDialogProps) {
   const listId = useId();
-  const routes = useRoutes(loadRoutes);
+  const { routes, isMissing } = useRoutes(loadRoutes);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const hits = findPassages([...pages, ...routes], query);
@@ -123,6 +126,11 @@ export function SearchDialog({ pages, loadRoutes, onClose, visit }: SearchDialog
         {query.trim() !== '' && hits.length === 0 ? (
           <p role="status" className="px-4 py-6 text-sm text-muted-foreground">
             Nothing found for &quot;{query.trim()}&quot;.
+          </p>
+        ) : null}
+        {isMissing ? (
+          <p role="status" className="border-t px-4 py-3 text-xs text-muted-foreground">
+            The API routes did not load, so these results cover the guides only.
           </p>
         ) : null}
       </DialogContent>

@@ -24,6 +24,23 @@ With an account, set one active destination for each family of networks under [D
 
 A new destination applies to the payments that you create from then on. Older payments keep paying the old wallet, so keep access to it for as long as customers can still pay them. That matters most for [payment channels](/payment-channels), which never end.
 
+In the SDK, put the new wallet first and keep the old one behind it:
+
+```ts
+import { createZkpay } from '@zkpay/sdk';
+
+const zkpay = createZkpay({
+  destinations: {
+    evm: ['0x2222222222222222222222222222222222222222', '0x1111111111111111111111111111111111111111'],
+  },
+});
+```
+
+New payments go to the first wallet. The others still count as yours, so the events of older payments keep passing the check.
+
+> [!WARNING]
+> With an API key, the wallet in your code has to be the active destination of your account. Between changing one and changing the other, `createPayment` fails with `destination_not_pinned`, so do both at a quiet time.
+
 ## Check a destination
 
 `checkDestination` looks for an address that cannot receive the money:
@@ -39,6 +56,8 @@ const { status } = await zkpay.checkDestination('base-sepolia');
 
 console.log(status);
 ```
+
+`accepted` means that nothing speaks against the wallet, and `refused` that it cannot receive the money. With `unchecked` the network could not be read, so try again later.
 
 zkpay does the same check when you create a payment and when you set a destination, and refuses one that fails.
 

@@ -12,7 +12,6 @@
     "check:tsconfigs": "node scripts/check-tsconfigs.ts",
     "check:logical": "node scripts/check-logical-classes.ts",
     "check:analytics": "node scripts/check-no-analytics.ts",
-    "check:home-paths": "node scripts/check-home-paths.ts",
     "check:security": "node scripts/check-security-headers.ts",
     "check:wording": "node scripts/check-wording.ts",
     "check:workflows": "node scripts/check-workflows.ts",

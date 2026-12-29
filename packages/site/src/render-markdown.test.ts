@@ -112,6 +112,12 @@ describe('renderMarkdown', () => {
     expect(text.match(/data-slot="copy-code"/g)).toHaveLength(2);
   });
 
+  it('refuses more languages than the styles can switch between', () => {
+    const samples = ['sh', 'ts', 'python', 'go', 'php', 'json'].map((language) => `\`\`\`${language}\na\n\`\`\`\n`);
+
+    expect(() => renderMarkdown(`${GUIDE}\n${samples.join('\n')}`)).toThrow('5 samples, not 6');
+  });
+
   it('keeps samples in the same language apart, because they are not a choice', () => {
     const { text } = renderMarkdown(`${GUIDE}\n\`\`\`sh\na\n\`\`\`\n\n\`\`\`sh\nb\n\`\`\`\n`);
 

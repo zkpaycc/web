@@ -6,7 +6,7 @@ Receiving the result works the same everywhere. [Receive webhooks](/webhooks#ver
 
 ## Next.js
 
-A route handler creates the payment. The same code works in every framework that uses the standard `Request` and `Response`, such as Hono, SvelteKit, Remix, Bun and Cloudflare Workers:
+A route handler creates the payment. The same function works wherever a route gets a standard `Request`, such as in Bun and Cloudflare Workers. Other frameworks wrap the request, so pass it on: `(c) => POST(c.req.raw)` in Hono, or `({ request }) => POST(request)` in SvelteKit and Remix:
 
 ```ts
 import { createZkpay, parseAssetAmount } from '@zkpay/sdk';
@@ -114,13 +114,13 @@ app.post('/webhooks/zkpay', express.raw({ type: 'application/json' }), async (re
 
 ## React, Vue and other browser frameworks
 
-The browser never creates a payment, because that needs your prices and your API key. It asks your server for the `checkoutUrl` and opens it:
+The browser never creates a payment, because that needs your prices and your API key. It asks your server for the `checkoutUrl` and opens it. The routes above redirect, which is right for a form. For a script, respond with JSON instead, in Express with `res.json({ checkoutUrl })`:
 
 ```ts
 import { openZkpayCheckout } from '@zkpay/checkout';
 
 export async function pay(orderId: string): Promise<void> {
-  const response = await fetch(`/api/checkout/${orderId}`, { method: 'POST' });
+  const response = await fetch(`/checkout/${orderId}`, { method: 'POST' });
   const { checkoutUrl } = (await response.json()) as { checkoutUrl: string };
   openZkpayCheckout({ checkoutUrl });
 }

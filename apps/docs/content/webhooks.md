@@ -4,9 +4,9 @@ zkpay posts a signed event to your server when something happens to a payment. V
 
 ## Add an endpoint
 
-With an account, add the address of your server in the [dashboard](https://app.zkpay.cc/webhooks) under Webhooks. zkpay sends a signed `webhook.ping` first and adds the endpoint when your server responds with a 2xx within 5 seconds. You can add up to 20 endpoints and choose the event types for each.
+With an account, add the address of your server in the [dashboard](https://app.zkpay.cc/webhooks) under Webhooks. zkpay sends a signed `webhook.ping` first and adds the endpoint when your server responds with a 2xx within 5 seconds. You can add up to 20 endpoints. Each one gets every event, unless you limit its `types` through the [API](/api#post-v2-webhook-endpoints).
 
-Without an account, pass `webhook_url` when you create a payment, or `webhookUrl` in the SDK. That address gets the events of this payment only.
+Without an account, pass `webhook_url` when you create a payment, or `webhookUrl` in the SDK. That address gets the events of this payment only. zkpay sends it an unsigned test request first, and refuses the payment with `endpoint_unreachable` if your server does not respond within 5 seconds with a 2xx, 400, 401 or 403. So put the route online before you create the first payment.
 
 The address has to be public and use `https`. For your own machine, use a [tunnel](/testing#test-your-webhook-endpoint).
 
@@ -65,7 +65,7 @@ WEBHOOK_TYPE = {
 
 def is_from_zkpay(body: bytes, headers) -> bool:
     timestamp = headers.get("webhook-timestamp", "")
-    if not timestamp.isdigit() or abs(time.time() - int(timestamp)) > 300:
+    if not timestamp.isdecimal() or abs(time.time() - int(timestamp)) > 300:
         return False
     message = encode_typed_data(
         DOMAIN,
@@ -168,11 +168,15 @@ function isFromZkpay(string $body, string $id, string $timestamp, string $signat
         if (!preg_match('/^eip712v1,[^,]+,0x([0-9a-f]{64})([0-9a-f]{64})(1b|1c)$/i', $entry, $match)) {
             continue;
         }
-        $key = (new EC('secp256k1'))->recoverPubKey(
-            $digest,
-            ['r' => $match[1], 's' => $match[2]],
-            hexdec($match[3]) - 27
-        );
+        try {
+            $key = (new EC('secp256k1'))->recoverPubKey(
+                $digest,
+                ['r' => $match[1], 's' => $match[2]],
+                hexdec($match[3]) - 27
+            );
+        } catch (Exception) {
+            continue;
+        }
         $address = '0x' . substr(Keccak::hash(hex2bin(substr($key->encode('hex'), 2)), 256), 24);
         if (hash_equals(strtolower(getenv('ZKPAY_WEBHOOK_SIGNER')), $address)) {
             return true;
@@ -184,12 +188,16 @@ function isFromZkpay(string $body, string $id, string $timestamp, string $signat
 
 `ZKPAY_MERCHANT_ID` is your account id. Copy it from Webhooks in the dashboard before you add the endpoint, because `webhook.ping` needs it.
 
+The handler fulfils test payments too. Before you go live, add `payment.livemode` to the condition.
+
 The other examples need these packages: `eth-account` for Python, `github.com/ethereum/go-ethereum` for Go, and `kornrunner/keccak` with `simplito/elliptic-php` and the `gmp` extension for PHP. They say whether an event is from zkpay. After that, parse the body and read `data.payment`.
 
 Without the SDK, set `ZKPAY_WEBHOOK_SIGNER` to the address in `webhookSigners` of [`/v2/registry`](https://api.zkpay.cc/v2/registry). Keep it in your configuration instead of reading it for each event, so that nobody can swap it.
 
 > [!WARNING]
 > A valid signature is not enough. Anyone can create a payment to your wallet, and zkpay signs the events for that one too. Always look up `data.payment.id` among the payments that you saved. In the SDK that is `isMyPayment`, and it has to return exactly `true`.
+
+If you also create payments in the dashboard, save their ids too. The handler refuses the ones that it does not know with a 400, and zkpay counts that as a failed attempt.
 
 ## Handle it once
 
@@ -262,24 +270,32 @@ The example leaves out some fields of the payment. The [API reference](/api#even
 
 If your server does not respond with a 2xx within 5 seconds, zkpay sends the event again: after 10 seconds, 30 seconds, 2 minutes and 5 minutes, and then about every half hour. It stops after 20 attempts, which is about seven and a half hours.
 
-An endpoint that fails for an hour gets the status `failing`. Each event is then sent only once until your server responds with a 2xx again. After that, everything is back to normal.
+An endpoint that fails for an hour gets the status `failing`. From then on each event has one attempt left, and that includes the events that were waiting. The first 2xx from your server brings everything back to normal.
 
-Nothing is lost when zkpay stops trying. Every event stays in the dashboard, where you can send it again, and in the [API](/api#get-v2-events).
+So if your server was down for more than an hour, some events will not come by themselves. With an account, every event stays in the dashboard, where you can send it again, and in the [API](/api#get-v2-events). Without one, read the payment with [`GET /v2/payments/{id}`](/api#get-v2-payments-id).
 
 ## Find out why an event fails
 
-The dashboard shows each attempt with the status that your server returned.
+The dashboard shows the last error of each event, and [`GET /v2/events/{id}`](/api#get-v2-events-id) lists the attempts one by one.
 
-| What you see | Usual cause |
+| Last error | Usual cause |
 | --- | --- |
-| 400 from your own check, `bad_signature` | Something parsed the body first. In Express use `express.raw` on this route, before `express.json` |
+| `http_400` | Your own check refused the event. The table below says why |
+| `http_401`, `http_403` | A login, a firewall or a CSRF check stands in front of the route |
+| `redirect_not_followed` | The address redirects. Register the final one |
+| `timeout` | Your code does slow work before it responds |
+| `dns_failed` | The name of your server does not resolve |
+| `network_error` | The connection failed, for example because of an expired certificate |
+
+When the SDK refuses an event, it throws a `WebhookVerificationError` with one of these codes:
+
+| Code | Usual cause |
+| --- | --- |
+| `bad_signature` | Something parsed the body first. In Express use `express.raw` on this route, before `express.json` |
 | `stale_timestamp` | The clock of your server is more than 5 minutes off, or you replayed an old request |
 | `payment_id_mismatch` | You did not save the payment id before the customer paid, or the payment is not yours |
 | `merchant_mismatch` | `ZKPAY_MERCHANT_ID` is missing or belongs to another account |
 | `destination_not_pinned` | The payment pays a wallet that is not in `destinations` of `createZkpay` |
-| A timeout | Your code does slow work before it responds |
-| 301, 302 or 308 | The address redirects. Register the final one |
-| 401 or 403 | A login, a firewall or a CSRF check stands in front of the route |
 
 ## The signature in detail
 
@@ -294,5 +310,7 @@ webhook-signature: eip712v1,<signer>,<signature>
 The signature is EIP-712 typed data. The domain has the name `zkpay-webhook` and the version `1`, and no other field. The type is `Webhook(string id,uint64 timestamp,bytes32 bodyHash)`, where `bodyHash` is the Keccak-256 hash of the raw body.
 
 While zkpay changes its key, `webhook-signature` holds several entries with a space between them. Accept the event if one of them is from the signer that you know, and skip entries with another scheme than `eip712v1`.
+
+The SDK has two more rules, which the examples above leave out: the `id` in the body has to be the `webhook-id`, and the `s` value of the signature has to be in the lower half of the curve order.
 
 The [spec repository](https://github.com/zkpaycc/spec/tree/main/vectors/webhooks) has signed bodies to test your own code with, valid and forged.

@@ -15,7 +15,7 @@ const price = formatAssetAmount(amount, 'base-sepolia', 'USDC');
 console.log(amount, price);
 ```
 
-That prints `25000000 25`. The API refuses a decimal point, and the SDK refuses JavaScript numbers, because both lose money through rounding. The SDK also takes a `bigint`.
+That prints `25000000 25.00`. The API refuses a decimal point, and the SDK refuses JavaScript numbers, because both lose money through rounding. The SDK also takes a `bigint`.
 
 > [!WARNING]
 > 10 USDC is `10000000` on Base, which has 6 decimals, and `10000000000000000000` on BNB Smart Chain, which has 18. Convert for the network that the customer pays on.

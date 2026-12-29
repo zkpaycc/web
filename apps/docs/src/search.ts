@@ -45,8 +45,12 @@ export function passagesOf(copies: readonly PageCopy[]): Passage[] {
   return copies.flatMap(passagesOfPage);
 }
 
+function withoutEnding(word: string): string {
+  return word.replace(/^(.{4,}?)(?:ies|y|s)$/, '$1');
+}
+
 function startOfWord(text: string, word: string): number {
-  const escaped = word.replace(/[^a-z0-9]/g, '\\$&');
+  const escaped = withoutEnding(word).replace(/[^a-z0-9]/g, '\\$&');
   return text.toLowerCase().search(new RegExp(`(?<![a-z0-9])${escaped}`));
 }
 

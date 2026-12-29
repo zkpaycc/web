@@ -95,7 +95,7 @@ export function startPopupCheckout(checkoutUrl: string): void {
 }
 ```
 
-Call it inside a click handler, or the browser blocks the window. If the window is blocked, or the screen is narrower than 640 pixels, the checkout opens as a redirect instead.
+Call it inside a click handler, or the browser blocks the window. If the window is blocked, or the browser window is narrower than 640 pixels, the checkout opens as a redirect instead.
 
 Your page must not send `Cross-Origin-Opener-Policy: same-origin`, because that cuts the connection between the two windows. Use `same-origin-allow-popups`.
 
@@ -104,7 +104,7 @@ Your page must not send `Cross-Origin-Opener-Policy: same-origin`, because that 
 On a page without a build step, load one script and place a button. It needs a payment that your server created:
 
 ```html
-<script type="module" src="https://unpkg.com/@zkpay/checkout@2/dist/browser.js"></script>
+<script type="module" src="https://unpkg.com/@zkpay/checkout@2.6.0/dist/browser.js"></script>
 
 <zkpay-pay-button
   payment-id="zkpay1..."

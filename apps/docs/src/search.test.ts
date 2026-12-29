@@ -54,7 +54,7 @@ describe('findPassages', () => {
   const find = (query: string): string[] => findPassages(passages, query).map(({ href }) => href);
 
   it('puts a page with that title first, then headings, then text', () => {
-    expect(find('webhooks')).toEqual(['/webhooks', '/', '/webhooks#retries', '/webhooks#verify-the-signature']);
+    expect(find('webhooks')).toEqual(['/webhooks', '/webhooks#verify-the-signature', '/', '/webhooks#retries']);
     expect(find('retr')).toEqual(['/webhooks#retries', '/']);
   });
 
@@ -66,6 +66,11 @@ describe('findPassages', () => {
   it('finds the start of a word, and also a part of a name with a hyphen or an underscore', () => {
     expect(find('webhook-id')).toEqual(['/webhooks#verify-the-signature']);
     expect(find('ebhook')).toEqual([]);
+  });
+
+  it('finds a word in the singular and in the plural', () => {
+    expect(findPassages(passages, 'webhook retry')[0]?.href).toBe('/webhooks#retries');
+    expect(findPassages(passages, 'servers').map(({ href }) => href)).toEqual(['/webhooks']);
   });
 
   it('finds nothing for an empty search', () => {

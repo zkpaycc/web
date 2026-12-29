@@ -52,11 +52,12 @@ describe('SearchDialog', () => {
     expect(selected()).toBe('/web');
   });
 
-  it('still finds the pages when the routes do not load', async () => {
+  it('still finds the pages when the routes do not load, and says what is missing', async () => {
     await open(() => Promise.reject(new Error('offline')));
     search('web');
 
     expect(screen.getAllByRole('option')).toHaveLength(2);
+    expect(screen.getByText(/^The API routes did not load/)).toBeDefined();
   });
 
   it('is used with the arrow keys and Enter, and goes round at both ends', async () => {

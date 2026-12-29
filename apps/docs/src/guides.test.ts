@@ -1,15 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRegistryClient, getSnapshot } from '@zkpay/registry';
-import { API_ERROR_CODES } from '@zkpay/sdk';
+import { formatAssetAmount } from '@zkpay/sdk';
 import { resolveNetwork } from '@zkpay/sdk/mint';
 import { AGENT_PROMPT } from '@zkpay/site';
 import { compileErrors } from '@zkpay/site/samples';
 import { describe, expect, it } from 'vitest';
+import { knownValues } from './generated-api.ts';
 import { CONTENT_DIR, readGuides } from './guides.ts';
+import packageJson from '../package.json' with { type: 'json' };
 
-/** The API has no such code. It is a reason inside `forbidden`. */
-const KNOWN_CODES = Object.values(API_ERROR_CODES).filter((code) => code !== 'key_mode_mismatch');
+function firstCells(markdown: string): string[] {
+  return [...markdown.matchAll(/^\| `([\w.]+)` \|/gm)].map(([, cell = '']) => cell);
+}
 
 describe('guides', () => {
   const guides = readGuides();
@@ -21,11 +24,29 @@ describe('guides', () => {
     expect(guides.map(({ slug }) => slug).sort()).toEqual(files.sort());
   });
 
-  it('knows every error code that the SDK knows', () => {
-    const documented = [...markdownOf('errors').matchAll(/^\| `(\w+)` \| \d{3} \|/gm)].map(([, code]) => code);
+  it('explains every error code, warning and event type of the API', () => {
+    expect(firstCells(markdownOf('errors')).sort()).toEqual(knownValues('ApiErrorBodyDto', 'code').sort());
+    expect(firstCells(markdownOf('api-basics'))).toEqual(
+      expect.arrayContaining(knownValues('PaymentWarningDto', 'code')),
+    );
+    expect(firstCells(markdownOf('webhooks'))).toEqual(
+      expect.arrayContaining(knownValues('PaymentWebhookEnvelopeDto', 'type')),
+    );
+  });
 
-    expect(new Set(documented).size).toBe(documented.length);
-    expect(documented).toEqual(expect.arrayContaining(KNOWN_CODES));
+  it('shows the price that its first example prints', () => {
+    const price = formatAssetAmount('25000000', 'base-sepolia', 'USDC');
+
+    expect(markdownOf('amounts')).toContain(`That prints \`25000000 ${price}\`.`);
+  });
+
+  it('loads the version of the checkout that the examples are compiled with', () => {
+    const versions = guides.flatMap(({ markdown }) =>
+      [...markdown.matchAll(/unpkg\.com\/@zkpay\/checkout@([^/]+)\//g)].map(([, version]) => version),
+    );
+
+    expect(versions.length).toBeGreaterThan(0);
+    expect(new Set(versions)).toEqual(new Set([packageJson.dependencies['@zkpay/checkout']]));
   });
 
   it('gives coding agents the prompt that every zkpay site gives them', () => {

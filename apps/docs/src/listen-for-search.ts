@@ -13,6 +13,7 @@ export function listenForSearch(): void {
   const button = document.querySelector<HTMLElement>('[data-slot="search-button"]');
   const open = (): void => {
     if (document.querySelector('[role="dialog"]') !== null) return;
+    document.querySelector<HTMLElement>(':popover-open')?.hidePopover();
     void loadSearch().then(({ openSearch }) => {
       openSearch(button);
     });

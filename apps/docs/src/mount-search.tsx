@@ -9,6 +9,7 @@ import { passagesOf, type Passage } from './search.ts';
 import { SearchDialog } from './SearchDialog.tsx';
 
 const PATIENCE_MS = 10_000;
+const CONTAINER_ID = 'search';
 
 const PAGES = passagesOf(copies);
 
@@ -25,7 +26,9 @@ async function loadRoutes(): Promise<Passage[]> {
 }
 
 export function openSearch(opener: HTMLElement | null): void {
+  if (document.getElementById(CONTAINER_ID) !== null) return;
   const container = document.body.appendChild(document.createElement('div'));
+  container.id = CONTAINER_ID;
   const root = createRoot(container);
   const close = (): void => {
     root.unmount();

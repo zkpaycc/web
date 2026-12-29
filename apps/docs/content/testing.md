@@ -32,8 +32,8 @@ Your customers will not always pay the exact amount in time. Create a payment fo
 | To get | Do this |
 | --- | --- |
 | `paid` | Send the exact amount |
-| `partial` | Ask for 10 USDC and send 2 |
-| `overpaid` | Ask for 2 USDC and send 3 |
+| `partial` | Ask for 10 USDC on Base Sepolia and send 2 |
+| `overpaid` | Ask for 2 USDC on Base Sepolia and send 3 |
 | `paid_late` | Set `quote_expiry` to two minutes from now and pay after that |
 | `wrong_asset` | Ask for USDC on Base Sepolia and send ETH to the same address |
 | `below_minimum` | Ask for 10 USDC on Base Sepolia and send 0.5 |

@@ -37,7 +37,7 @@ const TASKS: readonly Topic[] = [
   {
     href: '/checkout-and-embed',
     title: 'Add a checkout',
-    text: 'Redirect to the hosted page, or open it as a window or a frame on your own site.',
+    text: 'Redirect to the hosted page, open it in a popup, or show the payment on your own page.',
   },
   {
     href: '/payment-channels',
@@ -47,7 +47,7 @@ const TASKS: readonly Topic[] = [
   {
     href: '/webhooks',
     title: 'Get told about payments',
-    text: 'Receive a signed event for each change, and check it before you ship anything.',
+    text: 'Receive a signed event for each change, and fulfil the order when the money is confirmed.',
   },
   {
     href: '/payment-statuses',
@@ -124,7 +124,7 @@ export function Overview() {
           <Heading title="One request is enough" />
           <p>
             No account and no API key: name your wallet, and the response holds a checkout page for your customer. An
-            amount is in the smallest unit of the coin, so 10 USDC is <code>10000000</code>.
+            amount is in the smallest unit of the coin, so 10 USDC on Base is <code>10000000</code>.
           </p>
         </Prose>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

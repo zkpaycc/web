@@ -123,6 +123,34 @@ test('the search finds a guide and a route, and is used without a mouse', async 
   await expect(page).toHaveURL('/payment-statuses#when-the-money-is-held');
 });
 
+test('pressing the search key again while the search loads opens it once', async ({ page }) => {
+  await serveApiDocument(page);
+  await page.route(/mount-search/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.continue();
+  });
+  await page.goto('/');
+  await page.keyboard.press('/');
+  await page.keyboard.press('/');
+  await expect(page.getByRole('dialog')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('the search closes the open menu, which would cover it', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await serveApiDocument(page);
+  await page.goto('/webhooks');
+  await page.getByRole('button', { name: 'Menu' }).click();
+
+  await page.keyboard.press('/');
+
+  await expect(page.getByRole('combobox')).toBeFocused();
+  await expect(page.locator('[popover]')).toBeHidden();
+});
+
 test('the language of a sample stays chosen on the next page', async ({ page }) => {
   await page.goto('/quickstart');
   await page.getByRole('radio', { name: 'TypeScript' }).first().check();

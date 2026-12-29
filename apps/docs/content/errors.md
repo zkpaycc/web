@@ -26,7 +26,7 @@ try {
 
 | Code | Status | Cause and fix |
 | --- | --- | --- |
-| `invalid_request` | 400 | A field is missing, malformed or does not fit the others. `param` names it |
+| `invalid_request` | 400 | A field is missing, malformed or does not fit the others. `param` names it. With `reuse_channel` the status is 422 |
 | `request_too_large` | 413 | The body is larger than 16 KB |
 | `unauthorized` | 401 | The API key or the sign-in token is missing, wrong, expired or revoked |
 | `forbidden` | 403 | The key lacks the scope, or your role in the team does not allow this. With `key_mode_mismatch` in `details.reason`, you used a test key for a mainnet or a live key for a testnet |
@@ -51,6 +51,8 @@ try {
 | `webhook_url_not_allowed` | 422 | `webhook_url` is not a public `https` address |
 | `webhook_url_requires_endpoint` | 422 | With a key, events go to the endpoints of your account. Leave `webhook_url` out |
 
+A payment with a `webhook_url` can also fail with [`endpoint_unreachable`](#webhook-endpoints-and-events).
+
 ## Registering your own id
 
 These come up when you [create the id yourself](/verify-ids#create-an-id-without-zkpay).
@@ -60,7 +62,7 @@ These come up when you [create the id yourself](/verify-ids#create-an-id-without
 | `invalid_key` | 400 | This is not a complete `zkpay1` id. Check that it was not cut off |
 | `invalid_id` | 400 | The id is damaged. `details.reason` says how |
 | `deposit_mismatch` | 409 | Your `deposit_address` is not the one that the id leads to. Do not show it to anyone, and update your SDK |
-| `payment_already_registered` | 409 | Another account registered this id |
+| `payment_already_registered` | 409 | This id is registered already, by another account or without a key |
 | `unknown_term` | 422 | The id has a term that zkpay does not know |
 | `unsupported_family` | 422 | zkpay does not support this kind of network |
 | `unsupported_scheme` | 422 | zkpay does not support this contract version on the network |
@@ -71,9 +73,9 @@ These come up when you [create the id yourself](/verify-ids#create-an-id-without
 
 | Code | Status | Cause and fix |
 | --- | --- | --- |
-| `endpoint_unreachable` | 422 | Your server did not respond to the signed `webhook.ping` with a 2xx within 5 seconds |
+| `endpoint_unreachable` | 422 | Your server did not respond within 5 seconds or refused the request. A new endpoint has to answer `webhook.ping` with a 2xx, and a `webhook_url` has to pass a [test request](/webhooks#add-an-endpoint) |
 | `too_many_endpoints` | 409 | An account can have 20 endpoints. Delete one first |
-| `endpoint_inactive` | 409 | The endpoint is deleted, or it has not passed its first ping |
+| `endpoint_inactive` | 409 | The endpoint is deleted |
 | `delivery_in_progress` | 409 | The event is being sent right now. Wait until that is done |
 
 ## Account, destinations and team

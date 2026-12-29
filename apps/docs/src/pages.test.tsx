@@ -4,6 +4,7 @@ import path from 'node:path';
 import { listNetworks } from '@zkpay/registry';
 import { AGENT_NOTES, brokenLinks, renderSite } from '@zkpay/site';
 import { describe, expect, it } from 'vitest';
+import { apiAnchors } from './generated-api.ts';
 import { readGuides } from './guides.ts';
 import { OPENAPI_URL } from './openapi-url.ts';
 import { site } from './pages.tsx';
@@ -107,7 +108,9 @@ describe('docs pages', () => {
     for (const expected of [...copies, ...AGENT_NOTES, OPENAPI_URL]) expect(llms).toContain(expected);
   });
 
-  it('links only to pages and headings that exist, or to a route that the API reference draws in the browser', () => {
-    expect(brokenLinks(files).filter((link) => !/-> \/api#(get|post|patch|delete|event)-/.test(link))).toEqual([]);
+  it('links only to pages, headings, routes and events that exist', () => {
+    const drawnInTheBrowser = new Set(apiAnchors());
+
+    expect(brokenLinks(files).filter((link) => !drawnInTheBrowser.has(link.split(' -> ')[1] ?? ''))).toEqual([]);
   });
 });

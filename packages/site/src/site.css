@@ -29,7 +29,6 @@
 }
 
 @layer components {
-  /* One line for each tab. A sixth language in a guide needs a sixth line, or all its samples show at once. */
   [data-tabs]:has(label:nth-of-type(2) :checked) > pre:not(:nth-of-type(2)),
   [data-tabs]:has(label:nth-of-type(3) :checked) > pre:not(:nth-of-type(3)),
   [data-tabs]:has(label:nth-of-type(4) :checked) > pre:not(:nth-of-type(4)),

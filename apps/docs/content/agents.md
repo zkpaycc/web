@@ -23,7 +23,7 @@ Never ask me for a private key or a seed phrase. zkpay does not need one.
 ## What an agent can read
 
 - [llms.txt](/llms.txt) lists these pages and the mistakes that agents tend to make.
-- Every page is also there as Markdown. Add `.md` to its address, as in [/webhooks.md](/webhooks.md), or press "Copy page" at the top.
+- Every guide is also there as Markdown. Add `.md` to its address, as in [/webhooks.md](/webhooks.md), or press "Copy page" at the top.
 - The [OpenAPI document](https://api.zkpay.cc/v2/openapi.json) has every route of the API.
 
 ## Let an agent pay

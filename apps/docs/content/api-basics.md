@@ -24,8 +24,8 @@ With a key you can leave `destination` out of a payment. zkpay then uses the act
 
 | Field | What it is for |
 | --- | --- |
-| `reference_id` | Your label, such as an order number. Only you can see it. Needs a key |
-| `metadata` | Notes as text values. Everyone who has the payment id can read them, so leave out personal data |
+| `reference_id` | Your label, such as an order number, with up to 128 characters. Only you can see it. Needs a key |
+| `metadata` | Up to 50 notes as text values, 4,096 bytes in all. Everyone who has the payment id can read them, so leave out personal data |
 
 ## Retry a request safely
 
@@ -47,6 +47,17 @@ curl https://api.zkpay.cc/v2/payments \
 For 24 hours the same key with the same body returns the same payment, as it is now, with the header `Idempotent-Replayed: true`. The same key with another body is refused with `idempotency_conflict`.
 
 The SDK does this by itself: it creates the payment id first and repeats a broken request with the same id. If `createPayment` still ends in a `TransportError`, look for the payment with `getPayment(error.paymentId)` before you create another one.
+
+## Read the warnings
+
+A payment can be created and still need your attention. The response then has `warnings`, each with a `code` and a `message`:
+
+| Code | What it means |
+| --- | --- |
+| `below_sweep_threshold` | The amount is below the [minimum](/amounts#minimum-amounts), so the money waits at the payment address |
+| `fields_ignored` | The payment existed already and stays as it is. `message` names the fields that changed nothing |
+| `reference_id_not_stored` | You sent a `reference_id` without a key |
+| `solana_unfunded_destination` | The wallet holds no SOL yet, and Solana refuses a first payment in SOL that is too small. `message` has the least amount |
 
 ## Handle errors
 
@@ -70,11 +81,12 @@ Use `code` in your program. `message` is for people and can change. [Error codes
 
 | What | Limit |
 | --- | --- |
-| Creating payments | 10 requests in 10 seconds for each IP address |
+| Creating payments | 10 requests in 10 seconds for each IP address, with or without a key |
 | Creating payments with a key | 600 a minute for each account |
-| Downloading exports | 10 files a minute |
+| Downloading exports | 10 files a minute for each account |
+| Sending events again | 60 an hour for each account |
 
-Above a limit you get a 429 with the code `rate_limited`. Wait for the number of seconds in the `Retry-After` header.
+Above a limit you get a 429. The limit for an IP address applies before a request reaches the API, so that response has no JSON body: check the status first, and wait 10 seconds. The others have the code `rate_limited` and the seconds to wait in the `Retry-After` header.
 
 ## Read a list
 
@@ -84,7 +96,7 @@ A list has the items in `data`, newest first, and a `next_cursor`:
 { "data": [], "next_cursor": null }
 ```
 
-Pass `next_cursor` as `cursor` to get the next page, until it is `null`. `limit` sets how many items a page has.
+Pass `next_cursor` as `cursor` to get the next page, until it is `null`. `limit` sets how many items a page has, from 1 to 100. Without it a page has 25 items, or 50 for events.
 
 ## Read a payment often
 

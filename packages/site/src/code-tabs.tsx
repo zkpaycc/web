@@ -12,7 +12,12 @@ interface CodeTabsProps {
   readonly samples: readonly Sample[];
 }
 
+const TABS_IN_THE_STYLES = 5;
+
 export function CodeTabs({ groupName, samples }: CodeTabsProps): ReactElement {
+  if (samples.length > TABS_IN_THE_STYLES) {
+    throw new Error(`site.css can switch between ${String(TABS_IN_THE_STYLES)} samples, not ${String(samples.length)}`);
+  }
   return (
     <CodeFrame data-tabs="">
       <figcaption className="flex items-center justify-between gap-2 border-b ps-1.5 pe-1">
