@@ -10,7 +10,7 @@ import { Skeleton } from '@zkpay/ui/components/skeleton';
 import { SkipLink } from '@zkpay/ui/components/skip-link';
 import { UiProvider } from '@zkpay/ui/components/ui-provider';
 import { MENU_LINK_CLASSES, MenuList } from './MenuParts.tsx';
-import { API_MENU_ID, API_PATH } from './paths.ts';
+import { API_MENU_ID, API_PATH, OVERVIEW_PATH } from './paths.ts';
 
 const DASHBOARD_URL = 'https://app.zkpay.cc';
 const EDIT_URL = 'https://github.com/zkpaycc/web/edit/main/apps/docs';
@@ -38,6 +38,9 @@ const FOOTER_LINKS: readonly MenuLink[] = [
   { path: 'https://zkpay.cc/privacy', title: 'Privacy' },
 ];
 
+const FOOTER_LINK_CLASSES =
+  'flex min-h-11 items-center px-2.5 underline-offset-4 hover:text-foreground hover:underline';
+
 /** `listenForSearch` handles the click, because the page is plain HTML. */
 function SearchButton() {
   return (
@@ -60,7 +63,7 @@ function SearchButton() {
 
 function PartsOfTheDocs({ path, className, linkClassName }: { readonly path: string | undefined; readonly className: string; readonly linkClassName: string }) {
   const parts = [
-    { title: 'Guides', href: '/', isCurrent: path !== undefined && path !== API_PATH },
+    { title: 'Guides', href: OVERVIEW_PATH, isCurrent: path !== undefined && path !== API_PATH },
     { title: 'API reference', href: API_PATH, isCurrent: path === API_PATH },
   ];
   return (
@@ -83,13 +86,13 @@ function DocsHeader({ path }: { readonly path: string | undefined }) {
   return (
     <header className="sticky top-0 z-40 border-b bg-card">
       <div className="mx-auto flex min-h-16 max-w-[90rem] items-center gap-2 px-4 lg:gap-6 lg:px-8">
-        <a href="/" className="@container me-auto flex min-h-11 grow items-center gap-2.5 rounded-xs lg:me-0 lg:w-58 lg:grow-0">
+        <a href={OVERVIEW_PATH} className="@container me-auto flex min-h-11 grow items-center gap-2.5 rounded-xs lg:me-0 lg:w-69 lg:grow-0">
           <ZkpayLogo /> <Badge className="@max-[9rem]:hidden">Docs</Badge>
         </a>
         <PartsOfTheDocs
           path={path}
-          className="me-auto hidden gap-5 lg:flex"
-          linkClassName="h-16 border-y-2 border-transparent px-1 aria-[current]:border-b-primary aria-[current]:text-foreground"
+          className="me-auto hidden gap-6 lg:flex"
+          linkClassName="h-16 border-y-2 border-transparent aria-[current]:border-b-primary aria-[current]:text-foreground"
         />
         <SearchButton />
         <ThemeButton className="max-md:hidden" />
@@ -128,7 +131,7 @@ function ApiMenuPlaceholder() {
 
 function DocsMenu({ menu, path }: Omit<DocsLayoutProps, 'children'>) {
   return (
-    <SiteMenu className="lg:sticky lg:top-16 lg:block lg:h-[calc(100dvh-4rem)] lg:max-h-none lg:w-68 lg:shrink-0 lg:self-start lg:rounded-none lg:border-0 lg:border-e lg:bg-transparent lg:py-8 lg:ps-5 lg:pe-4 lg:shadow-none">
+    <SiteMenu className="lg:sticky lg:inset-x-auto lg:top-16 lg:block lg:h-[calc(100dvh-4rem)] lg:max-h-none lg:w-68 lg:shrink-0 lg:self-start lg:rounded-none lg:border-0 lg:border-e lg:bg-transparent lg:py-8 lg:ps-2 lg:pe-4 lg:shadow-none">
       <div className="mb-4 flex items-center gap-2 border-b pb-2 lg:hidden">
         <PartsOfTheDocs
           path={path}
@@ -171,38 +174,40 @@ function TurnPage({ link, isNext }: { readonly link: MenuLink; readonly isNext: 
   );
 }
 
-function PageEnd({ menu, path }: { readonly menu: readonly MenuGroup[]; readonly path: string | undefined }) {
+interface PageEndProps {
+  readonly menu: readonly MenuGroup[];
+  readonly path: string | undefined;
+  readonly className?: string;
+}
+
+function PageEnd({ menu, path, className }: PageEndProps) {
   const links = menu.flatMap((group) => group.links);
   const index = links.findIndex((link) => link.path === path);
   const current = links[index];
-  const previous = links[index - 1];
-  const next = current === undefined ? undefined : links[index + 1];
+  const hasNeighbours = current !== undefined && path !== OVERVIEW_PATH;
+  const previous = hasNeighbours ? links[index - 1] : undefined;
+  const next = hasNeighbours ? links[index + 1] : undefined;
   return (
-    <footer className="mt-16 max-w-3xl">
+    <footer className={cn('mt-16', className)}>
       {previous === undefined && next === undefined ? null : (
         <nav aria-label="Previous and next page" className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {previous === undefined ? null : <TurnPage link={previous} isNext={false} />}
           {next === undefined ? null : <TurnPage link={next} isNext />}
         </nav>
       )}
-      <div className="flex flex-wrap items-center gap-x-5 border-t pt-4 text-sm text-muted-foreground">
-        {current?.sourceFile === undefined ? null : (
-          <a
-            href={`${EDIT_URL}/${current.sourceFile}`}
-            className="me-auto flex min-h-11 items-center underline-offset-4 hover:text-foreground hover:underline"
-          >
-            Edit this page
-          </a>
-        )}
-        {FOOTER_LINKS.map((link) => (
-          <a
-            key={link.path}
-            href={link.path}
-            className="flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-foreground hover:underline"
-          >
-            {link.title}
-          </a>
-        ))}
+      <div className="border-t pt-4">
+        <div className="-mx-2.5 flex flex-wrap items-center text-sm text-muted-foreground">
+          {current?.sourceFile === undefined ? null : (
+            <a href={`${EDIT_URL}/${current.sourceFile}`} className={cn(FOOTER_LINK_CLASSES, 'me-auto')}>
+              Edit this page
+            </a>
+          )}
+          {FOOTER_LINKS.map((link) => (
+            <a key={link.path} href={link.path} className={FOOTER_LINK_CLASSES}>
+              {link.title}
+            </a>
+          ))}
+        </div>
       </div>
     </footer>
   );
@@ -215,13 +220,13 @@ export function DocsLayout({ menu, path, children }: DocsLayoutProps) {
       <DocsHeader path={path} />
       <div className="mx-auto max-w-[90rem] lg:flex lg:px-3">
         <DocsMenu menu={menu} path={path} />
-        <main id="content" className="min-w-0 grow px-4 py-8 sm:px-8 lg:px-12 lg:py-10">
+        <main id="content" className="min-w-0 grow px-4 py-8 sm:px-8 lg:py-10 lg:ps-12 lg:pe-5">
           {children}
-          {path === API_PATH ? (
+          {path === API_PATH || path === OVERVIEW_PATH ? (
             <PageEnd menu={menu} path={path} />
           ) : (
             <TextColumns>
-              <PageEnd menu={menu} path={path} />
+              <PageEnd menu={menu} path={path} className="max-w-3xl" />
             </TextColumns>
           )}
         </main>

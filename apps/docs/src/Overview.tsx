@@ -82,7 +82,7 @@ const STEPS: readonly { readonly title: string; readonly text: string }[] = [
 
 function TopicLinks({ topics }: { readonly topics: readonly Topic[] }) {
   return (
-    <ul role="list" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <ul role="list" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {topics.map(({ href, title, text }) => (
         <li key={href} className="relative rounded-xl border bg-card p-4 pe-10 hover:border-primary">
           <a href={href} className="rounded-xs font-medium after:absolute after:inset-0">
@@ -98,7 +98,7 @@ function TopicLinks({ topics }: { readonly topics: readonly Topic[] }) {
 
 export function Overview() {
   return (
-    <div className="flex max-w-5xl flex-col gap-12">
+    <div className="flex flex-col gap-14">
       <div>
         <Opening className="max-w-3xl">
           <h1>Accept crypto payments</h1>
@@ -120,7 +120,7 @@ export function Overview() {
         </AlertDescription>
       </Alert>
       <section>
-        <Prose className="mb-5">
+        <Prose className="mb-5 max-w-3xl">
           <Heading title="One request is enough" />
           <p>
             No account and no API key: name your wallet, and the response holds a checkout page for your customer. An
