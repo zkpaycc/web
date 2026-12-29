@@ -54,7 +54,7 @@ export function TextPage({ opening, eyebrow, actions, sections, children }: Text
   return (
     <TextColumns>
       <div className="flex max-w-3xl min-w-0 flex-col gap-10">
-        <div>
+        <div className="empty:hidden">
           {eyebrow === undefined ? null : <p className="mb-2 text-sm font-medium text-primary">{eyebrow}</p>}
           {opening}
           {actions}

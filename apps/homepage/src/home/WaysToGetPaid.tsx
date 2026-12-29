@@ -1,9 +1,9 @@
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import { CREATE_PAYMENT_URL, DASHBOARD_URL, DOCS_URL } from '../links.ts';
-import { ArrowLink } from './ArrowLink.tsx';
+import { ArrowLink } from '../parts/ArrowLink.tsx';
 import { ChannelPicture, CheckoutPicture, DashboardPicture, LinkPicture } from './pictures.tsx';
-import { SectionHead } from './SectionHead.tsx';
+import { Section } from '../parts/Section.tsx';
 
 interface Way {
   readonly title: string;
@@ -51,11 +51,11 @@ const WAYS: readonly Way[] = [
 
 export function WaysToGetPaid() {
   return (
-    <section className="py-14 sm:py-20 lg:py-28">
-      <SectionHead title={['Start with a link.', 'Add code when you need it.']}>
-        Share a link today, or connect your shop or app. Either way, the contract pays your own wallet.
-      </SectionHead>
-      <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2 lg:mt-14 lg:grid-cols-12 lg:gap-6">
+    <Section
+      title={['Start with a link.', 'Add code when you need it.']}
+      lead="Share a link today, or connect your shop or app. Either way, the contract pays your own wallet."
+    >
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-12 lg:gap-6">
         {WAYS.map(({ title, body, picture, link, href, isWide }) => (
           <article
             key={title}
@@ -75,6 +75,6 @@ export function WaysToGetPaid() {
           </article>
         ))}
       </div>
-    </section>
+    </Section>
   );
 }

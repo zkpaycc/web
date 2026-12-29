@@ -12,7 +12,7 @@ const SCENES = [
 
 type Scene = (typeof SCENES)[number]['value'];
 
-const SCENE_CLASSES = 'grid grid-cols-1 items-start gap-6 lg:grid-cols-[3fr_2fr]';
+const SCENE_CLASSES = 'grid grid-cols-1 items-start gap-6 *:data-[slot=card]:rounded-3xl lg:grid-cols-[3fr_2fr]';
 
 const endpoints = findEndpoints(window.location);
 

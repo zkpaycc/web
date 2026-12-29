@@ -1,7 +1,7 @@
 import { cn } from 'cn';
 import { buttonVariants } from '@zkpay/ui/components/button';
 import { ArrowRightIcon } from 'lucide-react';
-import { DOCS_URL } from './links.ts';
+import { DOCS_URL } from '../links.ts';
 
 const SIZE_CLASSES = 'w-full px-6 sm:w-auto';
 

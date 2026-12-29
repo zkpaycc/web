@@ -1,6 +1,7 @@
 import { formatExactDecimal, parseExactDecimal } from '@zkpay/i18n';
 import { getSnapshot } from '@zkpay/registry';
-import { DESCRIPTION, brokenLinks, renderSite } from '@zkpay/site';
+import { DESCRIPTION, brokenLinks, renderMarkdown, renderSite } from '@zkpay/site';
+import { toMarkdown } from '@zkpay/site/to-markdown';
 import { describe, expect, it } from 'vitest';
 import { readGuides } from '../../docs/src/guides.ts';
 import { listMainnets, listNetworkFacts } from './networks.ts';
@@ -50,6 +51,16 @@ describe('the site', () => {
 
     expect(linked.length).toBeGreaterThan(10);
     expect(linked.filter((path) => !guides.includes(path))).toEqual([]);
+  });
+
+  it.each(['faq', 'privacy', 'security', 'support', 'terms'])('shows every line of %s.md on its page', (name) => {
+    const [, body = ''] = /<body>(.*)<\/body>/s.exec(read(`${name}.html`)) ?? [];
+    const shown = toMarkdown(body).split('\n');
+    const { opening, text } = renderMarkdown(read(`${name}.md`));
+    const written = toMarkdown(`${opening}${text}`).split('\n');
+
+    expect(written.length).toBeGreaterThan(20);
+    expect(written.filter((line) => !shown.includes(line))).toEqual([]);
   });
 
   it('gives one address for all mail', () => {
@@ -142,6 +153,7 @@ describe('what the site says about networks', () => {
     expect(read('index.md')).toContain('The testnets are open now, with fewer coins. Mainnet is coming soon.');
     expect(read('index.md')).toContain('## Try it with test money');
     expect(read('index.html')).toContain('Create a test payment');
+    expect(read('networks.md')).toContain('Mainnet is coming soon, and only testnets are open today.');
     expect(read('networks.md')).toContain('These are testnets.');
     expect(read('networks.md')).toContain('## Coming soon');
     expect(read('faq.md')).toContain('### Can I take real payments today?\n\nSoon.');
@@ -155,13 +167,13 @@ describe('what the site says about fees', () => {
     expect(read('index.md')).toContain('**The contract pays you 9.95 USDC,** and zkpay its 0.5% fee of 0.05 USDC');
   });
 
-  it('says what is left of three payments on the front page', () => {
+  it.each(['index.md', 'fees.md'])('says in %s what is left of three payments', (file) => {
     for (const [paid = '', fee = '', received = ''] of [
       ['100.00', '0.50', '99.50'],
       ['1,000.00', '5.00', '995.00'],
       ['10,000.00', '50.00', '9,950.00'],
     ]) {
-      expect(read('index.md')).toContain(
+      expect(read(file)).toContain(
         `When a customer pays ${paid} USDC: You get **${received} USDC** in your wallet. The fee is ${fee} USDC.`,
       );
     }
@@ -180,17 +192,6 @@ describe('what the site says about fees', () => {
     expect(minimums).toContainEqual({ name: lowName, amount: Number(low) });
     expect(minimums).toContainEqual({ name: highName, amount: Number(high) });
     expect([Number(low), Number(high)]).toEqual([Math.min(...amounts), Math.max(...amounts)]);
-  });
-
-  it('has a table of examples', () => {
-    expect(read('fees.md')).toContain(
-      [
-        '| 10.00 | 0.05 | 9.95 |',
-        '| 100.00 | 0.50 | 99.50 |',
-        '| 1,000.00 | 5.00 | 995.00 |',
-        '| 10,000.00 | 50.00 | 9,950.00 |',
-      ].join('\n'),
-    );
   });
 
   it('shows that a fee is rounded up', () => {

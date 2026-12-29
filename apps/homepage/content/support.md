@@ -1,4 +1,4 @@
-# Support
+# How can we help?
 
 Write to [support@zkpay.cc](mailto:support@zkpay.cc). It is one address for questions, problems, scams and security reports.
 
@@ -12,6 +12,8 @@ Send us the payment id (`zkpay1...`), the network, and the `request_id` if the A
 
 ## What we can't do
 
+Nobody at zkpay can:
+
 - Send a payment back, stop it, or point it somewhere else. The contract has no way to do that.
 - Get back a wallet or a seed phrase that you lost.
 - Tell you who owns a wallet address.
@@ -21,6 +23,8 @@ Send us the payment id (`zkpay1...`), the network, and the `request_id` if the A
 If somebody used a zkpay link to cheat you, send us the link and what you were told. We can't freeze the address or return the money, so also tell the police and the wallet or exchange you paid from. If a site pretends to be zkpay, send us its address.
 
 ## Our real addresses
+
+None of our sites asks for your seed phrase or private key, and nobody from zkpay does either. We have no chat bot.
 
 | Address | What it is |
 | --- | --- |
@@ -34,6 +38,6 @@ If somebody used a zkpay link to cheat you, send us the link and what you were t
 | npmjs.com/org/zkpay | Our packages, which start with `@zkpay/` |
 | npmjs.com/package/zkpay-recover | The command that collects money without us |
 
-None of our sites asks for your seed phrase or private key, and nobody from zkpay does either. We have no chat bot. The command in the last row can use a private key to pay the network fee. It runs on your own computer, and [the key stays there](https://docs.zkpay.cc/recovery).
+The command in the last row can use a private key to pay the network fee. It runs on your own computer, and [the key stays there](https://docs.zkpay.cc/recovery).
 
 If you paid somebody, a page that wants you to connect your wallet to get your money back is a scam.

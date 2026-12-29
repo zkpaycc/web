@@ -37,6 +37,13 @@ testSite(
       },
     },
     {
+      name: 'the answers, all of them open',
+      show: async (page) => {
+        await page.goto('/faq');
+        for (const question of await page.locator('main summary').all()) await question.click();
+      },
+    },
+    {
       name: 'the demo shop with its options',
       show: async (page) => {
         await page.goto('/demo');
@@ -100,6 +107,18 @@ test.describe('on a phone without JavaScript', () => {
   testShowcase();
   testAmounts();
   testAnswers();
+});
+
+test('a link to a question opens its answer, also on the same page', async ({ page }) => {
+  await page.goto('/faq#do-i-need-an-account');
+  await expect(page.getByText('No. A wallet address is enough')).toBeVisible();
+  const other = page.getByText('0.5% of each payment, and nothing else.');
+  await expect(other).toBeHidden();
+
+  await page.goto('/faq#what-does-it-cost');
+
+  await expect(other).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What does it cost?' })).toBeInViewport();
 });
 
 test('the example checkout is a link to the real one', async ({ page }) => {

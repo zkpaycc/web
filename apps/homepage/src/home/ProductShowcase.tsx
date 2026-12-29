@@ -5,8 +5,8 @@ import { CheckCircle2Icon, LockIcon, WalletIcon, ZapIcon } from 'lucide-react';
 import { splitUsdc } from '../amounts.ts';
 import { CHECKOUT_URL, EXAMPLE_PAYMENT } from '../example-payment.ts';
 import { NetworkName } from '../names.tsx';
-import { ArrowLink } from './ArrowLink.tsx';
-import { ChoiceBar } from './ChoiceBar.tsx';
+import { ArrowLink } from '../parts/ArrowLink.tsx';
+import { ChoiceBar } from '../parts/ChoiceBar.tsx';
 import { Picture } from './Picture.tsx';
 
 const { received } = splitUsdc(10_000_000n);

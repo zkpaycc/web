@@ -5,7 +5,7 @@ import { ZkpayLogo } from '@zkpay/ui/brand/logo';
 import { buttonVariants } from '@zkpay/ui/components/button';
 import { SkipLink } from '@zkpay/ui/components/skip-link';
 import { UiProvider } from '@zkpay/ui/components/ui-provider';
-import { Container } from './Container.tsx';
+import { Container } from './parts/Container.tsx';
 import {
   CREATE_PAYMENT_URL,
   DASHBOARD_URL,

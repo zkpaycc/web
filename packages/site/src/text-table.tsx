@@ -21,8 +21,8 @@ export function TextTable({ label, columns, hasFigures = false, stacks = false, 
         label={label}
         data-stacks={stacks ? '' : undefined}
         className={cn(
-          'max-sm:[&_:is(td,th)]:px-1.5 [&_code]:wrap-normal [&_tbody_:is(td,th)]:align-top',
-          hasFigures && 'tabular-nums [&_:is(td,th):not(:first-child)]:text-end',
+          'max-sm:[&_:is(td,th)]:px-1.5 [&_code]:wrap-normal',
+          hasFigures ? 'tabular-nums [&_:is(td,th):not(:first-child)]:text-end' : '[&_tbody_:is(td,th)]:align-top',
         )}
       >
         <TableHeader>

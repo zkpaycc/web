@@ -28,6 +28,16 @@
   --scroll-shadow: color-mix(in oklab, var(--foreground) 10%, transparent);
 }
 
+@utility bg-hero-surface {
+  background-image:
+    radial-gradient(60rem 36rem at 82% -8%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 68%),
+    radial-gradient(42rem 28rem at 12% 10%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 72%);
+
+  @media (forced-colors: active), (prefers-contrast: more) {
+    background-image: none;
+  }
+}
+
 @layer components {
   [data-tabs]:has(label:nth-of-type(2) :checked) > pre:not(:nth-of-type(2)),
   [data-tabs]:has(label:nth-of-type(3) :checked) > pre:not(:nth-of-type(3)),
