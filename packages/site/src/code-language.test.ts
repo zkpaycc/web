@@ -6,9 +6,9 @@ import type { Language } from './code-block.tsx';
 import { rememberLanguage } from './code-language.ts';
 import { CodeTabs } from './code-tabs.tsx';
 
-const tabs = (name: string, languages: readonly Language[]): string =>
+const tabs = (groupName: string, languages: readonly Language[]): string =>
   renderToStaticMarkup(
-    createElement(CodeTabs, { name, samples: languages.map((language) => ({ language, code: language })) }),
+    createElement(CodeTabs, { groupName, samples: languages.map((language) => ({ language, code: language })) }),
   );
 
 const chosen = (): string[] =>

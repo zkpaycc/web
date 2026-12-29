@@ -1,5 +1,6 @@
 export * from './agents.ts';
 export * from './code-block.tsx';
+export * from './copy-button.tsx';
 export * from './heading.tsx';
 export * from './render-markdown.tsx';
 export * from './site-menu.tsx';

@@ -35,7 +35,7 @@ describe('passagesOf', () => {
   const passages = passagesOf(COPIES);
 
   it('cuts a page at its headings, with the address of each', () => {
-    expect(passages.map(({ href, title, page }) => [href, title, page])).toEqual([
+    expect(passages.map(({ href, title, partOf }) => [href, title, partOf])).toEqual([
       ['/webhooks', 'Webhooks', 'Handle payments'],
       ['/webhooks#retries', 'Retries', 'Webhooks'],
       ['/webhooks#verify-the-signature', 'Verify the signature', 'Webhooks'],

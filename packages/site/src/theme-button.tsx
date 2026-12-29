@@ -2,7 +2,7 @@ import { cn } from 'cn';
 import { MoonIcon, SunIcon } from 'lucide-react';
 import { buttonVariants } from '@zkpay/ui/components/button';
 
-/** `listenForThemeSwitch` makes it work. Without JavaScript nobody sees it. */
+/** `listenForThemeSwitch` handles the click, because the page is plain HTML. */
 export function ThemeButton({ className }: { readonly className?: string }) {
   return (
     <button

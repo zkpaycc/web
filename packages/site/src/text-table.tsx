@@ -7,7 +7,7 @@ interface TextTableProps {
   readonly columns: readonly ReactNode[];
   /** Whether the columns after the first hold figures, which are easier to compare one below the other. */
   readonly hasFigures?: boolean;
-  /** Whether a phone shows each row as a list. Its cells then need a `data-label`. */
+  /** Every cell then needs a `data-label`, which a phone shows in front of the value. */
   readonly stacks?: boolean;
   /** Its rows. */
   readonly children: ReactNode;

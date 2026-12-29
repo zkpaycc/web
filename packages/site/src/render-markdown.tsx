@@ -7,7 +7,7 @@ import { TableCell, TableRow } from '@zkpay/ui/components/table';
 import { Breakable } from './breakable.tsx';
 import { CodeBlock, isLanguage, type Language } from './code-block.tsx';
 import { CodeTabs, type Sample } from './code-tabs.tsx';
-import { Heading } from './heading.tsx';
+import { Heading, STEP_NUMBER } from './heading.tsx';
 import { InlineCode } from './inline-code.tsx';
 import { TextTable } from './text-table.tsx';
 
@@ -35,7 +35,6 @@ const NOTES = {
   WARNING: { label: 'Warning', variant: 'warning', Icon: TriangleAlertIcon },
 } as const;
 
-/** Written the way GitHub does it: `> [!WARNING]` on a line of its own. A plain quote is a note. */
 function readNote(quote: string) {
   const [marker = '', kind = 'NOTE'] = /^\[!(\w+)\]\n/.exec(quote) ?? [];
   if (!Object.hasOwn(NOTES, kind)) throw new Error(`There is no note of the kind "${kind}"`);
@@ -46,7 +45,13 @@ const MOST_COLUMNS_ON_A_PHONE = 2;
 
 const isOnlyLink = ({ tokens }: Tokens.TableCell): boolean => tokens.length === 1 && tokens[0]?.type === 'link';
 
-const STEP = /^(\d+)\. /;
+function isSection(token: Token): token is Tokens.Heading {
+  return token.type === 'heading' && token['depth'] === 2;
+}
+
+function stepNumberOf({ depth, tokens }: Tokens.Heading): string | undefined {
+  return depth === 2 ? STEP_NUMBER.exec(plainText(tokens))?.[1] : undefined;
+}
 
 /** One for each page, because a table is named after the section it stands in. */
 function createMarkdown(): Marked {
@@ -54,15 +59,16 @@ function createMarkdown(): Marked {
   let isInTable = false;
   return new Marked({
     renderer: {
-      heading({ tokens, depth }) {
-        const step = depth === 2 ? STEP.exec(plainText(tokens))?.[1] : undefined;
-        const withoutNumber = (text: string): string => (step === undefined ? text : text.replace(STEP, ''));
+      heading(heading) {
+        const { tokens, depth } = heading;
+        const stepNumber = stepNumberOf(heading);
+        const withoutNumber = (text: string): string => (stepNumber === undefined ? text : text.replace(STEP_NUMBER, ''));
         const html = withoutNumber(this.parser.parseInline(tokens));
         section = withoutNumber(plainText(tokens));
         if (depth === 1) return `<h1>${html}</h1>\n`;
         if (depth > 3) throw new Error(`"${section}" is a heading below the third level`);
         return block(
-          <Heading level={depth === 2 ? 2 : 3} title={section} step={step}>
+          <Heading level={depth === 2 ? 2 : 3} title={section} stepNumber={stepNumber}>
             <Html of={html} />
           </Heading>,
         );
@@ -113,11 +119,10 @@ function createMarkdown(): Marked {
   });
 }
 
-function isCode(token: Token | undefined): token is Tokens.Code {
-  return token?.type === 'code';
+function isCode(token: Token): token is Tokens.Code {
+  return token.type === 'code';
 }
 
-/** Samples that follow each other say the same in several languages. */
 function samplesAt(tokens: readonly Token[], start: number): Sample[] {
   const end = tokens.findIndex((token, index) => index >= start && !isCode(token));
   const samples = tokens
@@ -128,26 +133,19 @@ function samplesAt(tokens: readonly Token[], start: number): Sample[] {
   return isChoice ? samples : samples.slice(0, 1);
 }
 
-function isStep(token: Token): boolean {
-  return token.type === 'heading' && token['depth'] === 2 && STEP.test(token.raw.replace(/^#+ /, ''));
-}
-
-/** The text of a page, with its samples in tabs and its numbered sections drawn as steps. */
 function renderText(marked: Marked, tokens: readonly Token[]): string {
   let html = '';
   let isInStep = false;
-  let choices = 0;
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index] as Token;
-    if (token.type === 'heading' && token['depth'] === 2) {
+    if (isSection(token)) {
       if (isInStep) html += '</div>\n';
-      isInStep = isStep(token);
+      isInStep = stepNumberOf(token) !== undefined;
       if (isInStep) html += '<div data-slot="step">\n';
     }
     const samples = samplesAt(tokens, index);
     if (samples.length > 1) {
-      choices += 1;
-      html += block(<CodeTabs name={`sample-${String(choices)}`} samples={samples} />);
+      html += block(<CodeTabs groupName={`sample-${String(index)}`} samples={samples} />);
       index += samples.length - 1;
     } else {
       html += marked.parser([token]);

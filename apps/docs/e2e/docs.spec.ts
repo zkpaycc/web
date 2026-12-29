@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { testSite } from '@zkpay/site/browser-tests';
 import { measureLayoutShift, test } from '@zkpay/ui/browser-checks';
 import { readGuides } from '../src/guides.ts';
@@ -36,16 +36,30 @@ testSite(
   ],
 );
 
-test('a reader can copy a sample', async ({ page, context, browserName }) => {
-  test.skip(browserName === 'webkit', 'Only Chromium lets a test read the clipboard');
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Copy', exact: true }).first().click();
+test.describe('with a clipboard', () => {
+  test.skip(({ browserName }) => browserName === 'webkit', 'Only Chromium lets a test read the clipboard');
 
-  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
-    /^curl https:\/\/api\.zkpay\.cc\/v2\/payments [\s\S]*\}'$/,
-  );
+  test.beforeEach(({ context }) => context.grantPermissions(['clipboard-read', 'clipboard-write']));
+
+  async function copyWith(button: Locator, page: Page): Promise<string> {
+    await button.click();
+    await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+    return page.evaluate(() => navigator.clipboard.readText());
+  }
+
+  test('a reader can copy a sample', async ({ page }) => {
+    await page.goto('/');
+    const copied = await copyWith(page.getByRole('button', { name: 'Copy', exact: true }).first(), page);
+
+    expect(copied).toMatch(/^curl https:\/\/api\.zkpay\.cc\/v2\/payments [\s\S]*\}'$/);
+  });
+
+  test('a reader can copy a whole page as Markdown', async ({ page }) => {
+    await page.goto('/webhooks');
+    const copied = await copyWith(page.getByRole('button', { name: 'Copy page' }), page);
+
+    expect(copied).toMatch(/^# Receive webhooks\n/);
+  });
 });
 
 test('a sample still reads from left to right when a browser translates the page into Arabic', async ({ page }) => {
@@ -128,14 +142,4 @@ test('the theme that a reader chose is there before the next page is drawn', asy
   await page.waitForFunction(() => performance.getEntriesByType('paint').length > 0);
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-});
-
-test('a reader can copy a whole page as Markdown', async ({ page, context, browserName }) => {
-  test.skip(browserName === 'webkit', 'Only Chromium lets a test read the clipboard');
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto('/webhooks');
-  await page.getByRole('button', { name: 'Copy page' }).click();
-
-  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^# Receive webhooks\n/);
 });

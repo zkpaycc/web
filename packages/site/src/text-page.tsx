@@ -42,9 +42,7 @@ export function Opening({ className, ...props }: ComponentProps<'div'>) {
 
 interface TextPageProps {
   readonly opening: ReactNode;
-  /** The part of the site that the page belongs to. */
   readonly eyebrow?: string | undefined;
-  /** What a reader can do with the page as a whole. */
   readonly actions?: ReactNode;
   readonly sections: readonly Section[];
   readonly children: ReactNode;

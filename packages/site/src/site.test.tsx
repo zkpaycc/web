@@ -86,6 +86,15 @@ describe('renderSite', () => {
     expect(html).not.toContain('<!--page-');
   });
 
+  it('holds back the first paint until the script ran, but only on a site that asks for it', () => {
+    const template = TEMPLATE.replace('</body>', '<script type="module" src="/main.js"></script></body>');
+    const scriptOf = (site: Site): string | undefined =>
+      /<script[^>]*>/.exec(renderSite(site, template).get('index.html') ?? '')?.[0];
+
+    expect(scriptOf(SITE)).toBe('<script type="module" src="/main.js">');
+    expect(scriptOf({ ...SITE, scriptBlocksPaint: true })).toBe('<script type="module" blocking="render" src="/main.js">');
+  });
+
   it('gives every page its own canonical address', () => {
     expect(read('fees.html')).toContain('<link rel="canonical" href="https://docs.example.test/fees"/>');
   });

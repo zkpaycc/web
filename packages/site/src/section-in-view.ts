@@ -1,7 +1,7 @@
 /** A heading above this line, just below the header of a phone, has its section in view. */
 const READING_LINE_PX = 100;
 
-/** Scrolls only the list, if it is longer than the window. `scrollIntoView` would move the page as well. */
+/** `scrollIntoView` would scroll the page as well as the list. */
 function showInList(link: Element): void {
   const list = link.closest('[data-slot="menu"], [data-slot="contents"]');
   if (list === null) return;

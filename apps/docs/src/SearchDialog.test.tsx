@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { Passage } from './search.ts';
 import { SearchDialog } from './SearchDialog.tsx';
 
-const passage = (title: string): Passage => ({ href: `/${title.toLowerCase()}`, title, page: 'Guides', text: `About ${title}.` });
+const passage = (title: string): Passage => ({ href: `/${title.toLowerCase()}`, title, partOf: 'Guides', text: `About ${title}.` });
 
 describe('SearchDialog', () => {
   const close = vi.fn();
@@ -22,37 +22,46 @@ describe('SearchDialog', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
-  beforeEach(async () => {
-    close.mockClear();
-    visit.mockClear();
+  const open = async (loadRoutes: () => Promise<readonly Passage[]>): Promise<void> => {
     render(
       <UiProvider strings={uiEn}>
         <SearchDialog
-          load={[
-            () => Promise.resolve([passage('Webhooks'), passage('Web')]),
-            () => Promise.resolve([passage('Webhook-route')]),
-            () => Promise.reject(new Error('offline')),
-          ]}
+          pages={[passage('Webhooks'), passage('Web')]}
+          loadRoutes={loadRoutes}
           onClose={close}
           visit={visit}
         />
       </UiProvider>,
     );
     await screen.findByRole('dialog');
+  };
+  const openWithRoutes = (): Promise<void> => open(() => Promise.resolve([passage('Webhook-route')]));
+
+  beforeEach(() => {
+    close.mockClear();
+    visit.mockClear();
   });
 
   afterEach(cleanup);
 
-  it('lists what it finds in every source, also when one of them does not load', async () => {
+  it('lists the pages and the routes that it finds', async () => {
+    await openWithRoutes();
     search('web');
 
-    expect(await screen.findAllByRole('option')).toHaveLength(3);
+    expect(screen.getAllByRole('option')).toHaveLength(3);
     expect(selected()).toBe('/web');
   });
 
-  it('is used with the arrow keys and Enter, and goes round at both ends', async () => {
+  it('still finds the pages when the routes do not load', async () => {
+    await open(() => Promise.reject(new Error('offline')));
     search('web');
-    await screen.findAllByRole('option');
+
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+  });
+
+  it('is used with the arrow keys and Enter, and goes round at both ends', async () => {
+    await openWithRoutes();
+    search('web');
     fireEvent.keyDown(input(), { key: 'ArrowUp' });
     expect(selected()).toBe('/webhook-route');
 
@@ -65,10 +74,11 @@ describe('SearchDialog', () => {
   });
 
   it('says when nothing has the words, and only then', async () => {
+    await openWithRoutes();
     expect(screen.queryByText(/Nothing found/)).toBeNull();
     search('zebra');
 
-    expect(await screen.findByText('Nothing found for "zebra".')).toBeTruthy();
+    expect(screen.getByText('Nothing found for "zebra".')).toBeTruthy();
     fireEvent.keyDown(input(), { key: 'Enter' });
     expect(visit).not.toHaveBeenCalled();
   });

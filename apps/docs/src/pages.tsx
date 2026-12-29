@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { markdownPage, staticTextPage, type LayoutProps, type Page, type Site } from '@zkpay/site';
 import { ReferenceHead, ReferencePlaceholder } from './ApiReference.tsx';
 import { DocsLayout, type MenuGroup } from './DocsLayout.tsx';
-import { readGuides, SECTIONS } from './guides.ts';
+import { MENU_SECTIONS, readGuides } from './guides.ts';
 import { OPENAPI_URL } from './openapi-url.ts';
 import { Overview } from './Overview.tsx';
 import { PageActions } from './PageActions.tsx';
@@ -29,6 +29,7 @@ Start with [API basics](/api-basics.md) for keys, idempotency and rate limits.
 `,
   content: (
     <div id="api-reference">
+      <link rel="preload" as="fetch" crossOrigin="anonymous" href={OPENAPI_URL} />
       <ReferenceHead url={OPENAPI_URL} />
       <noscript>
         <p className="mt-10">The list of routes needs JavaScript. The OpenAPI document has all of it.</p>
@@ -49,19 +50,17 @@ const guidePages = readGuides().map(
   }),
 );
 
-const pagesIn = (section: string): Page[] => [
-  ...[overviewPage, apiReferencePage].filter((page) => page.section === section),
-  ...guidePages.filter((page) => page.section === section),
-];
+const pagesIn = (section: string): Page[] =>
+  [overviewPage, apiReferencePage, ...guidePages].filter((page) => page.section === section);
 
-const pages = SECTIONS.flatMap(({ title }) => pagesIn(title));
+const pages = MENU_SECTIONS.flatMap(({ title }) => pagesIn(title));
 
-const menu: readonly MenuGroup[] = SECTIONS.map(({ title }) => ({
+const menu: readonly MenuGroup[] = MENU_SECTIONS.map(({ title }) => ({
   title,
   links: pagesIn(title).map((page) => ({
     path: page.path,
     title: page === overviewPage ? 'Overview' : page.title,
-    source: guidePages.includes(page) ? `content${page.path}.md` : undefined,
+    sourceFile: guidePages.includes(page) ? `content${page.path}.md` : undefined,
   })),
 }));
 
@@ -73,6 +72,7 @@ export const site: Site = {
   url: 'https://docs.zkpay.cc',
   name: 'zkpay docs',
   Layout,
+  scriptBlocksPaint: true,
   pages,
   notFound: {
     title: 'Page not found',

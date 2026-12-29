@@ -4,8 +4,7 @@ import { renderMarkdown, type RenderedMarkdown } from '@zkpay/site';
 
 export const CONTENT_DIR = path.join(import.meta.dirname, '../content');
 
-/** The menu below the overview, in the order in which the pages follow each other. */
-export const SECTIONS: readonly { readonly title: string; readonly slugs: readonly string[] }[] = [
+export const MENU_SECTIONS: readonly { readonly title: string; readonly slugs: readonly string[] }[] = [
   { title: 'Get started', slugs: ['quickstart', 'testing', 'go-live'] },
   {
     title: 'Accept payments',
@@ -22,7 +21,7 @@ export interface Guide extends RenderedMarkdown {
 }
 
 export function readGuides(): Guide[] {
-  return SECTIONS.flatMap(({ title: section, slugs }) =>
+  return MENU_SECTIONS.flatMap(({ title: section, slugs }) =>
     slugs.map((slug) => {
       const markdown = fs.readFileSync(path.join(CONTENT_DIR, `${slug}.md`), 'utf8');
       return { slug, path: `/${slug}`, section, ...renderMarkdown(markdown) };

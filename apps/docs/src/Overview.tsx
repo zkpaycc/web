@@ -96,7 +96,6 @@ function TopicLinks({ topics }: { readonly topics: readonly Topic[] }) {
   );
 }
 
-/** The front page of the docs. */
 export function Overview() {
   return (
     <div className="flex max-w-5xl flex-col gap-12">

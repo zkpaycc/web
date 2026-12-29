@@ -4,28 +4,18 @@ import { Dialog, DialogClose, DialogContent } from '@zkpay/ui/components/dialog'
 import { findPassages, type Hit, type Passage } from './search.ts';
 
 interface SearchDialogProps {
-  /** Each brings a part of what can be found. One that fails is left out. */
-  readonly load: readonly (() => Promise<readonly Passage[]>)[];
+  readonly pages: readonly Passage[];
+  readonly loadRoutes: () => Promise<readonly Passage[]>;
   readonly onClose: () => void;
   readonly visit: (href: string) => void;
 }
 
-function usePassages(load: SearchDialogProps['load']): readonly Passage[] | undefined {
-  const [parts, setParts] = useState<readonly (readonly Passage[] | undefined)[]>([]);
+function useRoutes(loadRoutes: SearchDialogProps['loadRoutes']): readonly Passage[] {
+  const [routes, setRoutes] = useState<readonly Passage[]>([]);
   useEffect(() => {
-    let isOpen = true;
-    load.forEach((loadPart, index) => {
-      void loadPart()
-        .catch(() => [])
-        .then((part) => {
-          if (isOpen) setParts((known) => Object.assign([...known], { [index]: part }));
-        });
-    });
-    return () => {
-      isOpen = false;
-    };
-  }, [load]);
-  return parts[0] === undefined ? undefined : parts.flatMap((part) => part ?? []);
+    loadRoutes().then(setRoutes, () => undefined);
+  }, [loadRoutes]);
+  return routes;
 }
 
 interface HitLinkProps {
@@ -36,7 +26,7 @@ interface HitLinkProps {
   readonly onFollow: () => void;
 }
 
-function HitLink({ hit: { href, title, page, excerpt }, id, isSelected, onPoint, onFollow }: HitLinkProps) {
+function HitLink({ hit: { href, title, partOf, excerpt }, id, isSelected, onPoint, onFollow }: HitLinkProps) {
   const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     if (isSelected) link.current?.scrollIntoView({ block: 'nearest' });
@@ -55,19 +45,19 @@ function HitLink({ hit: { href, title, page, excerpt }, id, isSelected, onPoint,
     >
       <span className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-medium">{title}</span>
-        <span className="text-xs text-muted-foreground">{page}</span>
+        <span className="text-xs text-muted-foreground">{partOf}</span>
       </span>
       <span className="line-clamp-2 wrap-anywhere text-muted-foreground">{excerpt}</span>
     </a>
   );
 }
 
-export function SearchDialog({ load, onClose, visit }: SearchDialogProps) {
+export function SearchDialog({ pages, loadRoutes, onClose, visit }: SearchDialogProps) {
   const listId = useId();
-  const passages = usePassages(load);
+  const routes = useRoutes(loadRoutes);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
-  const hits = findPassages(passages ?? [], query);
+  const hits = findPassages([...pages, ...routes], query);
   const optionId = (index: number): string => `${listId}-${String(index)}`;
 
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -130,7 +120,7 @@ export function SearchDialog({ load, onClose, visit }: SearchDialogProps) {
             />
           ))}
         </div>
-        {passages !== undefined && query.trim() !== '' && hits.length === 0 ? (
+        {query.trim() !== '' && hits.length === 0 ? (
           <p role="status" className="px-4 py-6 text-sm text-muted-foreground">
             Nothing found for &quot;{query.trim()}&quot;.
           </p>

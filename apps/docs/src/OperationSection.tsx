@@ -1,11 +1,12 @@
 import { Fragment, type ReactNode } from 'react';
 import { CodeBlock } from '@zkpay/site/code-block';
 import { Prose } from '@zkpay/site/prose';
-import { fieldsOf, FieldList, FoldedFields, noteOf, RichText, type Field } from './FieldList.tsx';
+import { FieldList, FoldedFields } from './FieldList.tsx';
+import { fieldOfParameter, fieldsOf } from './fields.ts';
 import { MethodBadge } from './MethodBadge.tsx';
 import {
   curlOf,
-  describeType,
+  describeAccess,
   sampleBody,
   sampleEvent,
   type Answer,
@@ -13,6 +14,7 @@ import {
   type Operation,
   type Parameter,
 } from './openapi.ts';
+import { RichText } from './RichText.tsx';
 
 const PARAMETER_TITLES: Readonly<Record<string, string>> = {
   path: 'Path parameters',
@@ -33,12 +35,6 @@ function Part({ title, children }: { readonly title: string; readonly children: 
   );
 }
 
-function fieldOfParameter(document: OpenApiDocument, parameter: Parameter): Field {
-  const { name, required = false, description = '', schema = { type: 'string' } } = parameter;
-  const note = noteOf({ ...schema, description: schema.description ?? description });
-  return { name, type: describeType(document, schema), isRequired: required, note };
-}
-
 function ParameterParts({ document, parameters }: { readonly document: OpenApiDocument; readonly parameters: readonly Parameter[] }) {
   return Array.from(Map.groupBy(parameters, ({ in: place }) => place), ([place, group]) => (
     <Part key={place} title={PARAMETER_TITLES[place] ?? 'Parameters'}>
@@ -57,9 +53,7 @@ function AnswerPart({ document, answer }: { readonly document: OpenApiDocument; 
         </p>
       </Prose>
       {fields.length === 0 ? null : (
-        <FoldedFields title="Fields of the response">
-          <FieldList document={document} fields={fields} mark="optional" className="border-t border-b-0 px-3" />
-        </FoldedFields>
+        <FoldedFields title="Fields of the response" document={document} fields={fields} mark="optional" />
       )}
     </Part>
   );
@@ -83,8 +77,7 @@ function ErrorsPart({ answers }: { readonly answers: readonly Answer[] }) {
   );
 }
 
-/** Lets a long route break after a slash. */
-function Route({ children }: { readonly children: string }) {
+function BreakableRoute({ children }: { readonly children: string }) {
   return children.split(/(?<=\/)/).map((part, index) => (
     <Fragment key={index}>
       {part}
@@ -99,7 +92,7 @@ interface OperationSectionProps {
 }
 
 function Samples({ document, operation }: OperationSectionProps) {
-  if (operation.access === undefined) {
+  if (operation.isEvent) {
     const event = sampleEvent(document, operation);
     return event === undefined ? null : <CodeBlock language="json" title="Event">{toJson(event)}</CodeBlock>;
   }
@@ -118,11 +111,10 @@ function Samples({ document, operation }: OperationSectionProps) {
   );
 }
 
-/** What a route does on the left, a request and its response on the right. */
 export function OperationSection({ document, operation }: OperationSectionProps) {
-  const { id, method, name, summary, description, access, parameters, requestBody, responses } = operation;
+  const { id, method, name, summary, description, isEvent, security, parameters, requestBody, responses } = operation;
   const errors = responses.filter(isError);
-  const texts = [description, access ?? ''].filter((text) => text !== '');
+  const texts = [description, isEvent ? '' : describeAccess(security)].filter((text) => text !== '');
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-16 border-t py-10">
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] xl:gap-12">
@@ -136,7 +128,7 @@ export function OperationSection({ document, operation }: OperationSectionProps)
             <p className="flex flex-wrap items-center gap-2.5 text-sm">
               <MethodBadge method={method} />{' '}
               <code className="font-mono wrap-anywhere">
-                <Route>{name}</Route>
+                <BreakableRoute>{name}</BreakableRoute>
               </code>
             </p>
             <Prose className="prose-sm">
@@ -153,7 +145,7 @@ export function OperationSection({ document, operation }: OperationSectionProps)
               <FieldList
                 document={document}
                 fields={fieldsOf(document, requestBody.schema)}
-                mark={access === undefined ? 'optional' : 'required'}
+                mark={isEvent ? 'optional' : 'required'}
               />
             </Part>
           )}

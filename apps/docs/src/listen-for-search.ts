@@ -9,7 +9,6 @@ function isShortcut({ key, metaKey, ctrlKey, altKey, target }: KeyboardEvent): b
   return key === '/' && !metaKey && !ctrlKey && !altKey && !isTyping(target);
 }
 
-/** Opens the search from its button, with `/` and with Cmd+K or Ctrl+K. Its code loads when somebody reaches for it. */
 export function listenForSearch(): void {
   const button = document.querySelector<HTMLElement>('[data-slot="search-button"]');
   const open = (): void => {

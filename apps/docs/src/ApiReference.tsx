@@ -8,9 +8,9 @@ import { Button } from '@zkpay/ui/components/button';
 import { Skeleton } from '@zkpay/ui/components/skeleton';
 import { useFocusAfterAlert } from '@zkpay/ui/lib/use-focus-after-alert';
 import { ApiMenu, ApiMenuProblem } from './ApiMenu.tsx';
-import { RichText } from './FieldList.tsx';
-import { fetchOpenApiDocument, groupOperations, type OpenApiDocument, type OperationGroup } from './openapi.ts';
+import { fetchOpenApiDocument, groupOperations, type OpenApiDocument } from './openapi.ts';
 import { OperationSection } from './OperationSection.tsx';
+import { RichText } from './RichText.tsx';
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -95,39 +95,39 @@ function LoadProblem({ url, attempt, isRetrying, retry }: LoadProblemProps) {
   );
 }
 
-interface ReferenceProps {
-  readonly document: OpenApiDocument;
-  readonly groups: readonly OperationGroup[];
-}
-
-function Reference({ document, groups }: ReferenceProps) {
+function Reference({ document }: { readonly document: OpenApiDocument }) {
   useEffect(() => {
     if (window.location.hash.length > 1) {
       window.document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
     }
   }, []);
 
-  return groups.map(({ title, description, operations }) => (
-    <section key={title} className="mt-12">
-      <Prose className="mb-10">
-        <Heading title={title} />
-        {description === '' ? null : (
-          <p>
-            <RichText>{description}</RichText>
-          </p>
-        )}
-      </Prose>
-      {operations.map((operation) => (
-        <OperationSection key={operation.id} document={document} operation={operation} />
+  const groups = groupOperations(document);
+  return (
+    <>
+      <ApiMenu groups={groups} />
+      {groups.map(({ title, description, operations }) => (
+        <section key={title} className="mt-12">
+          <Prose className="mb-10">
+            <Heading title={title} />
+            {description === '' ? null : (
+              <p>
+                <RichText>{description}</RichText>
+              </p>
+            )}
+          </Prose>
+          {operations.map((operation) => (
+            <OperationSection key={operation.id} document={document} operation={operation} />
+          ))}
+        </section>
       ))}
-    </section>
-  ));
+    </>
+  );
 }
 
 export function ApiReference({ url }: { readonly url: string }) {
   const { state, retry } = useOpenApiDocument(url);
   const page = useFocusAfterAlert(state.kind === 'failed');
-  const groups = state.kind === 'ready' ? groupOperations(state.document) : [];
   return (
     <div ref={page}>
       <ReferenceHead url={url} />
@@ -143,12 +143,7 @@ export function ApiReference({ url }: { readonly url: string }) {
           <LoadProblem url={url} attempt={state.attempt} isRetrying={state.isRetrying} retry={retry} />
         </>
       ) : null}
-      {state.kind === 'ready' ? (
-        <>
-          <ApiMenu groups={groups} />
-          <Reference document={state.document} groups={groups} />
-        </>
-      ) : null}
+      {state.kind === 'ready' ? <Reference document={state.document} /> : null}
     </div>
   );
 }

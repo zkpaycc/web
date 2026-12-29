@@ -55,7 +55,7 @@ describe('listenForCopies', () => {
       { language: 'sh', code: 'curl x' },
       { language: 'ts', code: 'await x();' },
     ] as const;
-    document.body.innerHTML = renderToStaticMarkup(createElement(CodeTabs, { name: 'a', samples }));
+    document.body.innerHTML = renderToStaticMarkup(createElement(CodeTabs, { groupName: 'a', samples }));
     document.querySelector<HTMLInputElement>('input[value="ts"]')?.click();
     press(0);
 

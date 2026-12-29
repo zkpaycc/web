@@ -1,4 +1,3 @@
-/** For a link to the page that is already open. Any other link closes the menu by leaving the page. */
 export function closeMenu(): void {
   document.getElementById('menu')?.hidePopover();
 }

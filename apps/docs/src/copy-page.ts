@@ -1,4 +1,4 @@
-import { showCopied } from '@zkpay/site/copy-code';
+import { onCopyPress } from '@zkpay/site/copy-code';
 
 async function readPage(): Promise<string> {
   const { default: copies } = await import('virtual:page-copies');
@@ -19,8 +19,5 @@ async function copyPage(): Promise<'Copied' | 'Copy failed'> {
 }
 
 export function listenForPageCopies(): void {
-  document.addEventListener('click', ({ target }) => {
-    const button = target instanceof Element ? target.closest('[data-slot="copy-page"]') : null;
-    if (button !== null) void copyPage().then((result) => { showCopied(button, result); });
-  });
+  onCopyPress('copy-page', copyPage);
 }

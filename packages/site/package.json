@@ -12,7 +12,6 @@
     "./browser-tests": "./src/browser-tests.ts",
     "./code-block": "./src/code-block.tsx",
     "./code-language": "./src/code-language.ts",
-    "./code-tabs": "./src/code-tabs.tsx",
     "./copy-code": "./src/copy-code.ts",
     "./heading": "./src/heading.tsx",
     "./inline-code": "./src/inline-code.tsx",
@@ -20,7 +19,6 @@
     "./page-copies": {
       "types": "./src/page-copies.d.ts"
     },
-    "./page-copy": "./src/page-copy.ts",
     "./plugin": "./src/static-pages.ts",
     "./prose": "./src/prose.tsx",
     "./samples": "./src/samples.ts",

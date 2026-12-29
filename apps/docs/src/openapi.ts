@@ -58,12 +58,12 @@ export interface OpenApiDocument {
 
 export interface Operation {
   readonly id: string;
+  readonly isEvent: boolean;
   readonly method: string;
   readonly name: string;
   readonly summary: string;
   readonly description: string;
   readonly security: readonly SecurityRequirement[];
-  readonly access: string | undefined;
   readonly parameters: readonly Parameter[];
   readonly requestBody: JsonBody | undefined;
   readonly responses: readonly Answer[];
@@ -123,12 +123,12 @@ function toAnswers(responses: Readonly<Record<string, BodyObject>>): Answer[] {
 function toOperation(method: string, name: string, operation: OperationObject): Operation {
   return {
     id: `${method}-${name}`.replace(/[^a-zA-Z0-9]+/g, '-').replace(/-$/, ''),
+    isEvent: false,
     method: method.toUpperCase(),
     name,
     summary: operation.summary ?? '',
     description: operation.description ?? '',
     security: operation.security ?? [],
-    access: describeAccess(operation.security),
     parameters: operation.parameters ?? [],
     requestBody: jsonBodyOf(operation.requestBody ?? {}),
     responses: toAnswers(operation.responses ?? {}),
@@ -149,14 +149,14 @@ export function groupOperations(document: OpenApiDocument): OperationGroup[] {
   const events = Object.entries(document.webhooks ?? {}).flatMap(([event, item]) =>
     Object.values(item).map((operation) => ({
       ...toOperation('event', event, operation),
-      access: undefined,
+      isEvent: true,
       responses: [],
     })),
   );
   return events.length > 0 ? [...groups, { ...WEBHOOK_GROUP, operations: events }] : groups;
 }
 
-/** Follows a reference. `allOf` around a single one only adds a description to it. */
+/** The API wraps a reference in an `allOf` of one schema where it gives the reference a description of its own. */
 export function resolveSchema(document: OpenApiDocument, schema: Schema): Schema {
   const [only] = schema.allOf ?? [];
   if (only !== undefined) return { ...resolveSchema(document, only), ...schema };
@@ -165,7 +165,6 @@ export function resolveSchema(document: OpenApiDocument, schema: Schema): Schema
   return document.components?.schemas?.[name] ?? {};
 }
 
-/** The schema whose fields a reader finds inside a value: of the value, of each item, or of the choice that has any. */
 export function innerSchema(document: OpenApiDocument, schema: Schema): Schema {
   const resolved = resolveSchema(document, schema);
   if (resolved.items !== undefined) return innerSchema(document, resolved.items);
@@ -216,7 +215,6 @@ export function sampleBody(document: OpenApiDocument, { schema, examples = {} }:
   return Object.values(examples)[0]?.value ?? sampleOf(document, schema);
 }
 
-/** The body of an event, which the document shares between many events, with the name of this one. */
 export function sampleEvent(document: OpenApiDocument, { name, requestBody }: Operation): unknown {
   if (requestBody === undefined) return undefined;
   const sample = sampleBody(document, requestBody);
@@ -230,7 +228,6 @@ function tokenVariable(security: readonly SecurityRequirement[]): string | undef
   return security.some((choice) => 'apiKey' in choice) ? '$ZKPAY_API_KEY' : '$ZKPAY_SESSION_TOKEN';
 }
 
-/** A request that works in a shell once the reader has filled in the names in capitals. */
 export function curlOf(document: OpenApiDocument, operation: Operation): string {
   const { method, name, security, parameters, requestBody } = operation;
   const placeholder = ({ name: parameter, schema = {} }: Parameter): string => {

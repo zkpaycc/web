@@ -9,17 +9,16 @@ import { buttonVariants } from '@zkpay/ui/components/button';
 import { Skeleton } from '@zkpay/ui/components/skeleton';
 import { SkipLink } from '@zkpay/ui/components/skip-link';
 import { UiProvider } from '@zkpay/ui/components/ui-provider';
-import { MENU_LINK_CLASSES, MenuTitle } from './MenuParts.tsx';
+import { MENU_LINK_CLASSES, MenuList } from './MenuParts.tsx';
 import { API_MENU_ID, API_PATH } from './paths.ts';
 
 const DASHBOARD_URL = 'https://app.zkpay.cc';
-const SOURCE_URL = 'https://github.com/zkpaycc/web/edit/main/apps/docs';
+const EDIT_URL = 'https://github.com/zkpaycc/web/edit/main/apps/docs';
 
-export interface MenuLink {
+interface MenuLink {
   readonly path: string;
   readonly title: string;
-  /** Where the page is written, from the folder of this app. */
-  readonly source?: string | undefined;
+  readonly sourceFile?: string | undefined;
 }
 
 export interface MenuGroup {
@@ -39,7 +38,7 @@ const FOOTER_LINKS: readonly MenuLink[] = [
   { path: 'https://zkpay.cc/privacy', title: 'Privacy' },
 ];
 
-/** `listenForSearch` makes it work. Without JavaScript nobody sees it. */
+/** `listenForSearch` handles the click, because the page is plain HTML. */
 function SearchButton() {
   return (
     <button
@@ -105,22 +104,18 @@ function DocsHeader({ path }: { readonly path: string | undefined }) {
 
 function MenuSection({ group, path }: { readonly group: MenuGroup; readonly path: string | undefined }) {
   return (
-    <nav aria-label={group.title} className="[nav+&]:mt-6">
-      <MenuTitle>{group.title}</MenuTitle>
-      <ul>
-        {group.links.map((link) => (
-          <li key={link.path}>
-            <a href={link.path} aria-current={link.path === path ? 'page' : undefined} className={MENU_LINK_CLASSES}>
-              {link.title}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <MenuList title={group.title}>
+      {group.links.map((link) => (
+        <li key={link.path}>
+          <a href={link.path} aria-current={link.path === path ? 'page' : undefined} className={MENU_LINK_CLASSES}>
+            {link.title}
+          </a>
+        </li>
+      ))}
+    </MenuList>
   );
 }
 
-/** Stands in for the routes until the API document is there. */
 function ApiMenuPlaceholder() {
   return (
     <div aria-hidden="true" className="flex flex-col gap-3 px-3 peer-not-empty:hidden noscript:hidden">
@@ -191,9 +186,9 @@ function PageEnd({ menu, path }: { readonly menu: readonly MenuGroup[]; readonly
         </nav>
       )}
       <div className="flex flex-wrap items-center gap-x-5 border-t pt-4 text-sm text-muted-foreground">
-        {current?.source === undefined ? null : (
+        {current?.sourceFile === undefined ? null : (
           <a
-            href={`${SOURCE_URL}/${current.source}`}
+            href={`${EDIT_URL}/${current.sourceFile}`}
             className="me-auto flex min-h-11 items-center underline-offset-4 hover:text-foreground hover:underline"
           >
             Edit this page

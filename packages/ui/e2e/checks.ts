@@ -222,7 +222,7 @@ export async function findSmallTargets(page: Page): Promise<readonly string[]> {
   return (await namesOf(controls)).filter((_name, index) => missed[index]);
 }
 
-/** Tab has to reach only one of a group of radio buttons, and no option, because the arrow keys move between them. */
+/** The arrow keys move inside a group of radio buttons and in the list of a combobox, so Tab has to reach only one of them. */
 export async function findKeyboardProblems(page: Page): Promise<readonly string[]> {
   const controls = await findControls(page);
   const names = await namesOf(controls);
@@ -261,12 +261,12 @@ export async function findKeyboardProblems(page: Page): Promise<readonly string[
 
   const passed = await controls.evaluate(
     (found, seen) => {
-      const groupOf = (control: HTMLElement | undefined): Element | null => control?.closest('[role="radiogroup"]') ?? null;
+      const groupOf = (control: HTMLElement | undefined): Element | null =>
+        control?.role === 'combobox'
+          ? document.getElementById(control.getAttribute('aria-controls') ?? '')
+          : (control?.closest('[role="radiogroup"]') ?? null);
       const groups = seen.map((index) => groupOf(found[index]));
-      const isInGroup = (control: HTMLElement): boolean => groups.some((group) => group?.contains(control) === true);
-      return found.map(
-        (control, index) => !seen.includes(index) && !isInGroup(control) && control.getAttribute('role') !== 'option',
-      );
+      return found.map((control, index) => !seen.includes(index) && !groups.some((group) => group?.contains(control) === true));
     },
     [...reached],
   );

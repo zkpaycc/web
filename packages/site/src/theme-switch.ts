@@ -5,7 +5,6 @@ function isDark(): boolean {
   return theme === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : theme === 'dark';
 }
 
-/** Draws the page in the theme that the reader chose, and makes every `ThemeButton` change it. */
 export function listenForThemeSwitch(): void {
   applyDisplaySettings(readDisplaySettings());
 

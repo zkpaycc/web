@@ -11,6 +11,7 @@ const costs = fs.readFileSync(new URL('./costs.md', import.meta.url), 'utf8');
 export const site = {
   url: 'https://example.test',
   name: 'Example',
+  scriptBlocksPaint: true,
   pages: [
     { path: '/', title: 'Home', description: 'The home page.', content: <h1>Home</h1> },
     { path: '/fees', title: 'Fees', description: 'Costs.', content: <><h1>Fees</h1>{costs}</> },

@@ -5,6 +5,7 @@ import { createServer, type Plugin, type ResolvedConfig, type ViteDevServer } fr
 import { SHARE_PICTURE } from './share-picture.ts';
 import { pageCopies, renderSite, type Site } from './site.ts';
 
+/** The CSP of the live docs lets no script fetch a file of the site, so the Markdown of the pages comes as a module. */
 const COPIES_MODULE = 'virtual:page-copies';
 const RESOLVED_COPIES_MODULE = `\0${COPIES_MODULE}`;
 
@@ -37,10 +38,7 @@ function send(response: ServerResponse, status: number, type: 'html' | 'plain', 
   response.end(body);
 }
 
-/**
- * Turns the pages that `entry` exports as `site` into HTML files, with `index.html` as the template.
- * `virtual:page-copies` is a module with the Markdown of every page, because our CSP lets no script fetch a file.
- */
+/** Turns the pages that `entry` exports as `site` into HTML files, with `index.html` as the template. */
 export function staticPages(entry: string): Plugin {
   let config: ResolvedConfig;
   let devServer: ViteDevServer | undefined;

@@ -1,11 +1,10 @@
-import { headingId } from '@zkpay/site/heading';
-import type { PageCopy } from '@zkpay/site/page-copy';
+import type { PageCopy } from '@zkpay/site';
+import { headingId, STEP_NUMBER } from '@zkpay/site/heading';
 
 export interface Passage {
   readonly href: string;
   readonly title: string;
-  /** What the passage is a part of. */
-  readonly page: string;
+  readonly partOf: string;
   readonly text: string;
 }
 
@@ -29,20 +28,19 @@ function withoutMarkdown(markdown: string): string {
 function passagesOfPage({ path, title, section, markdown }: PageCopy): Passage[] {
   const [opening = '', ...parts] = markdown.split(/^(?=## )/m);
   return [
-    { href: path, title, page: section, text: withoutMarkdown(opening.replace(/^# .*/, '')) },
+    { href: path, title, partOf: section, text: withoutMarkdown(opening.replace(/^# .*/, '')) },
     ...parts.map((part) => {
-      const heading = withoutMarkdown(part.slice(0, part.indexOf('\n'))).replace(/^\d+\. /, '');
+      const heading = withoutMarkdown(part.slice(0, part.indexOf('\n'))).replace(STEP_NUMBER, '');
       return {
         href: `${path}#${headingId(heading)}`,
         title: heading,
-        page: title,
+        partOf: title,
         text: withoutMarkdown(part.slice(part.indexOf('\n'))),
       };
     }),
   ];
 }
 
-/** The parts of the pages that a search can lead to. */
 export function passagesOf(copies: readonly PageCopy[]): Passage[] {
   return copies.flatMap(passagesOfPage);
 }
@@ -52,10 +50,9 @@ function startOfWord(text: string, word: string): number {
   return text.toLowerCase().search(new RegExp(`(?<![a-z0-9])${escaped}`));
 }
 
-/** Smaller is better. A passage without one of the words has no rank. */
-function rankOf({ title, page, text }: Passage, words: readonly string[]): number | undefined {
+function rankOf({ title, partOf, text }: Passage, words: readonly string[]): number | undefined {
   const has = (place: string) => (word: string): boolean => startOfWord(place, word) !== -1;
-  if (!words.every(has(`${title} ${page} ${text}`))) return undefined;
+  if (!words.every(has(`${title} ${partOf} ${text}`))) return undefined;
   if (title.toLowerCase() === words.join(' ')) return 0;
   if (words.every(has(title))) return 1;
   return words.some(has(title)) || words.every(has(text)) ? 2 : 3;

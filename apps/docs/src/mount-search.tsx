@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import copies from 'virtual:page-copies';
 import { uiEn } from '@zkpay/i18n';
 import { UiProvider } from '@zkpay/ui/components/ui-provider';
 import { fetchOpenApiDocument, groupOperations } from './openapi.ts';
@@ -9,10 +10,7 @@ import { SearchDialog } from './SearchDialog.tsx';
 
 const PATIENCE_MS = 10_000;
 
-async function loadGuides(): Promise<Passage[]> {
-  const { default: copies } = await import('virtual:page-copies');
-  return passagesOf(copies);
-}
+const PAGES = passagesOf(copies);
 
 async function loadRoutes(): Promise<Passage[]> {
   const document = await fetchOpenApiDocument(OPENAPI_URL, AbortSignal.timeout(PATIENCE_MS));
@@ -20,13 +18,11 @@ async function loadRoutes(): Promise<Passage[]> {
     group.operations.map(({ id, summary, method, name, description }) => ({
       href: `${API_PATH}#${id}`,
       title: summary,
-      page: `API reference, ${group.title}`,
+      partOf: `API reference, ${group.title}`,
       text: `${method} ${name} ${description}`.trim(),
     })),
   );
 }
-
-const SOURCES = [loadGuides, loadRoutes];
 
 export function openSearch(opener: HTMLElement | null): void {
   const container = document.body.appendChild(document.createElement('div'));
@@ -39,7 +35,8 @@ export function openSearch(opener: HTMLElement | null): void {
   root.render(
     <UiProvider strings={uiEn}>
       <SearchDialog
-        load={SOURCES}
+        pages={PAGES}
+        loadRoutes={loadRoutes}
         onClose={close}
         visit={(href) => {
           window.location.assign(href);
