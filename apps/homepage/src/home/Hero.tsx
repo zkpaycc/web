@@ -1,7 +1,6 @@
 import { DESCRIPTION } from '@zkpay/site';
 import { Actions } from '../Actions.tsx';
 import { Container } from '../Container.tsx';
-import { CHECKOUT_URL } from '../example-payment.ts';
 import { CheckoutPicture } from './CheckoutPicture.tsx';
 
 /** The checkout stands half on this section and half on the dark one that has to follow it. */
@@ -22,9 +21,7 @@ export function Hero() {
           </div>
         </div>
       </div>
-      <a href={CHECKOUT_URL} className="group rounded-2xl">
-        <CheckoutPicture />
-      </a>
+      <CheckoutPicture />
     </Container>
   );
 }

@@ -21,7 +21,6 @@ export function newReference(): string {
   return `order-${crypto.randomUUID().slice(0, 8)}`;
 }
 
-/** The checkout opens in the same tab, so the order has to survive leaving the page. */
 export function saveOrder(order: Order): void {
   try {
     sessionStorage.setItem(KEY_PREFIX + order.reference, JSON.stringify(order));
@@ -30,7 +29,7 @@ export function saveOrder(order: Order): void {
   }
 }
 
-export function readOrder(reference: string): Order | undefined {
+function readOrder(reference: string): Order | undefined {
   try {
     const order: unknown = JSON.parse(sessionStorage.getItem(KEY_PREFIX + reference) ?? 'null');
     return isOrder(order) ? order : undefined;
@@ -39,13 +38,11 @@ export function readOrder(reference: string): Order | undefined {
   }
 }
 
-export type ReturnParam = 'order' | 'cancelled';
-
-export function returnUrl(origin: string, param: ReturnParam, reference: string): string {
-  return `${origin}/demo?${new URLSearchParams({ [param]: reference }).toString()}`;
+export function returnUrls(origin: string, reference: string) {
+  const demo = `${origin}/demo`;
+  return { returnUrl: `${demo}?order=${reference}`, cancelUrl: `${demo}?cancelled=${reference}` };
 }
 
-/** The order the customer comes back with from the checkout, paid or cancelled. */
 export function readReturn(search: string): { readonly order: Order; readonly isCancelled: boolean } | undefined {
   const params = new URLSearchParams(search);
   const cancelled = params.get('cancelled');

@@ -1,4 +1,4 @@
-import { englishMessages } from '@zkpay/i18n';
+import { statusNames } from '@zkpay/i18n';
 import { Badge } from '@zkpay/ui/components/badge';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
@@ -7,14 +7,12 @@ import { isPaymentStatus, statusLook } from '@zkpay/ui/lib/payment-status';
 import { DOCS_URL } from '../links.ts';
 import type { PaymentNews } from './use-payment-news.ts';
 
-const { names } = englishMessages.pay.status;
-
 function StatusBadge({ status }: { readonly status: string }) {
   const { variant, Icon } = statusLook(status);
   return (
     <Badge variant={variant}>
       <Icon aria-hidden="true" />
-      {isPaymentStatus(status) ? names[status] : status}
+      {isPaymentStatus(status) ? statusNames[status] : status}
     </Badge>
   );
 }
@@ -22,11 +20,10 @@ function StatusBadge({ status }: { readonly status: string }) {
 interface ShopViewProps {
   readonly paymentId: string | undefined;
   readonly news: PaymentNews;
-  /** What the panel says before there is a payment. */
-  readonly empty: string;
+  readonly emptyText: string;
 }
 
-export function ShopView({ paymentId, news: { payment, items }, empty }: ShopViewProps) {
+export function ShopView({ paymentId, news: { payment, items }, emptyText }: ShopViewProps) {
   return (
     <Card>
       <CardHeader>
@@ -35,7 +32,7 @@ export function ShopView({ paymentId, news: { payment, items }, empty }: ShopVie
       </CardHeader>
       <CardContent aria-live="polite">
         {paymentId === undefined ? (
-          <p className="text-sm text-muted-foreground">{empty}</p>
+          <p className="text-sm text-muted-foreground">{emptyText}</p>
         ) : (
           <>
             <dl className="flex flex-col gap-3 text-sm">

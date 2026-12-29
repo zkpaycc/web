@@ -7,7 +7,7 @@ const SIZE_CLASSES = 'w-full px-6 sm:w-auto';
 
 export function Actions() {
   return (
-    <p className="not-prose flex flex-wrap items-center gap-3">
+    <p className="flex flex-wrap items-center gap-3">
       <a href="/demo" className={cn(buttonVariants({ size: 'lg' }), SIZE_CLASSES)}>
         Try the live demo
         <ArrowRightIcon aria-hidden="true" className="size-4" />

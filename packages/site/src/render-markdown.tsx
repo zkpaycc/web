@@ -159,8 +159,8 @@ export interface RenderedMarkdown {
   readonly description: string;
   readonly markdown: string;
   readonly opening: string;
+  readonly lead: string;
   readonly text: string;
-  readonly belowTitle: string;
 }
 
 export function renderMarkdown(markdown: string): RenderedMarkdown {
@@ -169,13 +169,12 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
   if (heading?.type !== 'heading' || paragraph?.type !== 'paragraph') {
     throw new Error(`A page opens with a heading and a paragraph: "${markdown.slice(0, 60)}"`);
   }
-  const sections = renderText(marked, text);
   return {
     title: plainText(heading.tokens),
     description: plainText(paragraph.tokens),
     markdown,
     opening: marked.parser([heading, paragraph]),
-    text: sections,
-    belowTitle: `${marked.parser([paragraph])}${sections}`,
+    lead: marked.parser([paragraph]),
+    text: renderText(marked, text),
   };
 }

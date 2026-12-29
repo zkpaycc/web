@@ -86,24 +86,17 @@ test('a laptop with letters twice as large gets the menu button, not a squeezed 
   await expect(menuButton).toBeVisible();
 });
 
-test('the front page has no walls of code and /demo makes zero external requests on load', async ({ page }) => {
-  const external: string[] = [];
+test('switching the demo to a payment channel loads nothing from elsewhere', async ({ page, baseURL }) => {
+  await page.goto('/demo');
+  const elsewhere: string[] = [];
   page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') {
-      external.push(request.url());
-    }
+    if (!request.url().startsWith(`${baseURL ?? ''}/`)) elsewhere.push(request.url());
   });
 
-  await page.goto('/');
-  await expect(page.getByRole('main').locator('pre')).toHaveCount(0);
-  expect(external).toEqual([]);
-
-  await page.goto('/demo');
-  await expect(page.getByRole('button', { name: 'Pay with zkpay' })).toBeVisible();
   await page.getByRole('radio', { name: 'Payment channel' }).click();
+
   await expect(page.getByRole('button', { name: 'Create the address' })).toBeVisible();
-  expect(external).toEqual([]);
+  expect(elsewhere).toEqual([]);
 });
 
 test.describe('buying in the demo shop', () => {

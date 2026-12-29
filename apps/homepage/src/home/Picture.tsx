@@ -7,7 +7,7 @@ interface PictureProps {
   readonly children: ReactNode;
 }
 
-/** A screen of zkpay to look at. Nothing in it can be pressed, so draw its buttons as text. */
+/** Nothing in it can be pressed, so draw its buttons as text. */
 export function Picture({ label, className, children }: PictureProps) {
   return (
     <div

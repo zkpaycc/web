@@ -15,6 +15,23 @@ const GROUP_CLASSES = 'me-2 inline-block last:me-0';
 const MARK_CLASSES =
   '-ms-1.25 me-0.75 rounded-sm border-s border-e border-b-2 border-mark-line bg-mark px-1 leading-normal font-semibold';
 
+interface AddressGroupsProps {
+  readonly groups: readonly string[];
+  readonly marked: number;
+}
+
+function AddressGroups({ groups, marked }: AddressGroupsProps) {
+  return groups.map((group, index) => (
+    <span
+      key={index}
+      data-marked={index === marked || undefined}
+      className={cn(GROUP_CLASSES, index === marked && MARK_CLASSES)}
+    >
+      {group}
+    </span>
+  ));
+}
+
 interface AddressBlockProps extends ComponentProps<'div'> {
   readonly address: string;
   readonly network: string;
@@ -55,15 +72,7 @@ function AddressBlock({
       </span>
       <div className={FRAME_CLASSES}>
         <CopyValue data-slot="address-groups" aria-hidden="true" className="text-base/loose">
-          {groups.map((group, index) => (
-            <span
-              key={index}
-              data-marked={index === marked || undefined}
-              className={cn(GROUP_CLASSES, index === marked && MARK_CLASSES)}
-            >
-              {group}
-            </span>
-          ))}
+          <AddressGroups groups={groups} marked={marked} />
         </CopyValue>
         <span className="sr-only select-none">{`${title}: ${spoken}`}</span>
         {copyable ? (
@@ -116,4 +125,4 @@ function AddressPlaceholder({ network, characters }: AddressPlaceholderProps) {
   );
 }
 
-export { AddressBlock, AddressPlaceholder };
+export { AddressBlock, AddressGroups, AddressPlaceholder };

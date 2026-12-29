@@ -24,6 +24,21 @@ const WITH_RECIPIENT = "It's with the recipient.";
 const RECEIPT = 'Nothing else to do. The link to this page stays your receipt.';
 const CHANGEABLE_CONTRACT = 'The contract that this record names can still be changed.';
 
+export const statusNames = {
+  waiting: 'Waiting',
+  seen: 'Seen',
+  paid: 'Paid',
+  paid_within_tolerance: 'Paid',
+  paid_late: 'Paid late',
+  partial: 'Partly paid',
+  overpaid: 'Overpaid',
+  wrong_asset: 'Different coin',
+  wrong_network: 'Wrong network',
+  below_minimum: 'Below the minimum',
+  held: 'Held',
+  arrivals: 'Arrivals',
+};
+
 /**
  * An address, id, ref or transaction hash never comes in here: the page shows it next to the text, where it
  * stays left to right and untranslated.
@@ -164,20 +179,7 @@ export const payEn = {
   status: {
     checking: 'Checking the payment address',
     checkingNext: 'Your browser compares it with the network before it shows it here.',
-    names: {
-      waiting: 'Waiting',
-      seen: 'Seen',
-      paid: 'Paid',
-      paid_within_tolerance: 'Paid',
-      paid_late: 'Paid late',
-      partial: 'Partly paid',
-      overpaid: 'Overpaid',
-      wrong_asset: 'Different coin',
-      wrong_network: 'Wrong network',
-      below_minimum: 'Below the minimum',
-      held: 'Held',
-      arrivals: 'Arrivals',
-    },
+    names: statusNames,
     cards: {
       waiting: (): StatusText => ({
         happened: 'Waiting for your payment',

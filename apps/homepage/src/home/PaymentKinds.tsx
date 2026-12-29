@@ -1,12 +1,12 @@
 import { englishMessages } from '@zkpay/i18n';
 import { buttonVariants } from '@zkpay/ui/components/button';
-import { STANDALONE_LINK_CLASSES } from '@zkpay/ui/components/link';
 import { cn } from 'cn';
 import { CheckIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DOCS_URL } from '../links.ts';
 import { Picture } from './Picture.tsx';
 import { Section } from './Section.tsx';
+import { Topic, type TopicProps } from './Topic.tsx';
 
 const { arrivals, channel, fastReturn, status, steps } = englishMessages.pay;
 
@@ -55,24 +55,15 @@ function DepositsPicture() {
   );
 }
 
-interface KindProps {
+interface KindProps extends TopicProps {
   readonly picture: ReactNode;
-  readonly title: string;
-  readonly children: ReactNode;
-  readonly link: { readonly href: string; readonly title: string };
 }
 
-function Kind({ picture, title, children, link }: KindProps) {
+function Kind({ picture, ...topic }: KindProps) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="mb-3 *:h-full sm:h-64">{picture}</div>
-      <h3 className="text-xl font-semibold tracking-tight">{title}</h3>
-      <p className="text-pretty text-muted-foreground">{children}</p>
-      <p>
-        <a className={STANDALONE_LINK_CLASSES} href={link.href}>
-          {link.title}
-        </a>
-      </p>
+    <div className="flex flex-col gap-6">
+      <div className="*:h-full sm:h-64">{picture}</div>
+      <Topic {...topic} />
     </div>
   );
 }

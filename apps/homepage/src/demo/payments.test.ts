@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from 'node:util';
 import { decodeId } from '@zkpay/core';
 import { mintId, type MintParams } from '@zkpay/sdk/mint';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,10 +15,13 @@ const CHECKOUT = {
   returnsWhenSeen: true,
 };
 
-async function asksFor(id: string, terms: MintParams): Promise<boolean> {
-  const expected = await mintId(terms, { destination: PAYMENT.destination });
-  const withoutNonce = (text: string) => ({ ...decodeId(text).fields, nonce: null });
-  return isDeepStrictEqual(withoutNonce(id), withoutNonce(expected.id));
+function termsOf(id: string): unknown {
+  return { ...decodeId(id).fields, nonce: null };
+}
+
+async function mintTerms(params: MintParams): Promise<unknown> {
+  const { id } = await mintId(params, { destination: PAYMENT.destination });
+  return termsOf(id);
 }
 
 function answerWith(response: Response) {
@@ -45,7 +47,7 @@ describe('creating a demo payment', () => {
       url: 'https://api.zkpay.cc/v2/payments',
       body: { id, kind: 'single', return_on: 'detected', reference_id: PAYMENT.reference },
     });
-    expect(await asksFor(id, { network: PAYMENT.network, asset: 'USDC', amount: '25000000' })).toBe(true);
+    expect(termsOf(id)).toEqual(await mintTerms({ network: PAYMENT.network, asset: 'USDC', amount: '25000000' }));
   });
 
   it('registers an address without an amount for a customer', async () => {
@@ -54,7 +56,7 @@ describe('creating a demo payment', () => {
     const id = await createChannel('https://api.zkpay.cc', { ...PAYMENT, reference: 'customer:alice' });
 
     expect(sent().body).toMatchObject({ id, kind: 'per_customer', reference_id: 'customer:alice' });
-    expect(await asksFor(id, { network: PAYMENT.network, asset: 'USDC' })).toBe(true);
+    expect(termsOf(id)).toEqual(await mintTerms({ network: PAYMENT.network, asset: 'USDC' }));
   });
 
   it.each([

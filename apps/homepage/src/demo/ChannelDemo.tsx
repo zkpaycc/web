@@ -1,13 +1,12 @@
 import { registerZkpayElements } from '@zkpay/checkout/elements';
-import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
 import { Button } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { SelectField } from '@zkpay/ui/components/select-field';
 import { createElement, useState } from 'react';
+import { ActionButton } from './ActionButton.tsx';
 import { ShopView } from './ShopView.tsx';
 import { createChannel } from './payments.ts';
 import type { Endpoints } from './settings.ts';
-import { useAction } from './use-action.ts';
 import { usePaymentNews } from './use-payment-news.ts';
 import type { Wallet } from './use-wallet.tsx';
 
@@ -29,13 +28,12 @@ export function ChannelDemo({ endpoints, wallet }: ChannelDemoProps) {
   const [customer, setCustomer] = useState<Customer>('Alice');
   const [channel, setChannel] = useState<Channel>();
   const news = usePaymentNews(channel?.paymentId, endpoints);
-  const { run, isRunning, error } = useAction();
 
   const open = async (): Promise<void> => {
     registerZkpayElements();
     const { network, address: destination } = wallet;
     const reference = `customer:${customer.toLowerCase()}`;
-    const paymentId = await createChannel(endpoints.apiUrl, { network: network.id, destination, reference });
+    const paymentId = await createChannel(endpoints.apiUrl, { network: network.caip2, destination, reference });
     setChannel({ paymentId, destination });
   };
 
@@ -61,21 +59,7 @@ export function ChannelDemo({ endpoints, wallet }: ChannelDemoProps) {
               />
               {wallet.networkField}
               {wallet.addressField}
-              {error === undefined ? null : (
-                <Alert role="alert" variant="destructive">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
-              <Button
-                type="button"
-                size="lg"
-                busy={isRunning}
-                onClick={() => {
-                  run(open);
-                }}
-              >
-                Create the address
-              </Button>
+              <ActionButton onAction={open}>Create the address</ActionButton>
             </>
           ) : (
             <>
@@ -99,7 +83,7 @@ export function ChannelDemo({ endpoints, wallet }: ChannelDemoProps) {
           )}
         </CardContent>
       </Card>
-      <ShopView paymentId={channel?.paymentId} news={news} empty="No address yet." />
+      <ShopView paymentId={channel?.paymentId} news={news} emptyText="No address yet." />
     </>
   );
 }

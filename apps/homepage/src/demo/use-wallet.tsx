@@ -1,6 +1,7 @@
 import { SelectField } from '@zkpay/ui/components/select-field';
 import { TEXT_LINK_CLASSES } from '@zkpay/ui/components/link';
 import { TextField } from '@zkpay/ui/components/text-field';
+import { suggestedFirst } from '@zkpay/ui/lib/suggested-networks';
 import { useState, type ReactNode } from 'react';
 import { DOCS_URL } from '../links.ts';
 import { COIN, type DemoNetwork } from './settings.ts';
@@ -12,19 +13,18 @@ export interface Wallet {
   readonly addressField: ReactNode;
 }
 
-/** Where the shop gets paid. Both examples ask for it in the same way. */
 export function useWallet(networks: readonly [DemoNetwork, ...DemoNetwork[]]): Wallet {
-  const [network, setNetwork] = useState(networks.find(({ name }) => name === 'Base Sepolia') ?? networks[0]);
+  const [network, setNetwork] = useState(suggestedFirst(networks)[0] ?? networks[0]);
   const [address, setAddress] = useState('');
 
   const networkField = (
     <div className="flex flex-col gap-2">
       <SelectField
         label="Network"
-        value={network.id}
-        options={networks.map(({ id, name }) => ({ value: id, label: `${name} (${COIN})` }))}
-        onValueChange={(id) => {
-          setNetwork(networks.find((candidate) => candidate.id === id) ?? network);
+        value={network.caip2}
+        options={networks.map(({ caip2, name }) => ({ value: caip2, label: `${name} (${COIN})` }))}
+        onValueChange={(caip2) => {
+          setNetwork(networks.find((candidate) => candidate.caip2 === caip2) ?? network);
           setAddress('');
         }}
       />

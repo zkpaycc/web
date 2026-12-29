@@ -7,7 +7,7 @@ import { Home } from './Home.tsx';
 import { Networks, NetworksOpening } from './Networks.tsx';
 import { SiteLayout } from './SiteLayout.tsx';
 import { readPage } from './content.ts';
-import { DOCS_URL } from './links.ts';
+import { API_URL, DOCS_URL } from './links.ts';
 import { renderSecurityTxt } from './security-txt.ts';
 
 function toRead(text: ReactElement): ReactElement {
@@ -76,7 +76,7 @@ export const site: Site = {
     },
     {
       title: 'OpenAPI document',
-      url: 'https://api.zkpay.cc/v2/openapi.json',
+      url: `${API_URL}/v2/openapi.json`,
       description: 'Every route and webhook event of the live API, for tools.',
     },
   ],

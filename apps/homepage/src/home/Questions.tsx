@@ -24,9 +24,9 @@ export function Questions() {
       }
     >
       <div className="divide-y border-y">
-        {readAnswers(QUESTIONS).map(({ title, belowTitle }) => (
+        {readAnswers(QUESTIONS).map(({ title, lead, text }) => (
           <Disclosure key={title} className="py-2" title={<h3 className="text-lg font-semibold">{title}</h3>}>
-            <Prose className="max-w-3xl" dangerouslySetInnerHTML={{ __html: belowTitle }} />
+            <Prose className="max-w-3xl" dangerouslySetInnerHTML={{ __html: lead + text }} />
           </Disclosure>
         ))}
       </div>

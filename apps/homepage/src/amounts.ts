@@ -9,7 +9,7 @@ interface Split {
   readonly received: string;
 }
 
-function formatUsdc(units: bigint): string {
+export function formatUsdc(units: bigint): string {
   return formatDisplayAmount(units, USDC_DECIMALS, 'en').display;
 }
 

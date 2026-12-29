@@ -1,5 +1,5 @@
 import { mintId } from '@zkpay/sdk/mint';
-import { parseAssetAmount } from '@zkpay/sdk';
+import { parseAssetAmount, type RegisterPaymentRequest } from '@zkpay/sdk';
 import { COIN } from './settings.ts';
 
 interface NewPayment {
@@ -8,7 +8,7 @@ interface NewPayment {
   readonly reference: string;
 }
 
-async function register(apiUrl: string, body: object): Promise<void> {
+async function register(apiUrl: string, body: RegisterPaymentRequest): Promise<void> {
   const response = await fetch(`${apiUrl}/v2/payments`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

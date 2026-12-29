@@ -63,7 +63,7 @@ const FOOTER: readonly { readonly title: string; readonly links: readonly MenuLi
 ];
 
 function SiteHeader({ path }: { readonly path: string | undefined }) {
-  // The front page has the same button right below, and only one of them should stand out.
+  // The front page has its own main button right below, and only one of them should stand out.
   const variant = path === '/' ? 'outline' : 'default';
   return (
     <header className="sticky top-0 z-40 border-b bg-card/90 backdrop-blur-md contrast-more:bg-card">
