@@ -9,7 +9,6 @@ export interface PagerProps {
   readonly next: string | null;
 }
 
-/** Tracks visited cursors per route + filter string so "Previous" steps back one page cleanly. */
 const historyByScope = new Map<string, string[]>();
 
 function scopeKey(to: RouteName, id: string, testMode: boolean, filters: Record<string, string>): string {

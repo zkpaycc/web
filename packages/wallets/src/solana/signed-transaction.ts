@@ -25,7 +25,6 @@ function meaningOf(bytes: Uint8Array): string {
   });
 }
 
-/** The fee payer signs first, right after the count of signatures, and this signature names the transaction. */
 export function signatureOf(signed: Uint8Array): string {
   return encodeBase58(signed.slice(1, 1 + SIGNATURE_BYTES));
 }

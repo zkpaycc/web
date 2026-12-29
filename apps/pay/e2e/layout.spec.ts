@@ -6,7 +6,7 @@ import { mockNetworks } from './network.ts';
 import { PAYMENTS, SCREENS, WITH_ZKPAY } from './screens.ts';
 
 const { usdc } = PAYMENTS;
-/** Its status comes first and pushes the pay card down, which nobody can know before zkpay has answered. */
+/** Its status comes from zkpay after the first paint and pushes the pay card down. */
 const OPENS_WITH_NEWS = 'a payment that is partly paid';
 
 for (const { name, show } of SCREENS) {

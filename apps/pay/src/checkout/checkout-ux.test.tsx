@@ -4,7 +4,7 @@ import { shortenAddress } from '../components/TransactionLink.tsx';
 import { createPopupBridge } from './popup-bridge.ts';
 
 describe('shortenAddress', () => {
-  it('uses clean single ellipsis for EVM and non-EVM addresses', () => {
+  it('keeps the start and the end of an address, with three dots between them', () => {
     const evm = shortenAddress('0x70997970C51812dc3A010C7d01b50e0d17dc79C8');
     expect(evm).toBe('0x7099...79C8');
     expect(evm.split('...')).toHaveLength(2);
@@ -23,7 +23,7 @@ describe('createPopupBridge', () => {
     vi.restoreAllMocks();
   });
 
-  it('posts only to the validated opener origin and refuses invalid origins', () => {
+  it('posts only to the origin that opened it, and never to an unsafe one', () => {
     const postMessage = vi.fn();
     Object.defineProperty(window, 'opener', { value: { postMessage }, configurable: true });
 

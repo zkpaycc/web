@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react';
 
-/** As large as fits into one line of the nearest `@container`, but never too small to read. */
 export function MainAmount({ children }: { readonly children: string }) {
   return (
     <span

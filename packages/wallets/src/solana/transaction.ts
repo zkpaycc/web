@@ -5,7 +5,6 @@ import type { SolanaAccountMeta, SolanaWireInstruction } from './instructions.ts
 
 export const SIGNATURE_BYTES = 64;
 const KEY_BYTES = 32;
-/** Set in the first byte of a message with a version. A legacy message starts with its number of signers. */
 const VERSION_FLAG = 0x80;
 const NO_LOOKUP_TABLES: readonly Uint8Array[] = [];
 
@@ -50,7 +49,6 @@ export function compileSolanaTransaction({
   ]);
 }
 
-/** Signers come before the others, and in both groups the writable accounts before the read-only ones. */
 function orderedAccounts(
   feePayer: string,
   instructions: readonly SolanaWireInstruction[],

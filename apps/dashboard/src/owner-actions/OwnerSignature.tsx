@@ -19,13 +19,12 @@ import { requestText } from './challenge.ts';
 
 interface Question {
   readonly text: string;
-  /** Missing once the owner has said yes and the wallet is open. */
   readonly answer?: (isWanted: boolean) => void;
 }
 
 export interface OwnerSignature {
   readonly signAsOwner: (action: OwnerAction) => Promise<ActionSignature | undefined>;
-  /** Shows the text that is about to be signed. It has to be on the page. */
+  /** Has to be on the page, because `signAsOwner` waits for its answer. */
   readonly dialog: ReactElement;
 }
 

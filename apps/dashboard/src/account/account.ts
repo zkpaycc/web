@@ -14,11 +14,9 @@ export interface Account {
   readonly session: Session;
   readonly merchant: Merchant;
   readonly isOwner: boolean;
-  /** All of them, retired ones included. */
   readonly destinations: readonly Destination[];
   readonly changes: readonly DestinationChange[];
   readonly reload: () => Promise<void>;
-  /** Gives nothing when the owner closes the text instead of signing it. */
   readonly signAsOwner: (action: OwnerAction) => Promise<ActionSignature | undefined>;
 }
 

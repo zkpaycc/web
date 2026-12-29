@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { pressTab, test } from './checks.ts';
 
-/** Stands in for the clipboard, which no browser lets a test read back without a prompt. */
 async function watchClipboard(page: Page, { refuses = false, holds = '' } = {}): Promise<() => Promise<string[]>> {
   await page.addInitScript(
     ({ isRefused, text }) => {

@@ -17,7 +17,6 @@ const googleKeys = createRemoteJWKSet(new URL(env.REALTIME_OIDC_JWKS_URL), {
   cacheMaxAge: KEYS_LAST_MS,
 });
 
-/** Why the sender is not the service account that may publish, or nothing if it is. */
 export async function findRefusal(
   authorization: string | null,
   audience: string,

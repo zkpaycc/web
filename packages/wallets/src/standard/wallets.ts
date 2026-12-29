@@ -42,7 +42,7 @@ export function subscribeStandardWallets<Adapter>(
   };
 }
 
-/** The same adapter for the same wallet in every list, because it knows which account the user has opened. */
+/** An adapter knows which account the user has opened, so a wallet has to keep the same one. */
 export function adapterPerWallet<Adapter extends object>(
   adapt: (wallet: WalletStandardWallet) => Adapter,
 ): (wallet: WalletStandardWallet) => Adapter {

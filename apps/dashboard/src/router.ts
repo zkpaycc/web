@@ -23,7 +23,6 @@ export type RouteName = keyof typeof ROUTES;
 
 export interface Location {
   readonly name: RouteName | 'notFound';
-  /** Names one payment or one endpoint. Empty on the other pages. */
   readonly id: string;
   readonly query: URLSearchParams;
   readonly testMode: boolean;

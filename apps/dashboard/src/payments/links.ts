@@ -7,7 +7,6 @@ export function checkoutLink(payHost: string, id: string): string {
   return `${payScheme(payHost)}://${payHost}/p/${id}`;
 }
 
-/** The same link in capitals, which makes a QR code with larger dots. */
 export function checkoutLinkForQr(payHost: string, id: string): string {
   return checkoutLink(payHost, id).toUpperCase();
 }

@@ -6,7 +6,6 @@ export interface NodeCall {
   readonly params: readonly unknown[];
 }
 
-/** What a node says to a method: the `result`, a `NodeProblem`, or whatever the function throws. */
 export type NodeAnswers = Readonly<Record<string, (params: readonly unknown[]) => unknown>>;
 
 export class NodeProblem {

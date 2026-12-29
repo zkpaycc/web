@@ -42,7 +42,6 @@ interface BalanceBillProps {
   readonly coin: Coin;
 }
 
-/** Sui keeps money at an address in two forms, and each one moves on its own. */
 function BalanceBill({ balance: { amount, form = '' }, coin }: BalanceBillProps) {
   const { forward: text, record } = useText();
   const formNames: Readonly<Record<string, string>> = record.balanceForms;
@@ -198,7 +197,6 @@ interface ForwardScreenProps {
   readonly retry: Retry;
 }
 
-/** No page of a payer links here, and there is no field for a recipient. */
 export function ForwardScreen({ terms, payment, recipientRef, retry }: ForwardScreenProps) {
   const { forward: text, record } = useText();
   const { href } = usePayEnvironment();

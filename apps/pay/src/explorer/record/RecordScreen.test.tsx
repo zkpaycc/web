@@ -411,7 +411,7 @@ describe('the history from zkpay', () => {
     expect(unknown?.textContent).not.toContain('USDC');
   });
 
-  it('decodes %3A%3A in an unlisted Sui coin type so it displays and copies with ::', async () => {
+  it('shows the type of an unlisted Sui coin with colons, not with %3A', async () => {
     const onSui = await mint({ network: SUI });
     const encodedCoin = '0xabc%3A%3Afoo%3A%3AFOO';
     const answer = paymentAnswer(onSui, {

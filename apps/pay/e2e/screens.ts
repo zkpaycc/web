@@ -26,7 +26,6 @@ type Step = (page: Page, messages: Messages) => Promise<void>;
 
 export interface Screen {
   readonly name: string;
-  /** What a link opens, with nothing pressed yet. */
   readonly isFirstView: boolean;
   readonly show: Step;
 }
@@ -47,7 +46,6 @@ const testId = (name: string) => (page: Page): Locator => page.getByTestId(name)
 export const button = (page: Page, name: string): Locator => page.getByRole('button', { name, exact: true });
 export const shownAddress = (page: Page): Locator => page.locator('[data-slot="address-groups"]');
 
-/** A dialog can't be judged while it fades in. */
 const expectOpen = (page: Page, title: string): Promise<void> =>
   expect(page.getByRole('dialog', { name: title })).toHaveCSS('opacity', '1');
 

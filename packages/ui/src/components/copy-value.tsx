@@ -2,11 +2,9 @@ import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 
 interface CopyValueProps extends ComponentProps<'bdi'> {
-  /** For what may take several lines. In a box of its own, each of them starts on the left in every language. */
   readonly long?: boolean;
 }
 
-/** One click selects all of it, so nobody copies half an address. */
 function CopyValue({ long = false, className, ...props }: CopyValueProps) {
   return (
     <bdi

@@ -18,7 +18,6 @@ import { ownerBlock, paymentFromId, REGISTRY } from './payments.ts';
 
 export const API_URL = 'https://api.zkpay.test';
 
-/** Those that a wallet can sign in on. */
 const SERVED_NETWORKS = createRegistryClient(REGISTRY).listNetworks({
   family: 'eip155',
   deployment: isServed,

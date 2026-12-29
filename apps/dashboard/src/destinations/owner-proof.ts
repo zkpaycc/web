@@ -15,9 +15,8 @@ import { issuedAtIn, signingText, type Signer } from '../owner-actions/signing-t
 import type { Session } from '../session/session.ts';
 
 export type OwnerProof =
-  /** The wallet that is signed in now signed for this address. */
   | { readonly status: 'confirmed' }
-  /** The wallet that the API names as the owner did. The wallet that is signed in belongs to staff. */
+  /** By the wallet that the API names as the owner, while a staff wallet is signed in. */
   | { readonly status: 'signed_by_owner' }
   | { readonly status: 'refused' | 'unchecked'; readonly reason: string };
 
@@ -27,7 +26,6 @@ export interface Reader {
 }
 
 interface SigningWallet extends WalletAddress {
-  /** Where a contract wallet can be asked about its signature. */
   readonly chainId: number | undefined;
 }
 

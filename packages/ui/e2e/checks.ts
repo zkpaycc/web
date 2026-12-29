@@ -3,12 +3,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type JSHandle, type Locator, type Page } from '@playwright/test';
 import jsQR from 'jsqr';
 
-/** How the server answers is up to the test, and not a fault of the page. */
 const FAILED_REQUEST = /^Failed to load resource/;
 /** For a screenshot, Playwright adds a style that the policy refuses. Only Safari's engine reports that one. */
 const REFUSED_STYLE = /^Refused to apply a stylesheet/;
 
-/** Also fails when the browser reports an error in the page, or something that the security policy refused. */
 export const test = base.extend<{ readonly browserReports: undefined }>({
   browserReports: [
     async ({ page, browserName }, use) => {
@@ -35,13 +33,11 @@ export const THEMES = [
   { name: 'dark with more contrast', colorScheme: 'dark', contrast: 'more' },
 ] as const;
 
-/** Phones, the first width of each layout, and a large monitor. */
 const WIDTHS = [320, 375, 430, 640, 768, 1024, 1280, 1920];
 
 /** Base UI makes its focus guards buttons for VoiceOver only, whose cursor they send back into the dialog. */
 const FOCUS_GUARDS = '[data-base-ui-focus-guard]';
 
-/** A dialog that is still fading in is paler than it ends up. Spinners and scrolling never come to an end. */
 async function waitForFades(page: Page): Promise<void> {
   await page.waitForFunction(() => {
     const isFading = ({ timeline, playState, effect }: Animation): boolean =>
@@ -50,7 +46,6 @@ async function waitForFades(page: Page): Promise<void> {
   });
 }
 
-/** Checks the size of targets too, which axe leaves out unless it is asked. */
 export async function expectAccessible(page: Page): Promise<void> {
   await waitForFades(page);
   const { violations } = await new AxeBuilder({ page })
@@ -63,7 +58,6 @@ export async function expectAccessible(page: Page): Promise<void> {
   expect(found).toEqual([]);
 }
 
-/** On a phone and on a desktop. */
 export async function expectAccessibleInEveryTheme(page: Page): Promise<void> {
   test.slow();
   for (const { name, ...media } of THEMES) {
@@ -82,7 +76,6 @@ interface LayoutShift extends PerformanceEntry {
 }
 
 interface MeasuredShift {
-  /** The sum of all shifts nobody caused by a click or a key. Browsers call a page good up to 0.1. */
   readonly score: number;
   readonly moved: readonly string[];
 }
@@ -118,7 +111,6 @@ export async function measureLayoutShift(page: Page): Promise<() => Promise<Meas
   };
 }
 
-/** Names what passes the edge of the page, what is cut off, and short words that are broken in two. */
 export function findMisfits(page: Page): Promise<readonly string[]> {
   return page.evaluate(() => {
     const root = document.documentElement;
@@ -192,10 +184,6 @@ const namesOf = (controls: JSHandle<readonly HTMLElement[]>): Promise<readonly s
     found.map((control) => `${control.localName}: ${control.getAttribute('aria-label') ?? control.textContent}`),
   );
 
-/**
- * Names the controls that a finger can miss: those that don't answer 21px above, below, before and after their
- * middle. A link inside a sentence is as large as its line, which WCAG 2.5.8 allows.
- */
 export async function findSmallTargets(page: Page): Promise<readonly string[]> {
   const controls = await findControls(page);
   const missed = await controls.evaluate((found) => {
@@ -222,7 +210,6 @@ export async function findSmallTargets(page: Page): Promise<readonly string[]> {
   return (await namesOf(controls)).filter((_name, index) => missed[index]);
 }
 
-/** The arrow keys move inside a group of radio buttons and in the list of a combobox, so Tab has to reach only one of them. */
 export async function findKeyboardProblems(page: Page): Promise<readonly string[]> {
   const controls = await findControls(page);
   const names = await namesOf(controls);
@@ -288,7 +275,6 @@ function focusRing(element: Locator): Promise<string> {
   });
 }
 
-/** What a reader does who sets letters twice as large in the browser. Breakpoints follow in Chromium only. */
 export async function doubleLetters(page: Page): Promise<void> {
   if (engineOf(page) === 'chromium') {
     const devtools = await page.context().newCDPSession(page);

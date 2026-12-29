@@ -23,7 +23,6 @@ const PAGE_POLICY: Headers = {
   'form-action': "'none'",
 };
 
-/** What a browser follows only in a header, not in a page. */
 const HEADER_POLICY: Headers = { ...PAGE_POLICY, 'frame-ancestors': "'none'" };
 
 const REPLACEMENTS = ['script-src-elem', 'script-src-attr', 'style-src-elem', 'style-src-attr'];
@@ -83,7 +82,6 @@ function problemsOfPage(html: string): string[] {
   ];
 }
 
-/** Looks at every app with a page, so a new app can't go live without its headers. */
 export function findWeakPages(rootDir: string): Violation[] {
   return listFiles(rootDir, ':(glob)apps/*/index.html').flatMap((page) => {
     const headers = page.replace('index.html', 'public/_headers');

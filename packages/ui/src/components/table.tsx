@@ -2,7 +2,7 @@ import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 
 interface TableProps extends ComponentProps<'table'> {
-  /** Names the scroll area, which takes the focus so that a keyboard can scroll a wide table. */
+  /** Names the scroll area, which takes the focus so that a keyboard can scroll it. */
   readonly label: string;
 }
 

@@ -3,7 +3,6 @@ import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { SignJWT, exportJWK, generateKeyPair, type JWTPayload } from 'jose';
 
-/** Stands in for Google: signs identity tokens and publishes the key to check them with. */
 export interface Google {
   readonly keysUrl: string;
   readonly downloads: number;

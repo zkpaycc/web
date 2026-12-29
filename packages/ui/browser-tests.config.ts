@@ -14,10 +14,6 @@ interface TestedBuild {
 
 const originOf = (port: number): string => `http://127.0.0.1:${String(port)}`;
 
-/**
- * Every run builds anew and refuses to use a server that is already there, so no test ever looks at an old
- * build.
- */
 export function browserTestConfig(builds: readonly [TestedBuild, ...TestedBuild[]]): PlaywrightTestConfig {
   return defineConfig({
     testDir: './e2e',

@@ -16,7 +16,6 @@ export interface PaymentTerms {
   readonly depositAddress: string;
 }
 
-/** What the id itself says. Nothing here comes from the API. */
 export async function readPaymentId(id: string, registry: Snapshot): Promise<PaymentTerms> {
   const decoded = decodeId(id);
   const { familyName: family, terms, fields } = decoded;

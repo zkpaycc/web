@@ -46,7 +46,7 @@ export async function askSolanaNode<Result>(
 export interface RecentBlockhash {
   readonly blockhash: string;
   readonly lastValidBlockHeight: number;
-  /** The same nodes, led by the one that gave the blockhash: it surely knows it. */
+  /** The one that gave the blockhash comes first, because it surely knows it. */
   readonly nodes: RpcNodeList;
 }
 

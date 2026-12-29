@@ -8,7 +8,6 @@ interface WantedLocales {
   readonly browserLocales: readonly string[];
 }
 
-/** The first of these languages that the app speaks, with the one the reader chose here before all others. */
 export function resolveLocale({ saved, browserLocales }: WantedLocales): SupportedLocale {
   for (const wanted of [saved ?? '', ...browserLocales]) {
     const language = wanted.toLowerCase().split('-')[0];
@@ -18,7 +17,6 @@ export function resolveLocale({ saved, browserLocales }: WantedLocales): Support
   return 'en';
 }
 
-/** In the form that wallets accept, such as `1250.00`: without separators, and with a point in every language. */
 export function formatExactDecimal(atomic: bigint, decimals: number, minFractionDigits = 0): string {
   const negative = atomic < 0n;
   const abs = negative ? -atomic : atomic;
@@ -39,7 +37,6 @@ const PLAIN_DECIMAL_RE = /^\d+(?:\.\d+)?$/;
 
 export type AmountProblem = 'not_plain' | 'too_many_decimals' | 'zero';
 
-/** Its message is English. An app in more languages words the `problem` itself. */
 export class AmountError extends Error {
   readonly problem: AmountProblem;
 
@@ -50,7 +47,6 @@ export class AmountError extends Error {
   }
 }
 
-/** Throws an `AmountError`. */
 export function parseExactDecimal(text: string, decimals: number): bigint {
   if (!PLAIN_DECIMAL_RE.test(text)) {
     throw new AmountError('not_plain', 'Enter the amount as plain digits, for example 10.00.');
@@ -66,13 +62,9 @@ export function parseExactDecimal(text: string, decimals: number): bigint {
   return units;
 }
 
-/**
- * A payer compares an amount with the one in their wallet, so it has the digits 0 to 9 in every language. For Arabic
- * the default of a browser depends on the age of its language data.
- */
+/** Some browsers write Arabic numbers with other digits, and a payer compares them with the ones in their wallet. */
 const DIGITS = { numberingSystem: 'latn' } as const;
 
-/** `differsFromCopy` says whether a payer has to see the exact amount next to the one in their own format. */
 export function formatDisplayAmount(
   atomic: bigint,
   decimals: number,
@@ -103,7 +95,6 @@ export function formatLocalTime(date: Date, locale: string): string {
   }).format(date);
 }
 
-/** For a screen reader, which would read an address as words. */
 export function spellAddress(
   groups: readonly string[],
   markedIndex: number,

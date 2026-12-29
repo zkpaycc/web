@@ -22,7 +22,6 @@ import type { Family } from './families.ts';
 export interface WalletAccount {
   readonly address: string;
   readonly chainId?: number;
-  /** The signature of the text, as the API takes it for the family. */
   readonly sign: (text: string) => Promise<string>;
 }
 
@@ -38,10 +37,8 @@ export interface Wallet {
   readonly family: Family;
   readonly key: string;
   readonly name: string;
-  /** Opens the wallet. It gives `preferred` if that account is open to the dashboard. */
   readonly connect: (preferred?: string) => Promise<WalletAccount>;
   readonly switchNetwork?: (network: string, registry: Snapshot) => Promise<void>;
-  /** Nothing is sent until the returned function is called. */
   readonly prepareTransfer?: (
     transfer: Transfer,
     registry: Snapshot,
@@ -58,7 +55,6 @@ export function findWallets(family: Family): readonly Wallet[] {
   return FINDERS[family]();
 }
 
-/** Solana and Sui wallets are not watched yet. */
 export function watchWallet(
   { family, key }: Pick<Wallet, 'family' | 'key'>,
   address: string,
@@ -133,7 +129,6 @@ export function evmChainId(network: string): number {
   return Number(network.replace('eip155:', ''));
 }
 
-/** `null` is the native coin of the network. */
 function evmTokenIn(asset: string): Address | null {
   if (/^eip155:\d+\/slip44:\d+$/.test(asset)) return null;
   const token = /^eip155:\d+\/erc20:(0x[0-9a-f]{40})$/i.exec(asset)?.[1];

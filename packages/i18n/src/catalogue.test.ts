@@ -23,13 +23,11 @@ const HARDLY_ANYTHING_KNOWN: StatusFacts = {
 };
 
 const STATUS_CARD = 'pay.status.cards.';
-/** Reads groups of an address instead of a text, and has tests of its own. */
 const SPELLING = 'ui.spellAddress';
 
 type Texts = ReadonlyMap<string, string>;
 type Say = (...values: unknown[]) => unknown;
 
-/** Each value of a text is replaced by its number, such as "<1>". */
 function textsOf(node: unknown, place = ''): Texts {
   if (typeof node === 'string') return new Map([[place, node]]);
   if (typeof node === 'function') {

@@ -64,7 +64,7 @@ describe('NewPaymentScreen', () => {
     expect(screen.queryByRole('button', { name: 'Copy checkout link' })).toBeNull();
   }
 
-  it('suggests USDC on Base, to the active destination, with no 0.5% fee hint', async () => {
+  it('suggests USDC on Base to the active address, without mentioning a fee', async () => {
     await open();
 
     expect(valueOf('Network')).toBe('eip155:84532');
@@ -78,7 +78,7 @@ describe('NewPaymentScreen', () => {
     );
   });
 
-  it('makes the payment here, saves it with optional order ref, and shares what the id says', async () => {
+  it('makes the payment here, saves it with the order reference, and shares what the id says', async () => {
     await open();
     fill('Amount in USDC', '25.5');
     fill('Order or invoice reference (optional)', 'ORD-7');
@@ -187,7 +187,7 @@ describe('NewPaymentScreen', () => {
       click('Create payment channel');
     }
 
-    it('saves a standalone open-amount channel when customer reference is blank', async () => {
+    it('saves a channel without a reference when the field is blank', async () => {
       await createFor('');
 
       await isShared();

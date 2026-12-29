@@ -59,7 +59,6 @@ function readKit(text: string): WatchFile {
   return { source: 'kit', rows };
 }
 
-/** One cell of RFC 4180 and what ends it. A quote in the wrong place makes it plain text, so nothing gets lost. */
 const CSV_CELL_RE = /(?:"((?:[^"]|"")*)"|([^,\r\n]*))(,|\r?\n|\r|$)/g;
 
 function readCsvRecords(text: string): readonly { readonly line: number; readonly cells: readonly string[] }[] {
@@ -107,10 +106,7 @@ function readWatchFile(text: string): WatchFile | FileProblem {
   return readJsonObject(firstLine) === undefined ? 'unreadable' : readKit(body);
 }
 
-/**
- * The list shows the newest first, so each payment of a file counts as a millisecond older than the one
- * before it.
- */
+/** The list shows the newest first, so each payment counts as a millisecond older than the one before it. */
 export async function importWatchList(text: string): Promise<ImportReport> {
   const file = readWatchFile(text);
   if (typeof file === 'string') return { kind: 'refused', problem: file };

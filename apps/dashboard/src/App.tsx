@@ -165,7 +165,7 @@ async function revoke({ token }: Session, baseUrl: string): Promise<void> {
       timeoutMs: REVOKE_TIMEOUT_MS,
     });
   } catch {
-    // This browser has already forgotten the token, and it runs out by itself.
+    // The browser has already forgotten the token, and it runs out by itself.
   }
 }
 

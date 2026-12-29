@@ -10,7 +10,6 @@ import type { LinkTerms } from './draft.ts';
 
 export interface CreatedLink {
   readonly minted: MintedId;
-  /** Read back from the id, so that the page shows what a payer will see. */
   readonly terms: PaymentTerms;
   readonly isContract: boolean;
 }
@@ -42,7 +41,7 @@ async function checkDestination(
   return adapter.checkDestination(destination, hexToBytes(networkRef as Hex), reader).catch(() => unchecked);
 }
 
-/** Only decides whether to show a warning, so a failed read counts as no. */
+/** A failed read counts as no, because this only decides whether to show a warning. */
 async function isEvmContract({ family }: Network, address: Uint8Array, reader: unknown): Promise<boolean> {
   if (family !== 'eip155') return false;
   try {
@@ -52,7 +51,6 @@ async function isEvmContract({ family }: Network, address: Uint8Array, reader: u
   }
 }
 
-/** The id of a Solana payment names the program of its token, and for an unlisted one only the chain knows it. */
 async function readAsset({ family }: Network, asset: LinkTerms['asset'], reader: unknown): Promise<AssetReading> {
   if (family !== 'solana' || typeof asset === 'string') return { asset };
   try {

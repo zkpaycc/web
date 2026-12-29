@@ -94,7 +94,6 @@ function unreadable({ name }: Network): Verdict {
   };
 }
 
-/** Never says what a node calls a coin that the registry doesn't list, because a node can put any text there. */
 function nameCoin(asset: Credit['asset'], { caip2, family }: Network, { text }: Language): string {
   const { assets } = PAY_REGISTRY.getSnapshot();
   const listed = assets.find(
@@ -190,7 +189,6 @@ function judgeFacts(facts: TxFacts, network: Network, expected: TxLookupExpected
     : pending(network, (language) => language.text.lookup.pendingCoin(coinName(coin, language), name));
 }
 
-/** Says only what the nodes show, because a wrong guess about lost money is worse than a link to the block explorer. */
 export function judge(facts: TxFacts, network: Network, expected?: TxLookupExpectedContext): Verdict {
   const verdict = judgeFacts(facts, network, expected);
   if (expected === undefined || network.caip2 === expected.caip2 || verdict.status === 'wrong_network') return verdict;

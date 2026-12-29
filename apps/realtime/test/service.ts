@@ -9,7 +9,6 @@ export interface Service {
   readonly harness: TestHarness;
 }
 
-/** Runs the service on Cloudflare's own runtime, with the settings that it is deployed with. */
 export async function startService(vars: Readonly<Record<string, string>> = {}): Promise<Service> {
   const harness = createTestHarness({ workers: [{ configPath: SETTINGS_FILE, vars }] });
   const {

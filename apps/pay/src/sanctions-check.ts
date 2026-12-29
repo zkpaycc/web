@@ -12,10 +12,7 @@ export function hasSanctionsList(caip2: string): boolean {
   return caip2.startsWith('eip155:');
 }
 
-/**
- * False also when the lookup fails or takes too long, because the check must never get in the way
- * of a payment.
- */
+/** Also false when the lookup fails, because the check must never get in the way of a payment. */
 export async function isSanctioned(address: string, fetchFn: typeof fetch): Promise<boolean> {
   const controller = new AbortController();
   const timeout = setTimeout(() => {

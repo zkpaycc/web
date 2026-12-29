@@ -17,7 +17,6 @@ export interface TableProps {
   readonly emptyHint?: string;
   readonly emptyAction?: ReactNode;
   readonly emptyIcon?: ReactNode;
-  /** Stacked mobile cards shown below `md` instead of a wide horizontal table. */
   readonly mobileCards?: readonly ReactNode[];
   readonly children: readonly ReactNode[];
 }

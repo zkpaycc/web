@@ -10,10 +10,9 @@ const KIND_OF_REASON: Readonly<Partial<Record<NotSentReason, WalletProblem['kind
   'wrong-network': 'stayed',
   changed: 'changed',
 };
-/** These come with the words of a node. Shown as they are, they would look like those of the wallet. */
 const TOLD_BY_A_NODE: ReadonlySet<NotSentReason> = new Set(['refused', 'failed', 'expired', 'no-node']);
 
-/** EIP-1193: the user rejected the request. */
+/** EIP-1193 */
 const REJECTED_CODE = 4001;
 const REJECTED_RE = /\b(?:reject|denied|declin|cancel)/i;
 const NOT_ENOUGH_RE = /\binsufficient\b|\bnot enough\b/i;
@@ -27,7 +26,6 @@ function messageOf(error: unknown): string {
   return typeof message === 'string' ? message.trim() : '';
 }
 
-/** Wallets agree on one error code only, so the rest is read from their words. */
 function readWords(error: unknown): WalletProblem {
   const detail = messageOf(error);
   if (codeOf(error) === REJECTED_CODE || REJECTED_RE.test(detail)) return { kind: 'cancelled' };

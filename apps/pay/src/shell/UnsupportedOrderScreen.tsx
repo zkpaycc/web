@@ -4,7 +4,6 @@ import { Link } from '@zkpay/ui/components/link';
 import { usePayEnvironment } from '../environment.ts';
 import { usePageTitle, useText } from '../language.tsx';
 
-/** For the links to several payments at once that some sellers shared on test networks. */
 export function UnsupportedOrderScreen() {
   const { order: text } = useText();
   const { href } = usePayEnvironment();

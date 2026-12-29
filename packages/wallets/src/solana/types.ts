@@ -3,7 +3,6 @@ import type { AccountWatcher } from '../standard/accounts.ts';
 export interface TransactionToSign {
   readonly transaction: Uint8Array;
   readonly chain?: string;
-  /** The account that has to sign. By default the one that `connect` has opened. */
   readonly address?: string;
 }
 

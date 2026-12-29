@@ -17,7 +17,6 @@ const REFUSED_ADDRESSES: Readonly<Record<string, string>> = {
     'This is a Sui object, not an address. Coins sent to it could be stuck. Paste your wallet address instead.',
 };
 
-/** Wallets reject with plain objects as well as with errors. */
 export function messageOf(error: unknown): string {
   const cause = fieldOf(error, 'reason') ?? fieldOf(error, 'code');
   const message = REFUSED_ADDRESSES[String(cause)] ?? fieldOf(error, 'message');

@@ -1,4 +1,4 @@
-/** The address in `eip155:8453:0xabc`, in `eip155:0xabc`, or alone. No address has a colon. */
+/** Takes `eip155:8453:0xabc`, `eip155:0xabc` or a bare address. */
 export function addressOf(account: string): string {
   return account.slice(account.lastIndexOf(':') + 1);
 }

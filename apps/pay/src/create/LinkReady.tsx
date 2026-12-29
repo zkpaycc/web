@@ -16,7 +16,6 @@ import type { PaymentTerms } from '../pipeline.ts';
 import type { CreatedLink } from './create-link.ts';
 import { RegisterLink } from './RegisterLink.tsx';
 
-/** A page that was opened from a file has no address that anybody else could open. */
 function payerLink({ checkoutUrl }: CreatedLink['minted'], checkoutHref: string): string {
   return window.location.protocol === 'file:' ? checkoutUrl : new URL(checkoutHref, window.location.href).href;
 }
@@ -33,7 +32,6 @@ interface LinkReadyProps {
   readonly onAnother: () => void;
 }
 
-/** The page doesn't keep the new link, so everything else opens in another tab. */
 export function LinkReady({ link, onAnother }: LinkReadyProps) {
   const language = useLanguage();
   const { create: text } = language.text;

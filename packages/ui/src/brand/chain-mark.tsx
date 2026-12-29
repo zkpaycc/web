@@ -53,7 +53,6 @@ const SUI = (
 
 const UNKNOWN = <circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" strokeWidth="2.5" />;
 
-/** By the first word of the name, which a test network shares with its main network. */
 const MARKS: readonly (readonly [firstWord: string, mark: ReactNode])[] = [
   ['Ethereum', ETHEREUM],
   ['Base', BASE],

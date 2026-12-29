@@ -15,7 +15,6 @@ function paint(path: string, size: number): boolean[][] {
   return grid;
 }
 
-/** Every character that an id can have, as often as the longest id needs. */
 const ID_CHARACTERS = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'.repeat(26);
 
 const idOfLength = (length: number): string => `zkpay1${ID_CHARACTERS}`.slice(0, length);

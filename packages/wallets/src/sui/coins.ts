@@ -49,10 +49,7 @@ export function suiNodesOf(chain: string, { rpcUrl, ...nodes }: Partial<RpcNodes
   return nodesOf({ ...nodes, rpcUrl: publicUrl, fallbackRpcUrls });
 }
 
-/**
- * The Sui SDK asks its client for nothing but these two facts when it picks the coins of a payment, and its own
- * client would add 50 kB to the page.
- */
+/** The Sui SDK's own client would add 50 kB to the page, and picking coins needs only these two facts. */
 export function coinClient(nodes: RpcNodeList): ClientWithCoreApi {
   const core: Pick<CoreClient, 'getBalance' | 'listCoins'> = {
     getBalance: async ({ owner, coinType = '0x2::sui::SUI' }) => {

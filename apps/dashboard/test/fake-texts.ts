@@ -14,7 +14,6 @@ type Writer = (params: Fields, found: Found) => readonly string[];
 
 const NEW_IDS = 'Applies to: new ids only; issued ids keep paying their own destination';
 
-/** The words of each owner action, written down apart from the dashboard's own. */
 const WRITERS: Readonly<Record<string, Writer>> = {
   'destination.set': ({ family, destination }, found) => {
     const replaced = found.activeFor?.(String(family));

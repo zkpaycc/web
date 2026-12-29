@@ -81,7 +81,6 @@ function PayAgain({ label, hint, children }: PayAgainProps) {
 interface OpenCheckoutProps {
   readonly terms: PaymentTerms;
   readonly payment: VerifiedPayment | undefined;
-  /** On Solana and Sui the network itself says whether an address can be trusted, so without it there is none. */
   readonly isNetworkDown: boolean;
   readonly retry: Retry;
   readonly state?: PayStateParams;
@@ -170,7 +169,6 @@ export function OpenCheckout({
     window.dispatchEvent(new PopStateEvent('popstate'));
   };
 
-  // Money of other payers is no news to somebody who opens an address that takes many payments.
   const hasOnlyOldArrivals = status === 'arrivals' && received === receivedAtOpen;
   const isWaiting = status === 'waiting' || hasOnlyOldArrivals;
   const isOnItsWay = sent?.receivedBefore === received;

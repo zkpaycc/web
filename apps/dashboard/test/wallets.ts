@@ -19,16 +19,11 @@ export class EvmTestWallet implements Eip1193Provider {
   readonly signed: string[] = [];
   readonly sent: SentTransaction[] = [];
   isDeclining = false;
-  /** Transactions are sent, but the page never hears of it. */
   isSilent = false;
   chainId = 84532;
-  /** Leaves it to the user to change the network in the wallet. */
   isStayingOnNetwork = false;
-  /** Every network, unless a test says which ones the wallet has. */
   knownChains: readonly number[] | undefined;
-  /** What the wallet does as soon as it is on another network. */
   onSwitched: () => void = () => undefined;
-  /** What the page said about the networks that it added. */
   readonly added: unknown[] = [];
   #account: ReturnType<typeof privateKeyToAccount>;
   readonly #listeners = new Map<string, Set<(...args: unknown[]) => void>>();

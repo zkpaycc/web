@@ -39,10 +39,7 @@ function normalizePrintedId(raw: string): string {
   return hasUpper && !hasLower ? trimmed.toLowerCase() : trimmed;
 }
 
-/**
- * Decodes a v2 payment ID locally and builds generic, privacy-preserving Open Graph / Twitter
- * Card metadata (amount, asset, network only, never merchant name/logo or third-party origins).
- */
+/** For privacy only the amount, the coin and the network, never the merchant's name or logo. */
 export function buildPaymentOgMetadata(rawId: string): PaymentOgMetadata {
   const normalized = normalizePrintedId(rawId);
   if (normalized.length === 0) return DEFAULT_PAY_OG_METADATA;

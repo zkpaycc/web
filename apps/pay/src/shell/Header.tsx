@@ -26,7 +26,6 @@ function Navigation({ route }: { readonly route: PayRoute['kind'] }) {
   );
 }
 
-/** A payer gets no way to leave the checkout by accident, so there the logo is no link. */
 export function Header({ route }: { readonly route: PayRoute['kind'] }) {
   const { href } = usePayEnvironment();
   const isCheckout = route === 'pay' || route === 'unsupported_order';

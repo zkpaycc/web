@@ -12,7 +12,6 @@ const CLASSES: TextRule = {
   message: 'write the logical class, such as ms-4, start-0 or text-start',
 };
 
-/** Arabic reads from right to left, so a page that names a side is wrong in one of its languages. */
 export function findPhysicalSides(rootDir: string): Violation[] {
   return [
     ...findInLines(rootDir, listSources(rootDir, 'css'), [PROPERTIES]),

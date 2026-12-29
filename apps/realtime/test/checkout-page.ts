@@ -57,7 +57,6 @@ export class CheckoutPage {
   }
 }
 
-/** The connection of a page that reads nothing and answers nothing by itself. */
 export async function openStalledPage({ origin, payment }: Visit): Promise<Socket> {
   const request = get(`${origin}/v2/payments/${payment}/ws`, {
     headers: {

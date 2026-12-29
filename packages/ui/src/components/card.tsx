@@ -3,7 +3,6 @@ import { useRender } from '@base-ui/react/use-render';
 import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 
-/** A table right inside a card reaches its edges and lines up with the text of its header. */
 const FULL_WIDTH_TABLE_CLASSES =
   'has-[>[data-slot=table-container]:first-child]:pt-0 has-[>[data-slot=table-container]:last-child]:pb-0 *:data-[slot=table-container]:[--table-inset:var(--card-spacing)]';
 
@@ -35,7 +34,6 @@ function CardHeader({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-/** A real heading, `h2` unless `render` names another level. */
 function CardTitle({ className, render, ...props }: useRender.ComponentProps<'h2'>) {
   return useRender({
     defaultTagName: 'h2',

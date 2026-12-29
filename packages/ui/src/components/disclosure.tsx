@@ -6,7 +6,7 @@ interface DisclosureProps extends Omit<ComponentProps<'details'>, 'title'> {
   readonly title: ReactNode;
 }
 
-/** A `details` element, so it also works in the sites that have no script. */
+/** A `details` element, because some of the sites have no script. */
 function Disclosure({ title, className, children, ...props }: DisclosureProps) {
   return (
     <details data-slot="disclosure" className={cn('min-w-0', className)} {...props}>

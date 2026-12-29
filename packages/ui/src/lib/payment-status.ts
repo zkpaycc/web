@@ -51,7 +51,6 @@ const LOOKS: Readonly<Record<PaymentStatus, StatusLook>> = {
   arrivals: { variant: 'info', Icon: ListIcon },
 };
 
-/** The server may send a status that is newer than this page. */
 export function isPaymentStatus(status: string): status is PaymentStatus {
   return Object.hasOwn(LOOKS, status);
 }

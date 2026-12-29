@@ -26,7 +26,6 @@ export interface TxLookupResult extends Verdict {
 
 export interface TxLookupOptions {
   readonly expected?: TxLookupExpectedContext;
-  /** The only payment to show of those that zkpay knows in the transaction. Any, when undefined. */
   readonly paymentRef?: string;
   readonly apiBaseUrl?: string | null;
   readonly rpcOverrideUrls?: RpcOverrides | undefined;
@@ -77,7 +76,6 @@ async function askZkpay(
   return payment && { paymentRef: payment.ref, status: payment.status };
 }
 
-/** Looks a transaction up on public nodes. zkpay hears of it only when `apiBaseUrl` is set. */
 export async function lookupTransaction(
   rawHash: string,
   { expected, paymentRef, apiBaseUrl, rpcOverrideUrls, fetchFn = globalThis.fetch }: TxLookupOptions = {},

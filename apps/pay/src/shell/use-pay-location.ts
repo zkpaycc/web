@@ -10,7 +10,6 @@ export interface PayLocation {
   readonly route: PayRoute;
   readonly isFragmentRoute: boolean;
   readonly navigate: (href: string) => void;
-  /** Grows with every page that the visitor opened from this app, and not with "back". */
   readonly opened: number;
 }
 

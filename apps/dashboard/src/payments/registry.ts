@@ -20,7 +20,6 @@ export function allOpenNetworks(registry: Snapshot): readonly Network[] {
   return networksWith(isOpen, registry);
 }
 
-/** Also those that take no new payments any more. Whoever has an account can still sign in there. */
 export function servedNetworks(registry: Snapshot): readonly Network[] {
   return [...new Set([...allOpenNetworks(registry), ...networksWith(isServed, registry)])];
 }
@@ -56,7 +55,6 @@ export function findAsset({ assets }: Snapshot, id: string): Asset | undefined {
   return assets.find((asset) => isSameAsset(asset.id, id));
 }
 
-/** EVM addresses mean the same in capitals. In the other families capitals are part of the address. */
 export function isSameAsset(one: string, other: string): boolean {
   return (
     one === other || (one.startsWith('eip155:') && one.toLowerCase() === other.toLowerCase())

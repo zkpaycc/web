@@ -321,7 +321,6 @@ async function checkDestination(terms: PaymentTerms, reader: unknown): Promise<D
     .catch((): DestinationCheck => ({ status: 'unchecked', reason: 'reader-failed' }));
 }
 
-/** Known before the check ends, because on some networks nobody but zkpay could confirm the address. */
 export function isComputedHere(
   terms: PaymentTerms,
   payment: VerifiedPayment | undefined,

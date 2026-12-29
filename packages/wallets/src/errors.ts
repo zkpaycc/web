@@ -3,21 +3,14 @@ export type NotSentReason =
   | 'wrong-network'
   | 'no-account'
   | 'unsupported'
-  /** The wallet signed something else than the page asked for. */
   | 'changed'
-  /** Every node turned the transaction away, for example because the balance is too low. */
   | 'refused'
-  /** The network took the transaction, but it failed there and moved nothing. */
   | 'failed'
-  /** The network did not take the transaction in time and never will. */
   | 'expired'
   | 'no-node'
   | 'other';
 
-/**
- * Nothing was sent, or what was sent can no longer arrive: asking the user again can't pay twice.
- * After any other error of a function that sends, the transaction may be on its way.
- */
+/** Asking the user again can't pay twice. After any other error the transaction may be on its way. */
 export class NotSentError extends Error {
   override readonly name: string = 'NotSentError';
   readonly reason: NotSentReason;
@@ -30,7 +23,6 @@ export class NotSentError extends Error {
   }
 }
 
-/** For every step until the wallet is asked to send: whatever goes wrong there, nothing was sent. */
 export async function beforeSending<T>(step: () => T | Promise<T>): Promise<T> {
   try {
     return await step();
@@ -39,7 +31,7 @@ export async function beforeSending<T>(step: () => T | Promise<T>): Promise<T> {
   }
 }
 
-/** For the request to send itself: only a user who said no proves that nothing was sent. */
+/** Only a user who said no proves that nothing was sent. */
 export async function whileSending<T>(step: () => T | Promise<T>): Promise<T> {
   try {
     return await step();
@@ -58,7 +50,6 @@ function notSent(error: unknown): NotSentError {
 const USER_REJECTED_REQUEST = 4001;
 /** `WALLET_STANDARD_ERROR__USER__REQUEST_REJECTED` in `@wallet-standard/errors`. */
 const STANDARD_USER_REJECTED_REQUEST = 4_001_000;
-/** Wallets without a code put it into words, like "User rejected the request" or "Rejected from user". */
 const USER_SAID_NO =
   /\buser (?:has )?(?:reject|den[iy]|declin|cancel)|(?:reject|deni|declin|cancel)\w* (?:by|from) (?:the )?user\b/i;
 

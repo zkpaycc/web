@@ -5,7 +5,6 @@ import { inviteText } from './invite-text.ts';
 const INVITED = '0x6c889013fb165a3a991a62d706af2435d3145a2655347074db6fc94b0eb97ad3';
 const OWNER = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
 
-/** As the API's own code answered it. */
 const INVITE: ReceivedInvite = {
   id: '0Yrl5DoNBOMmRE5WRnjzIA',
   merchant: { id: 'c5621c6a-3515-4799-b59c-1b040110fc6f', display_name: 'New name' },

@@ -5,7 +5,6 @@ import { useNavigate, useUiStrings } from '@zkpay/ui/components/ui-provider';
 
 const TEXT_LINK_CLASSES =
   'rounded-xs font-medium text-primary underline decoration-1 underline-offset-4 hover:decoration-2';
-/** For a link outside a sentence: a finger can hit it above and below its line too. */
 const STANDALONE_LINK_CLASSES = cn(TEXT_LINK_CLASSES, 'relative inline-block after:absolute after:inset-x-0 after:-inset-y-3');
 
 function opensHere({ button, metaKey, ctrlKey, shiftKey, altKey }: MouseEvent): boolean {
@@ -15,7 +14,7 @@ function opensHere({ button, metaKey, ctrlKey, shiftKey, altKey }: MouseEvent): 
 interface LinkProps extends ComponentProps<'a'> {
   readonly href: string;
   readonly standalone?: boolean | undefined;
-  /** Replaces the look of a text link, so a link can also look like a button. */
+  /** Replaces the look of a text link instead of adding to it. */
   readonly className?: string | undefined;
 }
 

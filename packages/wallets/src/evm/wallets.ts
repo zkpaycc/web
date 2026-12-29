@@ -67,7 +67,6 @@ export async function readAccounts(
     : [];
 }
 
-/** Finds out without asking the user. */
 export async function getConnectedEvmWallet(provider: Eip1193Provider): Promise<{
   readonly address: Address;
   readonly chainId: number;

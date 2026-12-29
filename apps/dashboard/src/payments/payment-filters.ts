@@ -8,7 +8,7 @@ export interface PaymentFilters {
   readonly network: string;
   readonly kind: string;
   readonly created_from: string;
-  /** The last day that is included, in the merchant's time zone. */
+  /** The last day included, in the merchant's time zone. */
   readonly created_to: string;
 }
 

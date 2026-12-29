@@ -31,7 +31,6 @@ function ownerIn(text: string): string {
     try {
       return readAddress(family, owner) === owner;
     } catch {
-      // Not an address of this family. Another one may still know it.
       return false;
     }
   });

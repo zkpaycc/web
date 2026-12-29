@@ -66,8 +66,8 @@ describe('parseExactDecimal', () => {
   });
 });
 
-describe('@zkpay/i18n (DS-03, UX-01, D-172)', () => {
-  it('normalizes domains and flags punycode without a PSL bundle', () => {
+describe('@zkpay/i18n', () => {
+  it('shows the domain of a link in ASCII, and refuses return links that are not safe', () => {
     const plain = displayDomain('https://Shop.Example.com./return?x=1');
     expect(plain).toMatchObject({
       hostname: 'shop.example.com',

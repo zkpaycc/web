@@ -34,7 +34,6 @@ function contractOn(caip2: string): string | undefined {
   return deploymentsOn(caip2).find(isDeployed)?.anchor;
 }
 
-/** Payments that already exist on such a network keep working for good. */
 export function isClosedForNewPayments(caip2: string, registry?: RegistryClient): boolean {
   const deployments = deploymentsOn(caip2, registry);
   return deployments.some(isDeployed) && !deployments.some(isOpen);
@@ -76,7 +75,6 @@ export interface PaymentDisplay extends PaymentNetwork {
   readonly contractAddress: string | undefined;
 }
 
-/** The decoder refuses an id whose token address is not one, so this only has to write it as its network does. */
 function tokenAddressOf({ familyName, fields, terms }: DecodedId, adapter: AnyFamilyAdapter): string | undefined {
   if (terms.asset === undefined) return undefined;
   if (familyName === 'sui') return new TextDecoder().decode(terms.asset);

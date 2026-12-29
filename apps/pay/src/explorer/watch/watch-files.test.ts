@@ -34,7 +34,7 @@ describe('the files of the watch list', () => {
       expect((await listWatchEntries()).map(({ source }) => source)).toEqual(['kit', 'kit']);
     });
 
-    it('imports a single exported record JSON file', async () => {
+    it('reads the file of a single exported record', async () => {
       const exported = JSON.stringify(
         { version: 1, id: first, ref: '7W301-Z651K', digest: '0x00', network: 'eip155:8453', address: '0x00' },
         null,
@@ -144,7 +144,7 @@ describe('the files of the watch list', () => {
     expect(await listed()).toEqual(before);
   });
 
-  it('neutralizes formula prefixes in CSV exports', async () => {
+  it('exports a label that looks like a formula as plain text', async () => {
     await watchPayment(first, { label: '=HYPERLINK("https://evil.example")', source: 'record' });
     await watchPayment(second, { label: '+1+2', source: 'record' });
 

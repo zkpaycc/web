@@ -12,8 +12,8 @@ async function verify(id: string, reader: unknown): Promise<VerifiedPayment> {
   return res;
 }
 
-describe('sendPayment edge cases', () => {
-  it('always refreshes an EVM wallet even when the transfer fails', async () => {
+describe('sendPayment', () => {
+  it('refreshes an EVM wallet after a transfer that failed', async () => {
     const minted = await mint();
     const payment = await verify(minted.id, evmNetworkOf(minted));
     const refresh = vi.fn();
@@ -30,7 +30,7 @@ describe('sendPayment edge cases', () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it('returns switched without sending when EVM wallet is on another chain', async () => {
+  it('switches an EVM wallet that is on another network, and sends nothing yet', async () => {
     const minted = await mint();
     const payment = await verify(minted.id, evmNetworkOf(minted));
     const send = vi.fn(() => `0x${'ab'.repeat(32)}`);
@@ -46,7 +46,7 @@ describe('sendPayment edge cases', () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it('sends native SUI using SUI_NATIVE_COIN_TYPE when contractAddress is absent', async () => {
+  it('sends SUI, which has no contract address', async () => {
     const minted = await mint({ network: SUI, asset: 'SUI', amount: 1_000_000_000n });
     const payment = await verify(minted.id, createSuiFixtureReader());
     const signAndExecuteTransaction = vi.fn(() => Promise.resolve({ digest: 'SuiNativeDigest1' }));
@@ -73,7 +73,7 @@ describe('sendPayment edge cases', () => {
     expect(signAndExecuteTransaction).toHaveBeenCalledOnce();
   });
 
-  it('uses registry tokenProgram on Solana listed tokens without calling fetchSolanaMintInfo', async () => {
+  it('asks no node for the token program of a listed Solana token', async () => {
     const minted = await mint({ network: SOLANA, asset: 'USDC', amount: 25_000_000n });
     const payment = await verify(minted.id, createSolanaFixtureReader());
     const signTransaction = vi.fn(({ transaction }: { readonly transaction: Uint8Array }) =>

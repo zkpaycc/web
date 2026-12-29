@@ -14,7 +14,7 @@ export interface TextRule {
   readonly message: string;
 }
 
-/** The files that are in git or would be added to it. The patterns are git pathspecs, where `*` also matches `/`. */
+/** The patterns are git pathspecs, where `*` also matches `/`. */
 export function listFiles(rootDir: string, ...patterns: readonly string[]): string[] {
   const listed = execFileSync(
     'git',
@@ -27,7 +27,6 @@ export function listFiles(rootDir: string, ...patterns: readonly string[]): stri
     .sort();
 }
 
-/** The files of the apps and packages that have one of these extensions, without the tests. */
 export function listSources(rootDir: string, ...extensions: readonly string[]): string[] {
   const patterns = extensions.flatMap((extension) => [`apps/*.${extension}`, `packages/*.${extension}`]);
   return listFiles(rootDir, ...patterns).filter((file) => !/\.(?:spec|test)\.tsx?$/.test(file));
@@ -57,7 +56,6 @@ export function findInLines(
   );
 }
 
-/** Prints what a check found. Anything at all fails the command. */
 export function report(violations: readonly Violation[], allFine: string): void {
   for (const { file, line, message } of violations) {
     console.error(`FAIL ${file}${line === undefined ? '' : `:${String(line)}`} ${message}`);

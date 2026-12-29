@@ -29,7 +29,7 @@ export function saveDisplaySettings({ theme, textSize, moreContrast }: DisplaySe
   saveSetting(CONTRAST_KEY, moreContrast ? 'more' : null);
 }
 
-/** `globals.css` reads these attributes. Without one, the settings of the system and the browser decide. */
+/** `globals.css` reads these attributes. */
 export function applyDisplaySettings({ theme, textSize, moreContrast }: DisplaySettings): void {
   const { dataset } = document.documentElement;
   if (theme === 'system') delete dataset['theme'];

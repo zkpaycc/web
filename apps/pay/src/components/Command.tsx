@@ -7,7 +7,6 @@ interface CommandProps {
   readonly children: string;
 }
 
-/** Each argument stays in one piece where it fits, because "--" and "json" on two lines read like two of them. */
 export function Command({ className, children }: CommandProps) {
   return (
     <code dir="ltr" className={cn('block', className)}>
