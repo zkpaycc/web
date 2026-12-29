@@ -6,3 +6,4 @@ export * from './site-menu.tsx';
 export * from './site.ts';
 export * from './static-text-page.tsx';
 export * from './text-table.tsx';
+export * from './theme-button.tsx';

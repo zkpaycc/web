@@ -17,6 +17,136 @@
   --tw-prose-td-borders: var(--border);
 }
 
+/* Covers at both ends scroll with the content and hide the shadows there, so a shadow says that there is more. */
+@utility scroll-shadow-x {
+  background:
+    linear-gradient(to right, var(--card) 40%, transparent) left / 2rem 100% local,
+    linear-gradient(to left, var(--card) 40%, transparent) right / 2rem 100% local,
+    linear-gradient(to right, var(--scroll-shadow), transparent) left / 0.75rem 100% scroll,
+    linear-gradient(to left, var(--scroll-shadow), transparent) right / 0.75rem 100% scroll;
+  background-repeat: no-repeat;
+  --scroll-shadow: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+@layer components {
+  /* One of the samples shows, the one whose language is chosen. */
+  [data-tabs]:has(label:nth-of-type(2) :checked) > [data-slot='code-panel']:not(:nth-of-type(2)),
+  [data-tabs]:has(label:nth-of-type(3) :checked) > [data-slot='code-panel']:not(:nth-of-type(3)),
+  [data-tabs]:has(label:nth-of-type(4) :checked) > [data-slot='code-panel']:not(:nth-of-type(4)),
+  [data-tabs]:has(label:nth-of-type(5) :checked) > [data-slot='code-panel']:not(:nth-of-type(5)),
+  [data-tabs]:has(label:nth-of-type(1) :checked) > [data-slot='code-panel']:not(:nth-of-type(1)) {
+    display: none;
+  }
+
+  /* A line leads from the number of a step to the next one. */
+  [data-slot='step'] {
+    position: relative;
+    margin-block-start: 3rem;
+    padding-block-end: 0.25rem;
+    padding-inline-start: 3rem;
+  }
+
+  [data-slot='step']::before {
+    position: absolute;
+    inset-block: 2.5rem -2.5rem;
+    inset-inline-start: 0.9375rem;
+    border-inline-start: 1px solid var(--border);
+    content: '';
+  }
+
+  [data-slot='step']:not(:has(+ [data-slot='step']))::before {
+    display: none;
+  }
+
+  [data-slot='step'] > h2 {
+    margin-block-start: 0;
+  }
+
+  [data-step]::before {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    inset-inline-start: 0;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--card);
+    font-size: 0.875rem;
+    letter-spacing: 0;
+    content: attr(data-step);
+  }
+}
+
+[data-link] a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-block: -0.75rem;
+}
+
+@media (width < 40rem) {
+  /* On a phone each row of a wide table is a list, with the title of the column in front of each value. */
+  [data-stacks] :is(tbody, tr, td) {
+    display: block;
+  }
+
+  [data-stacks] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-stacks] tr {
+    padding: 0.75rem;
+  }
+
+  [data-stacks] td {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    padding: 0.25rem 0;
+  }
+
+  /* The value moves below its title where both don't fit beside each other. */
+  [data-stacks] td::before {
+    flex: 1 1 6rem;
+    color: var(--muted-foreground);
+    content: attr(data-label);
+  }
+
+  [data-stacks] td > span {
+    flex: 2 1 11rem;
+    min-width: 0;
+  }
+
+  [data-stacks] [data-link] a {
+    margin-block: 0;
+  }
+
+  [data-stacks] td:first-child {
+    font-weight: 500;
+  }
+
+  [data-stacks] td:has(> span:empty) {
+    display: none;
+  }
+
+  [data-slot='step'] {
+    padding-inline-start: 0;
+  }
+
+  [data-slot='step']::before {
+    display: none;
+  }
+
+  [data-slot='step'] > h2 {
+    padding-inline-start: 2.75rem;
+  }
+}
+
 /* The names that highlight.js gives to the parts of a line of code. */
 @layer components {
   .hljs-comment {

@@ -34,7 +34,7 @@ describe('staticPages', () => {
     fs.writeFileSync(path.join(root, 'pages.tsx'), PAGES);
     fs.writeFileSync(path.join(root, 'costs.md'), 'It costs 0.5%.');
     fs.writeFileSync(path.join(root, 'index.html'), TEMPLATE);
-    fs.writeFileSync(path.join(root, 'main.ts'), 'document.title += "!";');
+    fs.writeFileSync(path.join(root, 'main.ts'), 'void import("virtual:page-copies").then(({ default: copies }) => { document.title = copies[1].markdown; });');
     fs.writeFileSync(
       path.join(root, 'tsconfig.json'),
       JSON.stringify({ compilerOptions: { jsx: 'react-jsx' } }),
@@ -65,9 +65,18 @@ describe('staticPages', () => {
     expect(home).toContain('<h1>Home</h1>');
     expect(fees).toContain('<h1>Fees</h1>');
     for (const html of [home, fees]) {
-      expect(html).toMatch(/<script type="module" crossorigin src="\/assets\/index-[\w-]+\.js">/);
+      expect(html).toMatch(/<script type="module" blocking="render" crossorigin src="\/assets\/index-[\w-]+\.js">/);
     }
     expect(fs.existsSync(path.join(root, 'dist/share.png'))).toBe(true);
+  });
+
+  it('puts the Markdown of the pages in a script of its own, for search and for copying', async () => {
+    await build(config);
+    const assets = path.join(root, 'dist/assets');
+    const scripts = fs.readdirSync(assets).map((name) => fs.readFileSync(path.join(assets, name), 'utf8'));
+
+    expect(scripts.filter((script) => script.includes('It costs 0.5%.'))).toHaveLength(1);
+    expect(fs.readFileSync(path.join(root, 'dist/index.html'), 'utf8')).not.toContain('page-copies');
   });
 
   it("builds the pages with the app's own mode and constants", async () => {
@@ -90,6 +99,7 @@ describe('staticPages', () => {
         expect.stringContaining('<h1>Nothing here</h1>'),
       ]);
       expect((await get(origin, '/main.ts'))[1]).toContain('document.title');
+      expect((await get(origin, '/@id/__x00__virtual:page-copies'))[1]).toContain('It costs 0.5%.');
       expect(await get(origin, '/fees.md')).toEqual([200, expect.stringContaining('# Fees')]);
 
       fs.writeFileSync(path.join(root, 'costs.md'), 'It is cheap.');

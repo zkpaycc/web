@@ -1,52 +1,60 @@
+import fs from 'node:fs';
 import path from 'node:path';
-import { createRegistryClient, getSnapshot, listNetworks } from '@zkpay/registry';
+import { createRegistryClient, getSnapshot } from '@zkpay/registry';
+import { API_ERROR_CODES } from '@zkpay/sdk';
 import { resolveNetwork } from '@zkpay/sdk/mint';
-import { AGENT_PROMPT, openNetworkNames } from '@zkpay/site';
+import { AGENT_PROMPT } from '@zkpay/site';
 import { compileErrors } from '@zkpay/site/samples';
 import { describe, expect, it } from 'vitest';
 import { CONTENT_DIR, readGuides } from './guides.ts';
 
+/** The API has no such code. It is a reason inside `forbidden`. */
+const KNOWN_CODES = Object.values(API_ERROR_CODES).filter((code) => code !== 'key_mode_mismatch');
+
 describe('guides', () => {
   const guides = readGuides();
+  const markdownOf = (slug: string): string => guides.find((guide) => guide.slug === slug)?.markdown ?? '';
 
-  it('puts the first guide on the front page and gives every guide its own path', () => {
-    expect(guides[0]).toMatchObject({ slug: 'get-started', path: '/', title: 'Get started' });
-    expect(new Set(guides.map((guide) => guide.path)).size).toBe(guides.length);
-    expect(guides.map((guide) => guide.path)).toContain('/destinations');
+  it('has every file in the menu exactly once', () => {
+    const files = fs.readdirSync(CONTENT_DIR).map((file) => file.replace(/\.md$/, ''));
+
+    expect(guides.map(({ slug }) => slug).sort()).toEqual(files.sort());
+  });
+
+  it('knows every error code that the SDK knows', () => {
+    const documented = [...markdownOf('errors').matchAll(/^\| `(\w+)` \| \d{3} \|/gm)].map(([, code]) => code);
+
+    expect(new Set(documented).size).toBe(documented.length);
+    expect(documented).toEqual(expect.arrayContaining(KNOWN_CODES));
   });
 
   it('gives coding agents the prompt that every zkpay site gives them', () => {
-    expect(guides.find((guide) => guide.slug === 'agents')?.markdown).toContain(AGENT_PROMPT);
+    expect(markdownOf('agents')).toContain(AGENT_PROMPT);
   });
 
-  it('starts with the networks that are open in the registry', () => {
-    const mainnets = listNetworks({ status: 'active' }).filter(({ testnet }) => !testnet);
+  it('lists every coin with the decimals and the minimum that the registry has', () => {
+    const { networks, assets } = getSnapshot();
+    const registry = createRegistryClient(getSnapshot());
+    const documented = [
+      ...markdownOf('amounts').matchAll(/^\| ([^|]+) \| `([a-z-]+)` \| (\w+) \| (\d+) \| ([\d.]+) \|$/gm),
+    ].map(([, name = '', slug = '', symbol, decimals, minimum]) => {
+      const { caip2 } = resolveNetwork(registry, slug);
+      return [caip2, name, symbol, Number(decimals), Number(minimum)].join(' ');
+    });
 
-    expect(mainnets, 'The first guide still says that only testnets are open').toEqual([]);
-    expect(guides[0]?.markdown).toContain(`Only testnets are open today: ${openNetworkNames()}.`);
-  });
-
-  it('lists every network with the decimals that the registry has', () => {
-    const snapshot = getSnapshot();
-    const registry = createRegistryClient(snapshot);
-    const amounts = guides.find((guide) => guide.slug === 'amounts')?.markdown ?? '';
-    const documented = [...amounts.matchAll(/^\| [^|]+ \| `([a-z-]+)` \| ([^|]+) \|$/gm)].map(
-      ([, name = '', assets = '']) => [resolveNetwork(registry, name).caip2, assets.split(', ').sort()],
-    );
-
-    const inRegistry = snapshot.networks
+    const inRegistry = networks
       .filter(({ family }) => ['eip155', 'solana', 'sui'].includes(family))
-      .map(({ caip2 }) => [
-        caip2,
-        snapshot.assets
+      .flatMap(({ caip2, name }) =>
+        assets
           .filter((asset) => asset.network === caip2)
-          .map((asset) => `${asset.symbol} ${String(asset.decimals)}`)
-          .sort(),
-      ]);
-    expect(Object.fromEntries(documented)).toEqual(Object.fromEntries(inRegistry));
+          .map(({ symbol, decimals, sweepThreshold }) =>
+            [caip2, name, symbol, decimals, Number(sweepThreshold) / 10 ** decimals].join(' '),
+          ),
+      );
+    expect(documented.sort()).toEqual(inRegistry.sort());
   });
 
-  it('sends whole numbers of the smallest unit or parseAssetAmount in every example', () => {
+  it('writes every amount as whole numbers of the smallest unit', () => {
     const shAmounts = guides.flatMap(({ markdown }) =>
       [...markdown.matchAll(/```sh\n([\s\S]*?)```/g)].flatMap(([, code = '']) =>
         [...code.matchAll(/"?amount"?: (.+?),?$/gm)].map((match) => match[1] ?? ''),
@@ -54,16 +62,12 @@ describe('guides', () => {
     );
     const tsAmounts = guides.flatMap(({ markdown }) =>
       [...markdown.matchAll(/```ts\n([\s\S]*?)```/g)].flatMap(([, code = '']) =>
-        [...code.matchAll(/"?amount"?: (.+?),?$/gm)].map((match) => match[1] ?? ''),
+        [...code.matchAll(/\bamount: ('[^']*'|\d[\d._]*)/g)].map((match) => match[1] ?? ''),
       ),
     );
-    expect(shAmounts.length + tsAmounts.length).toBeGreaterThan(0);
-    expect(shAmounts.filter((amount) => !/^(['"])[1-9]\d*\1$/.test(amount))).toEqual([]);
-    expect(
-      tsAmounts.filter(
-        (amount) => !/^(['"])[1-9]\d*\1$/.test(amount) && !/^parseAssetAmount\(/.test(amount),
-      ),
-    ).toEqual([]);
+    const amounts = [...shAmounts, ...tsAmounts];
+    expect(amounts.length).toBeGreaterThan(0);
+    expect(amounts.filter((amount) => !/^(['"])[1-9]\d*\1$/.test(amount))).toEqual([]);
   });
 
   it('sends valid JSON in every curl example', () => {

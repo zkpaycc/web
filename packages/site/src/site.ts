@@ -1,6 +1,7 @@
 import { createElement, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AGENT_NOTES, DESCRIPTION } from './agents.ts';
+import type { PageCopy } from './page-copy.ts';
 import { SHARE_HEIGHT, SHARE_WIDTH } from './share-picture.ts';
 import { toMarkdown } from './to-markdown.ts';
 
@@ -12,6 +13,8 @@ export interface PageText {
 export interface Page extends PageText {
   readonly path: string;
   readonly description: string;
+  /** The part of the menu that it is in. */
+  readonly section?: string;
   /** The Markdown copy. Left out, it is made from `content`. */
   readonly markdown?: string;
 }
@@ -93,12 +96,23 @@ function renderPage(site: Site, page: PageText | Page, template: string): string
   const path = 'path' in page ? page.path : undefined;
   const body = createElement(site.Layout, { path, children: page.content });
   return template
+    .replace('<script type="module"', '<script type="module" blocking="render"')
     .replace(HEAD_SLOT, () => headTags(site, page).map((tag) => renderToStaticMarkup(tag)).join('\n    '))
     .replace(BODY_SLOT, () => renderToStaticMarkup(body));
 }
 
 function markdownCopy({ content, markdown }: Page): string {
   return markdown ?? toMarkdown(renderToStaticMarkup(content));
+}
+
+/** What a reader can search and copy. */
+export function pageCopies(site: Site): PageCopy[] {
+  return site.pages.map((page) => ({
+    path: page.path,
+    title: page.title,
+    section: page.section ?? '',
+    markdown: markdownCopy(page),
+  }));
 }
 
 function robotsTxt(site: Site): string {

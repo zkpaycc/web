@@ -31,8 +31,13 @@ export function isLanguage(name: string): name is Language {
   return Object.hasOwn(LANGUAGES, name);
 }
 
+/** A request with curl is known by that name, and not as a shell script. */
+export function codeTitle(language: Language, code: string): string {
+  return language === 'sh' && code.startsWith('curl ') ? 'curl' : LANGUAGES[language].title;
+}
+
 /** `listenForCopies` makes it work. Without JavaScript nobody sees it. */
-function CopyCodeButton() {
+export function CopyCodeButton() {
   return (
     <button
       type="button"
@@ -46,34 +51,45 @@ function CopyCodeButton() {
   );
 }
 
-interface CodeBlockProps {
+interface CodeProps {
   readonly language: Language;
   readonly children: string;
 }
 
+/** The code itself. A shadow at its side says that a line goes on. */
+export function CodeText({ language, children }: CodeProps) {
+  return (
+    <pre
+      role="group"
+      aria-label={codeTitle(language, children)}
+      tabIndex={0}
+      className={cn(
+        'overflow-x-auto rounded-b-xl p-3 font-mono text-[0.8125rem]/relaxed sm:p-4',
+        language === 'text' ? 'whitespace-pre-wrap' : 'scroll-shadow-x',
+      )}
+    >
+      <code
+        className={LANGUAGES[language].className}
+        dangerouslySetInnerHTML={{ __html: hljs.highlight(`${children.trimEnd()}\n`, { language }).value }}
+      />
+    </pre>
+  );
+}
+
+interface CodeBlockProps extends CodeProps {
+  /** Stands in the place of the language. */
+  readonly title?: string;
+}
+
 /** Code reads from the left, also on a page that the browser has translated into Arabic. */
-export function CodeBlock({ language, children }: CodeBlockProps) {
-  const { title, className } = LANGUAGES[language];
+export function CodeBlock({ language, title, children }: CodeBlockProps) {
   return (
     <figure data-slot="code-block" dir="ltr" className="not-prose rounded-xl border bg-card text-start text-card-foreground">
       <figcaption className="flex min-h-11 items-center justify-between gap-3 border-b ps-3 pe-1 text-xs font-medium text-muted-foreground sm:ps-4">
-        {title}
+        {title ?? codeTitle(language, children)}
         <CopyCodeButton />
       </figcaption>
-      <pre
-        role="group"
-        aria-label={title}
-        tabIndex={0}
-        className={cn(
-          'overflow-x-auto rounded-b-xl p-3 font-mono text-[0.8125rem]/relaxed sm:p-4',
-          language === 'text' && 'whitespace-pre-wrap',
-        )}
-      >
-        <code
-          className={className}
-          dangerouslySetInnerHTML={{ __html: hljs.highlight(`${children.trimEnd()}\n`, { language }).value }}
-        />
-      </pre>
+      <CodeText language={language}>{children}</CodeText>
     </figure>
   );
 }

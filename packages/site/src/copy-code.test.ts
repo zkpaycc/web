@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { CodeBlock } from './code-block.tsx';
+import { CodeTabs } from './code-tabs.tsx';
 import { listenForCopies } from './copy-code.ts';
 
 const blockOf = (code: string): string => renderToStaticMarkup(createElement(CodeBlock, { language: 'sh', children: code }));
@@ -46,6 +47,20 @@ describe('listenForCopies', () => {
 
     await vi.waitFor(() => {
       expect(writeText).toHaveBeenCalledExactlyOnceWith('pnpm add');
+    });
+  });
+
+  it('copies the language that is shown', async () => {
+    const samples = [
+      { language: 'sh', code: 'curl x' },
+      { language: 'ts', code: 'await x();' },
+    ] as const;
+    document.body.innerHTML = renderToStaticMarkup(createElement(CodeTabs, { name: 'a', samples }));
+    document.querySelector<HTMLInputElement>('input[value="ts"]')?.click();
+    press(0);
+
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenCalledExactlyOnceWith('await x();');
     });
   });
 

@@ -6,17 +6,25 @@ import { failApiDocument, serveApiDocument } from './api-document.ts';
 
 const LIST_PAYMENTS = '/api#get-v2-payments';
 
+async function search(page: Page, words: string): Promise<void> {
+  await serveApiDocument(page);
+  await page.getByRole('button', { name: 'Search the docs' }).click();
+  await page.getByRole('combobox').fill(words);
+  await expect(page.getByRole('option').first()).toBeVisible();
+}
+
 async function openReference(page: Page, path: string): Promise<void> {
   await serveApiDocument(page);
   await page.goto(path);
-  await expect(page.getByText('List payments')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'List payments' })).toBeVisible();
 }
 
 testSite(
-  readGuides().map((guide) => guide.path),
+  ['/', ...readGuides().map((guide) => guide.path)],
   [
     { name: 'the API reference', show: (page) => openReference(page, '/api') },
-    { name: 'an open route of the API reference', show: (page) => openReference(page, LIST_PAYMENTS) },
+    { name: 'one route of the API reference', show: (page) => openReference(page, LIST_PAYMENTS) },
+    { name: 'the search', show: async (page) => { await page.goto('/webhooks'); await search(page, 'signature'); } },
     {
       name: 'the API reference that cannot load',
       show: async (page) => {
@@ -32,7 +40,7 @@ test('a reader can copy a sample', async ({ page, context, browserName }) => {
   test.skip(browserName === 'webkit', 'Only Chromium lets a test read the clipboard');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Copy' }).first().click();
+  await page.getByRole('button', { name: 'Copy', exact: true }).first().click();
 
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
@@ -82,13 +90,52 @@ for (const { device, ...viewport } of [
   });
 }
 
-test('an open route has an address of its own', async ({ page }) => {
-  await openReference(page, '/api');
-  await page.getByText('Create a payment').click();
-  await expect(page).toHaveURL('/api#post-v2-payments');
+test('a link to a route shows that route', async ({ page }) => {
+  await openReference(page, '/api#post-v2-payments');
 
-  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Create a payment' })).toBeInViewport();
+});
 
-  await expect(page.getByText('Create a payment')).toBeInViewport();
-  await expect(page.getByText('Response 201')).toBeVisible();
+test('the search finds a guide and a route, and is used without a mouse', async ({ page }) => {
+  await serveApiDocument(page);
+  await page.goto('/');
+  await page.keyboard.press('/');
+  await page.getByRole('combobox').fill('list payments');
+  await expect(page.getByRole('option', { name: /List payments/ })).toBeVisible();
+
+  await page.getByRole('combobox').fill('held');
+  await page.keyboard.press('Enter');
+
+  await expect(page).toHaveURL('/payment-statuses#when-the-money-is-held');
+});
+
+test('the language of a sample stays chosen on the next page', async ({ page }) => {
+  await page.goto('/quickstart');
+  await page.getByRole('radio', { name: 'TypeScript' }).first().check();
+  await expect(page.getByRole('radio', { name: 'TypeScript', checked: true })).toHaveCount(2);
+  await expect(page.getByText('curl https://api.zkpay.cc/v2/payments \\')).toBeHidden();
+
+  await page.goto('/amounts');
+
+  await expect(page.getByRole('radio', { name: 'TypeScript' }).first()).toBeChecked();
+});
+
+test('the theme that a reader chose is there before the next page is drawn', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Switch between light and dark' }).click();
+  await page.goto('/webhooks', { waitUntil: 'commit' });
+  await page.waitForFunction(() => performance.getEntriesByType('paint').length > 0);
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('a reader can copy a whole page as Markdown', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'webkit', 'Only Chromium lets a test read the clipboard');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/webhooks');
+  await page.getByRole('button', { name: 'Copy page' }).click();
+
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^# Receive webhooks\n/);
 });
