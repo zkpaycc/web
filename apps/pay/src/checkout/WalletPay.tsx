@@ -1,7 +1,7 @@
 import { markedGroup } from '@zkpay/core';
 import { Button } from '@zkpay/ui/components/button';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
-import { AlertTriangleIcon, CircleCheckIcon, WalletIcon } from 'lucide-react';
+import { AlertTriangleIcon, CircleCheckIcon, LoaderCircleIcon, WalletIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Note } from '../components/Note.tsx';
 import { SpokenNote } from '../components/SpokenNote.tsx';
@@ -30,6 +30,7 @@ function actionOf(
 
 type Notice =
   | { readonly kind: 'confirm'; readonly wallet: BrowserWallet; readonly isDirect: boolean }
+  | { readonly kind: 'submitted'; readonly wallet: BrowserWallet }
   | { readonly kind: 'switched'; readonly wallet: BrowserWallet }
   | { readonly kind: 'problem'; readonly wallet: BrowserWallet; readonly problem: WalletProblem };
 
@@ -50,6 +51,16 @@ function WalletNotice({ notice, payment }: WalletNoticeProps) {
     }
     const { groups, index } = markedGroup(payment.deposit.address);
     return <SpokenNote variant="info" Icon={WalletIcon} lines={[text.confirm(name, groups[index] ?? '')]} />;
+  }
+  if (notice.kind === 'submitted') {
+    return (
+      <SpokenNote
+        variant="info"
+        Icon={LoaderCircleIcon}
+        isSpinning
+        lines={[text.submitted(name)]}
+      />
+    );
   }
   if (notice.kind === 'switched') {
     return <SpokenNote variant="success" Icon={CircleCheckIcon} lines={[text.switched(name, networkName)]} />;
@@ -149,6 +160,9 @@ export function WalletPay({
           onExecutionMode: (mode) => {
             setNotice({ kind: 'confirm', wallet, isDirect: mode === 'direct-settle' });
           },
+          onSubmitted: () => {
+            setNotice({ kind: 'submitted', wallet });
+          },
         },
       );
       if (outcome.kind === 'switched') {
@@ -186,7 +200,7 @@ export function WalletPay({
         wallets={wallets}
         actionOf={(wallet) => actionOf(wallet, terms, amount, language)}
         isDisabled={payment === undefined || hint !== undefined}
-        busy={notice?.kind === 'confirm' ? notice.wallet : undefined}
+        busy={notice?.kind === 'confirm' || notice?.kind === 'submitted' ? notice.wallet : undefined}
         onChoose={(wallet) => void pay(wallet)}
       />
       {onBalanceWarnings === undefined && balanceWarnings.length > 0 ? (

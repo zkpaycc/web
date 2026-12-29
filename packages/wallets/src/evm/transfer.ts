@@ -78,6 +78,7 @@ export async function sendEvmAtomicOrPlainPayment(
     readonly amountAtomic: bigint;
     readonly priorDepositBalance?: bigint;
     readonly onExecutionMode?: (mode: EvmExecutionMode) => void;
+    readonly onSubmitted?: () => void;
   },
   addChainParams?: EvmAddChainParams,
 ): Promise<{ readonly hash: Hex; readonly executionMode: EvmExecutionMode }> {
@@ -109,6 +110,7 @@ export async function sendEvmAtomicOrPlainPayment(
       from: getAddress(request.from),
       chainId: request.chainId,
       provider,
+      ...(request.onSubmitted === undefined ? {} : { onSubmitted: request.onSubmitted }),
     }),
   );
   return {

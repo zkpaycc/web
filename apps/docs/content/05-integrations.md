@@ -54,7 +54,7 @@ export async function createCheckoutSession(orderId: string) {
 
 export function launchCheckout(paymentId: string, checkoutUrl: string): () => void {
   const stop = watchZkpayPayment({ paymentId });
-  openZkpayCheckout({ checkoutUrl, onClose: stop });
+  openZkpayCheckout({ checkoutUrl });
   return stop;
 }
 ```

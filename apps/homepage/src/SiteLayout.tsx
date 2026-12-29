@@ -23,11 +23,9 @@ interface MenuLink {
 const MENU: readonly MenuLink[] = [
   { href: '/demo', title: 'Live demo' },
   { href: DOCS_URL, title: 'Docs' },
-  { href: '/fees', title: 'Fees' },
   { href: '/networks', title: 'Networks' },
-  { href: '/faq', title: 'FAQ' },
+  { href: '/fees', title: 'Fees' },
   { href: '/security', title: 'Security' },
-  { href: DASHBOARD_URL, title: 'Dashboard' },
 ];
 
 const FOOTER: readonly { readonly title: string; readonly links: readonly MenuLink[] }[] = [
@@ -90,11 +88,23 @@ function SiteHeader({ path }: { readonly path: string | undefined }) {
               ))}
             </ul>
           </nav>
+          <a
+            href={DASHBOARD_URL}
+            className="mt-2 flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground lg:hidden"
+          >
+            Dashboard
+          </a>
           <a href={CREATE_PAYMENT_URL} className={cn(buttonVariants(), 'mt-2 flex sm:hidden')}>
             Create a test payment
           </a>
         </SiteMenu>
-        <a href={CREATE_PAYMENT_URL} className={cn(buttonVariants({ variant }), 'hidden sm:inline-flex')}>
+        <a
+          href={DASHBOARD_URL}
+          className="hidden min-h-11 items-center px-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
+        >
+          Dashboard
+        </a>
+        <a href={CREATE_PAYMENT_URL} className={cn(buttonVariants({ variant, size: 'sm' }), 'hidden min-h-10 px-4 sm:inline-flex')}>
           Create a test payment
         </a>
       </Container>

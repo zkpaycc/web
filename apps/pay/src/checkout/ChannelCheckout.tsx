@@ -14,6 +14,7 @@ import { formatMoney, listedCoin, UNKNOWN_COIN } from '../money.ts';
 import type { PaymentProgress } from '../payment-progress.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import type { PopupBridge } from './popup-bridge.ts';
+import type { SentTxState } from './sent-tx.ts';
 import { sortTransfersNewestFirst, TransferActivity, transferKey } from './TransferActivity.tsx';
 import type { SentTransfer } from './WalletPay.tsx';
 import type { StatusAnswers } from './status-text.ts';
@@ -28,6 +29,7 @@ interface ChannelCheckoutProps {
   readonly answers: StatusAnswers;
   readonly receivedAtOpen: bigint | undefined;
   readonly sent: SentTransfer | undefined;
+  readonly sentTxState?: SentTxState | undefined;
   readonly isOnItsWay: boolean;
   readonly popupBridge: PopupBridge;
   readonly payCard: ReactNode;
@@ -42,6 +44,7 @@ export function ChannelCheckout({
   answers,
   receivedAtOpen,
   sent,
+  sentTxState,
   isOnItsWay,
   popupBridge,
   payCard,
@@ -217,9 +220,11 @@ export function ChannelCheckout({
             heading={walletText.sent(sent.wallet)}
             next={walletText.sentNext}
             caip2={display.caip2}
+            networkName={display.networkName}
             hash={sent.hash}
+            txState={sentTxState}
           />
-          {payAgain}
+          {sentTxState?.kind === 'failed' ? payCard : payAgain}
         </>
       ) : (
         payCard

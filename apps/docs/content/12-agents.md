@@ -15,7 +15,7 @@ Never ask me for a private key or a seed phrase. zkpay does not need one.
 
 ## Recommended helpers
 
-Use `@zkpay/checkout` for popup checkout, live payment watching, pay buttons, and channel embeds.
+Use `@zkpay/checkout` for hosted checkout redirects (default), optional desktop popup mode, live payment watching, pay buttons, and channel embeds.
 
 - Use `parseAssetAmount` and `formatAssetAmount` for human-readable prices instead of hand-multiplying decimals.
 - Use `getOrCreateChannel` for reusable customer deposit channels.

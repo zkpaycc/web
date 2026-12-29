@@ -66,6 +66,7 @@ describe('the page behind a shared payment link', () => {
     expect(contentsOf(html, 'twitter:title')).toEqual(['Pay 25.00 USDC on Base - zkpay']);
     expect(contentsOf(html, 'description')).toEqual(['Send 25.00 USDC on Base. The money can only go to the recipient.']);
     expect(response.headers.get('x-frame-options')).toBe('DENY');
+    expect(response.headers.get('cross-origin-opener-policy')).toBe('unsafe-none');
     expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
   });
 
