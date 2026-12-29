@@ -13,6 +13,7 @@ The site only says what one of these sources shows. When a source changes, chang
 | The fee is 0.5%, rounded up, paid in the same transaction, and not taken when the money can't be forwarded | `computeEip155Fee` in `@zkpay/sdk/evm/sweep` works out every amount on the pages. `docs/04-contracts/README.md`, rule I-5 |
 | The first USDC or USDT payment to an address on Solana also costs about 0.00075 SOL, and some exchanges may not be able to make it | `getMinimumBalanceForRentExemption(165)` gave 754,475 lamports on 25 December 2026. `docs/07-ux/checkout.md`, "Solana token account for exchange payers" |
 | Our bot calls the contract and pays the network fee, once a minimum has arrived | `app/apps/sweeper`. The minimums are tested |
+| Neither the merchant nor zkpay pays anything on chain before the customer pays, so there is no balance to top up | D-195. Our bot pays from its own wallets: `app/apps/sweeper` |
 | Our bot doesn't see money that arrived before a link was registered | `docs/12-roadmap/MON-02.md`. Change the answers when that is built |
 | The money can be collected without our servers, with one command or by hand | `ts-sdk/packages/recover`, `spec/recovery` |
 | Money sent over the wrong Ethereum-style network can often be collected | `docs/07-ux/checkout.md`, "Wrong network" |
@@ -35,14 +36,14 @@ The site only says what one of these sources shows. When a source changes, chang
 
 | Claim | Source |
 | --- | --- |
-| The QR code on the front page opens the example checkout | A browser test scans it. The payment's terms are tested, and it is registered with the live API. The payment channel next to it is a drawing with made-up numbers |
+| The QR code on the front page opens the example checkout | A browser test scans it. The payment's terms are tested, and it is registered with the live API. The payment channel next to it and the pictures further down are drawings with made-up numbers |
 | The checkout ends with a receipt to print or save, and opens as a page, or in a popup on a desktop | `apps/pay/src/checkout`, and "Open a popup" in `apps/docs/content/checkout-and-embed.md` |
-| One HTML element shows a payment channel's address and checks it first | `<zkpay-channel>`, `ts-sdk/packages/checkout/src/elements.ts` |
-| You can download all of your payment ids from the dashboard | `apps/dashboard/src/screens/RecoveryKitScreen.tsx` |
 | The code examples compile against the SDK and checkout packages | `apps/docs/src/guides.test.ts` compiles every TypeScript snippet in `apps/docs/content/` |
 | Nobody needs an account to create a payment | `POST /v2/payments` is public (`app/apps/api/src/controllers/payments.controller.ts`) |
 | We never ask for an email address or a password | D-187 |
-| The SDK makes the payment id on the merchant's server and checks every answer | `ts-sdk/packages/sdk/src/mint.ts` and `client.ts` |
+| With an account, the dashboard searches and exports the payments created with it, and shares them with a team | `apps/dashboard/src/screens/PaymentsScreen.tsx` and `apps/dashboard/src/screens/TeamScreen.tsx` |
+| The SDK works out every payment address on the merchant's server, and refuses one that doesn't pay their wallet | `assertOwnPayment` in `ts-sdk/packages/sdk/src/own-ids.ts` |
+| The SDK makes the id of a one-time payment on the merchant's server, and checks the one our API makes for a payment channel | `ts-sdk/packages/sdk/src/mint.ts` and `payments.ts` |
 | Your customer can go back to the shop once the money is seen or confirmed | `return_on` and the Fast Return settings, D-203 |
 | A payment channel sends a webhook for each transfer | `app/libs/domain/src/projection`, and "Credit each deposit" in `apps/docs/content/payment-channels.md` |
 | Webhooks are signed, and sent up to 20 times over about 7.5 hours | `app/apps/relay/src/signing-service.ts` and `core/retry-policy.ts` |

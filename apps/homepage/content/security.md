@@ -13,7 +13,7 @@ What protects your money, what doesn't, and how to report a problem.
 
 - No outside firm has audited the contracts.
 - Nobody can repair a contract. If we found a mistake in one, we would move new payments to a new contract, and our bot would forward what is waiting in the old one.
-- Somebody who breaks into our servers could give out wrong details for new payments. The SDK protects you from that, because it makes the payment id on your own server and checks every answer. If you use the API without it, trust only the payment id in the answer: [decode it](https://docs.zkpay.cc/verify-ids), check that it holds your wallet, and send your customer to `https://pay.zkpay.cc/p/` followed by that id.
+- Somebody who breaks into our servers could give out wrong details for new payments. The SDK protects you from that, because it makes the payment id on your own server, or checks the one we made for a payment channel, and refuses an answer that doesn't match. If you use the API without it, trust only the payment id in the answer: [decode it](https://docs.zkpay.cc/verify-ids), check that it holds your wallet, and send your customer to `https://pay.zkpay.cc/p/` followed by that id.
 - The companies that issue USDC and USDT can freeze their coins in any wallet or contract.
 - On Sui, USDC can't be forwarded while Circle, its issuer, blocks the wallet that gets our fee. We don't expect that. It would delay your money, not lose it.
 - We can't recover a wallet you lost. Nobody but you has its key.

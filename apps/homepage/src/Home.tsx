@@ -1,29 +1,31 @@
 import { Actions } from './Actions.tsx';
 import { Container } from './Container.tsx';
-import { Control } from './home/Control.tsx';
+import { Cost } from './home/Cost.tsx';
 import { Coverage } from './home/Coverage.tsx';
 import { Hero } from './home/Hero.tsx';
 import { MoneyPath } from './home/MoneyPath.tsx';
 import { Questions } from './home/Questions.tsx';
-import { Recovery } from './home/Recovery.tsx';
-import { UseCases } from './home/UseCases.tsx';
+import { Trust } from './home/Trust.tsx';
+import { WaysToGetPaid } from './home/WaysToGetPaid.tsx';
 
 export function Home() {
   return (
     <>
       <Hero />
+      <Container>
+        <Coverage />
+      </Container>
       <MoneyPath />
       <Container>
-        <UseCases />
+        <Cost />
       </Container>
       <div className="border-y bg-muted/35 contrast-more:bg-background">
         <Container>
-          <Control />
+          <WaysToGetPaid />
         </Container>
       </div>
       <Container className="divide-y">
-        <Coverage />
-        <Recovery />
+        <Trust />
         <Questions />
       </Container>
       <Container className="py-12 sm:py-16 lg:py-20">
