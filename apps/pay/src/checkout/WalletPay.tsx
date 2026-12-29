@@ -1,19 +1,21 @@
 import { markedGroup } from '@zkpay/core';
+import { Button } from '@zkpay/ui/components/button';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
-import { CircleCheckIcon, WalletIcon } from 'lucide-react';
-import { useState } from 'react';
+import { AlertTriangleIcon, CircleCheckIcon, WalletIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Note } from '../components/Note.tsx';
 import { SpokenNote } from '../components/SpokenNote.tsx';
 import { shorten } from '../components/TransactionLink.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useLanguage, type Language } from '../language.tsx';
-import { describeAmount } from '../money.ts';
+import { describeAmount, formatMoney } from '../money.ts';
 import { sumOf, type PaymentTerms, type VerifiedPayment } from '../pipeline.ts';
 import type { BrowserWallet } from '../wallets/browser-wallets.ts';
 import { explainWalletError, type WalletProblem } from '../wallets/wallet-problem.ts';
 import { WalletButtons } from '../wallets/WalletButtons.tsx';
 import { WalletProblemAlert } from '../wallets/WalletProblemAlert.tsx';
 import { sendPayment } from './send-payment.ts';
+import { readWalletBalances, type WalletBalances } from './wallet-balance.ts';
 
 function actionOf(
   { name, connection }: BrowserWallet,
@@ -67,17 +69,71 @@ interface WalletPayProps {
   readonly amount: bigint | undefined;
   readonly obstacle: string | undefined;
   readonly onSent: (transfer: SentTransfer) => void;
+  readonly quickAmounts?: readonly string[] | undefined;
+  readonly onPickQuickAmount?: ((value: string) => void) | undefined;
+  readonly onBalanceWarnings?: ((warnings: readonly string[]) => void) | undefined;
 }
 
-export function WalletPay({ terms, wallets, payment, amount, obstacle, onSent }: WalletPayProps) {
+export function WalletPay({
+  terms,
+  wallets,
+  payment,
+  amount,
+  obstacle,
+  onSent,
+  quickAmounts,
+  onPickQuickAmount,
+  onBalanceWarnings,
+}: WalletPayProps) {
   const language = useLanguage();
   const { wallet: text } = language.text;
-  const { options } = usePayEnvironment();
+  const { options, fetchFn } = usePayEnvironment();
   const [notice, setNotice] = useState<Notice>();
+  const [balances, setBalances] = useState<WalletBalances>();
   const [main] = wallets;
-  if (main === undefined) return null;
+
+  const connectedAddress = main?.connection?.isOnNetwork ? main.connection.address : undefined;
+  const tokenContract = terms.display.contractAddress;
+  useEffect(() => {
+    if (connectedAddress === undefined || amount === undefined) {
+      setBalances(undefined);
+      return;
+    }
+    let cancelled = false;
+    void readWalletBalances(terms.display.caip2, connectedAddress, tokenContract, options.rpcOverrideUrls, fetchFn).then(
+      (result) => {
+        if (!cancelled) setBalances(result);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [terms.display.caip2, connectedAddress, tokenContract, amount, options.rpcOverrideUrls, fetchFn]);
 
   const hint = obstacle ?? (amount === undefined ? text.amountFirst : undefined);
+  const lowToken =
+    amount !== undefined && balances?.token !== undefined && balances.token < amount ? balances.token : undefined;
+  const lowGas =
+    tokenContract !== undefined && balances?.native !== undefined && balances.native === 0n;
+  const nativeSymbol = terms.display.caip2.startsWith('solana:')
+    ? 'SOL'
+    : terms.display.caip2.startsWith('sui:')
+      ? 'SUI'
+      : 'ETH';
+
+  const balanceWarnings = [
+    ...(lowToken !== undefined && amount !== undefined
+      ? [text.balanceShort(formatMoney(lowToken, terms.coin, language), formatMoney(amount, terms.coin, language))]
+      : []),
+    ...(lowGas ? [text.noGas(nativeSymbol)] : []),
+  ];
+  const warningsKey = balanceWarnings.join('\n');
+
+  useEffect(() => {
+    onBalanceWarnings?.(warningsKey === '' ? [] : warningsKey.split('\n'));
+  }, [warningsKey, onBalanceWarnings]);
+
+  if (main === undefined) return null;
 
   const pay = async (wallet: BrowserWallet): Promise<void> => {
     if (payment === undefined || amount === undefined) return;
@@ -108,6 +164,24 @@ export function WalletPay({ terms, wallets, payment, amount, obstacle, onSent }:
 
   return (
     <section aria-label={text.heading} data-pay-control="true" className="flex flex-col gap-3">
+      {quickAmounts !== undefined && quickAmounts.length > 0 && onPickQuickAmount !== undefined ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">{text.quickAmounts}</span>
+          {quickAmounts.map((preset) => (
+            <Button
+              key={preset}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onPickQuickAmount(preset);
+              }}
+            >
+              {preset} {terms.coin.symbol}
+            </Button>
+          ))}
+        </div>
+      ) : null}
       <WalletButtons
         wallets={wallets}
         actionOf={(wallet) => actionOf(wallet, terms, amount, language)}
@@ -115,6 +189,9 @@ export function WalletPay({ terms, wallets, payment, amount, obstacle, onSent }:
         busy={notice?.kind === 'confirm' ? notice.wallet : undefined}
         onChoose={(wallet) => void pay(wallet)}
       />
+      {onBalanceWarnings === undefined && balanceWarnings.length > 0 ? (
+        <SpokenNote variant="warning" Icon={AlertTriangleIcon} lines={balanceWarnings} />
+      ) : null}
       {hint === undefined ? null : <Note>{hint}</Note>}
       {notice === undefined || payment === undefined ? null : <WalletNotice notice={notice} payment={payment} />}
       <div className="flex flex-col gap-1 text-sm text-pretty text-muted-foreground">

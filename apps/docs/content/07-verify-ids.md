@@ -27,10 +27,10 @@ If you call the HTTP API without the SDK, decode each id yourself and compare it
 
 ## Creating an id without zkpay
 
-`createPaymentId` makes a payment id on your server and calls nobody. The address works at once, but our bot does not watch it or forward its money until someone registers the id. Do that before anyone pays, because our bot does not see money that arrived earlier. A plain request is enough:
+`createPaymentId` makes a payment id on your server and calls nobody. The address works at once, but our bot does not watch it or forward its money until someone registers the id. Do that before anyone pays, because our bot does not see money that arrived earlier.
 
 ```ts
-import { createZkpay } from '@zkpay/sdk';
+import { createZkpay, parseAssetAmount } from '@zkpay/sdk';
 
 const zkpay = createZkpay({
   destinations: { evm: '0x1111111111111111111111111111111111111111' },
@@ -39,7 +39,7 @@ const zkpay = createZkpay({
 const { id, deposit } = await zkpay.createPaymentId({
   network: 'base-sepolia',
   asset: 'USDC',
-  amount: '10000000',
+  amount: parseAssetAmount('10.00', 'base-sepolia', 'USDC'),
 });
 
 console.log(id, deposit.address);
@@ -66,15 +66,4 @@ export async function printBalances(paymentId: string): Promise<void> {
   const { deposit, balances } = await zkpay.readDeposit(paymentId);
   console.log(deposit, balances);
 }
-```
-
-It uses a public RPC. A dishonest one can report money that is not there, so set your own before you ship something valuable on the strength of this read:
-
-```ts
-import { createZkpay } from '@zkpay/sdk';
-
-const zkpay = createZkpay({
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
-  rpcs: { 'base-sepolia': process.env['BASE_SEPOLIA_RPC_URL'] ?? '' },
-});
 ```

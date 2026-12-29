@@ -1,8 +1,10 @@
 import { Button } from '@zkpay/ui/components/button';
 import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { TextField } from '@zkpay/ui/components/text-field';
-import { useState, type ReactNode, type Ref } from 'react';
+import { AlertTriangleIcon } from 'lucide-react';
+import { useCallback, useState, type ReactNode, type Ref } from 'react';
 import { AmountToPay } from '../components/AmountToPay.tsx';
+import { SpokenNote } from '../components/SpokenNote.tsx';
 import { SplitCard } from '../components/SplitCard.tsx';
 import { UncheckedAddress } from '../components/UncheckedAddress.tsx';
 import { useLanguage } from '../language.tsx';
@@ -24,10 +26,12 @@ interface PayCardProps {
   readonly onSent: (transfer: SentTransfer) => void;
   readonly due: bigint | undefined;
   readonly isRemainder: boolean;
-  readonly isReusable: boolean;
+  readonly isChannel: boolean;
   readonly isPageHeading: boolean;
   readonly footer: ReactNode;
 }
+
+const STABLECOIN_QUICK_AMOUNTS = ['10', '50', '100'] as const;
 
 export function PayCard({
   terms,
@@ -38,7 +42,7 @@ export function PayCard({
   onSent,
   due,
   isRemainder,
-  isReusable,
+  isChannel,
   isPageHeading,
   footer,
 }: PayCardProps) {
@@ -48,6 +52,10 @@ export function PayCard({
   const costs = useSolanaCosts(payment) ?? usualSolanaCosts(terms);
   const [typed, setTyped] = useState('');
   const [showAmountInput, setShowAmountInput] = useState(false);
+  const [balanceWarnings, setBalanceWarnings] = useState<readonly string[]>([]);
+  const handleBalanceWarnings = useCallback((warnings: readonly string[]) => {
+    setBalanceWarnings(warnings);
+  }, []);
   const isAmountUnknowable = due === undefined && isUnlisted(coin);
   const typedAmount = readTypedAmount(typed, coin, costs, language);
   const amount = due ?? typedAmount.amount;
@@ -55,7 +63,9 @@ export function PayCard({
     !isRemainder && due !== undefined && costs.minimum !== undefined && due < costs.minimum;
   const isTooSmallForWallet = isTooSmallForManual && costs.isRecipientEmpty === true;
   const hasWallet = wallets.length > 0 && !isAmountUnknowable;
-  const collapseAmount = isReusable && due === undefined && !hasWallet && !showAmountInput;
+  const collapseAmount = isChannel && due === undefined && !hasWallet && !showAmountInput;
+  const isUsdStablecoin = coin.symbol === 'USDC' || coin.symbol === 'USDT';
+  const quickAmounts = isChannel && isUsdStablecoin ? STABLECOIN_QUICK_AMOUNTS : undefined;
 
   const whatToSend = (
     <div className="flex flex-col gap-5">
@@ -85,7 +95,7 @@ export function PayCard({
             onValueChange={setTyped}
             className="max-w-sm"
           />
-          {isReusable && !hasWallet ? (
+          {isChannel && !hasWallet ? (
             <div>
               <Button
                 type="button"
@@ -108,7 +118,7 @@ export function PayCard({
   const disclosures = (
     <div className="divide-y border-t">
       <Disclosure title={text.address.walletWarning}>
-        {isReusable ? null : <p>{text.address.firstSend}</p>}
+        {isChannel ? null : <p>{text.address.firstSend}</p>}
         <p>{text.address.lookalike}</p>
       </Disclosure>
       <Disclosure title={text.address.fromExchange}>
@@ -121,6 +131,37 @@ export function PayCard({
       </Disclosure>
     </div>
   );
+
+  const addressSection = (
+    <div className="flex flex-col gap-4">
+      {payment === undefined ? null : <UncheckedAddress payment={payment} />}
+      <PaymentAddress
+        ref={addressRef}
+        terms={terms}
+        payment={payment}
+        due={due}
+        isChannel={isChannel}
+        isMainWay={isChannel || !hasWallet}
+        costs={costs}
+        hideDisclosures={isChannel}
+      />
+      {isChannel ? <div className="md:hidden">{disclosures}</div> : null}
+    </div>
+  );
+
+  const walletSection = hasWallet ? (
+    <WalletPay
+      terms={terms}
+      wallets={wallets}
+      payment={payment}
+      amount={amount}
+      obstacle={isTooSmallForWallet ? text.address.belowMinimum : undefined}
+      onSent={onSent}
+      quickAmounts={quickAmounts}
+      onPickQuickAmount={setTyped}
+      onBalanceWarnings={handleBalanceWarnings}
+    />
+  ) : null;
 
   if (gate !== undefined) {
     return (
@@ -135,36 +176,32 @@ export function PayCard({
       side={
         <div className="flex flex-col gap-4">
           <PaymentCode terms={terms} payment={payment} amount={amount} />
-          {isReusable ? <div className="hidden md:block">{disclosures}</div> : null}
+          {isChannel ? <div className="hidden md:block">{disclosures}</div> : null}
         </div>
       }
-      footer={footer}
+      footer={
+        balanceWarnings.length > 0 || footer !== null ? (
+          <div className="flex flex-col gap-3">
+            {balanceWarnings.length > 0 ? (
+              <SpokenNote variant="warning" Icon={AlertTriangleIcon} lines={balanceWarnings} />
+            ) : null}
+            {footer}
+          </div>
+        ) : null
+      }
     >
       {whatToSend}
-      {hasWallet ? (
-        <WalletPay
-          terms={terms}
-          wallets={wallets}
-          payment={payment}
-          amount={amount}
-          obstacle={isTooSmallForWallet ? text.address.belowMinimum : undefined}
-          onSent={onSent}
-        />
-      ) : null}
-      <div className="flex flex-col gap-4">
-        {payment === undefined ? null : <UncheckedAddress payment={payment} />}
-        <PaymentAddress
-          ref={addressRef}
-          terms={terms}
-          payment={payment}
-          due={due}
-          isReusable={isReusable}
-          isMainWay={!hasWallet}
-          costs={costs}
-          hideDisclosures={isReusable}
-        />
-        {isReusable ? <div className="md:hidden">{disclosures}</div> : null}
-      </div>
+      {isChannel ? (
+        <>
+          {addressSection}
+          {walletSection}
+        </>
+      ) : (
+        <>
+          {walletSection}
+          {addressSection}
+        </>
+      )}
     </SplitCard>
   );
 }

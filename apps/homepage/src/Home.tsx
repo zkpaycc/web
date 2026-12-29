@@ -3,10 +3,10 @@ import { Container } from './Container.tsx';
 import { Control } from './home/Control.tsx';
 import { Coverage } from './home/Coverage.tsx';
 import { Hero } from './home/Hero.tsx';
-import { Integration } from './home/Integration.tsx';
 import { MoneyPath } from './home/MoneyPath.tsx';
 import { Questions } from './home/Questions.tsx';
 import { Recovery } from './home/Recovery.tsx';
+import { UseCases } from './home/UseCases.tsx';
 
 export function Home() {
   return (
@@ -14,7 +14,7 @@ export function Home() {
       <Hero />
       <MoneyPath />
       <Container>
-        <Integration />
+        <UseCases />
       </Container>
       <div className="border-y bg-muted/35 contrast-more:bg-background">
         <Container>
@@ -36,7 +36,7 @@ export function Home() {
               Try it with test money
             </h2>
             <p className="text-base text-pretty text-muted-foreground sm:text-lg">
-              It takes no account, and nothing you do on a test network costs anything.
+              Try the live checkout demo or start taking testnet payments with no account required.
             </p>
             <div className="pt-2">
               <Actions />

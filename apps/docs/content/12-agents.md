@@ -13,6 +13,14 @@ Ask me for the wallet address that should get the money, and show it to me again
 Never ask me for a private key or a seed phrase. zkpay does not need one.
 ```
 
+## Recommended helpers
+
+Use `@zkpay/checkout` for popup checkout, live payment watching, pay buttons, and channel embeds.
+
+- Use `parseAssetAmount` and `formatAssetAmount` for human-readable prices instead of hand-multiplying decimals.
+- Use `getOrCreateChannel` for reusable customer deposit channels.
+- Use `isDetectedInFull` only for UX / Fast Return, and `isPaid` + `payment.confirmed` for order fulfillment.
+
 ## What to check
 
 - The address in `destinations` is yours. Compare it with your wallet, not with what the agent says.
@@ -28,4 +36,4 @@ Never ask me for a private key or a seed phrase. zkpay does not need one.
 
 ## Agents that pay
 
-An agent with its own wallet can be the customer too. It asks for the payment with `GET /v2/payments/<id>`. When `amount_status` is `waiting`, nobody has paid yet, so it sends `amount` of `asset` on `network` to `deposit_address` with a plain transfer. When `amount` is null, the payer decides how much. It needs no account and no key from zkpay.
+An agent with its own wallet can be the customer too. It asks for the payment with `GET /v2/payments/<id>`. When `amount_status` is `waiting`, nobody has paid yet, so it sends `amount` of `asset` on `network` to `deposit_address` with a plain transfer. When `amount` is null, the payer decides how much.

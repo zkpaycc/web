@@ -1,5 +1,6 @@
 import { cn } from 'cn';
 import {
+  Code2Icon,
   DownloadIcon,
   HomeIcon,
   KeyRoundIcon,
@@ -32,6 +33,7 @@ const SECTIONS: readonly { readonly title: string; readonly items: readonly Navi
   {
     title: 'Developers',
     items: [
+      { to: 'quickstart', label: 'Quickstart', Icon: Code2Icon },
       { to: 'webhooks', label: 'Webhooks', Icon: WebhookIcon, covers: ['webhook'] },
       { to: 'apiKeys', label: 'API keys', Icon: KeyRoundIcon },
     ],

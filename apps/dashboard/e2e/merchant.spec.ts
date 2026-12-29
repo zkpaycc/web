@@ -47,15 +47,9 @@ test('a new merchant confirms an address with one signature and shares a payment
   await expect(heading(page, 'Step 2 of 2: Try it in test mode')).toBeVisible();
   await expectAccessible(page);
   await press(page, 'I saved it');
-  await follow(page, 'Pay yourself on testnet');
-  await page.getByLabel('Amount in USDC').fill('25.00');
-  await expectAccessible(page);
-  await press(page, 'Create payment');
-
-  await expect(heading(page, 'Share your payment link')).toBeVisible();
-  await expectAccessible(page);
-  await follow(page, 'See the payment');
-  await expect(page.getByText('25.00 USDC').first()).toBeVisible();
+  await press(page, 'Create 10.00 USDC test payment');
+  await expect(heading(page, 'Payment')).toBeVisible();
+  await expect(page.getByText('10.00 USDC').first()).toBeVisible();
 });
 
 test('an exception can be accepted as paid from the Needs attention view', async ({

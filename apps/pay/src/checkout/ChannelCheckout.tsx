@@ -2,16 +2,18 @@ import { validateReturnUrl } from '@zkpay/i18n';
 import type { Payment } from '@zkpay/sdk';
 import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
 import { Badge } from '@zkpay/ui/components/badge';
-import { buttonVariants } from '@zkpay/ui/components/button';
+import { Button, buttonVariants } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
-import { CircleCheckIcon, InfoIcon } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { cn } from 'cn';
+import { ArrowLeftIcon, CircleCheckIcon, InfoIcon, XIcon } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Money } from '../components/Money.tsx';
 import { SentCard } from '../components/SentCard.tsx';
 import { useLanguage } from '../language.tsx';
 import { formatMoney, listedCoin, UNKNOWN_COIN } from '../money.ts';
 import type { PaymentProgress } from '../payment-progress.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
+import type { PopupBridge } from './popup-bridge.ts';
 import { sortTransfersNewestFirst, TransferActivity, transferKey } from './TransferActivity.tsx';
 import type { SentTransfer } from './WalletPay.tsx';
 import type { StatusAnswers } from './status-text.ts';
@@ -27,6 +29,7 @@ interface ChannelCheckoutProps {
   readonly receivedAtOpen: bigint | undefined;
   readonly sent: SentTransfer | undefined;
   readonly isOnItsWay: boolean;
+  readonly popupBridge: PopupBridge;
   readonly payCard: ReactNode;
   readonly payAgain: ReactNode;
 }
@@ -40,13 +43,21 @@ export function ChannelCheckout({
   receivedAtOpen,
   sent,
   isOnItsWay,
+  popupBridge,
   payCard,
   payAgain,
 }: ChannelCheckoutProps) {
   const language = useLanguage();
-  const { arrivals: arrivalText, channel: channelText, receipt: receiptText, wallet: walletText } = language.text;
+  const {
+    arrivals: arrivalText,
+    channel: channelText,
+    fastReturn: fastText,
+    receipt: receiptText,
+    wallet: walletText,
+  } = language.text;
   const { coin, display } = terms;
   const { received, status } = progress;
+  const [dismissedKey, setDismissedKey] = useState<string>();
 
   const orderedTransfers = live === null ? [] : sortTransfersNewestFirst(live.transfers);
   const initialKeysRef = useRef<ReadonlySet<string> | undefined>(undefined);
@@ -65,14 +76,29 @@ export function ChannelCheckout({
   const hasPending = orderedTransfers.some((transfer) => transfer.status === 'detected');
   const hasBelowMin = status === 'below_minimum' || live?.exceptions.includes('below_minimum') === true;
   const latest = orderedTransfers[0];
+  const latestKey = latest === undefined ? undefined : transferKey(latest);
   const latestCoin = latest === undefined ? coin : (listedCoin(latest.asset) ?? UNKNOWN_COIN);
   const latestAmount =
     latest === undefined ? undefined : formatMoney(BigInt(latest.amount), latestCoin, language);
+  const latestConfirmed = latest?.status === 'confirmed';
 
-  const returnTo =
-    hasNewArrival && live !== null && live.redirect_url !== null
-      ? validateReturnUrl(live.redirect_url, { allowLocalhost: import.meta.env.DEV })
-      : undefined;
+  const allowLocalhost = live === null ? import.meta.env.DEV : import.meta.env.DEV || !live.livemode;
+  const rawBack = live?.redirect_url ?? live?.cancel_url ?? null;
+  const backLink = rawBack === null ? undefined : validateReturnUrl(rawBack, { allowLocalhost });
+  const returnTo = hasNewArrival && live !== null && live.redirect_url !== null
+    ? validateReturnUrl(live.redirect_url, { allowLocalhost })
+    : undefined;
+
+  const dotState = live === null ? 'checking' : hasPending ? 'confirming' : 'live';
+  const statusLabel =
+    dotState === 'checking'
+      ? channelText.checking
+      : dotState === 'confirming'
+        ? channelText.confirming
+        : channelText.watching;
+
+  const showArrivalBanner =
+    hasNewArrival && latestAmount !== undefined && latestKey !== dismissedKey;
 
   return (
     <div className="flex flex-col gap-4">
@@ -88,39 +114,85 @@ export function ChannelCheckout({
             </a>
           ) : null}
         </div>
+        {popupBridge.active ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              popupBridge.send('cancelled', live);
+              window.close();
+            }}
+          >
+            <ArrowLeftIcon />
+            {fastText.backTo(popupBridge.host ?? 'merchant')}
+          </Button>
+        ) : backLink?.ok === true ? (
+          <a href={backLink.url} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+            <ArrowLeftIcon />
+            {fastText.backTo(backLink.domain.hostname)}
+          </a>
+        ) : null}
       </div>
 
-      <Card data-slot="channel-kpis">
-        <CardContent className="grid grid-cols-1 gap-4 py-4 sm:grid-cols-3 sm:gap-6">
-          <div className="flex flex-col gap-1">
-            <p className="text-xs font-medium text-muted-foreground">{channelText.totalReceived}</p>
-            <p className="text-lg font-semibold tabular-nums">
+      <Card data-slot="channel-kpis" className="@container">
+        <CardContent className="grid grid-cols-1 gap-3 p-3 sm:gap-6 sm:px-6 sm:py-4 @2xs:grid-cols-3 @2xs:gap-2">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <p className="text-[11px]/tight font-medium text-muted-foreground sm:text-xs">
+              {channelText.totalReceived}
+            </p>
+            <p className="text-sm font-semibold tabular-nums sm:text-lg">
               {known === undefined ? '-' : <Money amount={received} coin={coin} />}
             </p>
           </div>
-          <div className="flex flex-col gap-1">
-            <p className="text-xs font-medium text-muted-foreground">{channelText.paymentsReceived}</p>
-            <p className="text-lg font-semibold tabular-nums">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <p className="text-[11px]/tight font-medium text-muted-foreground sm:text-xs">
+              {channelText.paymentsReceived}
+            </p>
+            <p className="text-sm font-semibold tabular-nums sm:text-lg">
               {known === undefined ? '-' : String(orderedTransfers.length)}
             </p>
           </div>
-          <div className="flex flex-col gap-1">
-            <p className="text-xs font-medium text-muted-foreground">{channelText.statusLabel}</p>
-            <p className="flex items-center gap-2 text-sm font-medium">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <p className="text-[11px]/tight font-medium text-muted-foreground sm:text-xs">
+              {channelText.statusLabel}
+            </p>
+            <p className="flex items-center gap-1.5 text-xs font-medium sm:gap-2 sm:text-sm">
               <span
                 aria-hidden="true"
-                className="inline-block size-2 shrink-0 rounded-full bg-success"
+                className={cn(
+                  'inline-block size-2 shrink-0 rounded-full',
+                  dotState === 'checking' && 'bg-muted-foreground',
+                  dotState === 'confirming' && 'bg-warning motion-safe:animate-pulse',
+                  dotState === 'live' && 'bg-success',
+                )}
               />
-              <span>{hasPending ? channelText.confirming : channelText.watching}</span>
+              <span>{statusLabel}</span>
             </p>
           </div>
         </CardContent>
       </Card>
 
-      {hasNewArrival && latestAmount !== undefined ? (
-        <Alert variant="success" role="status">
-          <CircleCheckIcon />
-          <AlertDescription>{arrivalText.liveArrival(latestAmount)}</AlertDescription>
+      {showArrivalBanner ? (
+        <Alert variant="success" role="status" className="flex items-start justify-between gap-2">
+          <div className="flex items-start gap-2">
+            <CircleCheckIcon className="mt-0.5 size-4 shrink-0" />
+            <AlertDescription>
+              {latestConfirmed
+                ? arrivalText.liveArrivalConfirmed(latestAmount)
+                : arrivalText.liveArrival(latestAmount)}
+            </AlertDescription>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            className="shrink-0 rounded-sm p-1 text-current opacity-70 hover:opacity-100"
+            onClick={() => {
+              setDismissedKey(latestKey);
+            }}
+          >
+            <XIcon className="size-4" />
+          </button>
         </Alert>
       ) : null}
 

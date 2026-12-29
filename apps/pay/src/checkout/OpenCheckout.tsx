@@ -1,21 +1,26 @@
 import type { StatusText } from '@zkpay/i18n';
+import { isDetectedInFull, isPaid } from '@zkpay/sdk';
 import { Button } from '@zkpay/ui/components/button';
 import { useAnnounce } from '@zkpay/ui/components/ui-provider';
 import { useFocusAfterAlert } from '@zkpay/ui/lib/use-focus-after-alert';
 import { ChevronDownIcon } from 'lucide-react';
-import { lazy, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NetworkDown } from '../components/NetworkDown.tsx';
 import { UncheckedAddress } from '../components/UncheckedAddress.tsx';
+import { usePayEnvironment } from '../environment.ts';
 import { usePageTitle, useLanguage } from '../language.tsx';
 import { describeRequest } from '../money.ts';
 import { progressOf } from '../payment-progress.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
+import { PAY_REGISTRY } from '../registry.ts';
+import type { PayStateParams } from '../router.ts';
 import { LoadBoundary } from '../shell/LoadBoundary.tsx';
 import type { Retry } from '../use-verification.ts';
 import { useBrowserWallets } from '../wallets/browser-wallets.ts';
 import { ChannelCheckout } from './ChannelCheckout.tsx';
 import { OneTimeCheckout } from './OneTimeCheckout.tsx';
 import { PayCard } from './PayCard.tsx';
+import { createPopupBridge } from './popup-bridge.ts';
 import { describeStatus, type StatusAnswers } from './status-text.ts';
 import { StatusLine } from './StatusLine.tsx';
 import { useLivePayment } from './use-live-payment.ts';
@@ -23,6 +28,9 @@ import type { SentTransfer } from './WalletPay.tsx';
 import { Warnings } from './Warnings.tsx';
 
 const CheckoutFooter = lazy(() => import('./CheckoutFooter.tsx'));
+const ReceiptView = lazy(() => import('./ReceiptView.tsx'));
+
+const EMPTY_STATE: PayStateParams = { open: [] };
 
 function useStatusNews(state: string | undefined, { happened, next }: StatusText): void {
   const announce = useAnnounce();
@@ -74,11 +82,21 @@ interface OpenCheckoutProps {
   /** On Solana and Sui the network itself says whether an address can be trusted, so without it there is none. */
   readonly isNetworkDown: boolean;
   readonly retry: Retry;
+  readonly state?: PayStateParams;
+  readonly onNavigate?: ((href: string) => void) | undefined;
 }
 
-export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheckoutProps) {
+export function OpenCheckout({
+  terms,
+  payment,
+  isNetworkDown,
+  retry,
+  state = EMPTY_STATE,
+  onNavigate,
+}: OpenCheckoutProps) {
   const language = useLanguage();
   const { status: statusText, wallet: walletText, warnings: warningText } = language.text;
+  const { href } = usePayEnvironment();
   const { coin, display } = terms;
   const { amount: asked } = terms.decoded.terms;
   const [lastVerified, setLastVerified] = useState<VerifiedPayment | undefined>(payment);
@@ -92,6 +110,46 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
   const [sent, setSent] = useState<SentTransfer & { readonly receivedBefore: bigint }>();
   const [isRevealed, setIsRevealed] = useState(false);
 
+  const popupBridge = useMemo(
+    () =>
+      createPopupBridge({
+        mode: state.mode,
+        opener: state.opener,
+        livemode: live?.livemode ?? PAY_REGISTRY.getNetwork(terms.display.caip2)?.testnet !== true,
+        paymentId: terms.id,
+      }),
+    [state.mode, state.opener, live?.livemode, terms.display.caip2, terms.id],
+  );
+
+  const sentReadyRef = useRef(false);
+  const sentSeenRef = useRef(false);
+  const sentPaidRef = useRef(false);
+  useEffect(() => {
+    if (!popupBridge.active) return;
+    if (!sentReadyRef.current) {
+      sentReadyRef.current = true;
+      popupBridge.send('ready', live);
+    }
+    if (live !== null && !sentSeenRef.current && (isDetectedInFull(live) || live.status === 'seen')) {
+      sentSeenRef.current = true;
+      popupBridge.send('seen', live);
+    }
+    if (live !== null && !sentPaidRef.current && isPaid(live)) {
+      sentPaidRef.current = true;
+      popupBridge.send('paid', live);
+    }
+  }, [popupBridge, live]);
+
+  const navigateState = (next: Partial<PayStateParams>): void => {
+    const target = href(`/p/${terms.id}`, next);
+    if (onNavigate !== undefined) {
+      onNavigate(target);
+      return;
+    }
+    window.history.pushState(null, '', target);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
+
   // Money of other payers is no news to somebody who opens an address that takes many payments.
   const hasOnlyOldArrivals = status === 'arrivals' && received === receivedAtOpen;
   const isWaiting = status === 'waiting' || hasOnlyOldArrivals;
@@ -102,7 +160,11 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
     known === undefined
       ? { happened: statusText.checking, next: statusText.checkingNext }
       : describeStatus(
-          isChannel && hasOnlyOldArrivals ? { ...progress, status: 'arrivals' } : isWaiting ? { ...progress, status: 'waiting' } : progress,
+          isChannel && hasOnlyOldArrivals
+            ? { ...progress, status: 'arrivals' }
+            : isWaiting
+              ? { ...progress, status: 'waiting' }
+              : progress,
           live,
           known,
           language,
@@ -115,6 +177,22 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
   const reveal = (): void => {
     setIsRevealed(true);
   };
+
+  if (state.view === 'receipt' && known !== undefined) {
+    return (
+      <LoadBoundary loading={null}>
+        <ReceiptView
+          payment={known}
+          live={live}
+          received={received}
+          onBack={() => {
+            navigateState({ ...state, view: undefined });
+          }}
+        />
+      </LoadBoundary>
+    );
+  }
+
   const gate = isNetworkDown ? (
     <NetworkDown caip2={display.caip2} networkName={display.networkName} retry={retry}>
       {warningText.networkDownNext}
@@ -135,7 +213,7 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
       }}
       due={due}
       isRemainder={missing > 0n && received > 0n}
-      isReusable={isChannel}
+      isChannel={isChannel}
       isPageHeading={isAskingToPay}
       footer={
         isAskingToPay && !isChannel ? (
@@ -174,6 +252,7 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
           receivedAtOpen={receivedAtOpen}
           sent={sent}
           isOnItsWay={isOnItsWay}
+          popupBridge={popupBridge}
           payCard={payCard}
           payAgain={payAgain}
         />
@@ -187,6 +266,10 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
           isWaiting={isWaiting}
           sent={sent}
           isOnItsWay={isOnItsWay}
+          popupBridge={popupBridge}
+          onOpenReceipt={() => {
+            navigateState({ ...state, view: 'receipt' });
+          }}
           payCard={payCard}
           payAgain={payAgain}
         />

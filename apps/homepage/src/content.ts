@@ -21,7 +21,3 @@ export function readAnswers(questions: readonly string[]): RenderedMarkdown[] {
     return renderMarkdown(entry);
   });
 }
-
-export function readSample(file: string): string {
-  return fs.readFileSync(path.join(APP_DIR, 'samples', file), 'utf8');
-}

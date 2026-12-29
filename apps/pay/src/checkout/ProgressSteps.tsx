@@ -4,22 +4,23 @@ import { useText } from '../language.tsx';
 
 export function ProgressSteps({ done }: { readonly done: number }) {
   const { steps: text } = useText();
+  const capped = Math.min(done, 2);
   return (
     <div className="@container">
-      <ol role="list" aria-label={text.label} className="grid grid-cols-1 gap-2 sm:gap-3 @min-[17.5rem]:grid-cols-3">
-        {[text.seen, text.confirmed, text.sent].map((label, index) => {
-          const isDone = index < done;
+      <ol role="list" aria-label={text.label} className="grid grid-cols-1 gap-2 sm:gap-3 @min-[15rem]:grid-cols-2">
+        {[text.seen, text.confirmed].map((label, index) => {
+          const isDone = index < capped;
           return (
             <li
               key={label}
-              aria-current={index === done ? 'step' : undefined}
-              className="flex min-w-0 gap-3 @min-[17.5rem]:flex-col @min-[17.5rem]:gap-2"
+              aria-current={index === capped ? 'step' : undefined}
+              className="flex min-w-0 gap-3 @min-[15rem]:flex-col @min-[15rem]:gap-2"
             >
               <span
                 className={cn(
-                  'w-1.5 shrink-0 rounded-full @min-[17.5rem]:h-1.5 @min-[17.5rem]:w-full',
+                  'w-1.5 shrink-0 rounded-full @min-[15rem]:h-1.5 @min-[15rem]:w-full',
                   isDone ? 'bg-success' : 'bg-border',
-                  index === done && 'bg-success/40 motion-safe:animate-pulse',
+                  index === capped && 'bg-success/40 motion-safe:animate-pulse',
                 )}
               />
               <span className={cn('flex items-start gap-1.5 text-sm', !isDone && 'text-muted-foreground')}>

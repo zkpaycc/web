@@ -2,6 +2,7 @@ import type { Network } from '@zkpay/registry';
 import { Button } from '@zkpay/ui/components/button';
 import { Card, CardContent } from '@zkpay/ui/components/card';
 import { ChoiceField } from '@zkpay/ui/components/choice-field';
+import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { FieldGroup } from '@zkpay/ui/components/field';
 import { SelectField } from '@zkpay/ui/components/select-field';
 import { TextField } from '@zkpay/ui/components/text-field';
@@ -13,6 +14,7 @@ import { useConfig } from '../config.ts';
 import type { CheckedDestination } from '../destinations/check-destinations.ts';
 import { DestinationAddress } from '../destinations/DestinationAddress.tsx';
 import { useAction } from '../hooks/use-action.ts';
+import { useLoad } from '../hooks/use-load.ts';
 import { assetsOn } from '../payments/registry.ts';
 import {
   MismatchError,
@@ -20,6 +22,7 @@ import {
   saveLink,
   type LinkKind,
   type MintedPayment,
+  type ReturnOnOption,
   type SharedPayment,
 } from './create-link.ts';
 import {
@@ -34,14 +37,27 @@ import {
 const KINDS: readonly { readonly value: LinkKind; readonly label: string; readonly hint: string }[] = [
   {
     value: 'single',
-    label: 'One-time',
+    label: 'One-time payment',
     hint: 'Fixed amount for one order or invoice.',
   },
   {
     value: 'per_customer',
-    label: 'Per customer',
-    hint: 'Open-amount payment channel that can be paid again and again.',
+    label: 'Payment channel',
+    hint: 'Reusable open-amount deposit address for a customer or app user.',
   },
+];
+
+const EXPIRY_PRESETS: readonly { readonly value: string; readonly label: string }[] = [
+  { value: '0', label: 'No expiry' },
+  { value: '15', label: '15 minutes' },
+  { value: '60', label: '1 hour' },
+  { value: '1440', label: '24 hours' },
+];
+
+const RETURN_ON_OPTIONS: readonly { readonly value: ReturnOnOption | 'default'; readonly label: string }[] = [
+  { value: 'default', label: 'Use account default' },
+  { value: 'detected', label: 'On detection (Fast Return)' },
+  { value: 'confirmed', label: 'After confirmation' },
 ];
 
 export interface LinkFormProps {
@@ -53,18 +69,24 @@ export interface LinkFormProps {
 export function LinkForm({ networks, wallets, onShared }: LinkFormProps): ReactElement {
   const { client, destinations } = useAccount();
   const { registry } = useConfig();
+  const defaults = useLoad('merchant-settings', (signal) => client.get('/v2/merchant/settings', { signal }));
   const [kind, setKind] = useState<LinkKind>('single');
   const [network, setNetwork] = useState(networks[0]);
   const [symbol, setSymbol] = useState<string>();
   const [amount, setAmount] = useState<string>();
   const [reference, setReference] = useState('');
   const [customer, setCustomer] = useState('');
+  const [redirectUrl, setRedirectUrl] = useState('');
+  const [cancelUrl, setCancelUrl] = useState('');
+  const [expiryMinutes, setExpiryMinutes] = useState('0');
+  const [returnOn, setReturnOn] = useState<ReturnOnOption | 'default'>('default');
   const [mismatch, setMismatch] = useState<string>();
   const lastTry = useRef<{ readonly key: string; readonly minted: MintedPayment }>(null);
 
   const assets = assetsOn(registry, network.caip2);
   const asset = assets.find((one) => one.symbol === symbol) ?? assets[0];
   const wallet = wallets.find(({ destination }) => destination.family === network.family);
+  const merchantDefaults = defaults.state.status === 'ready' ? defaults.state.data : undefined;
 
   const create = useAction(async (draft: LinkDraft) => {
     const request = readDraft(draft);
@@ -92,6 +114,10 @@ export function LinkForm({ networks, wallets, onShared }: LinkFormProps): ReactE
     destination: addressOf(wallet.destination.destination),
     reference,
     customer,
+    redirectUrl,
+    cancelUrl,
+    quoteExpiryMinutes: Number(expiryMinutes),
+    returnOn,
     ...(amount === undefined ? {} : { amount }),
   };
 
@@ -145,13 +171,55 @@ export function LinkForm({ networks, wallets, onShared }: LinkFormProps): ReactE
                 value={customer}
                 onValueChange={setCustomer}
                 placeholder="cust_12345"
-                hint={`At most ${String(MOST_CUSTOMER_LETTERS)} characters. The same reference returns the same channel. Leave empty for a standalone open-amount channel.`}
+                hint={`At most ${String(MOST_CUSTOMER_LETTERS)} characters. Re-using the same reference returns the same payment channel.`}
               />
             )}
+
+            <Disclosure title="Checkout options (optional)">
+              <FieldGroup className="pt-2">
+                <TextField
+                  label="Return URL"
+                  kind="url"
+                  value={redirectUrl}
+                  onValueChange={setRedirectUrl}
+                  placeholder={merchantDefaults?.default_redirect_url ?? 'https://shop.example/thanks'}
+                />
+                <TextField
+                  label="Cancel URL"
+                  kind="url"
+                  value={cancelUrl}
+                  onValueChange={setCancelUrl}
+                  placeholder={merchantDefaults?.default_cancel_url ?? 'https://shop.example/cart'}
+                />
+                {kind === 'single' ? (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <SelectField
+                      label="Price hold"
+                      value={expiryMinutes}
+                      options={EXPIRY_PRESETS}
+                      onValueChange={setExpiryMinutes}
+                    />
+                    <SelectField
+                      label="Return timing"
+                      value={returnOn}
+                      options={RETURN_ON_OPTIONS}
+                      onValueChange={(value) => {
+                        setReturnOn(value);
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </FieldGroup>
+            </Disclosure>
+
             <DestinationAddress {...wallet} label="The money goes to" copyable={false} />
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Button type="submit" busy={create.busy}>
-                {create.error === undefined ? 'Create payment' : 'Try again'}
+                {create.error === undefined
+                  ? kind === 'per_customer'
+                    ? 'Create payment channel'
+                    : 'Create payment'
+                  : 'Try again'}
               </Button>
             </div>
             <ErrorNotice message={create.error} />

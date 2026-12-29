@@ -1,12 +1,23 @@
 # Amounts and networks
 
-Every amount is a string of digits in the coin's smallest unit, going in and coming out. zkpay never converts it, so what you send is what the customer is asked for. The SDK also takes a `bigint`. It refuses a decimal point and a JavaScript number.
+Every amount on the wire is a string of digits in the coin's smallest unit, going in and coming out. zkpay never converts it silently, so what you send is what the customer is asked for. The SDK also takes a `bigint`. Raw decimal strings and JavaScript numbers are refused.
 
-To get the smallest unit, move the decimal point to the right by the number of decimals. USDC on Base has 6, so 10 USDC is `10000000`.
+## Human-readable decimal helpers
+
+When your app works with user-facing prices such as `'25.00'`, convert explicitly with `parseAssetAmount` and `formatAssetAmount` from `@zkpay/sdk`. Both helpers are also re-exported from `@zkpay/checkout`.
+
+```ts
+import { formatAssetAmount, parseAssetAmount } from '@zkpay/sdk';
+
+const baseUnits = parseAssetAmount('25.00', 'base-sepolia', 'USDC');
+const display = formatAssetAmount(baseUnits, 'base-sepolia', 'USDC');
+
+console.log(baseUnits, display);
+```
+
+This keeps decimal conversion explicit and prevents decimal-place mistakes across networks where the same symbol uses different decimals (for example USDC is 6 decimals on Base and 18 decimals on BNB Smart Chain).
 
 ## Decimals
-
-The same coin can have different decimals on another network. USDC has 18 on BNB Smart Chain, so 10 USDC there is `10000000000000000000`.
 
 | Network | Name to send | Decimals |
 | --- | --- | --- |
@@ -23,9 +34,9 @@ The same coin can have different decimals on another network. USDC has 18 on BNB
 
 The API has the same list, with token addresses, at [`/v2/registry`](https://api.zkpay.cc/v2/registry). It answers with ids such as `eip155:84532`, which `network` takes too.
 
-## Any amount
+## Any amount (payment channels)
 
-Leave `amount` out to take any amount, any number of times, at one address. That suits tips, donations and top-ups. It works with each coin in the table above.
+Leave `amount` out to create a reusable [payment channel](/payment-channels) that accepts any amount, any number of times, at one address.
 
 ```sh
 curl https://api.zkpay.cc/v2/payments \
@@ -47,13 +58,9 @@ const zkpay = createZkpay({
 await zkpay.createPayment({ network: 'base-sepolia', asset: 'ETH' });
 ```
 
-Each arrival sends its own `payment.confirmed` webhook. There is no amount to reach, so `isPaid` is always false for such a payment.
-
-On Ethereum, Base and BNB Smart Chain, the address becomes a contract the first time its money is forwarded. A wallet that sends ETH or BNB to it with exactly 21,000 gas will then fail, and the money stays with the sender.
-
 ## Small amounts
 
-Our bot calls the contract for you and pays the network fee, so it waits until a minimum has arrived, which depends on the coin. It can't change where the money goes, and anyone else can make the same call. If your payment is below the minimum, the answer has a warning with the code `below_sweep_threshold`. The payment still works. The money waits at its address until more arrives or you [forward it yourself](/recovery).
+Our bot calls the contract for you and pays the network fee, so it waits until a minimum has arrived, which depends on the coin. If your payment is below the minimum, the answer has a warning with the code `below_sweep_threshold`. The money waits at its address until more arrives or you [forward it yourself](/recovery).
 
 ## Prices that expire
 

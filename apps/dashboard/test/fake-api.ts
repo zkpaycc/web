@@ -1,4 +1,5 @@
 import { createRegistryClient, isServed } from '@zkpay/registry';
+import { mintId } from '@zkpay/sdk/mint';
 import { isHex, recoverMessageAddress } from 'viem';
 import { addressOf } from '../src/accounts.ts';
 import type {
@@ -272,12 +273,36 @@ export class FakeApi {
       });
     },
     'POST /v2/wallet-invites/:id/accept': (call, id) => this.#acceptInvite(call, id),
-    'GET /v2/merchant/settings': (call) =>
-      ok({ tolerance_bps: this.#merchantOf(call).toleranceBps }),
+    'GET /v2/merchant/settings': (call) => {
+      const m = this.#merchantOf(call);
+      return ok({
+        tolerance_bps: m.toleranceBps,
+        fast_return_mode: 'off',
+        fast_return_max_usd_cents: 5000,
+        auto_redirect_seconds: 0,
+        default_redirect_url: null,
+        default_cancel_url: null,
+      });
+    },
     'PATCH /v2/merchant/settings': (call) => {
       const merchant = this.#merchantOf(call);
-      merchant.toleranceBps = Number(call.body['tolerance_bps']);
-      return ok({ tolerance_bps: merchant.toleranceBps });
+      if (call.body['tolerance_bps'] !== undefined) {
+        merchant.toleranceBps = Number(call.body['tolerance_bps']);
+      }
+      return ok({
+        tolerance_bps: merchant.toleranceBps,
+        fast_return_mode: (call.body['fast_return_mode'] as string | undefined) ?? 'off',
+        fast_return_max_usd_cents:
+          call.body['fast_return_max_usd_cents'] === undefined
+            ? 5000
+            : Number(call.body['fast_return_max_usd_cents']),
+        auto_redirect_seconds:
+          call.body['auto_redirect_seconds'] === undefined
+            ? 0
+            : Number(call.body['auto_redirect_seconds']),
+        default_redirect_url: (call.body['default_redirect_url'] as string | null | undefined) ?? null,
+        default_cancel_url: (call.body['default_cancel_url'] as string | null | undefined) ?? null,
+      });
     },
     'GET /v2/webhook-endpoints': (call) => ok({ data: this.#merchantOf(call).endpoints }),
     'POST /v2/webhook-endpoints': (call) => this.#addEndpoint(call),
@@ -537,8 +562,44 @@ export class FakeApi {
     return ok(pageOf(this.#merchantOf(call).payments.filter(isWanted), query));
   }
 
-  #registerPayment(call: Call): Answer {
+  async #registerPayment(call: Call): Promise<Answer> {
     const merchant = this.#merchantOf(call);
+    const body = call.body as RegisterPayment & {
+      readonly id?: string;
+      readonly network?: string;
+      readonly asset?: string;
+      readonly destination?: string;
+      readonly reuse_channel?: boolean;
+    };
+    const reuseChannel = body.reuse_channel === true;
+    const rawId = body.id;
+    if (reuseChannel && rawId !== undefined) {
+      throw new Refusal(400, 'invalid_request', 'reuse_channel cannot go with id');
+    }
+    if (reuseChannel) {
+      const { network, asset, destination, kind = 'per_customer', reference_id: referenceId = null } = body;
+      if (network === undefined || asset === undefined || destination === undefined || referenceId === null) {
+        throw new Refusal(400, 'invalid_request', 'reuse_channel requires network, asset, destination, and reference_id');
+      }
+      const existing = merchant.payments.find(
+        (p) =>
+          p.kind === 'per_customer' &&
+          p.network === network &&
+          p.asset === asset &&
+          p.destination.toLowerCase() === `${network}:${destination}`.toLowerCase() &&
+          p.owner?.reference_id === referenceId,
+      );
+      if (existing !== undefined) return ok(existing);
+      const minted = await mintId({ network, asset }, { destination, snapshot: REGISTRY });
+      const payment: Payment = {
+        ...paymentFromId(minted.id),
+        deposit_address: minted.deposit.address,
+        kind,
+        owner: ownerBlock({ reference_id: referenceId }),
+      };
+      merchant.payments = [payment, ...merchant.payments];
+      return created(payment);
+    }
     const id = textIn(call, 'id');
     const known = merchant.payments.find((payment) => payment.id === id);
     if (known !== undefined) return ok(known);
@@ -546,7 +607,7 @@ export class FakeApi {
       deposit_address: depositAddress,
       kind = 'single',
       reference_id: referenceId = null,
-    } = call.body as RegisterPayment;
+    } = body;
     const payment: Payment = {
       ...paymentFromId(id),
       deposit_address: depositAddress ?? '',

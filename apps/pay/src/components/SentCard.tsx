@@ -1,6 +1,7 @@
 import { Fact, FactList } from '@zkpay/ui/components/fact-list';
 import { SendIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ProgressSteps } from '../checkout/ProgressSteps.tsx';
 import { useText } from '../language.tsx';
 import { StatusCard } from './StatusCard.tsx';
 import { TransactionLink } from './TransactionLink.tsx';
@@ -18,6 +19,7 @@ export function SentCard({ heading, next, caip2, hash, children }: SentCardProps
   const { receipt: text } = useText();
   return (
     <StatusCard takesFocus look={{ variant: 'info', Icon: SendIcon }} heading={heading} lines={[next]}>
+      <ProgressSteps done={0} />
       {children}
       <FactList className="border-t pt-6">
         <Fact name={text.payment}>

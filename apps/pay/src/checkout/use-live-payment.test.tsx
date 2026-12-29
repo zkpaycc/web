@@ -117,7 +117,7 @@ describe('an address that takes many payments', () => {
     const open = await mint({ amount: null });
     openCheckout(open, evmNetworkOf(open, 5_000_000n));
 
-    expect(await screen.findByText('Live - watching for payments')).toBeDefined();
+    expect(await screen.findByText('Checking')).toBeDefined();
     expect(statusHeading()).toBe('Send any amount of USDC');
   });
 });

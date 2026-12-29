@@ -2,3 +2,28 @@
 
 @source '.';
 @source not './**/*.test.tsx';
+
+@media print {
+  header,
+  footer,
+  [data-slot='skip-link'] {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  [data-receipt-card='true'] {
+    background: #ffffff !important;
+    border-color: #000000 !important;
+    color: #000000 !important;
+  }
+
+  [data-receipt-view='true'] p,
+  [data-receipt-view='true'] dt,
+  [data-receipt-view='true'] dd {
+    color: #000000 !important;
+  }
+}

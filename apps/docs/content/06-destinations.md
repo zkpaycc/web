@@ -37,7 +37,7 @@ const zkpay = createZkpay({
 
 const check = await zkpay.checkDestination('base-sepolia');
 
-console.log(check.status); // 'accepted', 'refused' or 'unchecked'
+console.log(check.status);
 ```
 
 zkpay runs the same check when you create a payment and when you set a destination in the dashboard, and refuses one that fails.

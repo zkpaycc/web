@@ -108,6 +108,11 @@ export const payEn = {
     changed: "Your wallet changed this payment, so this page didn't send it. Copy the address instead.",
     failed: "Didn't send? Try again or use another way to pay.",
     walletSays: (wallet: string) => `${wallet} says`,
+    balanceShort: (have: string, need: string) =>
+      `Your wallet holds ${have}, and this payment asks for ${need}.`,
+    noGas: (coin: string) =>
+      `Your wallet holds no ${coin} for the network fee.`,
+    quickAmounts: 'Quick amount',
   },
 
   address: {
@@ -133,7 +138,7 @@ export const payEn = {
     exchangeMinimum: 'If the exchange has a higher minimum, send from a wallet or ask the seller.',
     lowGas:
       'A few services send with too little gas. If that happens, the withdrawal fails and the money stays with them.',
-    reusable: "Always copy this address from the seller's page, not from your wallet history.",
+    channelNote: "Always copy this address from the seller's page, not from your wallet history.",
     accountMinimum: (amount: string) =>
       `Send at least ${amount}. A smaller payment to this address is refused by the network, and your money stays with you.`,
     recipientMinimum: (amount: string) =>
@@ -256,10 +261,13 @@ export const payEn = {
 
   steps: {
     label: 'Progress of your payment',
-    seen: 'Seen',
+    seen: 'Payment seen',
     confirmed: 'Confirmed',
     sent: 'Sent to the recipient',
     done: 'done',
+    deliveryPending: 'Forwarding to the recipient shortly.',
+    deliveryDone: 'Forwarded to the recipient.',
+    deliverySameTx: 'Forwarded in the same transaction.',
   },
 
   arrivals: {
@@ -271,7 +279,8 @@ export const payEn = {
     confirmed: 'Confirmed',
     sent: 'Sent to recipient',
     newPill: 'New',
-    liveArrival: (amount: string) => `New payment detected: ${amount}`,
+    liveArrival: (amount: string) => `Payment detected: ${amount} - confirming on the network`,
+    liveArrivalConfirmed: (amount: string) => `Payment confirmed: +${amount}`,
     viewActivity: (latest: string) => `Latest: ${latest}`,
   },
 
@@ -280,26 +289,55 @@ export const payEn = {
     totalReceived: 'Total received',
     paymentsReceived: 'Payments received',
     statusLabel: 'Status',
-    watching: 'Live - watching for payments',
-    confirming: 'Confirming a payment',
+    checking: 'Checking',
+    watching: 'Live',
+    confirming: 'Confirming',
     setAmount: 'Set a specific amount',
     hideAmount: 'Hide amount field',
+    payFromWallet: 'Pay from connected wallet',
+  },
+
+  fastReturn: {
+    heading: 'Payment received',
+    subtext: (network: string, host: string) =>
+      `Confirming on ${network}. You can return to ${host} now.`,
+    subtextPopup: (network: string) =>
+      `Confirming on ${network}. You can close this window or stay for the receipt.`,
+    returningIn: (host: string, seconds: number) =>
+      `Returning to ${host} in ${String(seconds)}s`,
+    returnNow: 'Return now',
+    doneReturn: (host: string) => `Done, return to ${host}`,
+    stayForReceipt: 'Stay for receipt',
+    backTo: (host: string) => `Back to ${host}`,
+    copyStatusLink: 'Copy status link',
+    etaHint: (network: string, eta: string) => `Typical confirmation on ${network}: ${eta}.`,
+    elapsed: (seconds: number) => `Elapsed: ${String(seconds)}s`,
   },
 
   receipt: {
+    title: 'Receipt',
     amount: 'Amount',
     requested: 'Requested',
     totalReceived: 'Total received',
     extraSent: 'Extra sent',
     network: 'Network',
     time: 'Paid at',
+    timeUtc: 'Confirmed (UTC)',
     payment: 'Your transaction',
     payments: 'Your transactions',
     forward: 'Transfer to the recipient',
     paymentAndForward: 'Payment and transfer to the recipient',
+    depositAddress: 'Payment address',
+    recipientAddress: "Recipient's address",
+    recordId: 'Payment id',
+    verifyYourself: 'Check this receipt yourself',
     ref: 'Payment ref',
     refHint: "Use this when you contact the seller. It finds the payment but can't move money.",
     copyLink: 'Copy receipt link',
+    viewReceipt: 'View receipt',
+    printPdf: 'Print or save PDF',
+    downloadJson: 'Download JSON',
+    backToPayment: 'Back to payment',
     returnTo: (host: string) => `Return to ${host}`,
   },
 

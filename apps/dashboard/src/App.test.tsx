@@ -120,13 +120,13 @@ describe('a session', () => {
   it('is not ended by a late answer to the one before', async () => {
     const { api } = await signedInOwner();
     openApp(api, '/settings/payments');
-    await screen.findByRole('button', { name: 'Save' });
+    await screen.findByRole('button', { name: 'Save allowance' });
     let refuse: (answer: Answer) => void = () => undefined;
     const lateAnswer = new Promise<Answer>((resolve) => {
       refuse = resolve;
     });
     api.replyNext('PATCH', '/v2/merchant/settings', () => lateAnswer);
-    click('Save');
+    click('Save allowance');
     api.endSessions();
     follow('Team');
     await screen.findByText(EXPIRED);

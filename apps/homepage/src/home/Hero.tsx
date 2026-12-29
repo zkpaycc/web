@@ -2,7 +2,7 @@ import { DESCRIPTION } from '@zkpay/site';
 import { LayersIcon, PercentIcon, ShieldCheckIcon, ZapIcon } from 'lucide-react';
 import { Actions } from '../Actions.tsx';
 import { Container } from '../Container.tsx';
-import { WaysToCreate } from './WaysToCreate.tsx';
+import { ProductShowcase } from './ProductShowcase.tsx';
 
 const PILLARS = [
   { icon: PercentIcon, label: '0.5% flat fee' },
@@ -42,7 +42,7 @@ export function Hero() {
             ))}
           </ul>
         </div>
-        <WaysToCreate />
+        <ProductShowcase />
       </Container>
     </div>
   );

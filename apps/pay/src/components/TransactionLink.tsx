@@ -1,4 +1,3 @@
-import { markedGroup } from '@zkpay/core';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { ExternalLink } from '@zkpay/ui/components/link';
 import { transactionUrl } from '../registry.ts';
@@ -7,10 +6,11 @@ export function shorten(hashOrAddress: string): string {
   return hashOrAddress.length > 14 ? `${hashOrAddress.slice(0, 6)}...${hashOrAddress.slice(-4)}` : hashOrAddress;
 }
 
-/** Keeps the marked group, because a lookalike address copies the ends of a real one. */
 export function shortenAddress(address: string): string {
-  const { groups, index } = markedGroup(address);
-  return index < 0 ? address : [groups[0], groups[index], groups.at(-1)].join('...');
+  if (address.startsWith('0x') && address.length > 14) {
+    return `${address.slice(0, 6)}...${address.slice(-4)}`;
+  }
+  return address.length > 14 ? `${address.slice(0, 5)}...${address.slice(-5)}` : address;
 }
 
 interface TransactionLinkProps {
