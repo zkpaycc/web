@@ -6,7 +6,6 @@ import type {
   CreatedApiKey,
   Destination,
   DestinationChange,
-  Forward,
   Merchant,
   Payment,
   PaymentEvent,
@@ -37,7 +36,6 @@ export interface FakeMerchant {
   destinations: Destination[];
   changes: DestinationChange[];
   payments: Payment[];
-  forwards: Forward[];
   apiKeys: ApiKey[];
   endpoints: WebhookEndpoint[];
   events: PaymentEvent[];
@@ -142,7 +140,6 @@ export class FakeApi {
       destinations: [],
       changes: [],
       payments: [],
-      forwards: [],
       apiKeys: [],
       endpoints: [],
       events: [],
@@ -233,7 +230,6 @@ export class FakeApi {
     'POST /v2/payments': (call) => this.#registerPayment(call),
     'GET /v2/payments/:id': (call, id) => ok(this.#payment(call, id)),
     'POST /v2/payments/:id/resolution': (call, id) => this.#resolve(call, id),
-    'GET /v2/forwards': (call) => this.#listForwards(call),
     'GET /v2/exports': (call) => {
       const { livemode, from = '', to = '9' } = call.query;
       const data = this.#merchantOf(call).payments.filter(
@@ -373,7 +369,7 @@ export class FakeApi {
     const action = String(call.body['action']);
     const params = call.body['params'] as Body;
     const nonce = this.#newNonce();
-    const text = actionText(action, params, foundIn(merchant), named(merchant), this.#stamp(nonce));
+    const text = actionText(action, params, foundIn(merchant), named(merchant), this.#stamp(nonce), merchant.destinations);
     this.#challenges.set(nonce, { action, params, text });
     return ok({ nonce, text, expires_at: LATER });
   }
@@ -433,7 +429,9 @@ export class FakeApi {
     const { params, text, signature } = await this.#signedAction(call, 'destination.set');
     const merchant = this.#merchantOf(call);
     const wallet = { family: String(params['family']), address: String(params['destination']) };
-    const replaced = merchant.destinations.find(({ id }) => id === params['replaces']);
+    const replaced = merchant.destinations.find(
+      ({ family, status }) => family === wallet.family && status === 'active',
+    );
     const row = this.#pin(merchant, wallet, { text, signature }, replaced);
     return created({ ...row, change_id: merchant.changes[0]?.id ?? '' });
   }
@@ -508,7 +506,7 @@ export class FakeApi {
       status: 'retired',
       retired_at: NOW,
       change_id: merchant.changes[0]?.id ?? '',
-      reusable_payments: {
+      channel_payments: {
         total: open.length,
         data: open.map(({ id: paymentId, ref, kind, created_at: createdAt }) => ({
           id: paymentId,
@@ -575,21 +573,10 @@ export class FakeApi {
       owner: ownerBlock({
         ...payment.owner,
         resolution: call.body['resolution'] as string | null,
-        refund_tx_hash: (call.body['refund_tx_hash'] as string | undefined) ?? null,
       }),
     };
     merchant.payments = merchant.payments.map((other) => (other.id === id ? saved : other));
     return ok(saved);
-  }
-
-  #listForwards(call: Call): Answer {
-    const { query } = call;
-    const rows = this.#merchantOf(call).forwards.filter(
-      ({ network }) => query['network'] === undefined || network === query['network'],
-    );
-    return query['format'] === 'csv'
-      ? { status: 200, type: 'text/csv', body: rows.map((row) => row.tx_hash).join('\n') }
-      : ok(pageOf(rows, query));
   }
 
   #addKey(merchant: FakeMerchant, params: Body): CreatedApiKey {
@@ -723,7 +710,10 @@ function foundIn({ destinations, staff }: FakeMerchant): Found {
   return {
     destination: (reference) => {
       const row = destinations.find(
-        ({ id, destination }) => id === reference || addressOf(destination) === reference,
+        ({ id, family, status, destination }) =>
+          id === reference ||
+          addressOf(destination) === reference ||
+          (family === reference && status === 'active'),
       );
       if (row === undefined) throw new Refusal(404, 'not_found', 'There is no such destination.');
       return { family: row.family, address: addressOf(row.destination) };

@@ -75,7 +75,7 @@ export function paymentFromId(id: string): Payment {
     network,
     asset: toCaip19(fields.family, fields.networkRef, terms.asset, SUI_NETWORK_REF_MAP) ?? '',
     scheme: `${familyName}/${String(fields.scheme)}`,
-    kind: takesAnyAmount ? 'reusable' : 'single',
+    kind: takesAnyAmount ? 'per_customer' : 'single',
     amount: takesAnyAmount ? null : String(terms.amount),
     destination: `${network}:${address ?? ''}`,
     deposit_address: '',
@@ -106,7 +106,6 @@ export function ownerBlock(
   return {
     deliveries_url: '',
     reference_id: null,
-    refund_tx_hash: null,
     registered_via: 'dashboard',
     resolution: null,
     ...overrides,

@@ -27,7 +27,7 @@ export function FirstPaymentScreen(): ReactElement {
         </CardHeader>
         <CardContent className="gap-5">
           <div className="flex flex-wrap items-center gap-3">
-            <AppLink to="newLink" testMode buttonVariant="default">
+            <AppLink to="newPayment" testMode buttonVariant="default">
               Pay yourself on testnet
               <ArrowRightIcon />
             </AppLink>

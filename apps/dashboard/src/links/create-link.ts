@@ -11,7 +11,7 @@ import {
 } from '../payments/payment-id.ts';
 import type { PaymentReader } from '../payments/load-payments.ts';
 
-export type LinkKind = 'single' | 'reusable' | 'per_customer';
+export type LinkKind = 'single' | 'per_customer';
 
 export interface LinkRequest {
   readonly kind: LinkKind;

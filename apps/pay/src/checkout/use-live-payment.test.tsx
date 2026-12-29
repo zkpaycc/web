@@ -100,7 +100,7 @@ describe('an address that takes many payments', () => {
       realtimeBaseUrl: REALTIME,
       options: { fetchFn: zkpayKnowing(answer('10000000')) },
     });
-    await screen.findByRole('heading', { name: 'Arrivals at this address' });
+    await screen.findByRole('heading', { name: 'Payments received' });
     const socket = await waitFor(firstSocket);
     expect(screen.queryByRole('link', { name: RETURN_LINK })).toBeNull();
 
@@ -117,7 +117,7 @@ describe('an address that takes many payments', () => {
     const open = await mint({ amount: null });
     openCheckout(open, evmNetworkOf(open, 5_000_000n));
 
-    expect(await screen.findByText('Waiting for your payment')).toBeDefined();
+    expect(await screen.findByText('Live - watching for payments')).toBeDefined();
     expect(statusHeading()).toBe('Send any amount of USDC');
   });
 });

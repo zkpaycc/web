@@ -13,9 +13,9 @@ import { NetworkBadge } from '@zkpay/ui/payment/network-badge';
 import { CircleCheckIcon, ShieldAlertIcon } from 'lucide-react';
 import { useRef, useState, type Ref } from 'react';
 import { BackLink } from '../../components/BackLink.tsx';
-import { Bill } from '../../components/Bill.tsx';
 import { Command } from '../../components/Command.tsx';
 import { DisclosureCard } from '../../components/DisclosureCard.tsx';
+import { Money } from '../../components/Money.tsx';
 import { NetworkDown } from '../../components/NetworkDown.tsx';
 import { Note } from '../../components/Note.tsx';
 import { PageHeading } from '../../components/PageHeading.tsx';
@@ -27,7 +27,6 @@ import { coinName, nativeCoinOf, type Coin } from '../../money.ts';
 import type { PaymentTerms, VerifiedPayment } from '../../pipeline.ts';
 import { getRecoverRpcUrl } from '../../rpc.ts';
 import { formatCost, useSolanaCosts } from '../../solana-costs.ts';
-import { splitOf } from '../../split.ts';
 import type { Retry } from '../../use-verification.ts';
 import { useBrowserWallets, type BrowserWallet } from '../../wallets/browser-wallets.ts';
 import { createTokenAccount, forwardMoney } from './send-forward.ts';
@@ -50,8 +49,13 @@ function BalanceBill({ balance: { amount, form = '' }, coin }: BalanceBillProps)
   return (
     <div className="flex flex-col gap-2 text-sm not-last:border-b not-last:pb-4">
       {form in formNames ? <h3 className="font-medium">{formNames[form]}</h3> : null}
-      <Bill amount={amount} coin={coin} from={text.atAddress} to={text.toRecipient} />
-      {splitOf(amount) === undefined && amount > 0n ? <p className="text-warning">{text.tooSmall}</p> : null}
+      <dl className="flex flex-wrap justify-between gap-x-4">
+        <dt className="text-muted-foreground">{text.atAddress}</dt>
+        <dd className="font-semibold tabular-nums">
+          <Money amount={amount} coin={coin} />
+        </dd>
+      </dl>
+      {amount === 1n ? <p className="text-warning">{text.tooSmall}</p> : null}
     </div>
   );
 }
@@ -65,7 +69,7 @@ function ForwardCard({ payment, wallets, recipientRef, onSent }: ForwardCardProp
   const { forward: text } = useText();
   const { balances, caseSensitive, coin, destination, display } = payment;
   const isEmpty = balances.every(({ amount }) => amount === 0n);
-  const canForward = balances.some(({ amount }) => splitOf(amount) !== undefined);
+  const canForward = balances.some(({ amount }) => amount > 1n);
   return (
     <Card>
       <CardContent className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 md:gap-10">

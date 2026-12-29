@@ -45,7 +45,7 @@ const CASES: readonly (readonly [keyof typeof API_TEXTS, OwnerAction, object])[]
       { family: 'eip155', address: NEXT_EVM_ADDRESS.toLowerCase() },
       { id: EVM_DESTINATION_ID, address: EVM_ADDRESS },
     ),
-    { family: 'eip155', destination: NEXT_EVM_ADDRESS, replaces: EVM_DESTINATION_ID },
+    { family: 'eip155', destination: NEXT_EVM_ADDRESS },
   ],
   [
     'add',
@@ -56,7 +56,6 @@ const CASES: readonly (readonly [keyof typeof API_TEXTS, OwnerAction, object])[]
     {
       family: 'eip155',
       destination: '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65',
-      replaces: null,
     },
   ],
   [

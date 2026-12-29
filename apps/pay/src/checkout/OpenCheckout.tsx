@@ -5,7 +5,6 @@ import { useFocusAfterAlert } from '@zkpay/ui/lib/use-focus-after-alert';
 import { ChevronDownIcon } from 'lucide-react';
 import { lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NetworkDown } from '../components/NetworkDown.tsx';
-import { SentCard } from '../components/SentCard.tsx';
 import { UncheckedAddress } from '../components/UncheckedAddress.tsx';
 import { usePageTitle, useLanguage } from '../language.tsx';
 import { describeRequest } from '../money.ts';
@@ -14,9 +13,9 @@ import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import { LoadBoundary } from '../shell/LoadBoundary.tsx';
 import type { Retry } from '../use-verification.ts';
 import { useBrowserWallets } from '../wallets/browser-wallets.ts';
-import { Arrivals } from './Arrivals.tsx';
+import { ChannelCheckout } from './ChannelCheckout.tsx';
+import { OneTimeCheckout } from './OneTimeCheckout.tsx';
 import { PayCard } from './PayCard.tsx';
-import { PaymentStatus } from './PaymentStatus.tsx';
 import { describeStatus, type StatusAnswers } from './status-text.ts';
 import { StatusLine } from './StatusLine.tsx';
 import { useLivePayment } from './use-live-payment.ts';
@@ -88,7 +87,7 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
   const wallets = useBrowserWallets(terms);
   const { payment: live, highestBalance } = useLivePayment(known);
   const progress = progressOf({ asked, payment: live, highestBalance });
-  const { status, received, missing, due, controls } = progress;
+  const { status, received, missing, due } = progress;
   const receivedAtOpen = useFirstKnown(known === undefined ? undefined : received);
   const [sent, setSent] = useState<SentTransfer & { readonly receivedBefore: bigint }>();
   const [isRevealed, setIsRevealed] = useState(false);
@@ -97,14 +96,19 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
   const hasOnlyOldArrivals = status === 'arrivals' && received === receivedAtOpen;
   const isWaiting = status === 'waiting' || hasOnlyOldArrivals;
   const isOnItsWay = sent?.receivedBefore === received;
-  const isAskingToPay = isWaiting && !isOnItsWay;
-  const isReusable = asked === undefined || (live !== null && live.kind !== 'single');
+  const isChannel = asked === undefined || (live !== null && live.kind === 'per_customer');
+  const isAskingToPay = (isChannel || isWaiting) && !isOnItsWay;
   const answers: StatusAnswers =
     known === undefined
       ? { happened: statusText.checking, next: statusText.checkingNext }
-      : describeStatus(isWaiting ? { ...progress, status: 'waiting' } : progress, live, known, language);
+      : describeStatus(
+          isChannel && hasOnlyOldArrivals ? { ...progress, status: 'arrivals' } : isWaiting ? { ...progress, status: 'waiting' } : progress,
+          live,
+          known,
+          language,
+        );
   useStatusNews(known === undefined ? undefined : `${status} ${String(received)}`, answers);
-  usePageTitle(isWaiting ? describeRequest(due, coin, display.networkName, language) : answers.happened);
+  usePageTitle(isWaiting || isChannel ? describeRequest(due, coin, display.networkName, language) : answers.happened);
 
   const isUnchecked = payment?.crossCheck.kind === 'unchecked' && !isRevealed;
   const address = useFocusAfterAlert(isNetworkDown || isUnchecked);
@@ -131,16 +135,25 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
       }}
       due={due}
       isRemainder={missing > 0n && received > 0n}
-      isReusable={isReusable}
+      isReusable={isChannel}
       isPageHeading={isAskingToPay}
       footer={
-        isAskingToPay ? (
+        isAskingToPay && !isChannel ? (
           <StatusLine title={answers.happened} isChecking={payment === undefined} blindSpot={answers.blindSpot}>
             {answers.next}
           </StatusLine>
         ) : null
       }
     />
+  );
+
+  const payAgain = (
+    <PayAgain
+      label={isOnItsWay ? walletText.payAgain : statusText.payAgain}
+      {...(isOnItsWay ? { hint: walletText.payAgainHint } : {})}
+    >
+      {payCard}
+    </PayAgain>
   );
 
   return (
@@ -151,36 +164,35 @@ export function OpenCheckout({ terms, payment, isNetworkDown, retry }: OpenCheck
         isRetired={live !== null && live.destination_retired_at !== null}
         retry={retry}
       />
-      {isOnItsWay ? (
-        <>
-          <SentCard
-            heading={walletText.sent(sent.wallet)}
-            next={walletText.sentNext}
-            caip2={display.caip2}
-            hash={sent.hash}
-          />
-          <PayAgain label={walletText.payAgain} hint={walletText.payAgainHint}>
-            {payCard}
-          </PayAgain>
-        </>
+      {isChannel ? (
+        <ChannelCheckout
+          terms={terms}
+          known={known}
+          live={live}
+          progress={progress}
+          answers={answers}
+          receivedAtOpen={receivedAtOpen}
+          sent={sent}
+          isOnItsWay={isOnItsWay}
+          payCard={payCard}
+          payAgain={payAgain}
+        />
       ) : (
-        <>
-          {known === undefined || isWaiting ? null : (
-            <PaymentStatus
-              payment={known}
-              live={live}
-              progress={progress}
-              answers={answers}
-              isReusable={isReusable}
-            />
-          )}
-          {controls === 'open' ? payCard : null}
-          {controls === 'folded' ? <PayAgain label={statusText.payAgain}>{payCard}</PayAgain> : null}
-        </>
+        <OneTimeCheckout
+          terms={terms}
+          known={known}
+          live={live}
+          progress={progress}
+          answers={answers}
+          isWaiting={isWaiting}
+          sent={sent}
+          isOnItsWay={isOnItsWay}
+          payCard={payCard}
+          payAgain={payAgain}
+        />
       )}
-      {live !== null && isReusable ? <Arrivals transfers={live.transfers} /> : null}
       <LoadBoundary loading={null}>
-        <CheckoutFooter payment={known} hasRef={live === null || isWaiting || isOnItsWay} />
+        <CheckoutFooter payment={known} hasRef={live === null || isWaiting || isOnItsWay || isChannel} />
       </LoadBoundary>
     </div>
   );

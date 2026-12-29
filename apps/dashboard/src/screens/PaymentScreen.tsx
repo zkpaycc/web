@@ -1,4 +1,5 @@
 import { Alert, AlertDescription, AlertTitle } from '@zkpay/ui/components/alert';
+import { Badge } from '@zkpay/ui/components/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { ExternalLink, TEXT_LINK_CLASSES } from '@zkpay/ui/components/link';
 import { TableCell, TableRow } from '@zkpay/ui/components/table';
@@ -21,16 +22,9 @@ import { useLoad } from '../hooks/use-load.ts';
 import { ShareSheet } from '../links/ShareSheet.tsx';
 import { forwardLink, recordLink } from '../payments/links.ts';
 import { checked, type CheckedPayment } from '../payments/load-payments.ts';
-import {
-  AskedAmount,
-  DestinationFlag,
-  ForwardedBy,
-  Network,
-  StatusBadge,
-} from '../payments/parts.tsx';
+import { AskedAmount, DestinationFlag, Network, StatusBadge } from '../payments/parts.tsx';
 import { ResolutionActions } from '../payments/ResolutionActions.tsx';
 import { forwardLabel, kindLabel, wordsForPayment } from '../payments/wording.ts';
-import { RefundPanel } from '../refunds/RefundPanel.tsx';
 import { useLocation } from '../router.ts';
 
 export default function PaymentScreen(): ReactElement {
@@ -44,6 +38,17 @@ export default function PaymentScreen(): ReactElement {
     }),
   );
   return <Loaded loading={loading}>{(row) => <PaymentDetail {...row} />}</Loaded>;
+}
+
+function newestFirst<T extends { readonly block_time: string }>(rows: readonly T[]): T[] {
+  return rows
+    .map((row, index) => ({ row, index, time: Date.parse(row.block_time) }))
+    .sort((a, b) =>
+      Number.isFinite(a.time) && Number.isFinite(b.time) && a.time !== b.time
+        ? b.time - a.time
+        : b.index - a.index,
+    )
+    .map(({ row }) => row);
 }
 
 function PaymentDetail({ payment: loadedPayment, check }: CheckedPayment): ReactElement {
@@ -73,37 +78,32 @@ function PaymentDetail({ payment: loadedPayment, check }: CheckedPayment): React
       </Alert>
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Summary</CardTitle>
-              <CardDescription>
-                <span className="text-lg font-semibold text-foreground">
-                  <AskedAmount payment={payment} />
-                </span>
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="gap-5">
-              <Facts
-                rows={[
-                  ['Asked for', <AskedAmount key="asked" payment={payment} />],
-                  ['Arrived', <Arrived key="arrived" payment={payment} />],
-                  ['Forward', forwardLabel(payment.settlement_status)],
-                  ['Kind', kindLabel(payment.kind)],
-                  ['Network', <Network key="network" id={payment.network} />],
-                  ['Created', <Time key="created" at={payment.created_at} />],
-                  ['Payment ref', <Code key="ref">{payment.ref}</Code>],
-                  ['Your reference', payment.owner?.reference_id ?? 'None'],
-                  ['Destination', <DestinationFlag key="destination" check={check} />],
-                ]}
-              />
-              <ResolutionActions payment={payment} onSaved={setSaved} />
-            </CardContent>
-          </Card>
-
-          <Transfers payment={payment} />
-          <RefundPanel payment={payment} onSaved={setSaved} />
-        </div>
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle>Summary</CardTitle>
+            <CardDescription>
+              <span className="text-lg font-semibold text-foreground">
+                <AskedAmount payment={payment} />
+              </span>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="gap-5">
+            <Facts
+              rows={[
+                ['Asked for', <AskedAmount key="asked" payment={payment} />],
+                ['Arrived', <Arrived key="arrived" payment={payment} />],
+                ['Forward', forwardLabel(payment.settlement_status)],
+                ['Type', kindLabel(payment.kind)],
+                ['Network', <Network key="network" id={payment.network} />],
+                ['Created', <Time key="created" at={payment.created_at} />],
+                ['Payment ref', <Code key="ref">{payment.ref}</Code>],
+                ['Your reference', payment.owner?.reference_id ?? 'None'],
+                ['Destination', <DestinationFlag key="destination" check={check} />],
+              ]}
+            />
+            <ResolutionActions payment={payment} onSaved={setSaved} />
+          </CardContent>
+        </Card>
 
         <Card className="min-w-0">
           <CardHeader>
@@ -124,6 +124,8 @@ function PaymentDetail({ payment: loadedPayment, check }: CheckedPayment): React
           </CardContent>
         </Card>
       </div>
+
+      <Transfers payment={payment} />
     </Page>
   );
 }
@@ -157,12 +159,22 @@ function ExplorerLinks({ id }: { readonly id: string }): ReactElement {
   );
 }
 
+function matchBadge(match: string): ReactElement | null {
+  if (match === 'wrong_asset') return <Badge variant="warning">Different token</Badge>;
+  if (match === 'wrong_network') return <Badge variant="warning">Wrong network</Badge>;
+  if (match === 'unknown_asset') return <Badge variant="warning">Unknown token</Badge>;
+  return null;
+}
+
 function Transfers({ payment }: { readonly payment: Payment }): ReactElement {
-  const { transfers, settlements } = payment;
+  const transfers = newestFirst(payment.transfers);
+  const settlements = newestFirst(payment.settlements);
+  const destinationAddress = addressOf(payment.destination);
+
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">What arrived</h2>
+        <h2 className="text-base font-semibold">Incoming transfers</h2>
         <Table
           caption="Transfers to the payment address"
           columns={['Time', { label: 'Amount', align: 'end' }, 'Network', 'From', 'State', 'Transaction']}
@@ -170,9 +182,10 @@ function Transfers({ payment }: { readonly payment: Payment }): ReactElement {
           mobileCards={transfers.map((transfer, index) => (
             <Card key={`${transfer.tx_hash} ${String(index)}`} size="sm" role="listitem">
               <CardContent className="gap-2 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                     <Amount asset={transfer.asset} amount={transfer.amount} />
+                    {matchBadge(transfer.match)}
                   </span>
                   <span className="text-muted-foreground">
                     {transfer.status === 'confirmed' ? 'Final' : 'Not final yet'}
@@ -201,22 +214,27 @@ function Transfers({ payment }: { readonly payment: Payment }): ReactElement {
                 <Time at={transfer.block_time} />
               </TableCell>
               <TableCell className="text-end font-medium whitespace-nowrap">
-                <Amount asset={transfer.asset} amount={transfer.amount} />
+                <span className="inline-flex items-center justify-end gap-2">
+                  {matchBadge(transfer.match)}
+                  <Amount asset={transfer.asset} amount={transfer.amount} />
+                </span>
               </TableCell>
               <TableCell className="whitespace-nowrap">
                 <Network id={transfer.network} />
               </TableCell>
-              <TableCell className="min-w-44">
+              <TableCell className="whitespace-nowrap">
                 {transfer.from === null ? (
                   <span className="text-muted-foreground">Unknown</span>
                 ) : (
-                  <Code long>{addressOf(transfer.from)}</Code>
+                  <span title={addressOf(transfer.from)}>
+                    <Code>{shortAddress(addressOf(transfer.from))}</Code>
+                  </span>
                 )}
               </TableCell>
               <TableCell className="whitespace-nowrap">
                 {transfer.status === 'confirmed' ? 'Final' : 'Not final yet'}
               </TableCell>
-              <TableCell className="min-w-48">
+              <TableCell className="whitespace-nowrap">
                 <TransactionLink network={transfer.network} hash={transfer.tx_hash} />
               </TableCell>
             </TableRow>
@@ -225,18 +243,11 @@ function Transfers({ payment }: { readonly payment: Payment }): ReactElement {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">What was sent to you</h2>
+        <h2 className="text-base font-semibold">Sent to your address</h2>
         <Table
-          caption="Forwards to your address"
-          columns={[
-            'Time',
-            { label: 'You got', align: 'end' },
-            { label: 'Fee', align: 'end' },
-            'Forwarded by',
-            'State',
-            'Transaction',
-          ]}
-          empty="Nothing was forwarded yet."
+          caption="Funds delivered to your address"
+          columns={['Time', { label: 'Amount', align: 'end' }, 'Your address', 'State', 'Transaction']}
+          empty="Nothing has been sent to your address yet."
           mobileCards={settlements.map((forward, index) => (
             <Card key={`${forward.tx_hash} ${String(index)}`} size="sm" role="listitem">
               <CardContent className="gap-2 text-xs">
@@ -245,22 +256,15 @@ function Transfers({ payment }: { readonly payment: Payment }): ReactElement {
                     <Amount asset={forward.asset} amount={forward.merchant_amount} />
                   </span>
                   <span className="text-muted-foreground">
-                    {forward.kind === 'deferred' ? 'Could not be forwarded' : 'Sent'}
+                    {forward.kind === 'deferred' ? 'Could not deliver' : 'Sent'}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
-                  <span>
-                    Fee: <Amount asset={forward.asset} amount={forward.fee_amount} />
-                  </span>
+                  <Code>{shortAddress(destinationAddress)}</Code>
                   <Time at={forward.block_time} />
                 </div>
-                <div className="flex flex-col gap-1 border-t pt-2">
-                  <span>
-                    Forwarded by: <ForwardedBy network={forward.network} wallet={forward.swept_by} />
-                  </span>
-                  <span>
-                    Tx: <TransactionLink network={forward.network} hash={forward.tx_hash} />
-                  </span>
+                <div className="border-t pt-2">
+                  Tx: <TransactionLink network={forward.network} hash={forward.tx_hash} />
                 </div>
               </CardContent>
             </Card>
@@ -268,20 +272,19 @@ function Transfers({ payment }: { readonly payment: Payment }): ReactElement {
         >
           {settlements.map((forward, index) => (
             <TableRow key={`${forward.tx_hash} ${String(index)}`}>
-              <TableCell className="text-muted-foreground">
+              <TableCell className="whitespace-nowrap text-muted-foreground">
                 <Time at={forward.block_time} />
               </TableCell>
-              <TableCell className="text-end font-medium">
+              <TableCell className="text-end font-medium whitespace-nowrap">
                 <Amount asset={forward.asset} amount={forward.merchant_amount} />
               </TableCell>
-              <TableCell className="text-end text-muted-foreground">
-                <Amount asset={forward.asset} amount={forward.fee_amount} />
+              <TableCell className="whitespace-nowrap">
+                <Code>{shortAddress(destinationAddress)}</Code>
               </TableCell>
-              <TableCell>
-                <ForwardedBy network={forward.network} wallet={forward.swept_by} />
+              <TableCell className="whitespace-nowrap">
+                {forward.kind === 'deferred' ? 'Could not deliver' : 'Sent'}
               </TableCell>
-              <TableCell>{forward.kind === 'deferred' ? 'Could not be forwarded' : 'Sent'}</TableCell>
-              <TableCell>
+              <TableCell className="whitespace-nowrap">
                 <TransactionLink network={forward.network} hash={forward.tx_hash} />
               </TableCell>
             </TableRow>

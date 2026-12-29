@@ -46,7 +46,7 @@ describe('what the payer reads about a payment that zkpay knows', () => {
     [
       'names what was sent too much',
       { status: 'overpaid', ...confirmed('26500000') },
-      { happened: 'You sent 1.50 USDC more than asked' },
+      { happened: 'Paid - you sent 1.50 USDC more than asked' },
     ],
     [
       'names the smallest amount that zkpay sends on',
@@ -73,8 +73,8 @@ describe('what the payer reads about a payment that zkpay knows', () => {
     ],
     [
       'repeats a status that is newer than this page',
-      { status: 'refunded' as Payment['status'] },
-      { happened: 'Status: refunded' },
+      { status: 'future_status' as Payment['status'] },
+      { happened: 'Status: future_status' },
     ],
   ] as const)('%s', (_case, changes, expected) => {
     expect(answers(changes)).toMatchObject(expected);

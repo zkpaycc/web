@@ -80,7 +80,7 @@ The `Map` stands in for your database. Setting `paid` twice changes nothing, and
 - Events can arrive out of order, so a `payment.confirmed` that is sent again can come after `payment.forwarded`. Always handle `payment.confirmed`, however late it is. Use `payment.sequence`, which goes up with each change, only to keep a status you display from going backwards.
 - Answer 2xx only after your database has committed.
 - Check the event type as well as `isPaid`. `payment.seen` and `payment.partial` are signed too, and other events about a paid payment, such as `payment.forwarded`, come later.
-- For a payment that can be paid many times (no amount, or kind `reusable` or `per_customer`), `isPaid` is always false. Add up `event.data.transfer` on each `payment.confirmed` instead, once for each `webhookId`.
+- For a payment that can be paid many times (no amount, or kind `per_customer`), `isPaid` is always false. Add up `event.data.transfer` on each `payment.confirmed` instead, once for each `webhookId`.
 
 ## Events
 

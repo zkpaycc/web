@@ -24,11 +24,16 @@ export type TransferOutcome =
   | { readonly kind: 'sent'; readonly hash: string; readonly executionMode: PaymentExecutionMode }
   | { readonly kind: 'switched' };
 
+export interface SendOptions {
+  readonly onExecutionMode?: (mode: PaymentExecutionMode) => void;
+}
+
 async function payFromEvmWallet(
   provider: Eip1193Provider,
   { payment, amount, options }: Transfer,
+  sendOptions?: SendOptions,
 ): Promise<TransferOutcome> {
-  const { decoded, anchor, display } = payment;
+  const { decoded, anchor, display, balances } = payment;
   const chainId = evmChainId(display.caip2);
   const addChainParams = buildEvmAddChainParams(display.caip2, options.rpcOverrideUrls);
   const connected = await connectEvmWallet(provider);
@@ -37,6 +42,7 @@ async function payFromEvmWallet(
     return { kind: 'switched' };
   }
 
+  const priorDepositBalance = sumOf(balances);
   const { hash, executionMode } = await sendEvmAtomicOrPlainPayment(
     provider,
     {
@@ -45,6 +51,8 @@ async function payFromEvmWallet(
       chainId,
       from: connected.address,
       amountAtomic: amount,
+      ...(priorDepositBalance > 0n ? { priorDepositBalance } : {}),
+      ...(sendOptions?.onExecutionMode === undefined ? {} : { onExecutionMode: sendOptions.onExecutionMode }),
     },
     addChainParams,
   );
@@ -86,10 +94,14 @@ async function payFromSuiWallet(
   return { kind: 'sent', hash: digest, executionMode };
 }
 
-export function sendPayment(wallet: BrowserWallet, transfer: Transfer): Promise<TransferOutcome> {
+export function sendPayment(
+  wallet: BrowserWallet,
+  transfer: Transfer,
+  sendOptions?: SendOptions,
+): Promise<TransferOutcome> {
   switch (wallet.family) {
     case 'eip155':
-      return payFromEvmWallet(wallet.provider, transfer).finally(wallet.refresh);
+      return payFromEvmWallet(wallet.provider, transfer, sendOptions).finally(wallet.refresh);
     case 'solana':
       return payFromSolanaWallet(wallet.adapter, transfer);
     case 'sui':

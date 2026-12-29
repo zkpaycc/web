@@ -8,7 +8,6 @@ export type Destination = Schemas['DestinationDto'];
 export type DestinationChange = Schemas['DestinationChangeItemDto'];
 export type EventDelivery = Schemas['EventDeliveryDto'];
 export type ExportedPayment = Schemas['ExportedPaymentDto'];
-export type Forward = Schemas['ForwardLedgerItemDto'];
 export type Merchant = Schemas['MerchantDto'];
 export type Payment = Schemas['PaymentResponseDto'];
 export type PaymentEvent = Schemas['EventDto'];

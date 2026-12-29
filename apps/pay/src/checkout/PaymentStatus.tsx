@@ -14,6 +14,7 @@ import type { VerifiedPayment } from '../pipeline.ts';
 import { isForwarded, type PaymentProgress } from '../payment-progress.ts';
 import { ProgressSteps } from './ProgressSteps.tsx';
 import type { StatusAnswers } from './status-text.ts';
+import { sortTransfersNewestFirst, TransferActivity } from './TransferActivity.tsx';
 
 function stepsDone(status: string, live: Payment): number | undefined {
   if (isPaid(live)) return isForwarded(live) ? 3 : 2;
@@ -39,20 +40,43 @@ function Transactions({ name, transactions }: TransactionsProps) {
   );
 }
 
+interface PartialProgressBarProps {
+  readonly received: bigint;
+  readonly asked: bigint;
+  readonly label: string;
+}
+
+function PartialProgressBar({ received, asked, label }: PartialProgressBarProps) {
+  const pct = asked > 0n ? Number((received * 100n) / asked) : 0;
+  const clamped = Math.max(0, Math.min(100, pct));
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={clamped}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      className="h-2 w-full overflow-hidden rounded-full bg-secondary"
+    >
+      <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${String(clamped)}%` }} />
+    </div>
+  );
+}
+
 interface FactsProps {
   readonly payment: VerifiedPayment;
   readonly live: Payment;
   readonly received: bigint;
-  readonly isReusable: boolean;
+  readonly status: string;
 }
 
-function Facts({ payment, live, received, isReusable }: FactsProps) {
+function Facts({ payment, live, received, status }: FactsProps) {
   const { locale, text: messages } = useLanguage();
   const { receipt: text } = messages;
-  const transfers = live.transfers.filter(({ status }) => status !== 'dropped');
+  const transfers = sortTransfersNewestFirst(live.transfers);
   const countingTransfers = transfers.filter(
-    ({ status, network, asset, match }) =>
-      status === 'confirmed' &&
+    ({ status: txStatus, network, asset, match }) =>
+      txStatus === 'confirmed' &&
       network === live.network &&
       asset === live.asset &&
       match !== 'wrong_asset' &&
@@ -63,36 +87,66 @@ function Facts({ payment, live, received, isReusable }: FactsProps) {
   const swept = live.settlements.filter(({ kind }) => kind === 'swept');
   const transferHashes = new Set(transfers.map(({ tx_hash: hash }) => hash.toLowerCase()));
   const sameTx =
-    !isReusable &&
     swept.length > 0 &&
     transferHashes.size === swept.length &&
     swept.every(({ tx_hash: hash }) => transferHashes.has(hash.toLowerCase()));
+  const asked = payment.decoded.terms.amount;
+  const isOverpaid = status === 'overpaid' && asked !== undefined && received > asked;
+  const hasMultipleTransfers = transfers.length >= 2;
+  const showActivity = hasMultipleTransfers || status === 'partial' || status === 'below_minimum';
+
   return (
-    <FactList className="border-t pt-6">
-      {isPaid(live) ? (
-        <>
+    <div className="flex flex-col gap-5 border-t pt-6">
+      {showActivity && transfers.length > 0 ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-medium text-muted-foreground">
+            {hasMultipleTransfers ? text.payments : text.payment}
+          </h2>
+          <TransferActivity transfers={live.transfers} settlements={live.settlements} />
+        </section>
+      ) : null}
+      <FactList>
+        {isOverpaid ? (
+          <>
+            <Fact name={text.requested}>
+              <Money amount={asked} coin={payment.coin} />
+            </Fact>
+            <Fact name={text.totalReceived}>
+              <Money amount={received} coin={payment.coin} />
+            </Fact>
+            <Fact name={text.extraSent}>
+              <Money amount={received - asked} coin={payment.coin} />
+            </Fact>
+          </>
+        ) : isPaid(live) ? (
           <Fact name={text.amount}>
             <Money amount={received} coin={payment.coin} />
           </Fact>
-          <Fact name={text.network}>{payment.display.networkName}</Fact>
-          {Number.isFinite(paidAt) ? (
-            <Fact name={text.time}>{formatLocalTime(new Date(paidAt), locale)}</Fact>
-          ) : null}
-        </>
-      ) : null}
-      {sameTx ? (
-        <Transactions name={text.paymentAndForward} transactions={swept} />
-      ) : (
-        <>
-          {isReusable ? null : <Transactions name={text.payment} transactions={transfers} />}
-          <Transactions name={text.forward} transactions={swept} />
-        </>
-      )}
-      <Fact name={text.ref}>
-        <CopyValue>{payment.paymentRef}</CopyValue>
-        <span className="block text-muted-foreground">{text.refHint}</span>
-      </Fact>
-    </FactList>
+        ) : null}
+        {isPaid(live) ? (
+          <>
+            <Fact name={text.network}>{payment.display.networkName}</Fact>
+            {Number.isFinite(paidAt) ? (
+              <Fact name={text.time}>{formatLocalTime(new Date(paidAt), locale)}</Fact>
+            ) : null}
+          </>
+        ) : null}
+        {showActivity ? (
+          sameTx ? null : <Transactions name={text.forward} transactions={swept} />
+        ) : sameTx ? (
+          <Transactions name={text.paymentAndForward} transactions={swept} />
+        ) : (
+          <>
+            <Transactions name={text.payment} transactions={transfers} />
+            <Transactions name={text.forward} transactions={swept} />
+          </>
+        )}
+        <Fact name={text.ref}>
+          <CopyValue>{payment.paymentRef}</CopyValue>
+          <span className="block text-muted-foreground">{text.refHint}</span>
+        </Fact>
+      </FactList>
+    </div>
   );
 }
 
@@ -120,22 +174,26 @@ interface PaymentStatusProps {
   readonly live: Payment | null;
   readonly progress: PaymentProgress;
   readonly answers: StatusAnswers;
-  readonly isReusable: boolean;
 }
 
-export function PaymentStatus({ payment, live, progress, answers, isReusable }: PaymentStatusProps) {
+export function PaymentStatus({ payment, live, progress, answers }: PaymentStatusProps) {
   const { status, received } = progress;
+  const asked = payment.decoded.terms.amount;
   const done = live === null ? undefined : stepsDone(status, live);
   const { happened, safe, next, blindSpot } = answers;
+  const showProgressBar =
+    asked !== undefined && (status === 'partial' || status === 'below_minimum');
+
   return (
     <StatusCard
       look={statusLook(status)}
       heading={happened}
       lines={[safe, next, blindSpot].filter((line) => line !== undefined)}
     >
+      {showProgressBar ? <PartialProgressBar received={received} asked={asked} label={happened} /> : null}
       {done === undefined ? null : <ProgressSteps done={done} />}
       {live !== null && (isPaid(live) || status === 'arrivals') ? <NextSteps live={live} /> : null}
-      {live === null ? null : <Facts payment={payment} live={live} received={received} isReusable={isReusable} />}
+      {live === null ? null : <Facts payment={payment} live={live} received={received} status={status} />}
     </StatusCard>
   );
 }

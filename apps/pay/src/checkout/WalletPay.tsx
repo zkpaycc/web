@@ -8,7 +8,7 @@ import { shorten } from '../components/TransactionLink.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useLanguage, type Language } from '../language.tsx';
 import { describeAmount } from '../money.ts';
-import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
+import { sumOf, type PaymentTerms, type VerifiedPayment } from '../pipeline.ts';
 import type { BrowserWallet } from '../wallets/browser-wallets.ts';
 import { explainWalletError, type WalletProblem } from '../wallets/wallet-problem.ts';
 import { WalletButtons } from '../wallets/WalletButtons.tsx';
@@ -27,7 +27,7 @@ function actionOf(
 }
 
 type Notice =
-  | { readonly kind: 'confirm'; readonly wallet: BrowserWallet }
+  | { readonly kind: 'confirm'; readonly wallet: BrowserWallet; readonly isDirect: boolean }
   | { readonly kind: 'switched'; readonly wallet: BrowserWallet }
   | { readonly kind: 'problem'; readonly wallet: BrowserWallet; readonly problem: WalletProblem };
 
@@ -43,6 +43,9 @@ function WalletNotice({ notice, payment }: WalletNoticeProps) {
   const { networkName } = payment.display;
 
   if (notice.kind === 'confirm') {
+    if (notice.isDirect) {
+      return <SpokenNote variant="info" Icon={WalletIcon} lines={[text.confirmDirect(name)]} />;
+    }
     const { groups, index } = markedGroup(payment.deposit.address);
     return <SpokenNote variant="info" Icon={WalletIcon} lines={[text.confirm(name, groups[index] ?? '')]} />;
   }
@@ -78,9 +81,20 @@ export function WalletPay({ terms, wallets, payment, amount, obstacle, onSent }:
 
   const pay = async (wallet: BrowserWallet): Promise<void> => {
     if (payment === undefined || amount === undefined) return;
-    setNotice({ kind: 'confirm', wallet });
+    const isDirect =
+      !payment.display.caip2.startsWith('eip155:') ||
+      (payment.decoded.terms.asset === undefined && sumOf(payment.balances) === 0n && amount > 1n);
+    setNotice({ kind: 'confirm', wallet, isDirect });
     try {
-      const outcome = await sendPayment(wallet, { payment, amount, options });
+      const outcome = await sendPayment(
+        wallet,
+        { payment, amount, options },
+        {
+          onExecutionMode: (mode) => {
+            setNotice({ kind: 'confirm', wallet, isDirect: mode === 'direct-settle' });
+          },
+        },
+      );
       if (outcome.kind === 'switched') {
         setNotice({ kind: 'switched', wallet });
         return;

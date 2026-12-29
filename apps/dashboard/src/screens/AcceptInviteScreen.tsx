@@ -83,7 +83,7 @@ function ReceivedInviteForm({
     <>
       <p className="text-sm text-pretty">
         {invite.merchant.display_name ?? 'A merchant'} invites this wallet to work in its account.
-        You will see every payment, create links and send refunds. Only the owner changes where the
+        You will see every payment and create new payments. Only the owner changes where the
         money goes. The invite ends on <Time at={invite.expires_at} />.
       </p>
       <div className="flex flex-col gap-1.5">

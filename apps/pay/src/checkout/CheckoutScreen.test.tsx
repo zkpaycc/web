@@ -490,13 +490,14 @@ describe('the checkout of a payment that takes any amount', () => {
     const payment = await mint({ amount: null });
     const { reader, answer } = slowNetwork(evmNetworkOf(payment));
     openCheckout(payment, reader);
+    fireEvent.click(screen.getByRole('button', { name: 'Set a specific amount' }));
     const field = screen.getByLabelText<HTMLInputElement>('How much are you paying?');
     field.focus();
     fireEvent.change(field, { target: { value: '12.5' } });
 
     answer();
 
-    expect(await screen.findByText('Waiting for your payment')).toBeDefined();
+    expect(await screen.findByText('Live - watching for payments')).toBeDefined();
     expect(document.activeElement).toBe(field);
     expect(field.value).toBe('12.5');
   });
@@ -504,9 +505,10 @@ describe('the checkout of a payment that takes any amount', () => {
   it('puts the amount that the payer types into the QR code', async () => {
     const payment = await mint({ amount: null });
     openCheckout(payment, evmNetworkOf(payment));
-    await screen.findByText('Waiting for your payment');
+    await screen.findByText('Live - watching for payments');
     expect(screen.getByRole('heading', { level: 1, name: 'Send any amount of USDC' })).toBeDefined();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Set a specific amount' }));
     fireEvent.change(screen.getByLabelText('How much are you paying?'), { target: { value: '12.5' } });
 
     expect(screen.getByText(/uint256=12500000$/)).toBeDefined();
@@ -519,20 +521,24 @@ describe('the checkout of a payment that takes any amount', () => {
     expect(screen.getByText(REUSABLE_NOTE)).toBeDefined();
   });
 
-  it('lists what has arrived, because each payer has to find their own', async () => {
+  it('lists what has arrived, newest first, because each payer has to find their own', async () => {
     const payment = await mint({ amount: null });
     const answer = paymentAnswer(payment, {
-      kind: 'reusable',
+      kind: 'per_customer',
       amount: null,
       status: 'arrivals',
       received: { confirmed: '30000000', pending: '0' },
-      transfers: [transferAnswer('10000000'), transferAnswer('20000000'), transferAnswer('1', { status: 'dropped' })],
+      transfers: [
+        transferAnswer('10000000', { block_time: '2026-12-18T10:00:00Z' }),
+        transferAnswer('20000000', { block_time: '2026-12-18T11:00:00Z' }),
+        transferAnswer('1', { status: 'dropped', block_time: '2026-12-18T12:00:00Z' }),
+      ],
     });
     openCheckout(payment, evmNetworkOf(payment), { apiBaseUrl: API, options: { fetchFn: zkpayKnowing(answer) } });
 
-    const heading = await screen.findByRole('heading', { name: 'Arrivals at this address' });
+    const heading = await screen.findByRole('heading', { name: 'Payments received' });
     const arrivals = within(heading.closest('[data-slot="card"]') as HTMLElement).getAllByRole('listitem');
-    expect(arrivals.map(({ textContent }) => textContent.slice(0, 10))).toEqual(['10.00 USDC', '20.00 USDC']);
+    expect(arrivals.map(({ textContent }) => textContent.slice(0, 10))).toEqual(['20.00 USDC', '10.00 USDC']);
     expect(addressesInView()).toEqual([payment.deposit.address]);
   });
 
@@ -542,7 +548,7 @@ describe('the checkout of a payment that takes any amount', () => {
   ])('says for %s whether a service may send with too little gas: %s', async (asset, isNoted) => {
     const payment = await mint({ asset, amount: null });
     openCheckout(payment, evmNetworkOf(payment));
-    await screen.findByText('Waiting for your payment');
+    await screen.findByText('Live - watching for payments');
 
     expect(pageText().includes('A few services send with too little gas.')).toBe(isNoted);
   });

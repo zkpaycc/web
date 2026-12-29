@@ -13,7 +13,7 @@ curl https://api.zkpay.cc/v2/payments \
 
 Create keys in the [dashboard](https://app.zkpay.cc). A `zk_test_` key only sees testnets and a `zk_live_` key only sees mainnets. Creating a payment with the wrong one gives `403` with the code `forbidden` and `details.reason` `key_mode_mismatch`.
 
-A key can create payments, read your payments, events and forwards, and note how you closed a payment by hand. It cannot change your account. Adding a webhook endpoint or a destination takes a sign-in to the dashboard with the owner's wallet. The [API reference](/api) says for each route whether it takes a key, a sign-in or nothing.
+A key can create payments, read your payments and events, and note how you closed a payment by hand. It cannot change your account. Adding a webhook endpoint or a destination takes a sign-in to the dashboard with the owner's wallet. The [API reference](/api) says for each route whether it takes a key, a sign-in or nothing.
 
 ## Errors
 

@@ -162,13 +162,13 @@ test.describe('ChoiceField', () => {
   test('has a name, names its choices and answers the arrow keys', async ({ page }) => {
     await page.goto('/');
     const group = page.getByRole('radiogroup', { name: 'Kind of link' });
-    const once = group.getByRole('radio', { name: 'One payment' });
-    const reusable = group.getByRole('radio', { name: 'Reusable' });
+    const once = group.getByRole('radio', { name: 'One-time' });
+    const perCustomer = group.getByRole('radio', { name: 'Per customer' });
     await expect(once).toBeChecked();
 
     await once.press('ArrowDown');
-    await expect(reusable).toBeChecked();
-    await expect(reusable).toBeFocused();
+    await expect(perCustomer).toBeChecked();
+    await expect(perCustomer).toBeFocused();
 
     await group.getByText('For an order or an invoice.').click();
     await expect(once).toBeChecked();

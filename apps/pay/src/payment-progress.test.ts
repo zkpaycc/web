@@ -81,7 +81,6 @@ describe('progressOf, from what zkpay says', () => {
 
   it.each([
     ['takes any amount', undefined, 'single'],
-    ['is reusable', ASKED, 'reusable'],
     ['belongs to one customer', ASKED, 'per_customer'],
   ])('keeps the way to pay open on an address that %s, because the last payment may be from anybody', (_name, asked, kind) => {
     const seen = progress({ asked, payment: atZkpay('seen', '0', '5000000', { kind }) });
@@ -94,9 +93,9 @@ describe('progressOf, from what zkpay says', () => {
   });
 
   it.each(['wrong_network', 'wrong_asset', 'held', 'a_status_from_next_year'])(
-    'keeps the way to pay open on a reusable address whose last payment is "%s", because it was somebody else\'s',
+    'keeps the way to pay open on a channel address whose last payment is "%s", because it was somebody else\'s',
     (status) => {
-      expect(progress({ payment: atZkpay(status, '0', '0', { kind: 'reusable' }) }).controls).toBe('open');
+      expect(progress({ payment: atZkpay(status, '0', '0', { kind: 'per_customer' }) }).controls).toBe('open');
     },
   );
 

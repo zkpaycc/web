@@ -17,9 +17,19 @@ interface PaymentAddressProps {
   readonly isReusable: boolean;
   readonly isMainWay: boolean;
   readonly costs: SolanaCosts;
+  readonly hideDisclosures?: boolean;
 }
 
-export function PaymentAddress({ ref, terms, payment, due, isReusable, isMainWay, costs }: PaymentAddressProps) {
+export function PaymentAddress({
+  ref,
+  terms,
+  payment,
+  due,
+  isReusable,
+  isMainWay,
+  costs,
+  hideDisclosures = false,
+}: PaymentAddressProps) {
   const language = useLanguage();
   const { address: text } = language.text;
   const { apiBaseUrl } = usePayEnvironment();
@@ -43,20 +53,22 @@ export function PaymentAddress({ ref, terms, payment, due, isReusable, isMainWay
       {isComputedHere(terms, payment, apiBaseUrl) ? <Note>{text.computedHere}</Note> : null}
       {isReusable ? <Note>{text.reusable}</Note> : null}
       <AddressNotes terms={terms} costs={costs} />
-      <div className="mt-1 divide-y border-t">
-        <Disclosure title={text.walletWarning}>
-          {isReusable ? null : <p>{text.firstSend}</p>}
-          <p>{text.lookalike}</p>
-        </Disclosure>
-        <Disclosure title={text.fromExchange}>
-          <ul className="list-disc space-y-1 ps-5">
-            <li>{text.exchangeNetwork(networkName)}</li>
-            {due === undefined ? null : <li>{text.exchangeAmount(formatMoney(due, coin, language))}</li>}
-            <li>{text.exchangeMemo}</li>
-            <li>{text.exchangeMinimum}</li>
-          </ul>
-        </Disclosure>
-      </div>
+      {hideDisclosures ? null : (
+        <div className="mt-1 divide-y border-t">
+          <Disclosure title={text.walletWarning}>
+            {isReusable ? null : <p>{text.firstSend}</p>}
+            <p>{text.lookalike}</p>
+          </Disclosure>
+          <Disclosure title={text.fromExchange}>
+            <ul className="list-disc space-y-1 ps-5">
+              <li>{text.exchangeNetwork(networkName)}</li>
+              {due === undefined ? null : <li>{text.exchangeAmount(formatMoney(due, coin, language))}</li>}
+              <li>{text.exchangeMemo}</li>
+              <li>{text.exchangeMinimum}</li>
+            </ul>
+          </Disclosure>
+        </div>
+      )}
     </div>
   );
 }

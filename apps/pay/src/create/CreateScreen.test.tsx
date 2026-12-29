@@ -68,10 +68,6 @@ function chooseAnotherToken(address: string): void {
   type(field('Token address'), address);
 }
 
-function bill(): string[] {
-  return screen.getAllByRole('definition').map(({ textContent }) => textContent);
-}
-
 function descriptionOf(input: HTMLInputElement): string {
   const ids = input.getAttribute('aria-describedby')?.split(' ') ?? [];
   return ids.map((id) => document.getElementById(id)?.textContent).join(' ');
@@ -115,15 +111,13 @@ describe('the form for a payment link', () => {
     expect(screen.getByText('It takes 10.00 USDC on Base Sepolia.')).toBeDefined();
   });
 
-  it('shows what the merchant receives while they type', () => {
+  it('shows the link summary without repeating fee math, and switches to open amount when cleared', () => {
     openForm();
-    expect(bill()).toEqual(['10.00 USDC', '0.05 USDC', '9.95 USDC']);
-
-    type(amountField(), '1,5');
-    expect(bill()).toEqual(['-', '-', '-']);
+    expect(screen.getByRole('heading', { name: 'Link summary' })).toBeDefined();
+    expect(screen.queryByText(/0\.5%|zkpay fee|You receive/i)).toBeNull();
+    expect(screen.queryAllByRole('definition')).toEqual([]);
 
     type(amountField(), '');
-    expect(screen.queryAllByRole('definition')).toEqual([]);
     expect(screen.getByText(/^This link takes any amount, any number of times\./)).toBeDefined();
   });
 

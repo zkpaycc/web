@@ -31,7 +31,7 @@ async function seedMerchant(api: FakeApi, wallet: EvmTestWallet, origin: string,
   });
   const signedText = actionText(
     'destination.set',
-    { family: 'eip155', destination: MY_ADDRESSES.eip155, replaces: null },
+    { family: 'eip155', destination: MY_ADDRESSES.eip155 },
     {
       destination: () => {
         throw new Error('Unexpected destination lookup');
@@ -128,23 +128,15 @@ export const SCREENS: readonly DashboardScreen[] = [
   signedInScreen('home', '/', 'Home'),
   signedInScreen('home in test mode', '/test', 'Home, test mode'),
   signedInScreen('payments', '/test/payments', 'Payments'),
+  signedInScreen('payments needs attention', '/test/payments?exception=any', 'Payments'),
   signedInScreen('payments empty', '/payments', 'Payments', { withData: false }),
   signedInScreen('payment detail', `/test/payments/${OVERPAID_PAYMENT.id}`, `Payment ${OVERPAID_PAYMENT.ref}`),
-  signedInScreen('payment detail with refund open', `/test/payments/${OVERPAID_PAYMENT.id}`, `Payment ${OVERPAID_PAYMENT.ref}`, {
+  signedInScreen('new payment in test mode', '/test/payments/new', 'New payment', {
     then: async (page) => {
-      await page.getByRole('button', { name: 'Refund this payment', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'Review the refund', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Create payment', exact: true })).toBeVisible();
     },
   }),
-  signedInScreen('forwards', '/test/forwards', 'Forwards'),
-  signedInScreen('exceptions', '/test/exceptions', 'Exceptions'),
-  signedInScreen('links', '/test/links', 'Payment links'),
-  signedInScreen('new link in test mode', '/test/links/new', 'Create a payment link', {
-    then: async (page) => {
-      await expect(page.getByRole('button', { name: 'Create the link', exact: true })).toBeVisible();
-    },
-  }),
-  signedInScreen('new link in live mode', '/links/new', 'Create a payment link'),
+  signedInScreen('new payment in live mode', '/payments/new', 'New payment'),
   signedInScreen('webhooks', '/webhooks', 'Webhooks'),
   signedInScreen('webhook detail', '/webhooks/wh_1', 'Webhook endpoint'),
   signedInScreen('API keys in test mode', '/test/developers/keys', 'API keys, test mode'),

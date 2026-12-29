@@ -400,8 +400,9 @@ describe('the history from zkpay', () => {
     expect(part('api-history').dataset['source']).toBe('api');
     expect(listOf('Transfers, from zkpay').getAllByRole('listitem')).toHaveLength(1);
     expect(listOf('Transfers, from zkpay').getByText('25.00 USDC')).toBeDefined();
-    const [forwarded, deferred] = listOf('Forwards, from zkpay').getAllByRole('listitem');
-    expect(forwarded?.textContent).toMatch(/24\.875 USDC.*Sent to the recipient.*zkpay fee: 0\.125 USDC/);
+    const [deferred, forwarded] = listOf('Forwards, from zkpay').getAllByRole('listitem');
+    expect(forwarded?.textContent).toMatch(/24\.875 USDC.*Sent to the recipient/);
+    expect(forwarded?.textContent).not.toContain('zkpay fee');
     expect(deferred?.textContent).toMatch(/5\.00 USDC.*Could not be forwarded/);
     expect(deferred?.textContent).not.toContain('zkpay fee');
     const [unknown] = within(part('unknown-tokens')).getAllByRole('listitem');
@@ -436,7 +437,7 @@ describe('the history from zkpay', () => {
     await turnOn();
 
     expect(await screen.findByRole('region', { name: 'Transfers, from zkpay' })).toBeDefined();
-    const [expected, other] = listOf('Transfers, from zkpay').getAllByRole('listitem');
+    const [other, expected] = listOf('Transfers, from zkpay').getAllByRole('listitem');
     expect(expected?.textContent).not.toContain('Different coin');
     expect(other?.textContent).toMatch(/^0\.02 ETH.*Different coin/);
     expect(screen.queryByRole('region', { name: 'Forwards, from zkpay' })).toBeNull();

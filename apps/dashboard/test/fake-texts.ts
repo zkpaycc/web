@@ -6,6 +6,7 @@ interface Fields {
 
 export interface Found {
   readonly destination: (reference: unknown) => { family: string; address: string };
+  readonly activeFor?: (family: string) => { family: string; address: string } | undefined;
   readonly teamWallet: (id: unknown) => { family: string; address: string; role: string };
 }
 
@@ -15,15 +16,16 @@ const NEW_IDS = 'Applies to: new ids only; issued ids keep paying their own dest
 
 /** The words of each owner action, written down apart from the dashboard's own. */
 const WRITERS: Readonly<Record<string, Writer>> = {
-  'destination.set': ({ family, destination, replaces }, found) => [
-    replaces === null || replaces === undefined ? 'add a destination' : 'change your destination',
-    `Network family: ${String(family)}`,
-    `New destination: ${String(destination)}`,
-    ...(replaces === null || replaces === undefined
-      ? []
-      : [`Replaces: ${found.destination(replaces).address}`]),
-    NEW_IDS,
-  ],
+  'destination.set': ({ family, destination }, found) => {
+    const replaced = found.activeFor?.(String(family));
+    return [
+      replaced === undefined ? 'add a destination' : 'change your destination',
+      `Network family: ${String(family)}`,
+      `New destination: ${String(destination)}`,
+      ...(replaced === undefined ? [] : [`Replaces: ${replaced.address}`]),
+      NEW_IDS,
+    ];
+  },
   'destination.retire': (params, found) => {
     const { family, address } = found.destination(params['destination_id']);
     return ['retire a destination', `Network family: ${family}`, `Destination: ${address}`];
@@ -78,8 +80,21 @@ export function actionText(
   found: Found,
   merchant: Named,
   stamp: Stamp,
+  destinations?: readonly { readonly family: string; readonly status: string; readonly destination: string }[],
 ): string {
-  const [title = '', ...lines] = WRITERS[action]?.(params, found) ?? [];
+  const enrichedFound: Found =
+    destinations === undefined
+      ? found
+      : {
+          ...found,
+          activeFor: (family) => {
+            const active = destinations.find((d) => d.family === family && d.status === 'active');
+            return active === undefined
+              ? undefined
+              : { family: active.family, address: active.destination.slice(active.destination.lastIndexOf(':') + 1) };
+          },
+        };
+  const [title = '', ...lines] = WRITERS[action]?.(params, enrichedFound) ?? [];
   return ownerText(title, lines, merchant, stamp);
 }
 

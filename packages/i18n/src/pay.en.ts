@@ -93,6 +93,7 @@ export const payEn = {
       'One payment transaction. Your wallet will never be asked to approve spending or to sign a message.',
     confirm: (wallet: string, group: string) =>
       `Confirm in ${wallet}. Check that ${group} appears in the middle of the address.`,
+    confirmDirect: (wallet: string) => `Confirm the payment in ${wallet}.`,
     switched: (wallet: string, network: string) =>
       `Switched ${wallet} to ${network}. Press Pay again to confirm your transfer.`,
     sent: (wallet: string) => `Sent from ${wallet}`,
@@ -197,7 +198,7 @@ export const payEn = {
         next: `Send ${missing} more to the same address, on ${network}.`,
       }),
       overpaid: ({ surplus }: StatusFacts): StatusText => ({
-        happened: `You sent ${surplus} more than asked`,
+        happened: `Paid - you sent ${surplus} more than asked`,
         safe: 'It goes to the recipient with the rest. zkpay never holds funds.',
         next: 'Only the seller can send it back. Contact them.',
       }),
@@ -262,18 +263,38 @@ export const payEn = {
   },
 
   arrivals: {
-    heading: 'Arrivals at this address',
-    keepsWorking: 'This address keeps working. Anything sent later also goes to the recipient.',
+    heading: 'Payments received',
+    keepsWorking: 'This address stays open for future payments. Anything sent later also goes to the recipient.',
     from: 'From',
     senderUnknown: 'Sender not shown',
-    unconfirmed: 'Not confirmed yet',
+    unconfirmed: 'Confirming',
+    confirmed: 'Confirmed',
+    sent: 'Sent to recipient',
+    newPill: 'New',
+    liveArrival: (amount: string) => `New payment detected: ${amount}`,
+    viewActivity: (latest: string) => `Latest: ${latest}`,
+  },
+
+  channel: {
+    badge: 'Payment channel',
+    totalReceived: 'Total received',
+    paymentsReceived: 'Payments received',
+    statusLabel: 'Status',
+    watching: 'Live - watching for payments',
+    confirming: 'Confirming a payment',
+    setAmount: 'Set a specific amount',
+    hideAmount: 'Hide amount field',
   },
 
   receipt: {
     amount: 'Amount',
+    requested: 'Requested',
+    totalReceived: 'Total received',
+    extraSent: 'Extra sent',
     network: 'Network',
     time: 'Paid at',
     payment: 'Your transaction',
+    payments: 'Your transactions',
     forward: 'Transfer to the recipient',
     paymentAndForward: 'Payment and transfer to the recipient',
     ref: 'Payment ref',
@@ -537,7 +558,6 @@ export const payEn = {
     transfers: 'Transfers, from zkpay',
     forwards: 'Forwards, from zkpay',
     unknownTokens: 'Unknown tokens, from zkpay',
-    fee: 'zkpay fee',
     forwarded: 'Sent to the recipient',
     notForwarded: 'Could not be forwarded',
 
@@ -611,7 +631,6 @@ export const payEn = {
     splitHint: 'Based on the balance now. Your wallet pays the network fee.',
     balanceUnknown: "Without it, this page can't tell how much there is to forward.",
     atAddress: 'At the payment address',
-    fee: 'zkpay fee (0.5%)',
     toRecipient: 'To the recipient',
     tooSmall: 'Too small to forward. It will go with the next payment.',
     nothing: 'There is nothing to forward at this address right now.',
@@ -651,11 +670,8 @@ export const payEn = {
     amount: 'Amount (optional)',
     amountHint: 'Leave it empty to take any amount, any number of times.',
 
-    bill: 'What you receive',
-    payerSends: 'Your payer sends',
-    youReceive: 'You receive',
+    summaryHeading: 'Link summary',
     anyAmount: 'This link takes any amount, any number of times. Its record lists every payment that arrives.',
-    fee: "The contract pays zkpay a 0.5% fee when it forwards the money, rounded up to the token's smallest unit. The rest goes straight to your address.",
     lowGas:
       "A few services send native coin with too little gas. If a payer's exchange withdrawal fails, the money stays with their exchange.",
     submit: 'Create payment link',

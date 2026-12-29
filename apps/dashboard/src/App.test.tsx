@@ -323,9 +323,9 @@ describe('pages', () => {
   it('change without a page load, and go back with the browser', async () => {
     await openAt('/test');
 
-    follow('Forwards');
-    await screen.findByRole('heading', { name: 'Forwards' });
-    expect(window.location.pathname).toBe('/test/forwards');
+    follow('Payments');
+    await screen.findByRole('heading', { name: 'Payments' });
+    expect(window.location.pathname).toBe('/test/payments');
     window.history.back();
 
     expect(await screen.findByRole('heading', { name: 'Home, test mode' })).toBeDefined();
@@ -351,7 +351,7 @@ describe('pages', () => {
   it('move the focus to the new page', async () => {
     await openAt('/test');
 
-    follow('Forwards');
+    follow('Payments');
 
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByRole('main'));
@@ -367,8 +367,8 @@ describe('pages', () => {
   it('keep the menu when one of them breaks', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { api } = await signedInOwner();
-    api.failNext('GET', '/v2/forwards', { status: 200, body: { next_cursor: null } });
-    openApp(api, '/forwards');
+    api.failNext('GET', '/v2/webhook-endpoints', { status: 200, body: {} });
+    openApp(api, '/webhooks');
 
     await screen.findByText('This page stopped working');
     follow('Payments');

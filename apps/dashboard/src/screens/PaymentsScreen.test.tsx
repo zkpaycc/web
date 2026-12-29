@@ -41,11 +41,11 @@ describe('PaymentsScreen', () => {
     await open();
 
     const [row = []] = rowsOf(TABLE);
-    expect(row[1]?.replaceAll(/\W/g, '')).toContain(payment.ref.replaceAll(/\W/g, ''));
-    expect(row.slice(2, 4)).toEqual(['One-time', '25.00 USDC']);
-    expect(row[4]).toContain('Base Sepolia');
-    expect(row[5]).toContain('Paid in part');
-    expect(row.slice(6)).toEqual(['Sent to you', 'order 7', 'Matches your pinned list']);
+    expect(row[0]?.replaceAll(/\W/g, '')).toContain('order7');
+    expect(row.slice(1, 3)).toEqual(['One-time', '25.00 USDC']);
+    expect(row[3]).toContain('Base Sepolia');
+    expect(row[4]).toContain('Paid in part');
+    expect(row[5]).toContain('Copy link');
   });
 
   it('marks a payment that pays an address which is not in the account', async () => {
@@ -72,20 +72,19 @@ describe('PaymentsScreen', () => {
     await open();
     fill('Status', 'waiting');
     fill('Network', 'eip155:84532');
-    fill('Kind', 'single');
+    click('Date range');
     fill('Created from', '2026-12-18');
     fill('Created to', '2026-12-18');
     click('Search');
 
     await waitFor(() => {
       expect(window.location.search).toBe(
-        '?status=waiting&network=eip155%3A84532&kind=single&created_from=2026-12-18&created_to=2026-12-18',
+        '?status=waiting&network=eip155%3A84532&created_from=2026-12-18&created_to=2026-12-18',
       );
     });
     expect(lastQuery()).toEqual({
       status: 'waiting',
       network: 'eip155:84532',
-      kind: 'single',
       created_from: new Date('2026-12-18T00:00:00').toISOString(),
       created_to: new Date('2026-12-19T00:00:00').toISOString(),
       livemode: 'false',
@@ -95,7 +94,7 @@ describe('PaymentsScreen', () => {
   it('keeps the filters on the next page, without those nobody searched for', async () => {
     world.merchant.payments = Array.from({ length: 30 }, () => payment);
     await open('?status=waiting');
-    fill('Kind', 'reusable');
+    fill('Network', 'eip155:84532');
 
     follow('Older');
 
@@ -137,7 +136,7 @@ describe('PaymentsScreen', () => {
     const files = savedFiles();
     await open();
 
-    click('Download the last 366 days (CSV)');
+    click('Export CSV (366d)');
 
     await waitFor(() => {
       expect(files.map(({ name }) => name)).toEqual(['zkpay-payments-test.csv']);
@@ -153,7 +152,7 @@ describe('PaymentsScreen', () => {
     await open();
     world.api.failNext('GET', '/v2/exports', { status: 503 });
 
-    click('Download the last 366 days (CSV)');
+    click('Export CSV (366d)');
 
     expect(await screen.findByText(/zkpay answered with error 503/)).toBeDefined();
     expect(files).toEqual([]);

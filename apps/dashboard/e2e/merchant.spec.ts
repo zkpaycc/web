@@ -50,7 +50,7 @@ test('a new merchant confirms an address with one signature and shares a payment
   await follow(page, 'Pay yourself on testnet');
   await page.getByLabel('Amount in USDC').fill('25.00');
   await expectAccessible(page);
-  await press(page, 'Create the link');
+  await press(page, 'Create payment');
 
   await expect(heading(page, 'Share your payment link')).toBeVisible();
   await expectAccessible(page);
@@ -58,7 +58,7 @@ test('a new merchant confirms an address with one signature and shares a payment
   await expect(page.getByText('25.00 USDC').first()).toBeVisible();
 });
 
-test('an excess is paid back once, although the first try to save it fails', async ({
+test('an exception can be accepted as paid from the Needs attention view', async ({
   page,
   api,
   extension,
@@ -69,30 +69,22 @@ test('an excess is paid back once, although the first try to save it fails', asy
     payments: [
       {
         ...asked,
-        status: 'paid',
+        status: 'overpaid',
         exceptions: ['overpaid'],
         received: { confirmed: '30000000', pending: '0' },
         transfers: [transferOf(asked, '30000000')],
       },
     ],
   });
-  api.failNext('POST', `/v2/payments/${asked.id}/resolution`, 'lost');
-  await signIn(page, `/test/payments/${asked.id}`);
+  await signIn(page, '/test/payments?exception=any');
 
-  await press(page, 'Refund this payment');
-  await page.getByRole('checkbox', { name: 'I checked this address with the customer' }).click();
+  await expect(page.getByRole('link', { name: 'Needs attention' })).toHaveAttribute('aria-current', 'page');
   await expectAccessible(page);
-  await press(page, 'Review the refund');
-  await expectAccessible(page);
-  await press(page, 'Send with Test Wallet');
-  await expect(page.getByText(/has not saved it yet\. Nothing will be sent again/)).toBeVisible();
-  await page.reload();
-  await press(page, 'Save it again');
+  await press(page, 'Accept as paid');
 
-  await expect(page.getByText('You paid this customer back.')).toBeVisible();
+  await expect(page.getByText('You accepted it as paid.')).toBeVisible();
   await expectAccessible(page);
-  expect(extension.wallet.sent).toHaveLength(1);
-  expect(merchant.payments[0]?.owner?.refund_tx_hash).toBe(`0x${'1'.padStart(64, '0')}`);
+  expect(merchant.payments[0]?.owner?.resolution).toBe('marked_paid');
 });
 
 test('a merchant moves to a new address, and the old one stays in the list', async ({
