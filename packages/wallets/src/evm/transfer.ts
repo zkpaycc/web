@@ -1,6 +1,6 @@
 import type { DecodedId, VerifiedAnchor } from '@zkpay/core';
 import type { EvmExecutionMode } from '@zkpay/sdk/evm/pay';
-import { encodeFunctionData, getAddress, toHex, zeroAddress, type Address, type Hex } from 'viem';
+import { encodeFunctionData, getAddress, toHex, type Address, type Hex } from 'viem';
 import { NotSentError, beforeSending, whileSending } from '../errors.ts';
 import {
   EvmNetworkMismatchError,
@@ -21,20 +21,6 @@ const ERC20_TRANSFER_ONLY_ABI = [
       { name: 'amount', type: 'uint256' },
     ],
     outputs: [{ name: '', type: 'bool' }],
-  },
-] as const;
-
-const FACTORY_SWEEP_ONLY_ABI = [
-  {
-    type: 'function',
-    name: 'sweep',
-    stateMutability: 'nonpayable',
-    inputs: [
-      { name: 'destination', type: 'address' },
-      { name: 'digest', type: 'bytes32' },
-      { name: 'assets', type: 'address[]' },
-    ],
-    outputs: [],
   },
 ] as const;
 
@@ -108,44 +94,13 @@ export async function sendEvmAtomicOrPlainPayment(
       getAddress(request.from),
       request.chainId,
     );
-    const basePlan = planEvmPayment({
+    return planEvmPayment({
       id: request.id,
       anchor: request.anchor,
       amount: request.amountAtomic,
       atomicSupport,
+      priorDepositBalance: request.priorDepositBalance ?? 0n,
     });
-    if (
-      request.id.terms.asset === undefined &&
-      (request.priorDepositBalance ?? 0n) > 0n &&
-      basePlan.kind === 'direct-native'
-    ) {
-      if (atomicSupport === 'supported' || atomicSupport === 'ready') {
-        return {
-          ...basePlan,
-          kind: 'eip5792-batch' as const,
-          executionMode: 'direct-settle' as const,
-          calls: [
-            basePlan.fallback,
-            {
-              to: basePlan.factory,
-              data: encodeFunctionData({
-                abi: FACTORY_SWEEP_ONLY_ABI,
-                functionName: 'sweep',
-                args: [basePlan.destination, basePlan.digest, [zeroAddress]],
-              }),
-              value: 0n,
-            },
-          ],
-        };
-      }
-      return {
-        ...basePlan,
-        kind: 'plain-transfer' as const,
-        executionMode: 'plain-transfer' as const,
-        calls: [basePlan.fallback],
-      };
-    }
-    return basePlan;
   });
   request.onExecutionMode?.(plan.kind === 'plain-transfer' ? 'plain-transfer' : 'direct-settle');
   const sent = await whileSending(() =>

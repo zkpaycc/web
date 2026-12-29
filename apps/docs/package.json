@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@zkpay/i18n": "workspace:*",
-    "@zkpay/sdk": "2.4.0",
+    "@zkpay/sdk": "2.4.1",
     "@zkpay/site": "workspace:*",
     "@zkpay/ui": "workspace:*",
     "cn": "0.5.2",

@@ -13,7 +13,7 @@
   "dependencies": {
     "@zkpay/core": "2.4.0",
     "@zkpay/registry": "2.4.0",
-    "@zkpay/sdk": "2.4.0",
+    "@zkpay/sdk": "2.4.1",
     "viem": "2.58.14"
   },
   "scripts": {
