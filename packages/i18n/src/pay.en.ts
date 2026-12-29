@@ -313,7 +313,7 @@ export const payEn = {
     stayForReceipt: 'Stay for receipt',
     backTo: (host: string) => `Back to ${host}`,
     copyStatusLink: 'Copy status link',
-    elapsed: (time: string) => `Waiting for ${time}`,
+    elapsed: (time: string) => `Waiting: ${time}`,
   },
 
   confirmationTimes: {

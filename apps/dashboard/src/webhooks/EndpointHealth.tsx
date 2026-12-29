@@ -17,16 +17,16 @@ export function EndpointHealth({
       <AlertTriangleIcon />
       <AlertDescription>
         <p>
-          <Code long>{url}</Code>{' '}
-          {isDisabled
-            ? 'is disabled and gets no events.'
-            : 'is failing. Each new event gets one try until one of them goes through.'}
+          <Code long>{url}</Code> is {status}
           {since === null ? null : (
             <>
               {' '}
-              Since <Time at={since} />.
+              since <Time at={since} />
             </>
-          )}{' '}
+          )}
+          {isDisabled
+            ? ' and gets no events.'
+            : '. Each new event gets one try until one of them goes through.'}{' '}
           Fix the server, then send a test ping. A 2xx answer turns the endpoint on again.
         </p>
       </AlertDescription>

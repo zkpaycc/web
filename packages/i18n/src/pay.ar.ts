@@ -23,7 +23,7 @@ export const payAr: PayMessages = {
   coins: {
     unknownToken: 'توكن غير معروف',
     nativeCoin: 'العملة الأصلية',
-    baseUnits: (amount) => `${amount} من أصغر وحدة`,
+    baseUnits: (amount) => `${amount} وحدة صغرى`,
   },
 
   source: {
@@ -77,7 +77,7 @@ export const payAr: PayMessages = {
     sentNext: 'في انتظار ظهور الدفعة على الشبكة. يتم تحديث هذه الصفحة تلقائيا.',
     submitted: (wallet) => `تم الإرسال في ${isolate(wallet)}. في انتظار المعاملة...`,
     txIncluded: (network) => `تم التضمين على ${network}`,
-    txIncludedNext: 'في انتظار أن ترصدها zkpay. يتم تحديث هذه الصفحة تلقائيا.',
+    txIncludedNext: 'في انتظار أن ترصد zkpay المعاملة. يتم تحديث هذه الصفحة تلقائيا.',
     txFailed: (network) => `فشلت المعاملة على ${network}`,
     txFailedNext: 'رفضت الشبكة هذه المعاملة، لذلك لم يتم دفع أي مبلغ. يمكنك المحاولة مرة أخرى أدناه.',
     watchingElapsed: (network, time) => `جار فحص ${network} (${isolate(time)})`,
@@ -605,7 +605,7 @@ export const payAr: PayMessages = {
     anchor: 'المرساة (anchor)',
     destination: 'الوجهة',
     nonce: 'الرقم العشوائي (nonce)',
-    amountAtomic: 'المبلغ بأصغر وحدة',
+    amountAtomic: 'المبلغ بالوحدات الصغرى',
     unknownTerm: 'شروط غير معروفة',
     registryCommit: 'إصدار الدليل (commit)',
     id: 'معرف الدفع',

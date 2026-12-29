@@ -26,12 +26,12 @@ const FAST_RETURN_CHOICES: readonly {
   {
     value: 'stablecoins_up_to',
     label: 'Stablecoins up to a limit',
-    hint: 'Customers can go back as soon as the network shows a full payment in USDC or USDT, up to your limit.',
+    hint: 'For one-time payments in USDC or USDT up to your limit. Customers can go back as soon as the network shows the full amount.',
   },
   {
     value: 'always',
     label: 'Always',
-    hint: 'Customers can go back as soon as the network shows a full payment, whatever its size.',
+    hint: 'For every one-time payment. Customers can go back as soon as the network shows the full amount.',
   },
   {
     value: 'off',
@@ -254,13 +254,14 @@ function CheckoutSpeedCard({ saved, onSaved }: CardProps): ReactElement {
                 }}
                 hint={`From 0 to ${String(MOST_REDIRECT_SECONDS)} seconds. With 0, customers go back when they click the button.`}
               />
-              <div className="flex flex-wrap gap-2">
+              <div role="group" aria-label="Common times" className="flex flex-wrap gap-2">
                 {AUTO_REDIRECT_PRESETS.map((preset) => (
                   <Button
                     key={preset}
                     type="button"
                     size="sm"
                     variant={autoSeconds === String(preset) ? 'secondary' : 'outline'}
+                    aria-pressed={autoSeconds === String(preset)}
                     className="min-h-11 min-w-11"
                     onClick={() => {
                       setAutoSeconds(String(preset));

@@ -45,7 +45,7 @@ export default function TeamScreen(): ReactElement {
       <Alert variant="info">
         <InfoIcon />
         <AlertDescription>
-          Nobody can restore a lost owner wallet, zkpay neither. Links you already shared keep
+          Nobody can restore a lost owner wallet, not even zkpay. Links you already shared keep
           paying your addresses. For new links you&apos;d open a new account with a new wallet.
         </AlertDescription>
       </Alert>

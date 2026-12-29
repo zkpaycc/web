@@ -4,6 +4,7 @@ import { CORE_TERM_TAGS, type Eip155Reader } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { encodeSolanaAssetTerm } from '@zkpay/sdk/solana';
+import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
@@ -347,6 +348,20 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
       expect(screen.getByRole('button', { name: 'Copy receipt link' })).toBeDefined();
       expect(screen.getByText('Paid at')).toBeDefined();
       expect(screen.getByRole('list', { name: 'Progress of your payment' })).toBeDefined();
+    });
+
+    it('says how long a confirmation takes, and how long the payer has waited', async () => {
+      openPaid({ status: 'seen' });
+
+      expect(await screen.findByText('A confirmation on Base takes a minute or two.')).toBeDefined();
+      expect(screen.getByText(/^Waiting: \d+:\d\d$/)).toBeDefined();
+    });
+
+    it('has a printable receipt with a command that reads the payment id', async () => {
+      openPaid({});
+      await pressOnceThere('View receipt');
+
+      expect(await screen.findByText(`${RECOVER_CLI} show ${payment.id}`)).toBeDefined();
     });
 
     it.each<[string, Partial<Payment>, readonly string[], string | undefined]>([

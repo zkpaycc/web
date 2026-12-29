@@ -79,7 +79,8 @@ export default function WebhooksScreen(): ReactElement {
       <Loaded loading={endpoints}>{({ data }) => <EndpointTable endpoints={data} />}</Loaded>
 
       <p className="text-sm text-pretty text-muted-foreground">
-        Ship an order when your server gets the webhook, not when the checkout says that it is done.
+        Ship an order when your server gets <Code>payment.confirmed</Code>, not when the checkout says that it is
+        done.
       </p>
 
       <VerifyingWebhooks merchantId={merchant.id} />

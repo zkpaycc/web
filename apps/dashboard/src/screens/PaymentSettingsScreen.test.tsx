@@ -64,6 +64,14 @@ describe('PaymentSettingsScreen', () => {
     expect(changes()[0]?.body).toMatchObject({ auto_redirect_seconds: seconds });
   });
 
+  it('fills in a common time with one click, and says which one is chosen', () => {
+    click('5s');
+
+    expect(screen.getByLabelText<HTMLInputElement>('Automatic return after').value).toBe('5');
+    expect(screen.getByRole('button', { name: '5s' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Off' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
   it.each(['61', '-1', '2.5', ''])('refuses "%s" as the seconds of an automatic return', async (typed) => {
     fill('Automatic return after', typed);
     click('Save checkout speed');

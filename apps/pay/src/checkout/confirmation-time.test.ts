@@ -8,21 +8,21 @@ describe('confirmationTimeOn', () => {
     ['Base', 'minuteOrTwo'],
     ['Solana', 'seconds'],
     ['Sui', 'seconds'],
-  ])('knows the longest wait on %s', (name, time) => {
+  ])('knows how long %s takes', (name, time) => {
     const network = PAY_REGISTRY.listNetworks().find((listed) => listed.name === name);
 
     expect(network && confirmationTimeOn(network)).toBe(time);
   });
 
-  it('has a time for every network in the registry', () => {
-    const unknown = PAY_REGISTRY.listNetworks().filter((network) => confirmationTimeOn(network) === undefined);
+  it.each(['BNB Smart Chain', 'Ethereum Sepolia'])(
+    'does not give %s the long wait of Ethereum, which has the same finality rule',
+    (name) => {
+      const network = PAY_REGISTRY.listNetworks().find((listed) => listed.name === name);
 
-    expect(unknown.map(({ name }) => name)).toEqual([]);
-  });
-
-  it('says nothing about a kind of finality that it does not know', () => {
-    expect(confirmationTimeOn({ finality: { kind: 'solidified', value: 19, reorgWindow: 20 } })).toBeUndefined();
-  });
+      expect(network?.finality).toMatchObject({ kind: 'tag', value: 'finalized' });
+      expect(network && confirmationTimeOn(network)).toBeUndefined();
+    },
+  );
 });
 
 describe('formatStopwatch', () => {

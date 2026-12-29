@@ -162,7 +162,7 @@ export default function PaymentsScreen(): ReactElement {
                 }
                 emptyHint={
                   isAttentionView
-                    ? 'Payments that are too small, too large, late or not forwarded show up here.'
+                    ? 'Payments with the wrong amount, coin or network show up here, and those that came late or were not forwarded.'
                     : filtered
                       ? 'Change the filters, or clear them.'
                       : 'Create a payment and share its checkout link with a customer.'

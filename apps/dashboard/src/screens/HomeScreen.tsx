@@ -180,7 +180,7 @@ export function HomeScreen(): ReactElement {
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="text-sm font-medium text-foreground">Payments that need attention</span>
                   <span className="text-xs text-muted-foreground">
-                    Too little, too much, late, or not forwarded.
+                    Wrong amount, coin or network, late, or not forwarded.
                   </span>
                 </div>
               </div>
