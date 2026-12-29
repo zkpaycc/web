@@ -1,5 +1,4 @@
 import { Prose } from '@zkpay/site/prose';
-import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { STANDALONE_LINK_CLASSES } from '@zkpay/ui/components/link';
 import { readAnswers } from '../content.ts';
 import { Section } from './Section.tsx';
@@ -23,11 +22,11 @@ export function Questions() {
         </a>
       }
     >
-      <div className="divide-y border-y">
-        {readAnswers(QUESTIONS).map(({ title, lead, text }) => (
-          <Disclosure key={title} className="py-2" title={<h3 className="text-lg font-semibold">{title}</h3>}>
-            <Prose className="max-w-3xl" dangerouslySetInnerHTML={{ __html: lead + text }} />
-          </Disclosure>
+      <div className="grid grid-cols-1 gap-x-10 gap-y-8 border-t pt-8 md:grid-cols-2">
+        {readAnswers(QUESTIONS).map(({ title, opening, text }) => (
+          <div key={title} className="border-b pb-6 md:border-b-0 md:pb-0">
+            <Prose className="prose-sm" dangerouslySetInnerHTML={{ __html: `${opening}${text}` }} />
+          </div>
         ))}
       </div>
     </Section>

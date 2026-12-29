@@ -192,6 +192,6 @@ describe('the front page', () => {
   });
 
   it('has no trace of its pictures in its Markdown copy', () => {
-    expect(read('index.md')).not.toMatch(/<(?:svg|path|text)|Copy Base Sepolia address|Total received/);
+    expect(read('index.md')).not.toMatch(/<(?:svg|path|text|input)|QR code that opens|Kinds of payments/);
   });
 });

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Prose } from '@zkpay/site/prose';
 
 interface SectionProps {
   readonly title: string;
@@ -6,22 +7,16 @@ interface SectionProps {
   readonly children: ReactNode;
 }
 
-export function SectionTitle({ children }: { readonly children: ReactNode }) {
-  return (
-    <h2 className="text-3xl/tight font-semibold tracking-[-0.03em] text-balance sm:text-4xl/tight lg:text-5xl/[1.08]">
-      {children}
-    </h2>
-  );
-}
-
 export function Section({ title, lead, children }: SectionProps) {
   return (
-    <section className="flex flex-col gap-8 py-12 sm:py-16 lg:gap-10 lg:py-24">
-      <div className="flex max-w-3xl flex-col gap-3">
-        <SectionTitle>{title}</SectionTitle>
-        <p className="text-lg text-pretty text-muted-foreground">{lead}</p>
+    <section className="grid grid-cols-1 gap-x-16 gap-y-8 py-16 sm:py-20 lg:grid-cols-[4fr_7fr] lg:py-24">
+      <div className="lg:sticky lg:top-10 lg:self-start">
+        <h2 className="text-2xl/tight font-semibold tracking-tight text-balance sm:text-3xl/tight lg:text-4xl/tight">
+          {title}
+        </h2>
+        <p className="mt-4 text-pretty text-muted-foreground">{lead}</p>
       </div>
-      {children}
+      <Prose className="min-w-0">{children}</Prose>
     </section>
   );
 }

@@ -15,16 +15,20 @@ async function openDetails(page: Page, title: string): Promise<void> {
     });
 }
 
+const KINDS = [
+  { tab: 'One-time payment', text: 'Quick return to your shop' },
+  { tab: 'Payment channel', text: 'One address per customer' },
+];
+
+async function chooseKind(page: Page, tab: string): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('radio', { name: tab }).check();
+}
+
 testSite(
   site.pages.map(({ path }) => path),
   [
-    {
-      name: 'an open question',
-      show: async (page) => {
-        await page.goto('/');
-        await openDetails(page, 'What does it cost?');
-      },
-    },
+    { name: 'the front page with a payment channel', show: (page) => chooseKind(page, 'Payment channel') },
     {
       name: 'the demo shop with its options',
       show: async (page) => {
@@ -42,24 +46,31 @@ testSite(
   ],
 );
 
-test.describe('without JavaScript', () => {
-  test.use({ javaScriptEnabled: false });
+function testShowcase(): void {
+  for (const { tab, text } of KINDS) {
+    test(`the picture of the checkout shows "${tab}", and only that`, async ({ page }) => {
+      await chooseKind(page, tab);
+      const checkout = page.getByRole('region', { name: 'The checkout' });
 
-  test('a question opens its answer', async ({ page }) => {
-    await page.goto('/');
-    const answer = page.getByText('0.5% of each payment, and nothing else.');
-    await expect(answer).toBeHidden();
+      await expect(checkout.getByText(text)).toBeVisible();
+      for (const other of KINDS.filter((kind) => kind.tab !== tab)) {
+        await expect(checkout.getByText(other.text)).toBeHidden();
+      }
+    });
+  }
+}
 
-    await page.getByText('What does it cost?').click();
+testShowcase();
 
-    await expect(answer).toBeVisible();
-  });
+test.describe('on a phone without JavaScript', () => {
+  test.use({ viewport: { width: 360, height: 740 }, javaScriptEnabled: false });
+  testShowcase();
 });
 
 test('the example checkout is a link to the real one', async ({ page }) => {
   await page.goto('/');
 
-  await expect(page.getByRole('link', { name: /^Open the checkout of an example payment/ })).toHaveAttribute('href', CHECKOUT_URL);
+  await expect(page.getByRole('link', { name: 'Open the example checkout' })).toHaveAttribute('href', CHECKOUT_URL);
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -67,7 +78,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto('/');
 
-    const scanned = await scanQrCode(page.locator('[data-slot="qr-image"]'));
+    const scanned = await scanQrCode(page.getByRole('img', { name: 'QR code that opens the example checkout' }));
 
     expect(scanned).toBe(CHECKOUT_URL.toUpperCase());
   });

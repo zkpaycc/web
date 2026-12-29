@@ -47,7 +47,7 @@ describe('docs pages', () => {
     expect(html('index.html')).toContain('Only testnets are open today');
   });
 
-  it('leads from each page to the one before and the one after it in the menu', () => {
+  it('leads from each guide to the pages next to it in the menu, and from the start page to all of them', () => {
     const linksIn = (page: string, selector: string): (string | null)[] =>
       [...documentOf(page).querySelectorAll(`${selector} a`)].map((link) => link.getAttribute('href'));
     const fileOf = (path: string | null): string => (path === '/' ? 'index.html' : `${String(path).slice(1)}.html`);
@@ -55,7 +55,7 @@ describe('docs pages', () => {
 
     expect(menu).toEqual(site.pages.map(({ path }) => path));
     expect(menu.map((path) => linksIn(fileOf(path), 'nav[aria-label="Previous and next page"]'))).toEqual(
-      menu.map((_path, index) => menu.filter((_other, at) => Math.abs(at - index) === 1)),
+      menu.map((path, index) => (path === '/' ? [] : menu.filter((_other, at) => Math.abs(at - index) === 1))),
     );
   });
 

@@ -14,6 +14,7 @@ export function Demo() {
           Everything runs on testnets, so no real money moves.
         </p>
       </div>
+      <span id="channel" className="sr-only" />
       {/* The full height of the demo, so the footer doesn't jump when the script has loaded. */}
       <div id="live-demo" className="min-h-192 noscript:min-h-0">
         <noscript>
