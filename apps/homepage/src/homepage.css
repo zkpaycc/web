@@ -40,3 +40,13 @@
     background-image: none;
   }
 }
+
+@utility bg-picture {
+  background-image:
+    radial-gradient(28rem 18rem at 80% 0%, color-mix(in srgb, var(--primary) 20%, transparent), transparent 72%),
+    linear-gradient(color-mix(in srgb, var(--primary) 5%, var(--muted)), color-mix(in srgb, var(--primary) 9%, var(--muted)));
+
+  @media (forced-colors: active), (prefers-contrast: more) {
+    background-image: none;
+  }
+}

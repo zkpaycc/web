@@ -8,9 +8,9 @@ const mainnets = listMainnets();
 
 const FACTS = [
   { value: '0.5%', label: 'Flat fee' },
+  { value: '$0', label: 'Up front' },
   { value: String(mainnets.length), label: 'Networks' },
   { value: String(countCoins(mainnets)), label: 'Coins' },
-  { value: 'No', label: 'Account needed' },
 ];
 
 export function Hero() {

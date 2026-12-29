@@ -1,10 +1,15 @@
 import { drawQr } from '@zkpay/ui/lib/draw-qr';
 import { QrImage } from '@zkpay/ui/payment/qr-image';
 import { cn } from 'cn';
-import { ArrowRightIcon, CheckCircle2Icon, LockIcon, ZapIcon } from 'lucide-react';
+import { CheckCircle2Icon, LockIcon, WalletIcon, ZapIcon } from 'lucide-react';
+import { splitUsdc } from '../amounts.ts';
 import { CHECKOUT_URL, EXAMPLE_PAYMENT } from '../example-payment.ts';
 import { NetworkName } from '../names.tsx';
+import { ArrowLink } from './ArrowLink.tsx';
+import { ChoiceBar } from './ChoiceBar.tsx';
+import { Picture } from './Picture.tsx';
 
+const { received } = splitUsdc(10_000_000n);
 const qr = drawQr(CHECKOUT_URL.toUpperCase(), 'L', 2);
 
 const MODES = [
@@ -24,26 +29,12 @@ const MODES = [
 
 function ShowcaseTabs() {
   return (
-    <div
-      role="radiogroup"
-      aria-label="Kinds of payments"
-      className="grid grid-cols-2 gap-1 rounded-xl border bg-muted/70 p-1 dark:bg-background"
-    >
-      {MODES.map(({ id, title }, index) => (
-        <label
-          key={id}
-          className="relative flex min-h-11 items-center justify-center rounded-lg border border-transparent px-2 text-center text-xs font-medium text-muted-foreground transition-colors select-none hover:text-foreground has-checked:border-border has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs contrast-more:has-checked:border-foreground sm:text-sm dark:has-checked:bg-accent forced-colors:has-checked:border-[Highlight] forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText] forced-colors:has-checked:forced-color-adjust-none"
-        >
-          <input
-            type="radio"
-            name="showcase-mode"
-            value={id}
-            defaultChecked={index === 0}
-            className="absolute inset-0 cursor-pointer appearance-none rounded-lg"
-          />
-          {title}
-        </label>
-      ))}
+    <div role="radiogroup" aria-label="Kinds of payments">
+      <ChoiceBar
+        name="showcase-mode"
+        choices={MODES.map(({ id, title }) => ({ value: id, label: title }))}
+        defaultValue={MODES[0].id}
+      />
     </div>
   );
 }
@@ -86,13 +77,7 @@ function OneTimePreview() {
       </ul>
 
       <div className="border-t pt-2">
-        <a
-          href={CHECKOUT_URL}
-          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 transition-colors hover:text-primary-hover hover:underline"
-        >
-          Open the example checkout
-          <ArrowRightIcon aria-hidden="true" className="size-3.5" />
-        </a>
+        <ArrowLink href={CHECKOUT_URL}>Open the example checkout</ArrowLink>
       </div>
     </div>
   );
@@ -137,53 +122,67 @@ function ChannelPreview() {
       </p>
 
       <div className="border-t pt-2">
-        <a
-          href="/demo#channel"
-          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 transition-colors hover:text-primary-hover hover:underline"
-        >
-          Try a payment channel
-          <ArrowRightIcon aria-hidden="true" className="size-3.5" />
-        </a>
+        <ArrowLink href="/demo#channel">Try a payment channel</ArrowLink>
       </div>
     </div>
   );
 }
 
+function WalletNotice() {
+  return (
+    <Picture
+      label={`${received} USDC arrives in your wallet`}
+      className={cn(
+        'absolute inset-e-6 -bottom-7 hidden items-center gap-3 rounded-2xl border bg-card py-3 ps-3 pe-5 shadow-xl shadow-foreground/10 sm:flex',
+        'group-not-has-[[value=single]:checked]/showcase:hidden',
+      )}
+    >
+      <span className="flex size-10 items-center justify-center rounded-xl bg-success-subtle text-success">
+        <WalletIcon className="size-5" />
+      </span>
+      <span className="flex flex-col">
+        <span className="font-semibold tracking-tight tabular-nums">+{received} USDC</span>
+        <span className="text-xs text-muted-foreground">in your wallet</span>
+      </span>
+    </Picture>
+  );
+}
+
 export function ProductShowcase() {
   return (
-    <section
-      aria-labelledby="showcase"
-      className="group/showcase min-w-0 overflow-hidden rounded-2xl border bg-card shadow-2xl ring-1 shadow-foreground/5 ring-border/40"
-    >
-      <div className="flex items-center justify-between gap-3 border-b bg-muted/40 px-4 py-2.5">
-        <div className="flex items-center gap-1.5" aria-hidden="true">
-          <span className="size-2.5 rounded-full bg-border" />
-          <span className="size-2.5 rounded-full bg-border" />
-          <span className="size-2.5 rounded-full bg-border" />
+    <section aria-labelledby="showcase" className="group/showcase relative min-w-0">
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-2xl ring-1 shadow-foreground/5 ring-border/40">
+        <div className="flex items-center justify-between gap-3 border-b bg-muted/40 px-4 py-2.5">
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            <span className="size-2.5 rounded-full bg-border" />
+            <span className="size-2.5 rounded-full bg-border" />
+            <span className="size-2.5 rounded-full bg-border" />
+          </div>
+          <p className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-0.5 font-mono text-[11px] text-muted-foreground">
+            <LockIcon aria-hidden="true" className="size-3 text-success" />
+            pay.zkpay.cc
+          </p>
+          <span className="w-10" aria-hidden="true" />
         </div>
-        <p className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-0.5 font-mono text-[11px] text-muted-foreground">
-          <LockIcon aria-hidden="true" className="size-3 text-success" />
-          pay.zkpay.cc
-        </p>
-        <span className="w-10" aria-hidden="true" />
-      </div>
 
-      <div className="flex flex-col gap-4 p-5 sm:p-6">
-        <h2 id="showcase" className="sr-only">
-          The checkout
-        </h2>
-        <ShowcaseTabs />
-        <div className="grid grid-cols-1">
-          <div className={cn('col-start-1 row-start-1 min-w-0', MODES[0].unlessChosen)}>
-            <h3 className="sr-only">One-time payment</h3>
-            <OneTimePreview />
-          </div>
-          <div className={cn('col-start-1 row-start-1 min-w-0', MODES[1].unlessChosen)}>
-            <h3 className="sr-only">Payment channel</h3>
-            <ChannelPreview />
+        <div className="flex flex-col gap-4 p-5 sm:p-6">
+          <h2 id="showcase" className="sr-only">
+            The checkout
+          </h2>
+          <ShowcaseTabs />
+          <div className="grid grid-cols-1">
+            <div className={cn('col-start-1 row-start-1 min-w-0', MODES[0].unlessChosen)}>
+              <h3 className="sr-only">One-time payment</h3>
+              <OneTimePreview />
+            </div>
+            <div className={cn('col-start-1 row-start-1 min-w-0', MODES[1].unlessChosen)}>
+              <h3 className="sr-only">Payment channel</h3>
+              <ChannelPreview />
+            </div>
           </div>
         </div>
       </div>
+      <WalletNotice />
     </section>
   );
 }

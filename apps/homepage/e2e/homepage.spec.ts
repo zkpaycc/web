@@ -30,6 +30,13 @@ testSite(
   [
     { name: 'the front page with a payment channel', show: (page) => chooseKind(page, 'Payment channel') },
     {
+      name: 'the front page with an answer',
+      show: async (page) => {
+        await page.goto('/');
+        await openDetails(page, 'Do I need an account?');
+      },
+    },
+    {
       name: 'the demo shop with its options',
       show: async (page) => {
         await page.goto('/demo');
@@ -60,11 +67,39 @@ function testShowcase(): void {
   }
 }
 
+function testAmounts(): void {
+  test('the front page works out what is left of the chosen amount', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('995.00 USDC', { exact: true })).toBeVisible();
+
+    await page.getByRole('radio', { name: '10,000', exact: true }).check();
+
+    await expect(page.getByText('9,950.00 USDC', { exact: true })).toBeVisible();
+    await expect(page.getByText('995.00 USDC', { exact: true })).toBeHidden();
+  });
+}
+
+function testAnswers(): void {
+  test('a question on the front page opens its answer', async ({ page }) => {
+    await page.goto('/');
+    const answer = page.getByText('No. A wallet address is enough');
+    await expect(answer).toBeHidden();
+
+    await page.getByRole('heading', { name: 'Do I need an account?' }).click();
+
+    await expect(answer).toBeVisible();
+  });
+}
+
 testShowcase();
+testAmounts();
+testAnswers();
 
 test.describe('on a phone without JavaScript', () => {
   test.use({ viewport: { width: 360, height: 740 }, javaScriptEnabled: false });
   testShowcase();
+  testAmounts();
+  testAnswers();
 });
 
 test('the example checkout is a link to the real one', async ({ page }) => {
