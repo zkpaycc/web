@@ -7,7 +7,7 @@ import { SOL_DEST, SOL_PROGRAM_ID, SUI_DEST, SUI_PACKAGE_ID } from '../test/chai
 import { paymentAnswer, settlementAnswer, transferAnswer } from '../test/payment-answer.ts';
 import { mockNetworks, type NetworkOptions } from './network.ts';
 import { PAYMENTS, WITH_ZKPAY, button } from './screens.ts';
-import { SENT_HASH, installSolanaWallet, installSuiWallet, installWallet } from './wallet.ts';
+import { SENT_HASH, installSolanaWallet, installSuiWallet, installWallet, registerLateSuiWallet } from './wallet.ts';
 
 const { usdc, eth, solana, sui } = PAYMENTS;
 const { factory } = schemeConstants();
@@ -203,9 +203,12 @@ test('a late-registering Sui wallet appears while unsupported wallets are skippe
       register(signOnlyWallet, wrongNetWallet);
     });
   });
-  const sentTxs = await installSuiWallet(page, 'LateSuiWallet', SUI_DEST, { delayMs: 250 });
   await openCheckout(page, sui.id);
+  await expect(page.locator('[data-slot="address-block"]')).toBeVisible();
+  await expect(page.getByText('SignOnlySui')).toHaveCount(0);
+  await expect(page.getByText('TestnetOnlySui')).toHaveCount(0);
 
+  const sentTxs = await registerLateSuiWallet(page, 'LateSuiWallet', SUI_DEST);
   await expect(button(page, 'Pay 25.00 USDC with LateSuiWallet')).toBeVisible();
   await expect(page.getByText('SignOnlySui')).toHaveCount(0);
   await expect(page.getByText('TestnetOnlySui')).toHaveCount(0);

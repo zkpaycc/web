@@ -116,10 +116,10 @@ export async function installSuiWallet(
   page: Page,
   name: string,
   payerAddress: string,
-  options: { readonly delayMs?: number; readonly chains?: readonly string[] } = {},
+  options: { readonly chains?: readonly string[] } = {},
 ): Promise<() => Promise<readonly { readonly chain: string; readonly json: string }[]>> {
   await page.addInitScript(
-    ({ walletName, address, digest, delayMs, chains }) => {
+    ({ walletName, address, digest, chains }) => {
       const txs: { chain: string; json: string }[] = [];
       Object.assign(window, { suiSentTxs: txs });
       const accounts = [
@@ -148,29 +148,68 @@ export async function installSuiWallet(
           },
         },
       };
-      if (delayMs > 0) {
-        window.setTimeout(() => {
-          window.dispatchEvent(
-            new CustomEvent('wallet-standard:register-wallet', {
-              detail: ({ register }: { readonly register: (w: unknown) => void }) => {
-                register(wallet);
-              },
-            }),
-          );
-        }, delayMs);
-      } else {
-        window.addEventListener('wallet-standard:app-ready', (event) => {
-          (event as CustomEvent<{ readonly register: (w: unknown) => void }>).detail.register(wallet);
-        });
-      }
+      window.addEventListener('wallet-standard:app-ready', (event) => {
+        (event as CustomEvent<{ readonly register: (w: unknown) => void }>).detail.register(wallet);
+      });
     },
     {
       walletName: name,
       address: payerAddress,
       digest: SUI_SENT_DIGEST,
-      delayMs: options.delayMs ?? 0,
       chains: options.chains ?? ['sui:mainnet', 'sui:testnet'],
     },
+  );
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { suiSentTxs: { chain: string; json: string }[] }).suiSentTxs,
+    );
+}
+
+export async function registerLateSuiWallet(
+  page: Page,
+  name: string,
+  payerAddress: string,
+  chains: readonly string[] = ['sui:mainnet', 'sui:testnet'],
+): Promise<() => Promise<readonly { readonly chain: string; readonly json: string }[]>> {
+  await page.evaluate(
+    ({ walletName, address, digest, walletChains }) => {
+      const txs: { chain: string; json: string }[] = [];
+      Object.assign(window, { suiSentTxs: txs });
+      const accounts = [
+        {
+          address,
+          publicKey: new Uint8Array(32).fill(7),
+          chains: walletChains,
+          features: ['sui:signAndExecuteTransaction'],
+        },
+      ];
+      const wallet = {
+        name: walletName,
+        chains: walletChains,
+        accounts,
+        features: {
+          'standard:connect': { connect: () => Promise.resolve({ accounts }) },
+          'sui:signAndExecuteTransaction': {
+            signAndExecuteTransaction: async (input: {
+              readonly chain: string;
+              readonly transaction: { readonly toJSON: () => Promise<string> };
+            }) => {
+              const json = await input.transaction.toJSON();
+              txs.push({ chain: input.chain, json });
+              return { digest };
+            },
+          },
+        },
+      };
+      window.dispatchEvent(
+        new CustomEvent('wallet-standard:register-wallet', {
+          detail: ({ register }: { readonly register: (w: unknown) => void }) => {
+            register(wallet);
+          },
+        }),
+      );
+    },
+    { walletName: name, address: payerAddress, digest: SUI_SENT_DIGEST, walletChains: chains },
   );
   return () =>
     page.evaluate(
