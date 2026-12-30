@@ -87,8 +87,10 @@ function walletOnRecord(
 
 function isTextFor(wallet: NetworkWallet, text: string, { merchant, origin }: Signer): boolean {
   const lines = text.split('\n');
+  const name = merchantNameIn(lines);
+  if (name === null) return false;
   const signer = {
-    merchant: { id: merchant.id, display_name: merchantNameIn(lines) },
+    merchant: { id: merchant.id, display_name: name },
     origin,
   };
   const challenge = { nonce: valueOf('Nonce', lines), issuedAt: issuedAtIn(text) };

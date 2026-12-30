@@ -77,14 +77,15 @@ describe('WebhooksScreen', () => {
     expect(world.api.callsTo('POST', '/v2/auth/actions')).toEqual([]);
   });
 
-  it.each([
-    ['failing', { failing_since: '2026-12-18T10:00:00Z' }, /is failing since .*Dec.*\. Each new event gets one try/],
-    ['disabled', { disabled_at: '2026-12-19T10:00:00Z' }, /is disabled since .*Dec.* and gets no events/],
-  ])('warns about an endpoint that is %s, and since when', async (status, since, words) => {
-    world.merchant.endpoints = [endpointWith({ status, ...since })];
+  it('warns about an endpoint that is failing, and since when', async () => {
+    world.merchant.endpoints = [
+      endpointWith({ status: 'failing', failing_since: '2026-12-18T10:00:00Z' }),
+    ];
     await open();
 
-    expect(screen.getByText(/A 2xx answer turns the endpoint on again/).textContent).toMatch(words);
+    expect(screen.getByText(/A 2xx answer turns the endpoint on again/).textContent).toMatch(
+      /is failing since .*Dec.*\. Each new event gets one try/,
+    );
   });
 
   it('sends a ping, and promises no answer', async () => {

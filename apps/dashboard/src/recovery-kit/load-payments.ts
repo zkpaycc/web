@@ -2,7 +2,7 @@ import type { ApiClient } from '../api/client.ts';
 import type { ExportedPayment } from '../api/types.ts';
 import { EXPORT_TIMEOUT_MS } from '../payments/export-range.ts';
 
-const SLICE_MS = 30 * 24 * 60 * 60 * 1000;
+const SLICE_MS = 365 * 24 * 60 * 60 * 1000;
 
 export type KitRow = ReturnType<typeof kitRow>;
 

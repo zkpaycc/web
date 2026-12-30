@@ -13,7 +13,7 @@ export function AlreadyInTeamScreen(): ReactElement {
         <CardContent>
           <p className="text-sm text-pretty">
             <Code>{shortAddress(session.address)}</Code> already belongs to{' '}
-            {merchant.display_name ?? 'a merchant account'}, and a wallet can be in one account
+            {merchant.display_name}, and a wallet can be in one account
             only. Sign out, then sign in with the wallet that was invited.
           </p>
         </CardContent>

@@ -5,29 +5,25 @@ import type { WebhookEndpoint } from '../api/types.ts';
 import { Code, Time } from '../components/values.tsx';
 
 export function EndpointHealth({
-  endpoint: { url, status, failing_since: failingSince, disabled_at: disabledAt },
+  endpoint: { url, status, failing_since: failingSince },
 }: {
   readonly endpoint: WebhookEndpoint;
 }): ReactElement | null {
-  if (status !== 'failing' && status !== 'disabled') return null;
-  const isDisabled = status === 'disabled';
-  const since = isDisabled ? disabledAt : failingSince;
+  if (status !== 'failing') return null;
   return (
-    <Alert variant={isDisabled ? 'destructive' : 'warning'}>
+    <Alert variant="warning">
       <AlertTriangleIcon />
       <AlertDescription>
         <p>
-          <Code long>{url}</Code> is {status}
-          {since === null ? null : (
+          <Code long>{url}</Code> is failing
+          {failingSince === null ? null : (
             <>
               {' '}
-              since <Time at={since} />
+              since <Time at={failingSince} />
             </>
           )}
-          {isDisabled
-            ? ' and gets no events.'
-            : '. Each new event gets one try until one of them goes through.'}{' '}
-          Fix the server, then send a test ping. A 2xx answer turns the endpoint on again.
+          . Each new event gets one try until one of them goes through. Fix the server, then send
+          a test ping. A 2xx answer turns the endpoint on again.
         </p>
       </AlertDescription>
     </Alert>

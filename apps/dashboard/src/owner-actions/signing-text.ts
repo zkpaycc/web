@@ -27,7 +27,7 @@ export function signingText(
   const text = [
     `zkpay: ${title}`,
     '',
-    `Merchant: ${merchant.display_name ?? 'Merchant'} (${merchant.id})`,
+    `Merchant: ${merchant.display_name} (${merchant.id})`,
     `Origin: ${origin}`,
     ...lines,
     `Nonce: ${nonce}`,

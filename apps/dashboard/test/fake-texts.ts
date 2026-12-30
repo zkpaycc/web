@@ -150,7 +150,7 @@ export function ownerText(
   return [
     `zkpay: ${title}`,
     '',
-    `Merchant: ${name ?? 'Merchant'} (${id})`,
+    `Merchant: ${name} (${id})`,
     `Origin: ${origin}`,
     ...lines,
     `Nonce: ${nonce}`,

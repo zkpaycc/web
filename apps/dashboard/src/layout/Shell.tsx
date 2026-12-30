@@ -39,7 +39,7 @@ export function Shell({ onSignOut, children }: ShellProps): ReactElement {
     <div className="mt-auto flex flex-col gap-2 border-t pt-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium">{merchant.display_name ?? 'Merchant'}</span>
+          <span className="truncate text-sm font-medium">{merchant.display_name}</span>
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Code className="text-xs">{shortAddress(session.address)}</Code>
             <span>({merchant.role})</span>
