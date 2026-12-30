@@ -20,7 +20,10 @@ describe('explainWalletError', () => {
     ['stayed', new NotSentError('wrong-network', 'Wallet is on chain 1, expected chain 8453.')],
     ['not_enough', { code: -32_000, message: 'insufficient funds for gas * price + value' }],
     ['not_enough', new Error('Not enough SOL to pay the network fee')],
-    ['not_enough', new NotSentError('refused', 'Transfer: insufficient lamports 100, need 2000')],
+    ['not_enough', new NotSentError('not-enough', 'The network refuses this payment.')],
+    ['not_enough', new NotSentError('refused', 'Transaction simulation failed: Insufficient funds for fee')],
+    ['too_small', new NotSentError('too-small', 'The network refuses this payment.')],
+    ['recipient_frozen', new NotSentError('recipient-frozen', 'The network refuses this payment.')],
     ['changed', new NotSentError('changed', 'Your wallet changed this payment.')],
   ])('has its own words for "%s"', (kind, error) => {
     expect(explainWalletError(error)).toEqual({ kind });

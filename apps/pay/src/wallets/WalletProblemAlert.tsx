@@ -16,6 +16,8 @@ export function WalletProblemAlert({ problem: { kind, detail }, wallet, networkN
     cancelled: text.cancelled(wallet),
     stayed: text.stayed(wallet, networkName),
     not_enough: text.notEnough(wallet),
+    too_small: text.tooSmall,
+    recipient_frozen: text.recipientFrozen,
     changed: text.changed,
     failed: advice,
   };

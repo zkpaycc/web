@@ -15,6 +15,7 @@ import {
 import { buildImmutablePublishTx } from '@zkpay/sdk/sui/sweep';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { numberToBytes } from 'viem';
+import { toBase64 } from './solana-logs.ts';
 
 export const SOL_MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
 export const SOL_PROGRAM_ID = '7zkPay11111111111111111111111111111111111111';
@@ -229,10 +230,6 @@ export function createSuiFixtureReader({
       Promise.resolve({ totalBalance: 0n, coinObjectsBalance: 0n, addressBalance: 0n }),
     listCoins: () => Promise.resolve([]),
   };
-}
-
-function toBase64(bytes: Uint8Array): string {
-  return btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
 }
 
 const IMMUTABLE_PUBLISH_COMMANDS = {

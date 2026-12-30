@@ -291,6 +291,36 @@ describe('paying from the wallets of the other networks', () => {
     expectSolPaidAndForwarded(sign, payment, 10_000_000n);
   });
 
+  it.each([
+    [
+      'the wallet holds too little',
+      { InsufficientFundsForRent: { account_index: 0 } },
+      "Phantom doesn't hold enough for this amount and the network fee. Nothing was sent.",
+    ],
+    [
+      'the amount is too small for an empty address',
+      { InsufficientFundsForRent: { account_index: 1 } },
+      "This amount is below the network's minimum for an empty address. Nothing was sent. Contact the seller.",
+    ],
+    [
+      'the recipient can not receive the coin',
+      { InstructionError: [2, { Custom: 0x7a6b_0010 }] },
+      "The recipient's account for this coin is frozen, so the payment can't arrive. Nothing was sent. Don't send it to the address either, and ask the seller for another way to pay.",
+    ],
+  ])('says why it did not open the wallet when %s', async (_case, err, sentence) => {
+    const sign = signer();
+    installStandardWallet(solanaWallet('Phantom', sign));
+    const refused = { simulateTransaction: { value: { err, logs: [], unitsConsumed: 450 } } };
+    openCheckout(await mint({ network: SOLANA }), createSolanaFixtureReader(), {
+      options: { fetchFn: solanaNode('SolanaSignature777', refused) },
+    });
+
+    await pressPay('Pay 25.00 USDC with Phantom');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(sentence);
+    expect(sign).not.toHaveBeenCalled();
+  });
+
   it('tells which address the wallet will show when the payment has to go through it', async () => {
     const payment = await mint({ network: SOLANA, asset: 'SOL', amount: 10_000_000n });
     const sign = vi.fn(() => new Promise<never>(() => undefined));

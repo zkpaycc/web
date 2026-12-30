@@ -407,6 +407,8 @@ describe('a payment that is tried on a node before the wallet opens', () => {
   const NODES = { rpcUrl: 'https://first.example.test', fallbackRpcUrls: ['https://second.example.test'] };
   const AMOUNT = 25_000_000n;
   const DEVNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
+  /** An error of the zkpay program. */
+  const DESTINATION_FROZEN = 0x7a6b_0010;
   const signTransaction = vi.fn<NonNullable<SolanaWalletAdapter['signTransaction']>>();
   const onExecutionMode = vi.fn();
 
@@ -462,13 +464,24 @@ describe('a payment that is tried on a node before the wallet opens', () => {
     });
   });
 
-  it('does not open the wallet when the network would refuse it', async () => {
-    const { payment } = await pay(() => ({
-      ...HEALTHY_NODE,
-      simulateTransaction: simulated({ InstructionError: [1, { Custom: 1 }] }),
-    }));
+  it.each([
+    ['the payer has nothing', 'InvalidAccountForFee', 'not-enough'],
+    ['the payer has less than the amount', { InstructionError: [1, { Custom: 1 }] }, 'not-enough'],
+    [
+      'the amount can not open the account it goes to',
+      { InsufficientFundsForRent: { account_index: 1 } },
+      'too-small',
+    ],
+    [
+      'the merchant has a frozen token account',
+      { InstructionError: [1, { Custom: DESTINATION_FROZEN }] },
+      'recipient-frozen',
+    ],
+    ['a program fails in another way', { InstructionError: [1, 'InvalidAccountData'] }, 'refused'],
+  ])('says why and does not open the wallet when %s', async (_case, err, reason) => {
+    const { payment } = await pay(() => ({ ...HEALTHY_NODE, simulateTransaction: simulated(err) }));
 
-    await expect(payment).rejects.toMatchObject({ name: 'NotSentError', reason: 'refused' });
+    await expect(payment).rejects.toMatchObject({ name: 'NotSentError', reason });
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
@@ -482,6 +495,21 @@ describe('a payment that is tried on a node before the wallet opens', () => {
 
     expect(new Set(node.callsTo('simulateTransaction').map(({ url }) => url))).toEqual(
       new Set([NODES.rpcUrl, ...NODES.fallbackRpcUrls]),
+    );
+  });
+
+  it('asks a node that has answered when another one hangs', async () => {
+    const hangs = () => new Promise<never>(() => undefined);
+    const { node, payment } = await pay((url) =>
+      url === NODES.rpcUrl
+        ? { getLatestBlockhash: hangs, simulateTransaction: hangs, getEpochInfo: hangs }
+        : { ...HEALTHY_NODE, simulateTransaction: simulated(null) },
+    );
+
+    await payment;
+
+    expect(new Set(node.callsTo('simulateTransaction').map(({ url }) => url))).toEqual(
+      new Set(NODES.fallbackRpcUrls),
     );
   });
 

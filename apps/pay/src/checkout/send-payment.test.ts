@@ -169,13 +169,13 @@ describe('sendPayment', () => {
     expect(fetchFn.mock.calls[0]?.[0]).toBe('https://override.sui.example/graphql');
   });
 
-  it('asks no node for the token program of a listed Solana token and refreshes afterwards', async () => {
+  it('pays the merchant directly in a listed Solana token and refreshes the wallet afterwards', async () => {
     const minted = await mint({ network: SOLANA, asset: 'USDC', amount: 25_000_000n });
     const payment = await verify(minted.id, createSolanaFixtureReader());
     const signTransaction = vi.fn(({ transaction }: { readonly transaction: Uint8Array }) =>
       Promise.resolve({ signedTransaction: transaction }),
     );
-    const fetchFn = vi.fn(solanaNode('SolanaListedSig1'));
+    const fetchFn = solanaNode('SolanaListedSig1');
     const refresh = vi.fn();
 
     const outcome = await sendPayment(
@@ -201,10 +201,6 @@ describe('sendPayment', () => {
     );
 
     expect(outcome).toMatchObject({ kind: 'sent', executionMode: 'direct-settle' });
-    const rpcMethods = fetchFn.mock.calls.map(
-      ([, init]) => (JSON.parse((init?.body as string | undefined) ?? '{}') as { method?: string }).method,
-    );
-    expect(rpcMethods).not.toContain('getAccountInfo');
     expect(refresh).toHaveBeenCalledOnce();
     expect(readLastWallet('solana')).toBe('phantom');
   });
