@@ -46,11 +46,11 @@ try {
 | `quote_expired` | 422 | `quote_expiry` is less than a minute away or in the past |
 | `destination_invalid` | 422 | The wallet is not a valid address, or it belongs to another network |
 | `destination_rejects_native` | 422 | The wallet is a contract that refuses the network's own coin. [Use another one](/destinations) |
-| `destination_managed_by_account` | 409 | With a key, leave `destination` out: your account always uses its active destination from the dashboard |
+| `destination_managed_by_account` | 409 | With a key, leave `destination` out. Your account always uses its active destination from the dashboard |
 | `destination_not_pinned` | 422 | With a key: you have no active destination for this network yet, or a pre-minted `id` does not pay your active destination. Set it in the dashboard |
 | `idempotency_conflict` | 409 | You used the same `Idempotency-Key` for another request |
 | `webhook_url_not_allowed` | 422 | `webhook_url` is not a public `https` address |
-| `webhook_url_requires_endpoint` | 422 | Legacy code, no longer returned. `webhook_url` is now allowed with or without a key and overrides dashboard endpoints for that payment |
+| `webhook_url_requires_endpoint` | 422 | No longer returned. `webhook_url` now works with a key too and replaces your dashboard endpoints for that payment |
 
 A payment with a `webhook_url` can also fail with [`endpoint_unreachable`](#webhook-endpoints-and-events).
 

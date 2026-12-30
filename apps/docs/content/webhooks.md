@@ -6,13 +6,13 @@ zkpay posts a signed event to your server when something happens to a payment. V
 
 With an account, add the address of your server in the [dashboard](https://app.zkpay.cc/webhooks) under Webhooks. zkpay sends a signed `webhook.ping` first and adds the endpoint when your server responds with a 2xx within 5 seconds. You can add up to 20 endpoints. Each one gets every event, unless you limit its `types` through the [API](/api#post-v2-webhook-endpoints).
 
-You can also pass `webhook_url` (`webhookUrl` in the SDK) on `createPayment` or `getOrCreateChannel`, with or without an API key. With an account, it overrides your dashboard webhook endpoints for that payment or channel only (account events such as `destination.changed` and `webhook.ping` still go only to your dashboard endpoints). Without an account, that address gets the events of that payment. zkpay sends it an unsigned test request first, and refuses the payment with `endpoint_unreachable` if your server does not respond within 5 seconds with a 2xx, 400, 401 or 403. So put the route online before you create the first payment.
+You can also pass `webhook_url`, or `webhookUrl` in the SDK, on `createPayment` or `getOrCreateChannel`, with or without an API key. With an account, it replaces your dashboard webhook endpoints for that payment or channel only. Account events such as `destination.changed` and `webhook.ping` still go only to your dashboard endpoints. Without an account, that address gets the events of that payment. zkpay sends it an unsigned test request first, and refuses the payment with `endpoint_unreachable` if your server does not respond within 5 seconds with a 2xx, 400, 401 or 403. So put the route online before you create the first payment.
 
 The address has to be public and use `https`. For your own machine, use a [tunnel](/testing#test-your-webhook-endpoint).
 
 ## Verify an event
 
-Read the raw body before anything parses it, because the signature covers the exact bytes. The SDK then checks the signature, the time, that the payment is one you saved, and that the body matches its payment id (pass `expected.destination` if you also want to assert a specific wallet):
+Read the raw body before anything parses it, because the signature covers the exact bytes. The SDK checks the signature, the time, that the payment is one you saved, and that the body matches its payment id. Pass `expected.destination` too if you want to check that a payment goes to a specific wallet:
 
 ```ts
 import { WebhookVerificationError, createZkpay, isPaid } from '@zkpay/sdk';

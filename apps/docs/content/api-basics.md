@@ -18,7 +18,7 @@ curl https://api.zkpay.cc/v2/payments \
 
 Each key has scopes, such as `payments:read`. The reference says for each route which one it needs. Keep keys on your server, and revoke one in the dashboard if it leaks.
 
-With a key you can leave `destination` out of a payment. zkpay then uses the active [destination](/destinations) of your account. The payment shows up in your dashboard, and its events go to your webhook endpoints.
+With a key, leave `destination` out. zkpay uses your account's active [destination](/destinations), shows the payment in your dashboard, and sends its events to your webhook endpoints. Sending `destination` with a key fails with `destination_managed_by_account`.
 
 ## Put your own data on a payment
 
@@ -46,7 +46,7 @@ curl https://api.zkpay.cc/v2/payments \
 
 For 24 hours the same key with the same body returns the same payment, as it is now, with the header `Idempotent-Replayed: true`. The same key with another body is refused with `idempotency_conflict`.
 
-The SDK does this by itself: it creates the payment id first and repeats a broken request with the same id. If `createPayment` still ends in a `TransportError`, look for the payment with `getPayment(error.paymentId)` before you create another one.
+The SDK does this by itself. With a key it sends an `Idempotency-Key` and retries with the same key; without a key it creates the payment id first and retries with the same id. If an anonymous `createPayment` still ends in a `TransportError`, look for the payment with `getPayment(error.paymentId)` before you create another one.
 
 ## Read the warnings
 

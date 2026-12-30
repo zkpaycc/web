@@ -41,7 +41,7 @@ export async function getDepositAddress(customerId: string) {
     network: 'base-sepolia',
     asset: 'USDC',
     referenceId: `customer:${customerId}`,
-    // Optional: overrides dashboard webhook endpoints for this channel only when created.
+    // Optional: replaces your dashboard webhook endpoints for this channel only.
     // webhookUrl: 'https://shop.example/webhooks/zkpay',
   });
   return { paymentId: payment.id, depositAddress, checkoutUrl };

@@ -2581,7 +2581,7 @@ export type components = {
              */
             readonly deposit_address?: string;
             /**
-             * @description The address of your wallet, which the money is forwarded to. Required when you send neither a token nor `id`. With an API key or a sign-in, leave it out: authenticated accounts always use their active destination from the dashboard, and sending `destination` fails with `409 destination_managed_by_account`.
+             * @description The address of your wallet, which the money is forwarded to. Required when you send neither a token nor `id`. With an API key or a sign-in, leave it out: your account always uses its active destination from the dashboard, and sending `destination` fails with `409 destination_managed_by_account`.
              * @example 0x1111111111111111111111111111111111111111
              */
             readonly destination?: string;
@@ -2638,7 +2638,7 @@ export type components = {
              */
             readonly reuse_channel?: boolean;
             /**
-             * @description Optional https URL that receives the events of this payment (or new payment channel). With an API key or a sign-in, setting it overrides your dashboard webhook endpoints for this payment only; leaving it out uses your dashboard endpoints. zkpay sends it a test request first, which has to answer within 5 seconds.
+             * @description An https address for the events of this payment, or of a new payment channel. With an API key or a sign-in, it replaces your dashboard webhook endpoints for this payment only; leave it out to use your dashboard endpoints. zkpay sends it a test request first, which has to answer within 5 seconds.
              * @example https://shop.example/webhooks/zkpay
              */
             readonly webhook_url?: string;
