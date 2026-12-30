@@ -85,7 +85,7 @@ export function LinkForm({ networks, wallets, onShared }: LinkFormProps): ReactE
 
   const assets = assetsOn(registry, network.caip2);
   const asset = assets.find((one) => one.symbol === symbol) ?? assets[0];
-  const wallet = wallets.find(({ destination }) => destination.family === network.family);
+  const wallet = wallets.find(({ destination }) => destination.network === network.caip2);
   const merchantDefaults = defaults.state.status === 'ready' ? defaults.state.data : undefined;
 
   const create = useAction(async (draft: LinkDraft) => {

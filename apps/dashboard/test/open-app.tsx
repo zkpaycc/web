@@ -59,21 +59,26 @@ export async function signedDestination(
   owner: EvmTestWallet,
   {
     family = 'eip155',
+    network = FIRST_TESTNET[family] ?? `${family}:testnet`,
     address = MY_ADDRESSES.eip155,
     ...overrides
   }: Partial<Destination> & { readonly address?: string } = {},
 ): Promise<Destination> {
+  const entry = REGISTRY.networks.find((one) => one.caip2 === network);
+  const livemode = overrides.livemode ?? !(entry?.testnet ?? true);
   const text = actionText(
     'destination.set',
-    { family, destination: address, replaces: null },
+    { networks: [network], destination: address },
     { destination: notNeeded, teamWallet: notNeeded },
     { id: merchantId, display_name: displayName },
     { origin: window.location.origin, nonce: 'a1'.repeat(48), issuedAt: '2026-12-01T10:00:00Z' },
   );
   return {
-    id: `destination-${address}`,
+    id: `destination-${network}-${address}`,
     family,
-    destination: `${FIRST_NETWORK[family] ?? family}:${address}`,
+    network,
+    livemode,
+    destination: `${network}:${address}`,
     status: 'active',
     owner_signature: await owner.signInAdvance(text),
     signed_text: text,
@@ -84,10 +89,10 @@ export async function signedDestination(
   };
 }
 
-const FIRST_NETWORK: Readonly<Record<string, string>> = {
-  eip155: 'eip155:1',
-  solana: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-  sui: 'sui:mainnet',
+const FIRST_TESTNET: Readonly<Record<string, string>> = {
+  eip155: 'eip155:84532',
+  solana: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1',
+  sui: 'sui:testnet',
 };
 
 function notNeeded(): never {

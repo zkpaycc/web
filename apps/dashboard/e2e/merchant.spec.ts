@@ -37,7 +37,7 @@ test('a new merchant confirms an address with one signature and shares a payment
   await expectAccessible(page);
   await press(page, 'Create merchant account');
 
-  await expect(heading(page, 'Set your destinations')).toBeVisible();
+  await expect(heading(page, 'Set your test destinations')).toBeVisible();
   await expectAccessible(page);
   await press(page, 'Confirm with one signature');
   await expect(page.getByRole('dialog')).toContainText(extension.wallet.address, { ignoreCase: true });
@@ -87,11 +87,11 @@ test('a merchant moves to a new address, and the old one stays in the list', asy
   extension,
 }) => {
   api.addMerchant(accountOf(extension.wallet));
-  await signIn(page);
+  await signIn(page, '/test/settings/destinations');
 
-  await follow(page, 'Destinations');
-  await press(page, 'Change this address');
-  await page.getByLabel('New EVM address').fill(NEW_ADDRESS);
+  const base = page.getByRole('region', { name: 'Base Sepolia destination' });
+  await base.getByRole('button', { name: 'Change this address', exact: true }).click();
+  await page.getByLabel('New Base Sepolia address').fill(NEW_ADDRESS);
   await press(page, 'Change it with one signature');
   await expect(page.getByRole('dialog')).toContainText(NEW_ADDRESS);
   await press(page, 'Sign with my wallet');

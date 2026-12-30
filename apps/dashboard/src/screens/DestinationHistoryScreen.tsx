@@ -11,8 +11,10 @@ import { AppLink } from '../components/AppLink.tsx';
 import { Page } from '../components/Page.tsx';
 import { Table } from '../components/Table.tsx';
 import { Code, Time } from '../components/values.tsx';
+import { useConfig } from '../config.ts';
 import { csvFile, saveFile } from '../download.ts';
-import { familyName } from '../families.ts';
+import { networkName } from '../payments/registry.ts';
+import { useLocation } from '../router.ts';
 
 const ACTIONS: Readonly<Record<DestinationChange['action'], string>> = {
   add: 'Added',
@@ -20,14 +22,31 @@ const ACTIONS: Readonly<Record<DestinationChange['action'], string>> = {
   retire: 'Retired',
 };
 
-const COLUMNS = ['id', 'action', 'family', 'old', 'new', 'signed_by', 'applied_at'] as const;
+const COLUMNS = [
+  'id',
+  'action',
+  'family',
+  'network',
+  'livemode',
+  'old',
+  'new',
+  'signed_by',
+  'applied_at',
+] as const;
 
 export default function DestinationHistoryScreen(): ReactElement {
+  const { registry } = useConfig();
+  const { testMode } = useLocation();
   const { changes } = useAccount();
+  const visible = changes.filter((change) => change.livemode === !testMode);
   return (
     <Page
-      title="Destination history"
-      intro="Every address that the owner added, changed or retired."
+      title={testMode ? 'Destination history, test mode' : 'Destination history'}
+      intro={
+        testMode
+          ? 'Every test address that the owner added, changed or retired.'
+          : 'Every live address that the owner added, changed or retired.'
+      }
       breadcrumb={
         <AppLink
           to="destinations"
@@ -41,7 +60,13 @@ export default function DestinationHistoryScreen(): ReactElement {
         <Button
           variant="outline"
           onClick={() => {
-            saveFile('zkpay-destination-history.csv', csvFile(COLUMNS, changes));
+            saveFile(
+              'zkpay-destination-history.csv',
+              csvFile(
+                COLUMNS,
+                visible.map((row) => ({ ...row, livemode: String(row.livemode) })),
+              ),
+            );
           }}
         >
           <DownloadIcon />
@@ -54,13 +79,13 @@ export default function DestinationHistoryScreen(): ReactElement {
         columns={['Time', 'What', 'Network', 'Old', 'New', 'Signed by']}
         empty="No changes yet."
         emptyIcon={<HistoryIcon />}
-        mobileCards={changes.map((change) => (
+        mobileCards={visible.map((change) => (
           <Card key={change.id} size="sm" role="listitem">
             <CardContent className="gap-2 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Badge>{ACTIONS[change.action]}</Badge>
-                  <span className="font-medium">{familyName(change.family)}</span>
+                  <span className="font-medium">{networkName(registry, change.network)}</span>
                 </div>
                 <span className="text-muted-foreground">
                   <Time at={change.applied_at} />
@@ -86,7 +111,7 @@ export default function DestinationHistoryScreen(): ReactElement {
           </Card>
         ))}
       >
-        {changes.map((change) => (
+        {visible.map((change) => (
           <TableRow key={change.id}>
             <TableCell className="text-muted-foreground">
               <Time at={change.applied_at} />
@@ -94,7 +119,7 @@ export default function DestinationHistoryScreen(): ReactElement {
             <TableCell>
               <Badge>{ACTIONS[change.action]}</Badge>
             </TableCell>
-            <TableCell>{familyName(change.family)}</TableCell>
+            <TableCell>{networkName(registry, change.network)}</TableCell>
             <TableCell>
               {change.old === null ? (
                 <span className="text-muted-foreground">-</span>

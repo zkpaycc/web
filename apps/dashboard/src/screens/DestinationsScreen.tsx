@@ -14,33 +14,52 @@ import { Loaded } from '../components/Loaded.tsx';
 import { Page } from '../components/Page.tsx';
 import { Table } from '../components/Table.tsx';
 import { Code, Time } from '../components/values.tsx';
+import { useConfig } from '../config.ts';
 import { checkActive } from '../destinations/check-destinations.ts';
-import { FamilyDestinations } from '../destinations/FamilyDestinations.tsx';
+import { EvmDestinations } from '../destinations/EvmDestinations.tsx';
+import { NetworkDestination } from '../destinations/NetworkDestination.tsx';
 import { RetiredNotice } from '../destinations/RetiredNotice.tsx';
-import { FAMILY_IDS, familyName, isFamily } from '../families.ts';
+import { isFamily } from '../families.ts';
 import { useAction } from '../hooks/use-action.ts';
 import { useLoad } from '../hooks/use-load.ts';
 import { retireDestination } from '../owner-actions/actions.ts';
+import { modeNetworks, networkName } from '../payments/registry.ts';
+import { useLocation } from '../router.ts';
 
 type LastStep =
   | { readonly saved: string }
   | { readonly retired: RetiredDestination };
 
 export default function DestinationsScreen(): ReactElement {
+  const { registry } = useConfig();
+  const { testMode } = useLocation();
+  const livemode = !testMode;
   const { destinations, isOwner, merchant, session } = useAccount();
   const [last, setLast] = useState<LastStep>();
-  const active = destinations.filter(({ status }) => status === 'active');
-  const checks = useLoad(active.map(({ id }) => id).join(' '), () =>
-    checkActive(active, { merchant, session }),
+
+  const networks = modeNetworks(registry, testMode);
+  const evmNetworks = networks.filter((network) => network.family === 'eip155');
+  const singleNetworks = networks.filter((network) => network.family !== 'eip155');
+  const active = destinations.filter(
+    (row) => row.status === 'active' && row.livemode === livemode,
   );
+  const checks = useLoad(
+    `${String(livemode)} ${active.map(({ id }) => id).join(' ')}`,
+    () => checkActive(active, { merchant, session }),
+  );
+
+  const ownerSentence = isOwner
+    ? 'A change needs a signature from your wallet and applies at once.'
+    : 'Only the owner can change them.';
+
   return (
     <Page
-      title="Destinations"
-      intro={`The addresses that get your money, one for each kind of network. A new address takes the place of the old one, which stays in the history. ${
-        isOwner
-          ? 'A change needs a signature from your wallet and applies at once.'
-          : 'Only the owner can change them.'
-      }`}
+      title={testMode ? 'Destinations, test mode' : 'Destinations'}
+      intro={
+        testMode
+          ? `Where your test payments go, one address per testnet. Changes here never affect live payments. ${ownerSentence}`
+          : `Where your live payments go, one address per network. Test destinations are managed separately in test mode. ${ownerSentence}`
+      }
       action={
         <AppLink to="destinationHistory" buttonVariant="outline">
           <HistoryIcon />
@@ -53,11 +72,24 @@ export default function DestinationsScreen(): ReactElement {
       <Loaded loading={checks}>
         {(checked) => (
           <div className="flex flex-col gap-5">
-            {FAMILY_IDS.map((family) => (
-              <FamilyDestinations
-                key={family}
-                family={family}
-                active={checked.find(({ destination }) => destination.family === family)}
+            {evmNetworks.length > 0 ? (
+              <EvmDestinations
+                networks={evmNetworks}
+                active={checked.filter(({ destination }) => destination.family === 'eip155')}
+                livemode={livemode}
+                onSaved={(saved) => {
+                  setLast({ saved });
+                }}
+                onRetired={(retired) => {
+                  setLast({ retired });
+                }}
+              />
+            ) : null}
+            {singleNetworks.map((network) => (
+              <NetworkDestination
+                key={network.caip2}
+                network={network}
+                active={checked.find(({ destination }) => destination.network === network.caip2)}
                 onSaved={(saved) => {
                   setLast({ saved });
                 }}
@@ -70,6 +102,7 @@ export default function DestinationsScreen(): ReactElement {
         )}
       </Loaded>
       <PastDestinations
+        livemode={livemode}
         onRetired={(retired) => {
           setLast({ retired });
         }}
@@ -81,12 +114,15 @@ export default function DestinationsScreen(): ReactElement {
 const PAST: Readonly<Record<string, string>> = { replaced: 'Replaced', retired: 'Retired' };
 
 function PastDestinations({
+  livemode,
   onRetired,
 }: {
+  readonly livemode: boolean;
   readonly onRetired: (retired: RetiredDestination) => void;
 }): ReactElement | null {
+  const { registry } = useConfig();
   const { destinations, isOwner } = useAccount();
-  const past = destinations.filter(({ status }) => status !== 'active');
+  const past = destinations.filter((row) => row.status !== 'active' && row.livemode === livemode);
   if (past.length === 0) return null;
   const columns = isOwner
     ? (['Network', 'Address', 'State', 'Since', 'Action'] as const)
@@ -108,7 +144,7 @@ function PastDestinations({
           <Card key={row.id} size="sm" role="listitem">
             <CardContent className="gap-2 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">{familyName(row.family)}</span>
+                <span className="font-medium">{networkName(registry, row.network)}</span>
                 <Badge>{PAST[row.status] ?? row.status}</Badge>
               </div>
               <Code long>{addressOf(row.destination)}</Code>
@@ -126,7 +162,7 @@ function PastDestinations({
       >
         {past.map((row) => (
           <TableRow key={row.id}>
-            <TableCell className="font-medium">{familyName(row.family)}</TableCell>
+            <TableCell className="font-medium">{networkName(registry, row.network)}</TableCell>
             <TableCell>
               <Code long>{addressOf(row.destination)}</Code>
             </TableCell>
@@ -157,6 +193,7 @@ function RetirePastButton({
   readonly destination: Destination;
   readonly onRetired: (retired: RetiredDestination) => void;
 }): ReactElement {
+  const { registry } = useConfig();
   const { client, reload, signAsOwner } = useAccount();
   const retire = useAction(async () => {
     if (!isFamily(destination.family)) return;
@@ -164,6 +201,9 @@ function RetirePastButton({
       retireDestination({
         id: destination.id,
         family: destination.family,
+        network: destination.network,
+        networkName: networkName(registry, destination.network),
+        livemode: destination.livemode,
         address: addressOf(destination.destination),
       }),
     );

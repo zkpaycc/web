@@ -16,7 +16,7 @@ Work through this list before you take real money. Most of it takes a minute, an
 - Keep the API key in the environment of your server, never in the browser, an app or a repository.
 - Save the payment id with the order before the customer sees the checkout.
 - Send an [idempotency key](/api-basics#retry-a-request-safely) when you create a payment without the SDK, so that a lost response does not make a second one.
-- Check the destination of each payment before you show it. With an API key, payments always go to your active dashboard destination, and the SDK checks every response against its id. Without a key, the SDK builds the id from the destination you pass. If you call the HTTP API without the SDK, [check the id](/verify-ids).
+- Check the destination of each payment before you show it. With an API key, payments always go to your active dashboard destination for that network, and the SDK checks every response against its id. Without a key, the SDK builds the id from the destination you pass. If you call the HTTP API without the SDK, [check the id](/verify-ids).
 
 ## Your webhooks
 
@@ -34,7 +34,7 @@ Work through this list before you take real money. Most of it takes a minute, an
 
 ## Switch to live
 
-1. Check your active destinations in the dashboard. They serve testnets and mainnets.
+1. Set your live destinations under Destinations in live mode. Test destinations stay separate in test mode.
 2. Create a `zk_live_` key and replace the test key.
 3. Send a test event to your webhook endpoint from the dashboard, and check that it arrives.
 4. Change the network from a testnet to its mainnet, such as `base-sepolia` to `base`. The [decimals of a coin](/amounts) can differ between networks, so let the SDK convert the amount.

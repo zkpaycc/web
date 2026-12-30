@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { API_TEXTS, EVM_DESTINATION_ID, MERCHANT } from '../../test/api-texts.ts';
+import { API_TEXTS, MERCHANT } from '../../test/api-texts.ts';
 import {
-  addDestination,
   addWebhookEndpoint,
-  changeDestination,
   createApiKey,
   inviteWallet,
   removeWallet,
   retireDestination,
+  setDestinations,
   setUpAccount,
   type OwnerAction,
 } from './actions.ts';
@@ -21,9 +20,24 @@ const STAFF_ID = '04e31b56-1669-4394-9e9e-afe056d8be50';
 const STAFF_ADDRESS = '0x6c889013fb165a3a991a62d706af2435d3145a2655347074db6fc94b0eb97ad3';
 
 const WALLETS = [
-  { family: 'eip155', address: EVM_ADDRESS.toLowerCase() },
-  { family: 'solana', address: ` ${SOLANA_ADDRESS} ` },
-  { family: 'sui', address: `0x${'AB'.repeat(32)}` },
+  {
+    family: 'eip155',
+    network: 'eip155:84532',
+    networkName: 'Base Sepolia',
+    address: EVM_ADDRESS.toLowerCase(),
+  },
+  {
+    family: 'solana',
+    network: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1',
+    networkName: 'Solana Devnet',
+    address: ` ${SOLANA_ADDRESS} `,
+  },
+  {
+    family: 'sui',
+    network: 'sui:testnet',
+    networkName: 'Sui Testnet',
+    address: `0x${'AB'.repeat(32)}`,
+  },
 ] as const;
 
 const CASES: readonly (readonly [keyof typeof API_TEXTS, OwnerAction, object])[] = [
@@ -32,35 +46,62 @@ const CASES: readonly (readonly [keyof typeof API_TEXTS, OwnerAction, object])[]
     setUpAccount(WALLETS, true),
     {
       destinations: [
-        { family: 'eip155', destination: EVM_ADDRESS },
-        { family: 'solana', destination: SOLANA_ADDRESS },
-        { family: 'sui', destination: SUI_ADDRESS },
+        { network: 'eip155:84532', destination: EVM_ADDRESS },
+        { network: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1', destination: SOLANA_ADDRESS },
+        { network: 'sui:testnet', destination: SUI_ADDRESS },
       ],
       create_starter_keys: true,
     },
   ],
   [
     'change',
-    changeDestination(
-      { family: 'eip155', address: NEXT_EVM_ADDRESS.toLowerCase() },
-      { id: EVM_DESTINATION_ID, address: EVM_ADDRESS },
-    ),
-    { family: 'eip155', destination: NEXT_EVM_ADDRESS },
+    setDestinations({
+      family: 'eip155',
+      livemode: true,
+      address: NEXT_EVM_ADDRESS.toLowerCase(),
+      targets: [{ network: 'eip155:8453', networkName: 'Base', replacedAddress: EVM_ADDRESS }],
+    }),
+    { networks: ['eip155:8453'], destination: NEXT_EVM_ADDRESS },
   ],
   [
     'add',
-    addDestination({
+    setDestinations({
       family: 'eip155',
+      livemode: false,
       address: '0x15d34aaf54267db7d7c367839aaf71a00a2c6a65',
+      targets: [{ network: 'eip155:84532', networkName: 'Base Sepolia', replacedAddress: null }],
     }),
     {
-      family: 'eip155',
+      networks: ['eip155:84532'],
       destination: '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65',
     },
   ],
   [
+    'batch',
+    setDestinations({
+      family: 'eip155',
+      livemode: true,
+      address: NEXT_EVM_ADDRESS.toLowerCase(),
+      targets: [
+        { network: 'eip155:8453', networkName: 'Base', replacedAddress: EVM_ADDRESS },
+        { network: 'eip155:1', networkName: 'Ethereum', replacedAddress: null },
+      ],
+    }),
+    {
+      networks: ['eip155:1', 'eip155:8453'],
+      destination: NEXT_EVM_ADDRESS,
+    },
+  ],
+  [
     'retire',
-    retireDestination({ id: 'an-id', family: 'eip155', address: NEXT_EVM_ADDRESS }),
+    retireDestination({
+      id: 'an-id',
+      family: 'eip155',
+      network: 'eip155:8453',
+      networkName: 'Base',
+      livemode: true,
+      address: NEXT_EVM_ADDRESS,
+    }),
     { destination_id: 'an-id' },
   ],
   [
@@ -130,8 +171,13 @@ describe('the text of an owner action', () => {
   );
 
   it('names an address that is mistyped before anything is asked', () => {
-    expect(() => addDestination({ family: 'eip155', address: SOLANA_ADDRESS })).toThrow(
-      "This isn't a valid EVM address",
-    );
+    expect(() =>
+      setDestinations({
+        family: 'eip155',
+        livemode: false,
+        address: SOLANA_ADDRESS,
+        targets: [{ network: 'eip155:84532', networkName: 'Base Sepolia', replacedAddress: null }],
+      }),
+    ).toThrow("This isn't a valid EVM address");
   });
 });

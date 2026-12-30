@@ -43,7 +43,7 @@ test('the owner creates a payment channel for a customer and gets the code to em
   });
   const signedText = actionText(
     'destination.set',
-    { family: 'eip155', destination: MY_ADDRESSES.eip155 },
+    { networks: ['eip155:84532'], destination: MY_ADDRESSES.eip155 },
     {
       destination: () => {
         throw new Error('Unexpected destination lookup');

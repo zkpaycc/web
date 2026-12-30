@@ -82,7 +82,7 @@ describe('a session', () => {
 
     openApp(api, '/payments');
 
-    expect(await screen.findByText('Set your destinations')).toBeDefined();
+    expect(await screen.findByText('Set your test destinations')).toBeDefined();
   });
 
   it('opens the account for staff before the owner has set an address', async () => {
@@ -198,6 +198,8 @@ describe('a session', () => {
         id: 'change-1',
         action: 'add',
         family: 'eip155',
+        network: 'eip155:1',
+        livemode: true,
         old: null,
         new: 'eip155:1:0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC',
         signed_by: `eip155:1:${merchant.owner.address}`,
@@ -404,7 +406,7 @@ describe('a wallet without an account', () => {
     fill('Business or display name', ' Acme Goods ');
     click('Create merchant account');
 
-    await screen.findByText('Set your destinations');
+    await screen.findByText('Set your test destinations');
     expect(api.callsTo('POST', '/v2/merchants')).toMatchObject([
       { body: { display_name: 'Acme Goods' } },
     ]);

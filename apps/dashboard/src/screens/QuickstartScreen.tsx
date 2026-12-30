@@ -6,6 +6,9 @@ import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { addressOf } from '../accounts.ts';
 import { Page } from '../components/Page.tsx';
+import { useConfig } from '../config.ts';
+import { findNetwork, modeNetworks } from '../payments/registry.ts';
+import { useLocation } from '../router.ts';
 
 type Mode = 'single' | 'channel';
 type Framework = 'nextjs' | 'express' | 'html' | 'python' | 'go' | 'php';
@@ -60,35 +63,35 @@ function snippetFor(
 }
 
 export default function QuickstartScreen(): ReactElement {
+  const { registry } = useConfig();
   const { merchant, destinations } = useAccount();
+  const { testMode } = useLocation();
+  const livemode = !testMode;
   const [mode, setMode] = useState<Mode>('single');
   const [framework, setFramework] = useState<Framework>('nextjs');
 
-  const evmDest = destinations.find((d) => d.status === 'active' && d.family === 'eip155');
-  const solanaDest = destinations.find((d) => d.status === 'active' && d.family === 'solana');
-  const suiDest = destinations.find((d) => d.status === 'active' && d.family === 'sui');
-  const evmAddress = evmDest === undefined ? '' : addressOf(evmDest.destination);
-  const solanaAddress = solanaDest === undefined ? '' : addressOf(solanaDest.destination);
-  const suiAddress = suiDest === undefined ? '' : addressOf(suiDest.destination);
-
+  const active = destinations.filter((d) => d.status === 'active' && d.livemode === livemode);
+  const picked =
+    active.find(
+      (d) =>
+        d.family === 'eip155' && (findNetwork(registry, d.network)?.slug?.startsWith('base') ?? false),
+    ) ??
+    active.find((d) => d.family === 'eip155') ??
+    active.find((d) => d.family === 'solana') ??
+    active.find((d) => d.family === 'sui') ??
+    active[0];
+  const modeList = modeNetworks(registry, testMode);
+  const fallbackNetwork =
+    modeList.find((n) => n.slug?.startsWith('base') ?? false)?.slug ??
+    modeList[0]?.slug ??
+    (testMode ? 'base-sepolia' : 'base');
   const network =
-    evmAddress !== ''
-      ? 'base-sepolia'
-      : solanaAddress !== ''
-        ? 'solana-devnet'
-        : suiAddress !== ''
-          ? 'sui-testnet'
-          : 'base-sepolia';
-  const destHint =
-    evmAddress !== ''
-      ? evmAddress
-      : solanaAddress !== ''
-        ? solanaAddress
-        : suiAddress !== ''
-          ? suiAddress
-          : '0xYOUR_DESTINATION';
+    (picked === undefined ? undefined : findNetwork(registry, picked.network)?.slug) ??
+    picked?.network ??
+    fallbackNetwork;
+  const destHint = picked === undefined ? '0xYOUR_DESTINATION' : addressOf(picked.destination);
 
-  const envBlock = `ZKPAY_MERCHANT_ID=${merchant.id}\nZKPAY_API_KEY=zk_test_...`;
+  const envBlock = `ZKPAY_MERCHANT_ID=${merchant.id}\nZKPAY_API_KEY=${testMode ? 'zk_test_...' : 'zk_live_...'}`;
 
   const snippet = snippetFor(framework, mode, merchant.id, network, destHint);
 

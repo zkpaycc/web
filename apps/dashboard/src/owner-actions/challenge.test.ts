@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_TEXTS, MERCHANT } from '../../test/api-texts.ts';
 import { ApiClient } from '../api/client.ts';
-import { addDestination, inviteWallet } from './actions.ts';
+import { inviteWallet, setDestinations } from './actions.ts';
 import { requestText } from './challenge.ts';
 
 const ADDRESS = '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65';
-const ACTION = addDestination({ family: 'eip155', address: ADDRESS });
+const ACTION = setDestinations({
+  family: 'eip155',
+  livemode: false,
+  address: ADDRESS,
+  targets: [{ network: 'eip155:84532', networkName: 'Base Sepolia', replacedAddress: null }],
+});
 const OWNER = { merchant: MERCHANT, origin: 'https://app.zkpay.cc' };
 const NONCE = /^Nonce: (.*)$/m.exec(API_TEXTS.add)?.[1] ?? '';
 
@@ -35,7 +40,7 @@ describe('requestText', () => {
     expect(await requestText(client, OWNER, ACTION)).toEqual({ text: API_TEXTS.add, nonce: NONCE });
     expect(JSON.parse(answer.mock.lastCall?.[1]?.body as string)).toEqual({
       action: 'destination.set',
-      params: { family: 'eip155', destination: ADDRESS },
+      params: { networks: ['eip155:84532'], destination: ADDRESS },
     });
   });
 

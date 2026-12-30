@@ -37,6 +37,8 @@ describe('QuickstartScreen', () => {
       {
         ...first,
         family: 'sui',
+        network: 'sui:testnet',
+        livemode: false,
         destination: `sui:testnet:${suiAddress}`,
         status: 'active',
       },

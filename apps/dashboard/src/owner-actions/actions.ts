@@ -13,57 +13,121 @@ export interface WalletAddress {
   readonly address: string;
 }
 
-interface Pinned extends WalletAddress {
+export interface NetworkWallet extends WalletAddress {
+  readonly network: string;
+  readonly networkName: string;
+  readonly livemode: boolean;
+}
+
+export interface DestinationTarget {
+  readonly network: string;
+  readonly networkName: string;
+  readonly replacedAddress: string | null;
+}
+
+interface Pinned extends NetworkWallet {
   readonly id: string;
 }
 
 const NEW_IDS_ONLY = 'Applies to: new ids only; issued ids keep paying their own destination';
 
-export function addDestination({ family, address }: WalletAddress) {
-  const destination = readAddress(family, address);
-  return {
-    action: 'destination.set',
-    params: { family, destination },
-    title: 'add a destination',
-    lines: [`Network family: ${family}`, `New destination: ${destination}`, NEW_IDS_ONLY],
-  } as const satisfies OwnerAction;
+function compareCodeUnits(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
-export function changeDestination({ family, address }: WalletAddress, replaced: Omit<Pinned, 'family'>) {
+export function setDestinations({
+  family,
+  livemode,
+  address,
+  targets,
+}: {
+  readonly family: Family;
+  readonly livemode: boolean;
+  readonly address: string;
+  readonly targets: readonly DestinationTarget[];
+}) {
   const destination = readAddress(family, address);
+  const ordered = targets.toSorted((a, b) => compareCodeUnits(a.network, b.network));
+  const networks = ordered.map(({ network }) => network);
+  const modeLine = `Mode: ${livemode ? 'live' : 'test'}`;
+
+  if (ordered.length === 1 && ordered[0] !== undefined) {
+    const { network, networkName, replacedAddress } = ordered[0];
+    return {
+      action: 'destination.set',
+      params: { networks, destination },
+      title: replacedAddress === null ? 'add a destination' : 'change your destination',
+      lines: [
+        modeLine,
+        `Network: ${networkName} (${network})`,
+        `New destination: ${destination}`,
+        ...(replacedAddress === null ? [] : [`Replaces: ${readAddress(family, replacedAddress)}`]),
+        NEW_IDS_ONLY,
+      ],
+    } as const satisfies OwnerAction;
+  }
+
   return {
     action: 'destination.set',
-    params: { family, destination },
-    title: 'change your destination',
+    params: { networks, destination },
+    title: 'set destinations',
     lines: [
-      `Network family: ${family}`,
+      modeLine,
       `New destination: ${destination}`,
-      `Replaces: ${readAddress(family, replaced.address)}`,
+      ...ordered.map(
+        ({ network, networkName, replacedAddress }) =>
+          `Network: ${networkName} (${network}), ${
+            replacedAddress === null
+              ? 'new'
+              : `replaces ${readAddress(family, replacedAddress)}`
+          }`,
+      ),
       NEW_IDS_ONLY,
     ],
   } as const satisfies OwnerAction;
 }
 
-export function retireDestination({ id, family, address }: Pinned) {
+export function retireDestination({
+  id,
+  family,
+  network,
+  networkName,
+  livemode,
+  address,
+}: Pinned) {
   return {
     action: 'destination.retire',
     params: { destination_id: id },
     title: 'retire a destination',
-    lines: [`Network family: ${family}`, `Destination: ${readAddress(family, address)}`],
+    lines: [
+      `Mode: ${livemode ? 'live' : 'test'}`,
+      `Network: ${networkName} (${network})`,
+      `Destination: ${readAddress(family, address)}`,
+    ],
   } as const satisfies OwnerAction;
 }
 
-export function setUpAccount(wallets: readonly WalletAddress[], createStarterKeys: boolean) {
-  const destinations = wallets.map(({ family, address }) => ({
-    family,
+export function setUpAccount(
+  wallets: readonly Omit<NetworkWallet, 'livemode'>[],
+  createStarterKeys: boolean,
+) {
+  const normalized = wallets.map(({ family, network, networkName, address }) => ({
+    network,
+    networkName,
     destination: readAddress(family, address),
   }));
   return {
     action: 'onboarding.setup',
-    params: { destinations, create_starter_keys: createStarterKeys },
+    params: {
+      destinations: normalized.map(({ network, destination }) => ({ network, destination })),
+      create_starter_keys: createStarterKeys,
+    },
     title: 'add your destinations',
     lines: [
-      ...destinations.map(({ family, destination }) => `Destination (${family}): ${destination}`),
+      ...normalized.map(
+        ({ networkName, network, destination }) =>
+          `Destination (${networkName}, ${network}): ${destination}`,
+      ),
       ...(createStarterKeys
         ? ['Starter API keys: test + live (payments:read, payments:write)']
         : []),
@@ -105,7 +169,12 @@ export function inviteWallet({ family, address }: WalletAddress) {
   } as const satisfies OwnerAction;
 }
 
-export function removeWallet({ id, family, address, role }: Pinned & { readonly role: string }) {
+export function removeWallet({
+  id,
+  family,
+  address,
+  role,
+}: WalletAddress & { readonly id: string; readonly role: string }) {
   return {
     action: 'wallet.remove',
     params: { wallet_id: id },

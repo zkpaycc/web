@@ -1,7 +1,7 @@
 import { Button } from '@zkpay/ui/components/button';
 import { FieldGroup } from '@zkpay/ui/components/field';
 import { TextField } from '@zkpay/ui/components/text-field';
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { useAction } from '../hooks/use-action.ts';
 import { DestinationGuideLink, NEW_LINKS_ONLY } from './DestinationNotes.tsx';
@@ -9,11 +9,27 @@ import { DestinationGuideLink, NEW_LINKS_ONLY } from './DestinationNotes.tsx';
 export interface AddressFormProps {
   readonly label: string;
   readonly submitLabel: string;
+  readonly value?: string;
+  readonly onValueChange?: (value: string) => void;
+  readonly extraFields?: ReactNode;
+  readonly notice?: ReactNode;
+  readonly submitDisabled?: boolean;
   readonly onSubmit: (address: string) => Promise<void>;
 }
 
-export function AddressForm({ label, submitLabel, onSubmit }: AddressFormProps): ReactElement {
-  const [address, setAddress] = useState('');
+export function AddressForm({
+  label,
+  submitLabel,
+  value,
+  onValueChange,
+  extraFields,
+  notice,
+  submitDisabled = false,
+  onSubmit,
+}: AddressFormProps): ReactElement {
+  const [internalAddress, setInternalAddress] = useState('');
+  const address = value ?? internalAddress;
+  const setAddress = onValueChange ?? setInternalAddress;
   const save = useAction(() => onSubmit(address));
   return (
     <form
@@ -30,9 +46,15 @@ export function AddressForm({ label, submitLabel, onSubmit }: AddressFormProps):
           onValueChange={setAddress}
           hint={NEW_LINKS_ONLY}
         />
+        {extraFields}
+        {notice}
         <DestinationGuideLink />
         <div>
-          <Button type="submit" busy={save.busy} disabled={address.trim() === ''}>
+          <Button
+            type="submit"
+            busy={save.busy}
+            disabled={submitDisabled || address.trim() === ''}
+          >
             {submitLabel}
           </Button>
         </div>

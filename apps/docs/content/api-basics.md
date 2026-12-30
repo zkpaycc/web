@@ -18,7 +18,7 @@ curl https://api.zkpay.cc/v2/payments \
 
 Each key has scopes, such as `payments:read`. The reference says for each route which one it needs. Keep keys on your server, and revoke one in the dashboard if it leaks.
 
-With a key, leave `destination` out. zkpay uses your account's active [destination](/destinations), shows the payment in your dashboard, and sends its events to your webhook endpoints. Sending `destination` with a key fails with `destination_managed_by_account`.
+With a key, leave `destination` out. zkpay uses your account's active [destination](/destinations) for that network, shows the payment in your dashboard, and sends its events to your webhook endpoints. Sending `destination` with a key fails with `destination_managed_by_account`.
 
 ## Put your own data on a payment
 

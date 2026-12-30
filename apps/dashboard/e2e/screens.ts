@@ -31,7 +31,7 @@ async function seedMerchant(api: FakeApi, wallet: EvmTestWallet, origin: string,
   });
   const signedText = actionText(
     'destination.set',
-    { family: 'eip155', destination: MY_ADDRESSES.eip155 },
+    { networks: ['eip155:84532'], destination: MY_ADDRESSES.eip155 },
     {
       destination: () => {
         throw new Error('Unexpected destination lookup');
@@ -121,7 +121,7 @@ export const SCREENS: readonly DashboardScreen[] = [
       api.addMerchant({ owner: { family: 'eip155', address: wallet.address }, destinations: [] });
       await signIn(page, '/');
       await expect(
-        page.getByRole('heading', { level: 1, name: 'Set your destinations' }),
+        page.getByRole('heading', { level: 1, name: 'Set your test destinations' }),
       ).toBeVisible();
     },
   },

@@ -38,12 +38,16 @@ interface Counted {
 }
 
 export function HomeScreen(): ReactElement {
-  const { client, destinations } = useAccount();
+  const { client, destinations, isOwner } = useAccount();
   const { registry } = useConfig();
   const { testMode } = useLocation();
+  const livemode = !testMode;
   const [since] = useState(() => new Date(Date.now() - DAYS_SHOWN * DAY_MS).toISOString());
-  const query = { livemode: !testMode, limit: MOST_COUNTED };
-  const active = destinations.filter(({ status }) => status === 'active').length;
+  const query = { livemode, limit: MOST_COUNTED };
+  const active = destinations.filter(
+    (row) => row.status === 'active' && row.livemode === livemode,
+  ).length;
+  const needsLiveSetup = livemode && isOwner && active === 0;
   const recent = useLoad(`recent-${String(testMode)}`, (signal) =>
     loadPayments(
       { client, destinations, registry },
@@ -57,12 +61,32 @@ export function HomeScreen(): ReactElement {
       title={testMode ? 'Home, test mode' : 'Home'}
       intro="The contract sends the money from each payment address straight to your address. zkpay never holds or controls it."
       action={
-        <AppLink to="newPayment" buttonVariant="default">
+        <AppLink to="newPayment" buttonVariant={needsLiveSetup ? 'outline' : 'default'}>
           <PlusIcon />
           New payment
         </AppLink>
       }
     >
+      {needsLiveSetup ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Set your live destinations before taking real payments</CardTitle>
+            <CardDescription>
+              Test destinations stay separate in test mode. Add a cold wallet, hardware wallet or
+              multisig for each live network you plan to accept.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div>
+              <AppLink to="destinations" testMode={false} buttonVariant="default">
+                Set live destinations
+                <ArrowRightIcon />
+              </AppLink>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <section aria-label="At a glance" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <CountCard
           label={`Payments created in ${String(DAYS_SHOWN)} days`}

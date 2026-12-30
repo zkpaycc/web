@@ -83,12 +83,12 @@ function amountOf({ amount }: PaymentTerms): string {
 }
 
 export function isMine(
-  { family, destination }: PaymentTerms,
+  { family, network, destination }: PaymentTerms,
   destinations: readonly Destination[],
 ): boolean {
   return destinations.some(
     (mine) =>
-      mine.family === family && isSameAddress(family, addressOf(mine.destination), destination),
+      mine.network === network && isSameAddress(family, addressOf(mine.destination), destination),
   );
 }
 
