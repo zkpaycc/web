@@ -10,9 +10,9 @@ Use another wallet to sign in to the dashboard. The sign-in wallet manages your 
 
 ## Set it
 
-With an account, set one active destination for each family of networks under [Destinations](https://app.zkpay.cc/settings/destinations). The owner wallet signs each change, so a stolen API key cannot redirect your money. When you pass `apiKey` to `createZkpay`, every `createPayment` and `getOrCreateChannel` call uses your active dashboard destination automatically.
+With an account, set one active destination for each family of networks under [Destinations](https://app.zkpay.cc/settings/destinations). Your owner wallet signs each change, so a stolen API key cannot redirect your money. When you give `createZkpay` an `apiKey`, every `createPayment` and `getOrCreateChannel` call sends money to your active dashboard destination.
 
-Without an account, leave out `apiKey` and pass `destination` on each payment (in both the SDK and the HTTP API).
+Without an account, leave out `apiKey` and pass `destination` on each payment.
 
 | Family | Networks |
 | --- | --- |
@@ -22,9 +22,9 @@ Without an account, leave out `apiKey` and pass `destination` on each payment (i
 
 ## Change it
 
-Update your address under [Destinations](https://app.zkpay.cc/settings/destinations) with one signature from your owner wallet. There is no code change and no list of old wallets to maintain.
+Update your address under [Destinations](https://app.zkpay.cc/settings/destinations) with one signature from your owner wallet. You do not need to change your code or keep a list of old wallets.
 
-New payments immediately use the new wallet. Older orders and [payment channels](/payment-channels) keep paying the wallet encoded in their payment id, and `getPayment`, `listPayments`, and `verifyWebhook` keep working for them automatically.
+New payments go to the new wallet right away. Older orders and [payment channels](/payment-channels) keep paying their original wallet, and `getPayment`, `listPayments` and `verifyWebhook` keep working for them as before.
 
 If you ever need to stop sharing an older address because it is no longer safe, retire it on the same screen. Anyone who opens an older link to a retired address sees a warning, while a normal replacement shows no warning.
 

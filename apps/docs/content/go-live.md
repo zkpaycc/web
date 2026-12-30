@@ -16,7 +16,7 @@ Work through this list before you take real money. Most of it takes a minute, an
 - Keep the API key in the environment of your server, never in the browser, an app or a repository.
 - Save the payment id with the order before the customer sees the checkout.
 - Send an [idempotency key](/api-basics#retry-a-request-safely) when you create a payment without the SDK, so that a lost response does not make a second one.
-- Check the destination of each payment before you show it. The SDK does that by itself. Without it, [check the id](/verify-ids).
+- Check the destination of each payment before you show it. With an API key, payments always go to your active dashboard destination, and the SDK checks every response against its id. Without a key, the SDK builds the id from the destination you pass. If you call the HTTP API without the SDK, [check the id](/verify-ids).
 
 ## Your webhooks
 

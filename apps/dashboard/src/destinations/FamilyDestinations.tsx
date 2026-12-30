@@ -195,8 +195,8 @@ function OwnerControls({
       {isChanging ? (
         <div className="flex flex-col gap-3 rounded-xl border bg-muted p-4">
           <p className="text-xs text-muted-foreground">
-            New payments use this address right away. Earlier links and payment channels keep
-            working automatically because each payment id commits to its own address.
+            New payments go to this address right away. Links and payment channels you already shared
+            keep paying the old address and keep working without any code change.
           </p>
           <AddressForm
             label={`New ${familyName(family)} address`}

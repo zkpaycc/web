@@ -4,7 +4,7 @@ A payment id holds everything about a payment: the network, the coin, the amount
 
 ## Check that an id pays you
 
-The SDK creates ids on your own server and compares every response from the API with them. If an id comes from anywhere else, check it before you show it to a customer:
+The SDK checks every response from the API against its payment id and derived payment address. Without an API key, it also creates the id on your own server. If an id comes from anywhere else, check it before you show it to a customer:
 
 ```ts
 import { createZkpay } from '@zkpay/sdk';
