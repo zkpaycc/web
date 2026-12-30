@@ -9,7 +9,10 @@ import { formatPayHref } from '../src/router.ts';
 
 window.scrollTo = () => undefined;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 export function openPage(href: string, props: PayAppProps = {}): RenderResult {
   window.history.replaceState(null, '', href);

@@ -9,9 +9,9 @@ function answerUntilTheTestEnds(question: string, answer: (event: Event) => void
   });
 }
 
-export function installEvmWallet(name: string, provider: Eip1193Provider): void {
+export function installEvmWallet(name: string, provider: Eip1193Provider, rdns = 'test.wallet'): void {
   answerUntilTheTestEnds('eip6963:requestProvider', () => {
-    const info = { uuid: name, name, icon: '', rdns: 'test.wallet' };
+    const info = { uuid: name, name, icon: '', rdns };
     window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: { info, provider } }));
   });
 }
@@ -22,16 +22,31 @@ export function installStandardWallet(wallet: WalletStandardWallet): void {
   });
 }
 
+export function registerStandardWalletLater(wallet: WalletStandardWallet): () => void {
+  let unregister: () => void = () => undefined;
+  const detail = ({ register }: { readonly register: (candidate: WalletStandardWallet) => () => void }) => {
+    unregister = register(wallet);
+  };
+  window.dispatchEvent(new CustomEvent('wallet-standard:register-wallet', { detail }));
+  return () => {
+    unregister();
+  };
+}
+
 function standardWallet(
   name: string,
-  { address, publicKey, chain }: { readonly address: string; readonly publicKey: Uint8Array; readonly chain: string },
+  {
+    address,
+    publicKey,
+    chains,
+  }: { readonly address: string; readonly publicKey: Uint8Array; readonly chains: readonly string[] },
   feature: string,
   methods: object,
 ): WalletStandardWallet {
-  const accounts = [{ address, publicKey, chains: [chain], features: [feature] }];
+  const accounts = [{ address, publicKey, chains, features: [feature] }];
   return {
     name,
-    chains: [chain],
+    chains,
     accounts,
     features: { 'standard:connect': { connect: () => Promise.resolve({ accounts }) }, [feature]: methods },
   };
@@ -41,8 +56,9 @@ export function solanaWallet(
   name: string,
   signTransaction: (...inputs: readonly { readonly transaction: Uint8Array }[]) => Promise<unknown>,
   supportedTransactionVersions: readonly ('legacy' | 0)[] = ['legacy', 0],
+  chains: readonly string[] = ['solana:mainnet', 'solana:devnet'],
 ): WalletStandardWallet {
-  const account = { address: SOL_DEST, publicKey: decodeBase58(SOL_DEST), chain: 'solana:mainnet' };
+  const account = { address: SOL_DEST, publicKey: decodeBase58(SOL_DEST), chains };
   return standardWallet(name, account, 'solana:signTransaction', {
     supportedTransactionVersions,
     signTransaction,
@@ -52,8 +68,9 @@ export function solanaWallet(
 export function suiWallet(
   name: string,
   signAndExecuteTransaction: (input: unknown) => Promise<unknown>,
+  chains: readonly string[] = ['sui:mainnet', 'sui:testnet'],
 ): WalletStandardWallet {
-  const account = { address: SUI_DEST, publicKey: new Uint8Array(32).fill(7), chain: 'sui:mainnet' };
+  const account = { address: SUI_DEST, publicKey: new Uint8Array(32).fill(7), chains };
   return standardWallet(name, account, 'sui:signAndExecuteTransaction', { signAndExecuteTransaction });
 }
 

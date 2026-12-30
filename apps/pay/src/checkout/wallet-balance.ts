@@ -13,9 +13,37 @@ interface SolanaTokenAccountsResponse {
   readonly value?: readonly SolanaTokenAccountEntry[];
 }
 
+interface SuiBalanceEntry {
+  readonly totalBalance?: string | null;
+}
+
+interface SuiBalanceResponse {
+  readonly errors?: readonly unknown[];
+  readonly data?: {
+    readonly address?: {
+      readonly native?: SuiBalanceEntry | null;
+      readonly token?: SuiBalanceEntry | null;
+    } | null;
+  } | null;
+}
+
 export interface WalletBalances {
   readonly token?: bigint | undefined;
   readonly native?: bigint | undefined;
+}
+
+const SUI_NATIVE_BALANCE_QUERY =
+  'query($owner: SuiAddress!) { address(address: $owner) { native: balance(coinType: "0x2::sui::SUI") { totalBalance } } }';
+const SUI_TOKEN_BALANCE_QUERY =
+  'query($owner: SuiAddress!, $coinType: String!) { address(address: $owner) { native: balance(coinType: "0x2::sui::SUI") { totalBalance } token: balance(coinType: $coinType) { totalBalance } } }';
+
+function parseAtomicString(value: unknown): bigint | undefined {
+  return typeof value === 'string' && /^\d+$/.test(value) ? BigInt(value) : undefined;
+}
+
+function parseSuiBalance(entry: SuiBalanceEntry | null | undefined): bigint | undefined {
+  if (entry === null) return 0n;
+  return parseAtomicString(entry?.totalBalance);
 }
 
 function encodeBalanceOfCall(address: string): string {
@@ -59,7 +87,8 @@ export async function readWalletBalances(
               fetchFn,
             ),
       ]);
-      const native = typeof nativeHex === 'string' && /^0x[0-9a-f]+$/i.test(nativeHex) ? BigInt(nativeHex) : undefined;
+      const native =
+        typeof nativeHex === 'string' && /^0x[0-9a-f]+$/i.test(nativeHex) ? BigInt(nativeHex) : undefined;
       const token =
         tokenContract === undefined
           ? native
@@ -70,7 +99,12 @@ export async function readWalletBalances(
     }
 
     if (caip2.startsWith('solana:')) {
-      const nativeRes = await rpcPost<{ readonly value?: number | null }>(rpcUrl, 'getBalance', [walletAddress], fetchFn);
+      const nativeRes = await rpcPost<{ readonly value?: number | null }>(
+        rpcUrl,
+        'getBalance',
+        [walletAddress],
+        fetchFn,
+      );
       const native = typeof nativeRes?.value === 'number' ? BigInt(nativeRes.value) : undefined;
       if (tokenContract === undefined) return { native, token: native };
       const tokenRes = await rpcPost<SolanaTokenAccountsResponse>(
@@ -84,10 +118,30 @@ export async function readWalletBalances(
         entries === undefined
           ? undefined
           : entries.reduce((sum, entry) => {
-              const raw = entry.account?.data?.parsed?.info?.tokenAmount?.amount;
-              return typeof raw === 'string' && /^\d+$/.test(raw) ? sum + BigInt(raw) : sum;
+              const raw = parseAtomicString(entry.account?.data?.parsed?.info?.tokenAmount?.amount);
+              return raw === undefined ? sum : sum + raw;
             }, 0n);
       return { native, token };
+    }
+
+    if (caip2.startsWith('sui:')) {
+      const query = tokenContract === undefined ? SUI_NATIVE_BALANCE_QUERY : SUI_TOKEN_BALANCE_QUERY;
+      const variables =
+        tokenContract === undefined
+          ? { owner: walletAddress }
+          : { owner: walletAddress, coinType: tokenContract };
+      const answer = await fetchJson<SuiBalanceResponse>(rpcUrl, fetchFn, {
+        method: 'POST',
+        body: JSON.stringify({ query, variables }),
+      });
+      if (answer === undefined || (answer.errors !== undefined && answer.errors.length > 0)) {
+        return undefined;
+      }
+      const address = answer.data?.address;
+      if (address === undefined || address === null) return undefined;
+      const native = parseSuiBalance(address.native);
+      if (tokenContract === undefined) return { native, token: native };
+      return { native, token: parseSuiBalance(address.token) };
     }
 
     return undefined;

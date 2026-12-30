@@ -9,8 +9,8 @@ import {
   type SuiWalletAdapter,
 } from '@zkpay/wallets';
 import { networkUrlOf, sumOf, type PipelineOptions, type VerifiedPayment } from '../pipeline.ts';
-import { buildEvmAddChainParams } from '../rpc.ts';
-import { evmChainId, type BrowserWallet } from '../wallets/browser-wallets.ts';
+import { buildEvmAddChainParams, getRpcUrlsForNetwork } from '../rpc.ts';
+import { evmChainId, rememberWallet, type BrowserWallet } from '../wallets/browser-wallets.ts';
 
 export type PaymentExecutionMode = 'direct-settle' | 'plain-transfer';
 
@@ -84,14 +84,17 @@ async function payFromSolanaWallet(
 
 async function payFromSuiWallet(
   wallet: SuiWalletAdapter,
-  { payment: { decoded, anchor, display }, amount }: Transfer,
+  { payment: { decoded, anchor, display }, amount, options }: Transfer,
 ): Promise<TransferOutcome> {
+  const [rpcUrl, ...fallbackRpcUrls] = getRpcUrlsForNetwork(display.caip2, options.rpcOverrideUrls);
   const { digest, executionMode } = await sendSuiAtomicOrPlainPayment({
     wallet,
     chain: display.caip2,
     id: decoded,
     anchor,
     amountAtomic: amount,
+    ...(rpcUrl === undefined ? {} : { rpcUrl, fallbackRpcUrls }),
+    ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
   });
   return { kind: 'sent', hash: digest, executionMode };
 }
@@ -101,12 +104,13 @@ export function sendPayment(
   transfer: Transfer,
   sendOptions?: SendOptions,
 ): Promise<TransferOutcome> {
+  rememberWallet(wallet.family, wallet.preferenceKey);
   switch (wallet.family) {
     case 'eip155':
       return payFromEvmWallet(wallet.provider, transfer, sendOptions).finally(wallet.refresh);
     case 'solana':
-      return payFromSolanaWallet(wallet.adapter, transfer);
+      return payFromSolanaWallet(wallet.adapter, transfer).finally(wallet.refresh);
     case 'sui':
-      return payFromSuiWallet(wallet.adapter, transfer);
+      return payFromSuiWallet(wallet.adapter, transfer).finally(wallet.refresh);
   }
 }

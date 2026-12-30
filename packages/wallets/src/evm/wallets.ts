@@ -1,6 +1,7 @@
 import { getAddress, type Address } from 'viem';
-import { browserWindow, currentWallets, iconOf } from '../discovery.ts';
+import { browserWindow, iconOf } from '../discovery.ts';
 import { NotSentError, beforeSending } from '../errors.ts';
+import { createWalletStore, memoizeStorePerWindow } from '../store.ts';
 import { parseChainId, readVerifiedEvmChainId } from './network.ts';
 import type { DetectedEvmWallet, Eip1193Provider, Eip6963ProviderDetail } from './types.ts';
 
@@ -32,13 +33,32 @@ export function subscribeEip6963Wallets(
   };
 }
 
-export function discoverEip6963Wallets(win?: Window): readonly DetectedEvmWallet[] {
-  return currentWallets(subscribeEip6963Wallets, win);
-}
+export const getEip6963WalletStore = memoizeStorePerWindow<DetectedEvmWallet>((win) =>
+  createWalletStore<DetectedEvmWallet>(
+    (emit, targetWin) => ({
+      stop: subscribeEip6963Wallets(emit, targetWin),
+      request: () => {
+        targetWin.dispatchEvent(new Event('eip6963:requestProvider'));
+      },
+    }),
+    win,
+  ),
+);
 
 function announcedWallet(detail: unknown): DetectedEvmWallet | undefined {
   const { info, provider } = Object(detail) as Partial<Eip6963ProviderDetail>;
-  if (info === undefined || provider === undefined) return undefined;
+  if (
+    info === undefined ||
+    provider === undefined ||
+    typeof info.uuid !== 'string' ||
+    info.uuid.length === 0 ||
+    typeof info.name !== 'string' ||
+    info.name.trim().length === 0 ||
+    typeof info.rdns !== 'string' ||
+    typeof provider.request !== 'function'
+  ) {
+    return undefined;
+  }
   const { uuid, name, rdns, icon } = info;
   return { family: 'eip155', id: uuid, name, rdns, ...iconOf(icon), provider };
 }
@@ -47,7 +67,7 @@ function injectedWallets(win: Window): readonly DetectedEvmWallet[] {
   const { ethereum: provider } = win as {
     readonly ethereum?: Eip1193Provider & { readonly isMetaMask?: boolean };
   };
-  if (provider === undefined) return [];
+  if (provider === undefined || typeof provider.request !== 'function') return [];
   const facts =
     provider.isMetaMask === true
       ? { name: 'MetaMask', rdns: 'io.metamask' }

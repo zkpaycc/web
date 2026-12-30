@@ -3,7 +3,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { installStandardWallets, registerStandardWallets } from '../../test/browser.ts';
 import { standardTestWallet, type StandardTestWallet } from '../../test/standard-wallet.ts';
 import type { WalletStandardWallet } from './types.ts';
-import { subscribeStandardWallets } from './wallets.ts';
+import { createStandardWalletStore, subscribeStandardWallets } from './wallets.ts';
 
 function solanaWallet(name: string): StandardTestWallet {
   return standardTestWallet({ name, chains: ['solana:mainnet'] });
@@ -114,5 +114,55 @@ describe('the Wallet Standard wallets of one family', () => {
     registerStandardWallets(wallet, solanaWallet('Solflare'));
 
     expect(listsOf(onWallets).at(-1)).toEqual(['Solflare']);
+  });
+
+  it('hands extensions a frozen register API and isolates malformed or throwing callbacks', () => {
+    let receivedApi: object | undefined;
+    const onAppReady = (event: Event): void => {
+      receivedApi = (event as CustomEvent<object>).detail;
+    };
+    window.addEventListener('wallet-standard:app-ready', onAppReady);
+    onTestFinished(() => {
+      window.removeEventListener('wallet-standard:app-ready', onAppReady);
+    });
+
+    subscribe();
+    expect(Object.isFrozen(receivedApi)).toBe(true);
+
+    window.dispatchEvent(new CustomEvent('wallet-standard:register-wallet', { detail: 'not-a-fn' }));
+    window.dispatchEvent(
+      new CustomEvent('wallet-standard:register-wallet', {
+        detail: () => {
+          throw new Error('broken extension');
+        },
+      }),
+    );
+    registerStandardWallets(solanaWallet('Solflare'));
+
+    expect(listsOf(onWallets).at(-1)).toEqual(['Solflare']);
+  });
+
+  it('drains legacy navigator.wallets callback queues safely', () => {
+    const legacyWallet = solanaWallet('Legacy Wallet');
+    const original = Object.getOwnPropertyDescriptor(window.navigator, 'wallets');
+    Object.defineProperty(window.navigator, 'wallets', {
+      configurable: true,
+      value: [
+        'ignored',
+        () => {
+          throw new Error('bad legacy entry');
+        },
+        ({ register }: { readonly register: (w: unknown) => void }) => {
+          register(legacyWallet);
+        },
+      ],
+    });
+    onTestFinished(() => {
+      if (original === undefined) delete (window.navigator as { wallets?: unknown }).wallets;
+      else Object.defineProperty(window.navigator, 'wallets', original);
+    });
+
+    const getStore = createStandardWalletStore('solana', (wallet) => wallet);
+    expect(getStore().read().map(({ name }) => name)).toEqual(['Legacy Wallet']);
   });
 });
