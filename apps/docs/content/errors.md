@@ -50,7 +50,6 @@ try {
 | `destination_not_pinned` | 422 | With a key: you have no active destination for this network yet, or a pre-minted `id` does not pay your active destination. Set it in the dashboard |
 | `idempotency_conflict` | 409 | You used the same `Idempotency-Key` for another request |
 | `webhook_url_not_allowed` | 422 | `webhook_url` is not a public `https` address |
-| `webhook_url_requires_endpoint` | 422 | No longer returned. `webhook_url` now works with a key too and replaces your dashboard endpoints for that payment |
 
 A payment with a `webhook_url` can also fail with [`endpoint_unreachable`](#webhook-endpoints-and-events).
 
@@ -87,7 +86,7 @@ These come up when you [create the id yourself](/verify-ids#create-an-id-without
 | `action_signature_invalid` | 403 | The signature does not match the text or the wallet, or it was used before |
 | `siwe_invalid` | 401 | The signed sign-in message is wrong or too old. Start with a new nonce |
 | `siwe_chain_unsupported` | 401 | You cannot sign in with a wallet on this network |
-| `destination_already_active` | 409 | This wallet is your active destination already, or somebody changed it in the meantime |
+| `destination_already_active` | 409 | This wallet is your active destination on that network already, or somebody changed it in the meantime |
 | `destination_already_retired` | 409 | You retired this destination before |
 | `wallet_already_linked` | 409 | The wallet belongs to a team already |
 | `owner_not_removable` | 409 | The owner wallet cannot be removed from the team |

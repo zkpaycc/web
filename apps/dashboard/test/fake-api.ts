@@ -14,6 +14,7 @@ import type {
   WebhookEndpoint,
 } from '../src/api/types.ts';
 import { actionText, ownerText, type Found } from './fake-texts.ts';
+import { findNetwork, networkName } from '../src/payments/registry.ts';
 import { ownerBlock, paymentFromId, REGISTRY } from './payments.ts';
 
 export const API_URL = 'https://api.zkpay.test';
@@ -219,12 +220,25 @@ export class FakeApi {
     },
     'POST /v2/merchants/me/onboarding': (call) => this.#onboard(call),
     'GET /v2/destinations': (call) => {
-      const { status } = call.query;
+      const { status, livemode, network } = call.query;
       const rows = this.#merchantOf(call).destinations;
-      return ok({ data: rows.filter((row) => status === undefined || row.status === status) });
+      return ok({
+        data: rows.filter(
+          (row) =>
+            (status === undefined || row.status === status) &&
+            (livemode === undefined || String(row.livemode) === livemode) &&
+            (network === undefined || row.network === network),
+        ),
+      });
     },
     'POST /v2/destinations': (call) => this.#setDestination(call),
-    'GET /v2/destinations/changes': (call) => ok({ data: this.#merchantOf(call).changes }),
+    'GET /v2/destinations/changes': (call) => {
+      const { livemode } = call.query;
+      const rows = this.#merchantOf(call).changes;
+      return ok({
+        data: rows.filter((row) => livemode === undefined || String(row.livemode) === livemode),
+      });
+    },
     'POST /v2/destinations/:id/retire': (call, id) => this.#retire(call, id),
     'GET /v2/payments': (call) => this.#listPayments(call),
     'POST /v2/payments': (call) => this.#registerPayment(call),
@@ -425,10 +439,18 @@ export class FakeApi {
   async #onboard(call: Call): Promise<Answer> {
     const { params, text, signature } = await this.#signedAction(call, 'onboarding.setup');
     const merchant = this.#merchantOf(call);
-    const chosen = params['destinations'] as { family: string; destination: string }[];
-    const rows = chosen.map(({ family, destination }) =>
-      this.#pin(merchant, { family, address: destination }, { text, signature }),
-    );
+    const chosen = params['destinations'] as { network: string; destination: string }[];
+    const rows = chosen.map(({ network, destination }) => {
+      const entry = findNetwork(REGISTRY, network);
+      if (entry === undefined) {
+        throw new Refusal(400, 'invalid_request', `Unknown network ${network}.`, 'destinations');
+      }
+      return this.#pin(
+        merchant,
+        { family: entry.family, network: entry.caip2, livemode: !entry.testnet, address: destination },
+        { text, signature },
+      );
+    });
     const keys =
       params['create_starter_keys'] === true
         ? [
@@ -439,10 +461,12 @@ export class FakeApi {
           )
         : [];
     return created({
-      destinations: rows.map(({ id, family, destination, status }) => ({
+      destinations: rows.map(({ id, family, network, livemode, destination, status }) => ({
         id,
         family,
-        caip10: destination,
+        network,
+        livemode,
+        destination,
         status,
       })),
       api_keys: keys,
@@ -452,24 +476,55 @@ export class FakeApi {
   async #setDestination(call: Call): Promise<Answer> {
     const { params, text, signature } = await this.#signedAction(call, 'destination.set');
     const merchant = this.#merchantOf(call);
-    const wallet = { family: String(params['family']), address: String(params['destination']) };
-    const replaced = merchant.destinations.find(
-      ({ family, status }) => family === wallet.family && status === 'active',
+    const networks = [...(params['networks'] as string[])].sort((a, b) =>
+      a < b ? -1 : a > b ? 1 : 0,
     );
-    const row = this.#pin(merchant, wallet, { text, signature }, replaced);
-    return created({ ...row, change_id: merchant.changes[0]?.id ?? '' });
+    const address = String(params['destination']);
+    const pinned = networks.map((caip2) => {
+      const entry = findNetwork(REGISTRY, caip2);
+      if (entry === undefined) {
+        throw new Refusal(400, 'invalid_request', `Unknown network ${caip2}.`, 'networks');
+      }
+      const replaced = merchant.destinations.find(
+        ({ network, status }) => network === entry.caip2 && status === 'active',
+      );
+      const row = this.#pin(
+        merchant,
+        { family: entry.family, network: entry.caip2, livemode: !entry.testnet, address },
+        { text, signature },
+        replaced,
+      );
+      return {
+        id: row.id,
+        family: row.family,
+        network: row.network,
+        livemode: row.livemode,
+        destination: row.destination,
+        status: 'active' as const,
+        change_id: merchant.changes[0]?.id ?? '',
+        created_at: row.created_at,
+      };
+    });
+    return created({ data: pinned });
   }
 
   #pin(
     merchant: FakeMerchant,
-    { family, address }: WalletId,
+    {
+      family,
+      network,
+      livemode,
+      address,
+    }: WalletId & { readonly network: string; readonly livemode: boolean },
     proof: { text: string; signature: string },
     replaced?: Destination,
   ): Destination {
     const row: Destination = {
       id: this.#newId('destination'),
       family,
-      destination: `${FIRST_NETWORK[family] ?? family}:${address}`,
+      network,
+      livemode,
+      destination: `${network}:${address}`,
       status: 'active',
       owner_signature: proof.signature,
       signed_text: proof.text,
@@ -483,7 +538,10 @@ export class FakeApi {
         other.id === replaced?.id ? { ...other, status: 'replaced' } : other,
       ),
     ];
-    this.#note(merchant, replaced === undefined ? 'add' : 'change', family, {
+    this.#note(merchant, replaced === undefined ? 'add' : 'change', {
+      family,
+      network,
+      livemode,
       old: replaced?.destination ?? null,
       new: row.destination,
     });
@@ -493,15 +551,13 @@ export class FakeApi {
   #note(
     merchant: FakeMerchant,
     action: DestinationChange['action'],
-    family: string,
-    values: Pick<DestinationChange, 'old' | 'new'>,
+    values: Pick<DestinationChange, 'family' | 'network' | 'livemode' | 'old' | 'new'>,
   ): void {
     const { owner } = merchant;
     merchant.changes = [
       {
         id: this.#newId('change'),
         action,
-        family,
         ...values,
         signed_by: `${owner.family}:1:${owner.address.toLowerCase()}`,
         applied_at: new Date().toISOString(),
@@ -518,14 +574,24 @@ export class FakeApi {
     merchant.destinations = merchant.destinations.map((other) =>
       other.id === id ? { ...other, status: 'retired' } : other,
     );
-    this.#note(merchant, 'retire', row.family, { old: row.destination, new: null });
+    this.#note(merchant, 'retire', {
+      family: row.family,
+      network: row.network,
+      livemode: row.livemode,
+      old: row.destination,
+      new: null,
+    });
     const open = merchant.payments.filter(
-      ({ kind, destination }) =>
-        kind !== 'single' && addressOf(destination) === addressOf(row.destination),
+      ({ kind, network, destination }) =>
+        kind !== 'single' &&
+        network === row.network &&
+        addressOf(destination) === addressOf(row.destination),
     );
     return ok({
       id,
       family: row.family,
+      network: row.network,
+      livemode: row.livemode,
       destination: row.destination,
       status: 'retired',
       retired_at: NOW,
@@ -576,10 +642,30 @@ export class FakeApi {
       throw new Refusal(400, 'invalid_request', 'reuse_channel cannot go with id');
     }
     if (reuseChannel) {
-      const { network, asset, destination, kind = 'per_customer', reference_id: referenceId = null } = body;
-      if (network === undefined || asset === undefined || destination === undefined || referenceId === null) {
-        throw new Refusal(400, 'invalid_request', 'reuse_channel requires network, asset, destination, and reference_id');
+      const { network, asset, kind = 'per_customer', reference_id: referenceId = null } = body;
+      if (body.destination !== undefined) {
+        throw new Refusal(
+          409,
+          'destination_managed_by_account',
+          'Remove destination from the request. Authenticated calls use your active destination for this network.',
+          'destination',
+        );
       }
+      if (network === undefined || asset === undefined || referenceId === null) {
+        throw new Refusal(400, 'invalid_request', 'reuse_channel requires network, asset, and reference_id');
+      }
+      const active = merchant.destinations.find(
+        (d) => d.status === 'active' && d.network === network,
+      );
+      if (active === undefined) {
+        throw new Refusal(
+          422,
+          'destination_not_pinned',
+          `You have no active destination on ${network}.`,
+          'destination',
+        );
+      }
+      const destination = addressOf(active.destination);
       const existing = merchant.payments.find(
         (p) =>
           p.kind === 'per_customer' &&
@@ -726,12 +812,6 @@ export class FakeApi {
   }
 }
 
-const FIRST_NETWORK: Readonly<Record<string, string>> = {
-  eip155: 'eip155:1',
-  solana: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-  sui: 'sui:mainnet',
-};
-
 export function endpointWith(overrides: Partial<WebhookEndpoint> = {}): WebhookEndpoint {
   return {
     id: 'endpoint-1',
@@ -770,13 +850,19 @@ function foundIn({ destinations, staff }: FakeMerchant): Found {
   return {
     destination: (reference) => {
       const row = destinations.find(
-        ({ id, family, status, destination }) =>
+        ({ id, network, status, destination }) =>
           id === reference ||
           addressOf(destination) === reference ||
-          (family === reference && status === 'active'),
+          (network === reference && status === 'active'),
       );
       if (row === undefined) throw new Refusal(404, 'not_found', 'There is no such destination.');
-      return { family: row.family, address: addressOf(row.destination) };
+      return {
+        family: row.family,
+        network: row.network,
+        networkName: networkName(REGISTRY, row.network),
+        livemode: row.livemode,
+        address: addressOf(row.destination),
+      };
     },
     teamWallet: (id) => {
       const wallet = staff.find((member) => member.id === id);

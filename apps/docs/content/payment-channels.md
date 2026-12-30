@@ -50,7 +50,7 @@ export async function getDepositAddress(customerId: string) {
 
 Save the payment id with the customer, as you do with an order.
 
-A channel is for one coin on one network. To accept more, create one channel for each. If you change your [destination](/destinations) later, the next call creates a new channel to the new wallet, and the old address keeps paying the old one.
+A channel is for one coin on one network. To accept more, create one channel for each. If you change your [destination](/destinations) for that network later, the next call creates a new channel to the new wallet, and the old address keeps paying the old one.
 
 ## Show the address
 

@@ -94,7 +94,8 @@ describe('checkOwnerProof', () => {
     ['a text from before texts were kept', { ...ADDED, signed_text: null }],
     ['another merchant', withText(TEXT.replace(OWNER.merchant.id, 'another-merchant'))],
     ['another site', withText(TEXT.replace(ORIGIN, 'https://app.example'))],
-    ['another family', withText(TEXT.replace('family: eip155', 'family: sui'))],
+    ['another mode', withText(TEXT.replace('Mode: test', 'Mode: live'))],
+    ['another network', withText(TEXT.replace('Base Sepolia (eip155:84532)', 'Base (eip155:8453)'))],
     ['a line more', withText(`${TEXT}\nRole: owner`)],
   ])('refuses %s', async (_, destination) => {
     expect(await checkOwnerProof(destination, OWNER)).toEqual({

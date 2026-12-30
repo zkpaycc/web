@@ -296,13 +296,20 @@ describe('NewPaymentScreen', () => {
     expectNothingShared();
   });
 
-  it('offers only networks where the merchant has an address', async () => {
+  it('offers only networks where the merchant has an address in the current mode', async () => {
+    world.merchant.destinations = [
+      ...world.merchant.destinations,
+      await signedDestination(world.merchant, world.owner, {
+        network: 'eip155:8453',
+        livemode: true,
+        address: MY_ADDRESSES.eip155,
+      }),
+    ];
     await open();
 
     const options = [...screen.getByLabelText('Network').querySelectorAll('option')];
 
-    expect(options.map(({ value }) => value).every((value) => value.startsWith('eip155:'))).toBe(true);
-    expect(options.length).toBeGreaterThan(1);
+    expect(options.map(({ value }) => value)).toEqual(['eip155:84532']);
   });
 
   it('says that a small payment waits', async () => {

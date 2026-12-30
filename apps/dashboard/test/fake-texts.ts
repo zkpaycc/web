@@ -1,12 +1,21 @@
-import type { Merchant } from '../src/api/types.ts';
+import type { Destination, Merchant } from '../src/api/types.ts';
+import { addressOf } from '../src/accounts.ts';
+import { findNetwork, networkName } from '../src/payments/registry.ts';
+import { REGISTRY } from './payments.ts';
 
 interface Fields {
   readonly [name: string]: unknown;
 }
 
 export interface Found {
-  readonly destination: (reference: unknown) => { family: string; address: string };
-  readonly activeFor?: (family: string) => { family: string; address: string } | undefined;
+  readonly destination: (reference: unknown) => {
+    family: string;
+    network: string;
+    networkName: string;
+    livemode: boolean;
+    address: string;
+  };
+  readonly activeFor?: (network: string) => { network: string; address: string } | undefined;
   readonly teamWallet: (id: unknown) => { family: string; address: string; role: string };
 }
 
@@ -14,25 +23,60 @@ type Writer = (params: Fields, found: Found) => readonly string[];
 
 const NEW_IDS = 'Applies to: new ids only; issued ids keep paying their own destination';
 
+function compareCodeUnits(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function isLivemode(network: string): boolean {
+  const entry = findNetwork(REGISTRY, network);
+  return entry === undefined ? !network.includes('testnet') && !network.includes('sepolia') : !entry.testnet;
+}
+
 const WRITERS: Readonly<Record<string, Writer>> = {
-  'destination.set': ({ family, destination }, found) => {
-    const replaced = found.activeFor?.(String(family));
+  'destination.set': ({ networks, destination }, found) => {
+    const ordered = [...(networks as string[])].sort(compareCodeUnits);
+    const first = ordered[0] ?? '';
+    const modeLine = `Mode: ${isLivemode(first) ? 'live' : 'test'}`;
+    if (ordered.length === 1) {
+      const replaced = found.activeFor?.(first);
+      return [
+        replaced === undefined ? 'add a destination' : 'change your destination',
+        modeLine,
+        `Network: ${networkName(REGISTRY, first)} (${first})`,
+        `New destination: ${String(destination)}`,
+        ...(replaced === undefined ? [] : [`Replaces: ${replaced.address}`]),
+        NEW_IDS,
+      ];
+    }
     return [
-      replaced === undefined ? 'add a destination' : 'change your destination',
-      `Network family: ${String(family)}`,
+      'set destinations',
+      modeLine,
       `New destination: ${String(destination)}`,
-      ...(replaced === undefined ? [] : [`Replaces: ${replaced.address}`]),
+      ...ordered.map((network) => {
+        const replaced = found.activeFor?.(network);
+        return `Network: ${networkName(REGISTRY, network)} (${network}), ${
+          replaced === undefined ? 'new' : `replaces ${replaced.address}`
+        }`;
+      }),
       NEW_IDS,
     ];
   },
   'destination.retire': (params, found) => {
-    const { family, address } = found.destination(params['destination_id']);
-    return ['retire a destination', `Network family: ${family}`, `Destination: ${address}`];
+    const { network, networkName: name, livemode, address } = found.destination(
+      params['destination_id'],
+    );
+    return [
+      'retire a destination',
+      `Mode: ${livemode ? 'live' : 'test'}`,
+      `Network: ${name} (${network})`,
+      `Destination: ${address}`,
+    ];
   },
   'onboarding.setup': (params) => [
     'add your destinations',
-    ...(params['destinations'] as { family: string; destination: string }[]).map(
-      ({ family, destination }) => `Destination (${family}): ${destination}`,
+    ...(params['destinations'] as { network: string; destination: string }[]).map(
+      ({ network, destination }) =>
+        `Destination (${networkName(REGISTRY, network)}, ${network}): ${destination}`,
     ),
     ...(params['create_starter_keys'] === true
       ? ['Starter API keys: test + live (payments:read, payments:write)']
@@ -79,18 +123,18 @@ export function actionText(
   found: Found,
   merchant: Named,
   stamp: Stamp,
-  destinations?: readonly { readonly family: string; readonly status: string; readonly destination: string }[],
+  destinations?: readonly Pick<Destination, 'network' | 'status' | 'destination'>[],
 ): string {
   const enrichedFound: Found =
     destinations === undefined
       ? found
       : {
           ...found,
-          activeFor: (family) => {
-            const active = destinations.find((d) => d.family === family && d.status === 'active');
+          activeFor: (network) => {
+            const active = destinations.find((d) => d.network === network && d.status === 'active');
             return active === undefined
               ? undefined
-              : { family: active.family, address: active.destination.slice(active.destination.lastIndexOf(':') + 1) };
+              : { network: active.network, address: addressOf(active.destination) };
           },
         };
   const [title = '', ...lines] = WRITERS[action]?.(params, enrichedFound) ?? [];

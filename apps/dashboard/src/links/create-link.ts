@@ -69,7 +69,6 @@ export async function saveLink(
       body: {
         network: request.network,
         asset: request.asset,
-        destination: request.destination,
         kind: request.kind,
         reuse_channel: true,
         reference_id: request.referenceId,

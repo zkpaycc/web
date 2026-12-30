@@ -77,4 +77,13 @@ describe('HomeScreen', () => {
 
     await numberOn('Payments created in 7 days', '1');
   });
+
+  it('shows a setup callout in live mode when the owner has no active live destinations', async () => {
+    openApp(world.api, '/');
+
+    expect(
+      await screen.findByText('Set your live destinations before taking real payments'),
+    ).toBeDefined();
+    await numberOn('Active destinations', '0');
+  });
 });

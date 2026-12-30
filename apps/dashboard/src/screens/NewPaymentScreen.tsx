@@ -65,8 +65,16 @@ function NoOpenNetwork(): ReactElement {
 
 function NewPayment({ networks }: { readonly networks: readonly Network[] }): ReactElement {
   const { destinations, merchant, session } = useAccount();
+  const { testMode } = useLocation();
+  const livemode = !testMode;
+  const active = destinations.filter(
+    (row) => row.status === 'active' && row.livemode === livemode,
+  );
   const [shared, setShared] = useState<SharedPayment>();
-  const checks = useLoad('owner signatures', () => checkActive(destinations, { merchant, session }));
+  const checks = useLoad(
+    `owner signatures ${String(livemode)} ${active.map(({ id }) => id).join(' ')}`,
+    () => checkActive(active, { merchant, session }),
+  );
 
   if (shared !== undefined) {
     return (
@@ -144,8 +152,8 @@ function CheckedForm({
       </div>
     );
   }
-  const [first, ...others] = networks.filter(({ family }) =>
-    checked.some(({ destination }) => destination.family === family),
+  const [first, ...others] = networks.filter(({ caip2 }) =>
+    checked.some(({ destination }) => destination.network === caip2),
   );
   if (first === undefined) {
     return (

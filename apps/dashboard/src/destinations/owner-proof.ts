@@ -5,11 +5,11 @@ import { addressOf } from '../accounts.ts';
 import type { Destination, Merchant } from '../api/types.ts';
 import { ADAPTERS, familyName, isFamily, isSameAddress, type Family } from '../families.ts';
 import {
-  addDestination,
-  changeDestination,
+  setDestinations,
   setUpAccount,
+  type DestinationTarget,
+  type NetworkWallet,
   type OwnerAction,
-  type WalletAddress,
 } from '../owner-actions/actions.ts';
 import { issuedAtIn, signingText, type Signer } from '../owner-actions/signing-text.ts';
 import type { Session } from '../session/session.ts';
@@ -25,7 +25,9 @@ export interface Reader {
   readonly session: Session;
 }
 
-interface SigningWallet extends WalletAddress {
+interface SigningWallet {
+  readonly family: Family;
+  readonly address: string;
   readonly chainId: number | undefined;
 }
 
@@ -41,7 +43,13 @@ export async function checkOwnerProof(
   if (!isFamily(destination.family) || owner === undefined) {
     return { status: 'unchecked', reason: `This page can't check signatures for ${name} yet.` };
   }
-  const wallet = { family: destination.family, address: addressOf(destination.destination) };
+  const wallet: NetworkWallet = {
+    family: destination.family,
+    network: destination.network,
+    networkName: destination.network,
+    livemode: destination.livemode,
+    address: addressOf(destination.destination),
+  };
   if (text === null || !isTextFor(wallet, text, { merchant, origin: window.location.origin })) {
     return {
       status: 'refused',
@@ -77,7 +85,7 @@ function walletOnRecord(
   return isFamily(family) ? { family, address: addressOf(owner), chainId } : undefined;
 }
 
-function isTextFor(wallet: WalletAddress, text: string, { merchant, origin }: Signer): boolean {
+function isTextFor(wallet: NetworkWallet, text: string, { merchant, origin }: Signer): boolean {
   const lines = text.split('\n');
   const signer = {
     merchant: { id: merchant.id, display_name: merchantNameIn(lines) },
@@ -93,22 +101,81 @@ function isTextFor(wallet: WalletAddress, text: string, { merchant, origin }: Si
   }
 }
 
-function actionsNaming(wallet: WalletAddress, lines: readonly string[]): readonly OwnerAction[] {
-  const replaced = valueOf('Replaces', lines);
-  if (replaced !== '') return [changeDestination(wallet, { id: '', address: replaced })];
-  const listed = lines.flatMap(listedWallet);
-  const isListed = listed.some(
-    ({ family, address }) => family === wallet.family && isSameAddress(family, address, wallet.address),
-  );
+function actionsNaming(wallet: NetworkWallet, lines: readonly string[]): readonly OwnerAction[] {
+  const title = lines[0] ?? '';
+  if (title === 'zkpay: add your destinations') {
+    const listed = lines.flatMap(listedOnboardingWallet);
+    const hasMatch = listed.some(
+      (item) =>
+        item.network === wallet.network &&
+        isSameAddress(wallet.family, item.address, wallet.address),
+    );
+    return hasMatch ? [setUpAccount(listed, true), setUpAccount(listed, false)] : [];
+  }
+
+  if (title === 'zkpay: set destinations') {
+    const targets = lines.flatMap(parseBatchNetworkLine);
+    const hasTarget = targets.some(({ network }) => network === wallet.network);
+    if (!hasTarget) return [];
+    return [
+      setDestinations({
+        family: wallet.family,
+        livemode: wallet.livemode,
+        address: wallet.address,
+        targets,
+      }),
+    ];
+  }
+
+  if (title === 'zkpay: add a destination' || title === 'zkpay: change your destination') {
+    const match = /^Network: (.*) \(([^()]+)\)$/.exec(
+      lines.find((line) => line.startsWith('Network: ')) ?? '',
+    );
+    if (match?.[1] === undefined || match[2] !== wallet.network) return [];
+    const replaced = valueOf('Replaces', lines);
+    const target: DestinationTarget = {
+      network: match[2],
+      networkName: match[1],
+      replacedAddress: replaced === '' ? null : replaced,
+    };
+    return [
+      setDestinations({
+        family: wallet.family,
+        livemode: wallet.livemode,
+        address: wallet.address,
+        targets: [target],
+      }),
+    ];
+  }
+
+  return [];
+}
+
+function parseBatchNetworkLine(line: string): readonly DestinationTarget[] {
+  const match = /^Network: (.*) \(([^()]+)\), (new|replaces (.+))$/.exec(line);
+  if (match?.[1] === undefined || match[2] === undefined) return [];
   return [
-    addDestination(wallet),
-    ...(isListed ? [setUpAccount(listed, true), setUpAccount(listed, false)] : []),
+    {
+      networkName: match[1],
+      network: match[2],
+      replacedAddress: match[4] ?? null,
+    },
   ];
 }
 
-function listedWallet(line: string): readonly WalletAddress[] {
-  const [, family = '', address = ''] = /^Destination \((\w+)\): (.+)$/.exec(line) ?? [];
-  return isFamily(family) ? [{ family, address }] : [];
+function listedOnboardingWallet(line: string): readonly Omit<NetworkWallet, 'livemode'>[] {
+  const match = /^Destination \((.*), ([^(),]+)\): (.+)$/.exec(line);
+  if (match?.[1] === undefined || match[2] === undefined || match[3] === undefined) return [];
+  const family = match[2].split(':')[0] ?? '';
+  if (!isFamily(family)) return [];
+  return [
+    {
+      family,
+      networkName: match[1],
+      network: match[2],
+      address: match[3],
+    },
+  ];
 }
 
 function merchantNameIn(lines: readonly string[]): string | null {

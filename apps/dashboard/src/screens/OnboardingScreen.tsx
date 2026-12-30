@@ -1,11 +1,9 @@
-import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
 import { Badge } from '@zkpay/ui/components/badge';
 import { Button } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { CheckboxField } from '@zkpay/ui/components/checkbox-field';
 import { FieldGroup } from '@zkpay/ui/components/field';
 import { TextField } from '@zkpay/ui/components/text-field';
-import { ShieldAlertIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { useUnsavedKeys } from '../account/unsaved-keys.tsx';
@@ -15,23 +13,38 @@ import { DestinationGuideLink, NEW_LINKS_ONLY } from '../destinations/Destinatio
 import { FAMILY_IDS, familyName, type Family } from '../families.ts';
 import { useAction } from '../hooks/use-action.ts';
 import { setUpAccount } from '../owner-actions/actions.ts';
-import { mainnetNames } from '../payments/registry.ts';
-import { useNavigate } from '../router.ts';
+import { modeNetworks } from '../payments/registry.ts';
+import { hrefOf, openHref } from '../router.ts';
+
+const LIST_FORMAT = new Intl.ListFormat('en-GB');
 
 export function OnboardingScreen(): ReactElement {
   const { registry } = useConfig();
   const { client, session, reload, signAsOwner } = useAccount();
   const { keep } = useUnsavedKeys();
-  const navigate = useNavigate();
   const [typed, setTyped] = useState<Readonly<Partial<Record<Family, string>>>>({
     [session.family]: session.address,
   });
   const [wantsKeys, setWantsKeys] = useState(true);
 
+  const testnets = modeNetworks(registry, true);
+  const evmTestnets = testnets.filter((network) => network.family === 'eip155');
+  const familyTargets = (family: Family) =>
+    family === 'eip155'
+      ? evmTestnets
+      : testnets.filter((network) => network.family === family);
+
   const setUp = useAction(async () => {
-    const wallets = FAMILY_IDS.map((family) => ({ family, address: typed[family] ?? '' })).filter(
-      ({ address }) => address.trim() !== '',
-    );
+    const wallets = FAMILY_IDS.flatMap((family) => {
+      const address = typed[family] ?? '';
+      if (address.trim() === '') return [];
+      return familyTargets(family).map((network) => ({
+        family,
+        network: network.caip2,
+        networkName: network.name,
+        address,
+      }));
+    });
     if (wallets.length === 0) throw new Error('Enter at least one address.');
     const action = setUpAccount(wallets, wantsKeys);
     const signature = await signAsOwner(action);
@@ -40,32 +53,26 @@ export function OnboardingScreen(): ReactElement {
       body: { ...action.params, ...signature },
     });
     keep(keys);
-    navigate({ to: 'onboarding' }, { replace: true });
+    openHref(hrefOf({ to: 'onboarding' }, true), { replace: true });
     await reload();
   });
 
   return (
     <Card className="shadow-sm">
-      <title>Set your destinations - zkpay dashboard</title>
+      <title>Set your test destinations - zkpay dashboard</title>
       <CardHeader>
         <div className="pb-1">
           <Badge variant="info">Step 1 of 2</Badge>
         </div>
         <CardTitle render={<h1 className="text-2xl font-semibold tracking-tight" />}>
-          Set your destinations
+          Set your test destinations
         </CardTitle>
         <CardDescription>
-          Where should your money go? One address is enough. An EVM address receives on {mainnetNames(registry, 'eip155')}.
+          Where should test payments go? Using your connected wallet is fine for testnets. You will
+          set separate live destinations before taking real money.
         </CardDescription>
       </CardHeader>
       <CardContent className="gap-5">
-        <Alert variant="warning">
-          <ShieldAlertIcon />
-          <AlertDescription>
-            You sign in with this wallet. For real money, enter the address of another one, such as
-            a hardware wallet or a multisig that never connects to the dashboard.
-          </AlertDescription>
-        </Alert>
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -74,18 +81,32 @@ export function OnboardingScreen(): ReactElement {
         >
           <FieldGroup>
             {FAMILY_IDS.map((family) => {
+              const targets = familyTargets(family);
+              if (targets.length === 0) return null;
               const isConnectedFamily = family === session.family;
+              const label =
+                family === 'eip155'
+                  ? 'EVM testnets address'
+                  : `${targets[0]?.name ?? familyName(family)} address`;
+              const networkHint =
+                family === 'eip155'
+                  ? `Used for ${LIST_FORMAT.format(targets.map(({ name }) => name))}.`
+                  : undefined;
+              const hint = [
+                networkHint,
+                isConnectedFamily
+                  ? `Pre-filled from your connected wallet. ${NEW_LINKS_ONLY}`
+                  : 'Optional. You can add this later in Settings.',
+              ]
+                .filter((part): part is string => part !== undefined)
+                .join(' ');
               return (
                 <TextField
                   key={family}
-                  label={`${familyName(family)} address`}
+                  label={label}
                   kind="code"
                   value={typed[family] ?? ''}
-                  hint={
-                    isConnectedFamily
-                      ? `This is the address of your connected wallet. ${NEW_LINKS_ONLY}`
-                      : 'Optional. You can add this later in Settings.'
-                  }
+                  hint={hint}
                   onValueChange={(address) => {
                     setTyped({ ...typed, [family]: address });
                   }}

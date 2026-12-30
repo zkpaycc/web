@@ -16,6 +16,12 @@ export function openNetworks(registry: Snapshot, testMode: boolean): readonly Ne
   return allOpenNetworks(registry).filter(({ testnet }) => testnet === testMode);
 }
 
+export function modeNetworks(registry: Snapshot, testMode: boolean): readonly Network[] {
+  return suggestedFirst(
+    registry.networks.filter((network) => network.testnet === testMode && isFamily(network.family)),
+  );
+}
+
 export function allOpenNetworks(registry: Snapshot): readonly Network[] {
   return networksWith(isOpen, registry);
 }

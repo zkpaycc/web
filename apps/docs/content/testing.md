@@ -23,7 +23,7 @@ Base Sepolia is the easiest to start with: any Ethereum wallet works, and a paym
 
 An API key works in one mode. A key that starts with `zk_test_` sees testnets only, and one that starts with `zk_live_` sees mainnets only. The dashboard has a switch between the two.
 
-Webhook endpoints and destinations belong to your account and serve both modes. Check `livemode` in each payment, so that a test payment never fulfils a real order.
+Webhook endpoints serve both modes, or you can pass `webhook_url` on a single payment. Destinations are separate for test mode and live mode, so changing a testnet address never touches your live payments. Check `livemode` in each payment, so that a test payment never fulfils a real order.
 
 ## Try each outcome
 

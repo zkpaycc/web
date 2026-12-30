@@ -20,18 +20,33 @@ describe('DestinationHistoryScreen', () => {
         id: 'change-1',
         action: 'change',
         family: 'eip155',
+        network: 'eip155:1',
+        livemode: true,
         old: `eip155:1:${OLD}`,
         new: `eip155:1:${NEW}`,
         signed_by: signedBy,
         applied_at: '2026-01-02T10:00:00Z',
       },
+      {
+        id: 'change-2',
+        action: 'add',
+        family: 'eip155',
+        network: 'eip155:84532',
+        livemode: false,
+        old: null,
+        new: `eip155:84532:${NEW}`,
+        signed_by: signedBy,
+        applied_at: '2026-01-03T10:00:00Z',
+      },
     ];
     openApp(api, '/settings/destinations/history');
     await screen.findByRole('heading', { name: 'Destination history' });
 
-    expect(rowsOf('Changes of your addresses, the newest first')[0]?.slice(1)).toEqual([
+    const rows = rowsOf('Changes of your addresses, the newest first');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.slice(1)).toEqual([
       'Changed',
-      'EVM',
+      'Ethereum',
       OLD,
       NEW,
       owner.address,
@@ -40,8 +55,8 @@ describe('DestinationHistoryScreen', () => {
 
     expect(files[0]?.name).toBe('zkpay-destination-history.csv');
     expect(await files[0]?.content.text()).toBe(
-      '"id","action","family","old","new","signed_by","applied_at"\n' +
-        `"change-1","change","eip155","eip155:1:${OLD}","eip155:1:${NEW}","${signedBy}","2026-01-02T10:00:00Z"\n`,
+      '"id","action","family","network","livemode","old","new","signed_by","applied_at"\n' +
+        `"change-1","change","eip155","eip155:1","true","eip155:1:${OLD}","eip155:1:${NEW}","${signedBy}","2026-01-02T10:00:00Z"\n`,
     );
   });
 });

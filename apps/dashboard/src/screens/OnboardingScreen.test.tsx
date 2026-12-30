@@ -12,42 +12,43 @@ describe('OnboardingScreen', () => {
     world = await signedInOwner();
     world.merchant.destinations = [];
     openApp(world.api, '/');
-    await screen.findByText('Set your destinations');
+    await screen.findByText('Set your test destinations');
   });
 
   afterEach(closeBrowser);
 
   const isSaved = (): boolean => world.merchant.destinations.length > 0;
 
-  it('fills in the address of the wallet that signed in, and advises another one', () => {
-    expect(valueOf('EVM address').toLowerCase()).toBe(world.owner.address.toLowerCase());
-    expect(valueOf('Solana address')).toBe('');
-    expect(screen.getByText(/enter the address of another one/)).toBeDefined();
+  it('fills in the address of the wallet that signed in for testnets', () => {
+    expect(valueOf('EVM testnets address').toLowerCase()).toBe(world.owner.address.toLowerCase());
+    expect(valueOf('Solana Devnet address')).toBe('');
+    expect(screen.getByText(/Using your connected wallet is fine for testnets/)).toBeDefined();
   });
 
-  it('names the networks of an EVM address as the registry has them', async () => {
+  it('names the EVM testnets as the registry has them', async () => {
     const networks = REGISTRY.networks.map((network) =>
-      network.name === 'Base' ? { ...network, name: 'Renamed' } : network,
+      network.name === 'Base Sepolia' ? { ...network, name: 'Renamed Sepolia' } : network,
     );
     openApp(world.api, '/', { ...REGISTRY, networks });
 
-    expect(
-      await screen.findByText(/An EVM address receives on Ethereum, BNB Smart Chain and Renamed\.$/),
-    ).toBeDefined();
+    expect(await screen.findByText(/Used for Renamed Sepolia,/)).toBeDefined();
   });
 
-  it('shows the whole text, and saves what was signed', async () => {
-    fill('EVM address', MY_ADDRESSES.eip155);
-    fill('Sui address', MY_ADDRESSES.sui);
+  it('shows the whole text, saves test destinations, and lands on test onboarding', async () => {
+    fill('EVM testnets address', MY_ADDRESSES.eip155);
+    fill('Sui Testnet address', MY_ADDRESSES.sui);
     click('Confirm with one signature');
 
     const shown = await signShownText();
 
     await screen.findByText('Try it in test mode');
-    expect(shown).toContain(`Destination (eip155): ${MY_ADDRESSES.eip155}`);
-    expect(shown).toContain(`Destination (sui): ${MY_ADDRESSES.sui}`);
+    expect(window.location.pathname).toBe('/test/onboarding');
+    expect(shown).toContain(`Destination (Base Sepolia, eip155:84532): ${MY_ADDRESSES.eip155}`);
+    expect(shown).toContain(`Destination (Sui Testnet, sui:testnet): ${MY_ADDRESSES.sui}`);
     expect(world.owner.signed).toEqual([shown]);
-    expect(world.merchant.destinations.map(({ family }) => family)).toEqual(['sui', 'eip155']);
+    expect(world.merchant.destinations.every((row) => !row.livemode)).toBe(true);
+    expect(world.merchant.destinations.some((row) => row.network === 'eip155:84532')).toBe(true);
+    expect(world.merchant.destinations.some((row) => row.network === 'sui:testnet')).toBe(true);
   });
 
   it('hands over the first keys once, ready for the .env file', async () => {
@@ -115,7 +116,7 @@ describe('OnboardingScreen', () => {
   });
 
   it('explains an address that can not be used, before a wallet opens', async () => {
-    fill('Solana address', MY_ADDRESSES.solana);
+    fill('Solana Devnet address', MY_ADDRESSES.solana);
     world.api.failNext('POST', '/v2/auth/actions', {
       status: 422,
       body: {
@@ -135,7 +136,7 @@ describe('OnboardingScreen', () => {
   });
 
   it('refuses an address with a wrong letter without asking zkpay', async () => {
-    fill('EVM address', MY_ADDRESSES.eip155.replace('3C', '3c'));
+    fill('EVM testnets address', MY_ADDRESSES.eip155.replace('3C', '3c'));
 
     click('Confirm with one signature');
 
@@ -144,7 +145,7 @@ describe('OnboardingScreen', () => {
   });
 
   it('needs at least one address', async () => {
-    fill('EVM address', ' ');
+    fill('EVM testnets address', ' ');
 
     click('Confirm with one signature');
 

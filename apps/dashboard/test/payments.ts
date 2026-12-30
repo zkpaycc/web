@@ -138,10 +138,15 @@ export function destinationRow(
   family: FamilyName = 'eip155',
   overrides: Partial<Destination> = {},
 ): Destination {
+  const network = overrides.network ?? NETWORK_IDS[family];
+  const entry = REGISTRY.networks.find((one) => one.caip2 === network);
+  const livemode = overrides.livemode ?? !(entry?.testnet ?? true);
   return {
-    id: `destination-${family}`,
+    id: `destination-${network}`,
     family,
-    destination: `${NETWORK_IDS[family]}:${MY_ADDRESSES[family]}`,
+    network,
+    livemode,
+    destination: `${network}:${MY_ADDRESSES[family]}`,
     status: 'active',
     owner_signature: '0x',
     signed_text: null,

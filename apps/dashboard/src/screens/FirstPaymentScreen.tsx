@@ -19,8 +19,8 @@ export function FirstPaymentScreen(): ReactElement {
   const { client, destinations } = useAccount();
   const { payHost, registry } = useConfig();
 
-  const activeTestnets = openNetworks(registry, true).filter(({ family }) =>
-    destinations.some((dest) => dest.status === 'active' && dest.family === family),
+  const activeTestnets = openNetworks(registry, true).filter(({ caip2 }) =>
+    destinations.some((dest) => dest.status === 'active' && !dest.livemode && dest.network === caip2),
   );
   const demoNetwork =
     activeTestnets.find(({ name }) => name === 'Base Sepolia') ??
@@ -35,7 +35,10 @@ export function FirstPaymentScreen(): ReactElement {
   const demoDestination =
     demoNetwork === undefined
       ? undefined
-      : destinations.find((dest) => dest.status === 'active' && dest.family === demoNetwork.family);
+      : destinations.find(
+          (dest) =>
+            dest.status === 'active' && !dest.livemode && dest.network === demoNetwork.caip2,
+        );
 
   const createDemo = useAction(async () => {
     if (demoNetwork === undefined || demoAsset === undefined || demoDestination === undefined) {
@@ -61,7 +64,7 @@ export function FirstPaymentScreen(): ReactElement {
   return (
     <Page
       title="Try it in test mode"
-      intro="Your addresses are saved. Create a test payment and see what your customer sees."
+      intro="Your test addresses are saved. Create a test payment and see what your customer sees."
     >
       <Card className="max-w-2xl">
         <CardHeader>
@@ -71,14 +74,19 @@ export function FirstPaymentScreen(): ReactElement {
           <CardTitle>Your first test payment</CardTitle>
           <CardDescription>
             {demoNetwork !== undefined && demoAsset !== undefined
-              ? `Creates a 10.00 ${demoAsset.symbol} payment on ${demoNetwork.name} to your address.`
+              ? `Creates a 10.00 ${demoAsset.symbol} payment on ${demoNetwork.name} to your test address.`
               : 'It runs on a testnet, so no real money moves.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="gap-5">
           <div className="flex flex-wrap items-center gap-3">
             {demoNetwork !== undefined && demoAsset !== undefined && demoDestination !== undefined ? (
-              <Button busy={createDemo.busy} onClick={() => { createDemo.run(); }}>
+              <Button
+                busy={createDemo.busy}
+                onClick={() => {
+                  createDemo.run();
+                }}
+              >
                 Create 10.00 {demoAsset.symbol} test payment
                 <ArrowRightIcon />
               </Button>
@@ -88,8 +96,11 @@ export function FirstPaymentScreen(): ReactElement {
                 <ArrowRightIcon />
               </AppLink>
             )}
-            <AppLink to="home" testMode={false} buttonVariant="outline">
-              Skip to the dashboard
+            <AppLink to="home" testMode buttonVariant="outline">
+              Go to test dashboard
+            </AppLink>
+            <AppLink to="destinations" testMode={false} buttonVariant="ghost">
+              Set up live destinations
             </AppLink>
           </div>
           <ErrorNotice message={createDemo.error} />
