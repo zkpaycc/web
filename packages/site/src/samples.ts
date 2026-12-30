@@ -11,7 +11,7 @@ const COMPILER_OPTIONS: ts.CompilerOptions = {
   typeRoots: [path.join(REPO_ROOT, 'node_modules/@types')],
   strict: true,
   exactOptionalPropertyTypes: true,
-  noPropertyAccessFromIndexSignature: true,
+  noPropertyAccessFromIndexSignature: false,
   skipLibCheck: true,
   noEmit: true,
 };

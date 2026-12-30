@@ -72,11 +72,13 @@ curl https://api.zkpay.cc/v2/payments \
 ```ts
 import { createZkpay } from '@zkpay/sdk';
 
-const zkpay = createZkpay({
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
-});
+const zkpay = createZkpay();
 
-await zkpay.createPayment({ network: 'base-sepolia', asset: 'ETH' });
+await zkpay.createPayment({
+  network: 'base-sepolia',
+  asset: 'ETH',
+  destination: '0x1111111111111111111111111111111111111111',
+});
 ```
 
 ## Hold a price for a limited time

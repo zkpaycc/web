@@ -22,14 +22,13 @@ curl https://api.zkpay.cc/v2/payments \
 ```ts
 import { createZkpay, parseAssetAmount } from '@zkpay/sdk';
 
-const zkpay = createZkpay({
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
-});
+const zkpay = createZkpay();
 
 const { payment, checkoutUrl } = await zkpay.createPayment({
   network: 'base-sepolia',
   asset: 'USDC',
   amount: parseAssetAmount('10.00', 'base-sepolia', 'USDC'),
+  destination: '0x1111111111111111111111111111111111111111',
 });
 
 console.log(payment.id, checkoutUrl);
@@ -70,9 +69,7 @@ curl https://api.zkpay.cc/v2/payments/zkpay1...
 ```ts
 import { createZkpay, isPaid } from '@zkpay/sdk';
 
-const zkpay = createZkpay({
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
-});
+const zkpay = createZkpay();
 
 export async function isOrderPaid(order: { paymentId: string }): Promise<boolean> {
   return isPaid(await zkpay.getPayment(order.paymentId));

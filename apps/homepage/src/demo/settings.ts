@@ -1,5 +1,4 @@
 import { DEFAULT_ENDPOINTS, getSnapshot, isOpen, listNetworks } from '@zkpay/registry';
-import type { Destinations } from '@zkpay/sdk';
 import { API_URL, PAY_URL } from '../links.ts';
 
 export const COIN = 'USDC';
@@ -28,14 +27,13 @@ export function findEndpoints({ hostname, search }: Pick<Location, 'hostname' | 
 }
 
 interface Family {
-  readonly destinationKey: keyof Destinations;
   readonly exampleWallet: string;
 }
 
 const FAMILIES: Readonly<Record<string, Family>> = {
-  eip155: { destinationKey: 'evm', exampleWallet: '0x1111111111111111111111111111111111111111' },
-  solana: { destinationKey: 'solana', exampleWallet: '7v91N7iZ9mNicL8WfG6cgSCKyRXydQjLh6UYBWwm6y1Q' },
-  sui: { destinationKey: 'sui', exampleWallet: '0x1111111111111111111111111111111111111111111111111111111111111111' },
+  eip155: { exampleWallet: '0x1111111111111111111111111111111111111111' },
+  solana: { exampleWallet: '7v91N7iZ9mNicL8WfG6cgSCKyRXydQjLh6UYBWwm6y1Q' },
+  sui: { exampleWallet: '0x1111111111111111111111111111111111111111111111111111111111111111' },
 };
 
 /** Never below the least amount that is forwarded, and never above what Circle's faucet gives out. */

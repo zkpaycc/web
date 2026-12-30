@@ -20,12 +20,16 @@ async function create(
   params: Partial<CreatePaymentParams>,
 ): Promise<string> {
   const zkpay = createZkpay({
-    destinations: { [network.destinationKey]: address },
     baseUrl: apiUrl,
     checkoutOrigin: payOrigin,
   });
   try {
-    const { payment } = await zkpay.createPayment({ network: network.caip2, asset: COIN, ...params });
+    const { payment } = await zkpay.createPayment({
+      network: network.caip2,
+      asset: COIN,
+      destination: address,
+      ...params,
+    });
     return payment.id;
   } catch (error) {
     if (!(error instanceof TransportError)) throw error;

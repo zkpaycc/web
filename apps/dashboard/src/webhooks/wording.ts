@@ -36,9 +36,7 @@ export function wordsForDelivery(delivery: EventDelivery): string {
 export function webhookSnippet(merchantId: string): string {
   return `import { createZkpay, isPaid } from '@zkpay/sdk';
 
-const zkpay = createZkpay({
-  destinations: { evm: 'YOUR_WALLET' },
-});
+const zkpay = createZkpay();
 
 const { event } = await zkpay.verifyWebhook(rawBody, headers, {
   isMyPayment: (id) => payments.has(id),
