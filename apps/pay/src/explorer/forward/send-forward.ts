@@ -15,7 +15,7 @@ import {
   type SuiWalletAdapter,
 } from '@zkpay/wallets';
 import { networkUrlOf, sumOf, type PipelineOptions, type VerifiedPayment } from '../../pipeline.ts';
-import { buildEvmAddChainParams } from '../../rpc.ts';
+import { buildEvmAddChainParams, getRpcUrlsForNetwork } from '../../rpc.ts';
 import { evmChainId, rememberWallet, type BrowserWallet } from '../../wallets/browser-wallets.ts';
 
 export interface Forward {
@@ -50,13 +50,14 @@ interface SolanaTransaction {
 
 function sendOnSolana(
   wallet: SolanaWalletAdapter,
-  { payment, options: { fetchFn = globalThis.fetch } }: Forward,
+  { payment, options: { fetchFn = globalThis.fetch, rpcOverrideUrls } }: Forward,
   transaction: SolanaTransaction,
 ): Promise<string> {
   return sendSolanaOperatorInstructions({
     ...transaction,
     wallet,
     rpcUrl: networkUrlOf(payment),
+    fallbackRpcUrls: getRpcUrlsForNetwork(payment.display.caip2, rpcOverrideUrls),
     testnet: payment.display.testnet,
     fetchFn,
   });

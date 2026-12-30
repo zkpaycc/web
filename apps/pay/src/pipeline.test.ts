@@ -14,6 +14,7 @@ import {
 } from '../test/chain-fixtures.ts';
 import { paymentAnswer } from '../test/payment-answer.ts';
 import { BASE, MERCHANT, SOLANA, SUI, mint } from '../test/payments.ts';
+import { sweptLogs } from '../test/solana-logs.ts';
 import { REPLACED_PAYMENTS, SOLANA_DEVNET_PAYMENT, SUI_TESTNET_PAYMENT } from '../test/testnet-payments.ts';
 import {
   paymentRequestFor,
@@ -444,24 +445,12 @@ describe('a payment that was forwarded, read without zkpay', () => {
     const digestBytes = digest(decodeId(paymentId.id).payload);
     const destBytes = decodeSolanaPubkeyRaw(SOL_DEST);
     const deposit = deriveSolanaDepositPda(decodeSolanaPubkeyRaw(SOL_PROGRAM_ID), destBytes, digestBytes).address;
-    const toB64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
-    const u64 = (n: bigint) => {
-      const b = new Uint8Array(8);
-      new DataView(b.buffer).setBigUint64(0, n, true);
-      return b;
-    };
-    const sweptLine = [
-      new TextEncoder().encode('zkpay.swept'),
-      Uint8Array.of(1),
-      new Uint8Array(32),
-      digestBytes,
-      destBytes,
-      u64(1_990_000n),
-      u64(10_000n),
-      Uint8Array.of(0),
-    ]
-      .map(toB64)
-      .join(' ');
+    const logMessages = sweptLogs(SOL_PROGRAM_ID, {
+      digest: digestBytes,
+      destination: destBytes,
+      merchantAmount: 1_990_000n,
+      fee: 10_000n,
+    });
     const fetchFn: typeof fetch = (_url, init) => {
       const { method } = JSON.parse((init?.body ?? '{}') as string) as { method?: string };
       if (method === 'getSignaturesForAddress') {
@@ -475,11 +464,7 @@ describe('a payment that was forwarded, read without zkpay', () => {
             result: {
               meta: {
                 err: null,
-                logMessages: [
-                  `Program ${SOL_PROGRAM_ID} invoke [1]`,
-                  `Program data: ${sweptLine}`,
-                  `Program ${SOL_PROGRAM_ID} success`,
-                ],
+                logMessages,
               },
             },
           }),

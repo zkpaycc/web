@@ -1,6 +1,7 @@
 import type { DecodedId, VerifiedAnchor } from '@zkpay/core';
-import type { SolanaExecutionMode } from '@zkpay/sdk/solana/pay';
-import { NotSentError, beforeSending } from '../errors.ts';
+import { createSolanaRpcReader } from '@zkpay/sdk/solana';
+import type { SolanaExecutionMode, SolanaPaymentPlan } from '@zkpay/sdk/solana/pay';
+import { NotSentError, beforeSending, fieldOf, messageOf, type NotSentReason } from '../errors.ts';
 import { nodesOf, type RpcNodeList, type RpcNodes } from '../rpc-nodes.ts';
 import { encodeBase64 } from './base64.ts';
 import { deliverSolanaTransaction, type SignedSolanaTransaction } from './delivery.ts';
@@ -18,6 +19,13 @@ import type { SolanaWalletAdapter, TransactionToSign } from './types.ts';
 const PAYMENT_CHANGED =
   "Your wallet changed this payment, so this page didn't send it. Copy the address instead.";
 const TRANSACTION_CHANGED = "Your wallet changed this transaction, so this page didn't send it.";
+
+/** By the `code` of an error of `@zkpay/sdk`. */
+const REASON_OF_CODE: ReadonlyMap<unknown, NotSentReason> = new Map([
+  ['PAYMENT_REFUSED', 'refused'],
+  ['RPC', 'no-node'],
+  ['TRANSPORT', 'no-node'],
+]);
 
 interface SendOptions extends RpcNodes {
   readonly wallet: SolanaWalletAdapter;
@@ -47,37 +55,52 @@ export function sendSolanaPayerTransfer({
   });
 }
 
+interface PaymentThroughZkpay {
+  readonly id: DecodedId;
+  readonly anchor: VerifiedAnchor;
+  readonly amountAtomic: bigint;
+}
+
 export async function sendSolanaAtomicOrPlainPayment({
   id,
   anchor,
   amountAtomic,
-  mintDecimals,
-  priorDepositBalance,
+  onExecutionMode,
   ...options
-}: SendOptions & {
-  readonly id: DecodedId;
-  readonly anchor: VerifiedAnchor;
-  readonly amountAtomic: bigint;
-  readonly mintDecimals?: number;
-  readonly priorDepositBalance?: bigint;
-}): Promise<{ readonly signature: string; readonly executionMode: SolanaExecutionMode }> {
+}: SendOptions &
+  PaymentThroughZkpay & {
+    /** Called before the wallet opens. */
+    readonly onExecutionMode?: (mode: SolanaExecutionMode) => void;
+  }): Promise<{ readonly signature: string; readonly executionMode: SolanaExecutionMode }> {
   let executionMode: SolanaExecutionMode = 'direct-settle';
   const signature = await signAndSend(options, PAYMENT_CHANGED, async () => {
     const { publicKey } = await options.wallet.connect();
     const payer = publicKey.toBase58();
-    const { prepareSolanaPayment } = await import('@zkpay/sdk/solana/pay');
-    const plan = await prepareSolanaPayment({
-      id,
-      anchor,
-      payer,
-      amount: amountAtomic,
-      ...(mintDecimals === undefined ? {} : { mintDecimals }),
-      ...(priorDepositBalance === undefined ? {} : { priorDepositBalance }),
-    });
-    executionMode = plan.executionMode;
+    const plan = await planPayment(payer, { id, anchor, amountAtomic }, options);
+    ({ executionMode } = plan);
+    onExecutionMode?.(executionMode);
     return { feePayer: payer, instructions: plan.wireSpecs.map(kitInstructionToWire) };
   });
   return { signature, executionMode };
+}
+
+async function planPayment(
+  payer: string,
+  { id, anchor, amountAtomic: amount }: PaymentThroughZkpay,
+  options: RpcNodes,
+): Promise<SolanaPaymentPlan> {
+  const { prepareSolanaPayment } = await import('@zkpay/sdk/solana/pay');
+  const nodes = nodesOf(options);
+  const rpc = createSolanaRpcReader(
+    nodes.map(({ rpcUrl }) => rpcUrl),
+    { fetch: nodes[0].fetchFn },
+  );
+  try {
+    return await prepareSolanaPayment({ id, anchor, payer, amount, rpc });
+  } catch (error: unknown) {
+    const reason = REASON_OF_CODE.get(fieldOf(error, 'code')) ?? 'other';
+    throw new NotSentError(reason, messageOf(error), { cause: error });
+  }
 }
 
 export function sendSolanaOperatorInstructions({

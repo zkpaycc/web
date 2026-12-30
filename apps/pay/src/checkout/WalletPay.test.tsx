@@ -12,7 +12,7 @@ import { SOL_PROGRAM_ID, createSolanaFixtureReader, createSuiFixtureReader } fro
 import { focusMovesTo } from '../../test/page.ts';
 import { SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../test/payments.ts';
 import { openCheckout } from '../../test/render.tsx';
-import { solanaNode } from '../../test/solana-rpc.ts';
+import { firstNodeRefuses, solanaNode } from '../../test/solana-rpc.ts';
 import { SOLANA_DEVNET_PAYMENT } from '../../test/testnet-payments.ts';
 import {
   EVM_ACCOUNT,
@@ -275,6 +275,34 @@ describe('paying from the wallets of the other networks', () => {
       ...hexToBytes(payment.digest),
       ...asU64(amount),
     ]);
+  });
+
+  it('pays through the next node of Solana when the first one turns the page away', async () => {
+    const payment = await mint({ network: SOLANA, asset: 'SOL', amount: 10_000_000n });
+    const sign = signer();
+    installStandardWallet(solanaWallet('Phantom', sign));
+    openCheckout(payment, createSolanaFixtureReader(), {
+      options: { fetchFn: firstNodeRefuses(SOLANA, solanaNode('SolanaSignature777')) },
+    });
+
+    await pressPay('Pay 0.01 SOL with Phantom');
+
+    expect(await screen.findByRole('heading', { name: 'Sent from Phantom' })).toBeDefined();
+    expectSolPaidAndForwarded(sign, payment, 10_000_000n);
+  });
+
+  it('tells which address the wallet will show when the payment has to go through it', async () => {
+    const payment = await mint({ network: SOLANA, asset: 'SOL', amount: 10_000_000n });
+    const sign = vi.fn(() => new Promise<never>(() => undefined));
+    installStandardWallet(solanaWallet('Phantom', sign));
+    const waitsInTheDeposit = { simulateTransaction: { value: { err: null, logs: [], unitsConsumed: 450 } } };
+    openCheckout(payment, createSolanaFixtureReader(), {
+      options: { fetchFn: solanaNode('SolanaSignature777', waitsInTheDeposit) },
+    });
+
+    await pressPay('Pay 0.01 SOL with Phantom');
+
+    expect(await screen.findByText(/^Confirm in Phantom\. Check that \w{4} appears in the middle/)).toBeDefined();
   });
 
   it('asks a Solana wallet to sign for the network of the payment', async () => {
