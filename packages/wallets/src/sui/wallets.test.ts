@@ -4,7 +4,7 @@ import { installStandardWallets, registerStandardWallets } from '../../test/brow
 import { keyOf, someBytes } from '../../test/bytes.ts';
 import { accountOn, standardTestWallet, type StandardTestWallet } from '../../test/standard-wallet.ts';
 import type { SuiWalletAdapter } from './types.ts';
-import { discoverSuiWallets, subscribeSuiWallets } from './wallets.ts';
+import { getSuiWalletStore, subscribeSuiWallets, supportsSuiWallet } from './wallets.ts';
 
 const ACCOUNT = accountOn('sui:mainnet', `0x${'0d'.repeat(32)}`);
 const OTHER_ACCOUNT = accountOn('sui:mainnet', `0x${'0e'.repeat(32)}`);
@@ -16,7 +16,9 @@ function suiWallet(options: Partial<Parameters<typeof standardTestWallet>[0]> = 
 
 function adapterOf(wallet: StandardTestWallet): SuiWalletAdapter {
   installStandardWallets(wallet);
-  const adapter = discoverSuiWallets().find(({ name }) => name === wallet.name);
+  const adapter = getSuiWalletStore()
+    .read()
+    .find(({ name }) => name === wallet.name);
   if (adapter === undefined) throw new Error(`${wallet.name} was not found`);
   return adapter;
 }
@@ -33,7 +35,7 @@ describe('the Sui wallets of a browser', () => {
       standardTestWallet({ name: 'Phantom', chains: ['solana:mainnet'] }),
     );
 
-    expect(discoverSuiWallets()).toMatchObject([{ name: 'Slush', icon }]);
+    expect(getSuiWalletStore().read()).toMatchObject([{ name: 'Slush', icon }]);
   });
 
   it('are told as they come, each with the same adapter in every list', () => {
@@ -54,7 +56,37 @@ describe('the Sui wallets of a browser', () => {
   it('do not include window.suiWallet, whose calls have another form', () => {
     vi.stubGlobal('suiWallet', { connect: vi.fn(), signAndExecuteTransaction: vi.fn() });
 
-    expect(discoverSuiWallets()).toEqual([]);
+    expect(getSuiWalletStore().read()).toEqual([]);
+  });
+
+  it('exposes declared chains, single-family specialization, and strict capability/chain guards', () => {
+    const payMainnetOnly = adapterOf(
+      suiWallet({
+        name: 'MainnetPay',
+        chains: ['sui:mainnet'],
+        features: { 'sui:signAndExecuteTransaction': { signAndExecuteTransaction: vi.fn() } },
+      }),
+    );
+    const multiFamilySignOnly = adapterOf(
+      suiWallet({
+        name: 'MultiSign',
+        chains: ['sui:mainnet', 'sui:testnet', 'solana:mainnet'],
+        features: { 'sui:signPersonalMessage': { signPersonalMessage: vi.fn() } },
+      }),
+    );
+
+    expect(payMainnetOnly.chains).toEqual(['sui:mainnet']);
+    expect(payMainnetOnly.isSingleFamily).toBe(true);
+    expect(payMainnetOnly.capabilities).toEqual({ canPay: true, canSignIn: false });
+    expect(supportsSuiWallet(payMainnetOnly, { purpose: 'pay', chain: 'sui:mainnet' })).toBe(true);
+    expect(supportsSuiWallet(payMainnetOnly, { purpose: 'pay', chain: 'sui:testnet' })).toBe(false);
+    expect(supportsSuiWallet(payMainnetOnly, { purpose: 'sign-in' })).toBe(false);
+
+    expect(multiFamilySignOnly.chains).toEqual(['sui:mainnet', 'sui:testnet']);
+    expect(multiFamilySignOnly.isSingleFamily).toBe(false);
+    expect(multiFamilySignOnly.capabilities).toEqual({ canPay: false, canSignIn: true });
+    expect(supportsSuiWallet(multiFamilySignOnly, { purpose: 'pay', chain: 'sui:testnet' })).toBe(false);
+    expect(supportsSuiWallet(multiFamilySignOnly, { purpose: 'sign-in' })).toBe(true);
   });
 });
 

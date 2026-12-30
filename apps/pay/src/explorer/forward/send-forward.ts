@@ -16,7 +16,7 @@ import {
 } from '@zkpay/wallets';
 import { networkUrlOf, sumOf, type PipelineOptions, type VerifiedPayment } from '../../pipeline.ts';
 import { buildEvmAddChainParams } from '../../rpc.ts';
-import { evmChainId, type BrowserWallet } from '../../wallets/browser-wallets.ts';
+import { evmChainId, rememberWallet, type BrowserWallet } from '../../wallets/browser-wallets.ts';
 
 export interface Forward {
   readonly payment: VerifiedPayment;
@@ -104,13 +104,14 @@ async function forwardOnSui(wallet: SuiWalletAdapter, { payment }: Forward): Pro
 }
 
 export function forwardMoney(wallet: BrowserWallet, forward: Forward): Promise<string> {
+  rememberWallet(wallet.family, wallet.preferenceKey);
   switch (wallet.family) {
     case 'eip155':
       return forwardOnEvm(wallet.provider, forward).finally(wallet.refresh);
     case 'solana':
-      return forwardOnSolana(wallet.adapter, forward);
+      return forwardOnSolana(wallet.adapter, forward).finally(wallet.refresh);
     case 'sui':
-      return forwardOnSui(wallet.adapter, forward);
+      return forwardOnSui(wallet.adapter, forward).finally(wallet.refresh);
   }
 }
 
@@ -125,11 +126,12 @@ export async function createTokenAccount(wallet: BrowserWallet, forward: Forward
   ) {
     throw new Error('Only a token payment on Solana has a token account');
   }
+  rememberWallet(wallet.family, wallet.preferenceKey);
   const { publicKey } = await wallet.adapter.connect();
   const payer = publicKey.toBase58();
   return sendOnSolana(wallet.adapter, forward, {
     feePayer: payer,
     instructions: [buildCreateAtaIdempotentInstruction({ payer, ata, owner: address, mint, tokenProgramId })],
     requireV0: false,
-  });
+  }).finally(wallet.refresh);
 }

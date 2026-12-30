@@ -86,9 +86,9 @@ describe('probeSentTransaction', () => {
     ).toEqual({ kind: 'failed' });
   });
 
-  it('knows an included Sui transaction, and calls it pending when no node answers', async () => {
-    const okFetch = vi.fn(() =>
-      Promise.resolve(Response.json({ data: { transactionBlock: { effects: { status: 'SUCCESS' } } } })),
+  it('knows an included or failed Sui transaction via GraphQL v2, and ignores GraphQL errors', async () => {
+    const okFetch = vi.fn<typeof fetch>(() =>
+      Promise.resolve(Response.json({ data: { transaction: { effects: { status: 'SUCCESS' } } } })),
     );
     expect(
       await probeSentTransaction({
@@ -99,14 +99,44 @@ describe('probeSentTransaction', () => {
         signal: new AbortController().signal,
       }),
     ).toEqual({ kind: 'included' });
+    const sentBody = JSON.parse((okFetch.mock.calls[0]?.[1]?.body as string | undefined) ?? '{}') as {
+      readonly query: string;
+    };
+    expect(sentBody.query).toContain('transaction(digest: $digest)');
 
-    const failFetch = vi.fn(() => Promise.reject(new TypeError('offline')));
+    const failedFetch = vi.fn(() =>
+      Promise.resolve(Response.json({ data: { transaction: { effects: { status: 'FAILURE' } } } })),
+    );
+    expect(
+      await probeSentTransaction({
+        caip2: 'sui:testnet',
+        hash: 'digest-fail',
+        rpcUrls: ['https://sui.example/graphql'],
+        fetchFn: failedFetch,
+        signal: new AbortController().signal,
+      }),
+    ).toEqual({ kind: 'failed' });
+
+    const errorFetch = vi.fn(() =>
+      Promise.resolve(Response.json({ errors: [{ message: 'schema error' }], data: null })),
+    );
+    expect(
+      await probeSentTransaction({
+        caip2: 'sui:testnet',
+        hash: 'digest-err',
+        rpcUrls: ['https://sui.example/graphql'],
+        fetchFn: errorFetch,
+        signal: new AbortController().signal,
+      }),
+    ).toEqual({ kind: 'pending' });
+
+    const offlineFetch = vi.fn(() => Promise.reject(new TypeError('offline')));
     expect(
       await probeSentTransaction({
         caip2: 'sui:testnet',
         hash: 'digest2',
         rpcUrls: ['https://sui.example/graphql'],
-        fetchFn: failFetch,
+        fetchFn: offlineFetch,
         signal: new AbortController().signal,
       }),
     ).toEqual({ kind: 'pending' });

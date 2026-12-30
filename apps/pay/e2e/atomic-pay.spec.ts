@@ -8,7 +8,7 @@ import { SOL_DEST, SOL_PROGRAM_ID, SUI_DEST, SUI_PACKAGE_ID } from '../test/chai
 import { paymentAnswer, settlementAnswer, transferAnswer } from '../test/payment-answer.ts';
 import { mockNetworks, type NetworkOptions } from './network.ts';
 import { PAYMENTS, WITH_ZKPAY, button } from './screens.ts';
-import { SENT_HASH, installSolanaWallet, installSuiWallet, installWallet } from './wallet.ts';
+import { SENT_HASH, installSolanaWallet, installSuiWallet, installWallet, registerLateSuiWallet } from './wallet.ts';
 
 const { usdc, eth, solana, sui } = PAYMENTS;
 const { factory } = schemeConstants();
@@ -175,4 +175,61 @@ test('a Sui wallet pays USDC through the zkpay package', async ({ page }) => {
         MoveCall?.package === SUI_PACKAGE_ID && MoveCall.module === 'deposit' && MoveCall.function === 'pay',
     ),
   ).toBe(true);
+});
+
+test('a late-registering Sui wallet appears while unsupported wallets are skipped', async ({ page }) => {
+  await page.addInitScript(() => {
+    const signOnlyWallet = {
+      name: 'SignOnlySui',
+      chains: ['sui:mainnet'],
+      accounts: [],
+      features: {
+        'standard:connect': { connect: () => Promise.resolve({ accounts: [] }) },
+        'sui:signPersonalMessage': { signPersonalMessage: () => Promise.resolve({ signature: 'sig' }) },
+      },
+    };
+    const wrongNetWallet = {
+      name: 'TestnetOnlySui',
+      chains: ['sui:testnet'],
+      accounts: [],
+      features: {
+        'standard:connect': { connect: () => Promise.resolve({ accounts: [] }) },
+        'sui:signAndExecuteTransaction': {
+          signAndExecuteTransaction: () => Promise.resolve({ digest: 'unused' }),
+        },
+      },
+    };
+    window.addEventListener('wallet-standard:app-ready', (event) => {
+      const { register } = (event as CustomEvent<{ readonly register: (...w: unknown[]) => void }>).detail;
+      register(signOnlyWallet, wrongNetWallet);
+    });
+  });
+  await openCheckout(page, sui.id);
+  await expect(page.locator('[data-slot="address-block"]')).toBeVisible();
+  await expect(page.getByText('SignOnlySui')).toHaveCount(0);
+  await expect(page.getByText('TestnetOnlySui')).toHaveCount(0);
+
+  const sentTxs = await registerLateSuiWallet(page, 'LateSuiWallet', SUI_DEST);
+  await expect(button(page, 'Pay 25.00 USDC with LateSuiWallet')).toBeVisible();
+  await expect(page.getByText('SignOnlySui')).toHaveCount(0);
+  await expect(page.getByText('TestnetOnlySui')).toHaveCount(0);
+
+  await button(page, 'Pay 25.00 USDC with LateSuiWallet').click();
+  await expect(page.getByRole('heading', { name: 'Sent from LateSuiWallet' })).toBeVisible();
+  expect(await sentTxs()).toHaveLength(1);
+});
+
+test('EVM wallets render deterministically and remember the last wallet used', async ({ page }) => {
+  await installWallet(page, 'ZetaWallet', { rdns: 'com.zeta' });
+  await installWallet(page, 'AlphaWallet', { rdns: 'com.alpha' });
+  await openCheckout(page, usdc.id);
+
+  const region = page.getByRole('region', { name: 'Pay with your wallet' });
+  await expect(region.getByRole('button').first()).toHaveText('Pay 25.00 USDC with AlphaWallet');
+
+  await button(page, 'Pay 25.00 USDC with ZetaWallet').click();
+  await expect(page.getByRole('heading', { name: 'Sent from ZetaWallet' })).toBeVisible();
+
+  await page.reload();
+  await expect(region.getByRole('button').first()).toHaveText('Pay 25.00 USDC with ZetaWallet');
 });

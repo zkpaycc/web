@@ -81,7 +81,7 @@ async function probeSolanaSignature({ hash, rpcUrls, fetchFn, signal }: ProbeOpt
 }
 
 async function probeSuiDigest({ hash, rpcUrls, fetchFn, signal }: ProbeOptions): Promise<SentTxState> {
-  const query = 'query($digest: String!) { transactionBlock(digest: $digest) { effects { status } } }';
+  const query = 'query($digest: String!) { transaction(digest: $digest) { effects { status } } }';
   for (const url of rpcUrls) {
     try {
       const res = await fetchFn(url, {
@@ -92,9 +92,13 @@ async function probeSuiDigest({ hash, rpcUrls, fetchFn, signal }: ProbeOptions):
       });
       if (!res.ok) continue;
       const body = (await res.json()) as {
-        readonly data?: { readonly transactionBlock?: { readonly effects?: { readonly status?: string } | null } | null };
+        readonly errors?: readonly unknown[];
+        readonly data?: {
+          readonly transaction?: { readonly effects?: { readonly status?: string } | null } | null;
+        };
       };
-      const status = body.data?.transactionBlock?.effects?.status;
+      if (body.errors !== undefined && body.errors.length > 0) continue;
+      const status = body.data?.transaction?.effects?.status;
       if (status === 'SUCCESS') return { kind: 'included' };
       if (status === 'FAILURE') return { kind: 'failed' };
     } catch {

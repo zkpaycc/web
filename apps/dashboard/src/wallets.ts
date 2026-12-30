@@ -1,21 +1,27 @@
 import type { Snapshot } from '@zkpay/registry';
 import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
+import { readSetting, saveSetting } from '@zkpay/ui/lib/settings';
 import {
   connectEvmWallet,
   describeEvmNetwork,
-  discoverEip6963Wallets,
-  discoverSolanaWallets,
-  discoverSuiWallets,
+  getEip6963WalletStore,
+  getSolanaWalletStore,
+  getSuiWalletStore,
+  orderWallets,
   sendEvmPayerTransfer,
   signEvmPersonalMessage,
   signSolanaCaip122,
   subscribeEip6963Wallets,
+  supportsSolanaWallet,
+  supportsSuiWallet,
   switchOrAddEvmChain,
+  walletPreferenceKey,
   watchEvmWalletEvents,
   type DetectedEvmWallet,
   type SolanaWalletAdapter,
   type SuiWalletAdapter,
 } from '@zkpay/wallets';
+import { useEffect } from 'react';
 import { getAddress, type Address } from 'viem';
 import type { Family } from './families.ts';
 
@@ -36,7 +42,9 @@ export interface Transfer {
 export interface Wallet {
   readonly family: Family;
   readonly key: string;
+  readonly preferenceKey: string;
   readonly name: string;
+  readonly isSingleFamily?: boolean;
   readonly connect: (preferred?: string) => Promise<WalletAccount>;
   readonly switchNetwork?: (network: string, registry: Snapshot) => Promise<void>;
   readonly prepareTransfer?: (
@@ -45,14 +53,48 @@ export interface Wallet {
   ) => Promise<() => Promise<string>>;
 }
 
+function lastWalletKey(family: Family): string {
+  return `zkpay.lastWallet.${family}`;
+}
+
+export function rememberWallet(family: Family, preferenceKey: string): void {
+  saveSetting(lastWalletKey(family), preferenceKey);
+}
+
 const FINDERS: Readonly<Record<Family, () => readonly Wallet[]>> = {
-  eip155: () => discoverEip6963Wallets().map(evmWallet),
-  solana: () => discoverSolanaWallets().map(solanaWallet),
-  sui: () => discoverSuiWallets().map(suiWallet),
+  eip155: () => getEip6963WalletStore().read().map(evmWallet),
+  solana: () =>
+    getSolanaWalletStore()
+      .read()
+      .filter((wallet) => supportsSolanaWallet(wallet, { purpose: 'sign-in' }))
+      .map(solanaWallet),
+  sui: () =>
+    getSuiWalletStore()
+      .read()
+      .filter((wallet) => supportsSuiWallet(wallet, { purpose: 'sign-in' }))
+      .map(suiWallet),
 };
 
 export function findWallets(family: Family): readonly Wallet[] {
-  return FINDERS[family]();
+  return orderWallets(
+    FINDERS[family]().map((wallet) => ({ ...wallet, id: wallet.key })),
+    { recentKey: readSetting(lastWalletKey(family)) },
+  );
+}
+
+/** Keeps all family wallet stores active while sign-in is mounted so late-registering extensions are captured. */
+export function useWarmWalletStores(): void {
+  useEffect(() => {
+    const noop = (): void => undefined;
+    const stops = [
+      getEip6963WalletStore().subscribe(noop),
+      getSolanaWalletStore().subscribe(noop),
+      getSuiWalletStore().subscribe(noop),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, []);
 }
 
 export function watchWallet(
@@ -99,6 +141,7 @@ function evmWallet({ rdns, name, provider }: DetectedEvmWallet): Wallet {
   return {
     family: 'eip155',
     key: rdns,
+    preferenceKey: walletPreferenceKey({ rdns, name }),
     name,
     connect: async () => {
       const { address, chainId } = await connectEvmWallet(provider);
@@ -140,7 +183,9 @@ function solanaWallet(wallet: SolanaWalletAdapter): Wallet {
   return {
     family: 'solana',
     key: wallet.name,
+    preferenceKey: walletPreferenceKey({ name: wallet.name }),
     name: wallet.name,
+    isSingleFamily: wallet.isSingleFamily,
     connect: async () => {
       const { publicKey } = await wallet.connect();
       return {
@@ -155,7 +200,9 @@ function suiWallet(wallet: SuiWalletAdapter): Wallet {
   return {
     family: 'sui',
     key: wallet.name,
+    preferenceKey: walletPreferenceKey({ name: wallet.name }),
     name: wallet.name,
+    isSingleFamily: wallet.isSingleFamily,
     connect: async (preferred) => {
       const accounts = await wallet.connect();
       const account = accounts.find(({ address }) => address === preferred) ?? accounts[0];

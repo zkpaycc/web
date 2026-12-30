@@ -1,4 +1,5 @@
 import type { AccountWatcher } from '../standard/accounts.ts';
+import type { WalletCapabilities } from '../standard/types.ts';
 
 export interface TransactionToSign {
   readonly transaction: Uint8Array;
@@ -9,6 +10,9 @@ export interface TransactionToSign {
 export interface SolanaWalletAdapter extends AccountWatcher {
   readonly name: string;
   readonly icon?: string;
+  readonly chains: readonly string[];
+  readonly isSingleFamily: boolean;
+  readonly capabilities: WalletCapabilities;
   readonly supportedTransactionVersions?: readonly ('legacy' | 0)[];
   readonly publicKey?: { toBase58(): string } | null;
   readonly connect: () => Promise<{ readonly publicKey: { toBase58(): string } }>;

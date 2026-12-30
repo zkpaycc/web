@@ -13,7 +13,7 @@ import { useAction } from '../hooks/use-action.ts';
 import { useLocation } from '../router.ts';
 import type { Session } from '../session/session.ts';
 import { signIn } from '../session/sign-in.ts';
-import { findWallets, type Wallet } from '../wallets.ts';
+import { findWallets, rememberWallet, useWarmWalletStores, type Wallet } from '../wallets.ts';
 import { OperationalWalletNote } from './OperationalWalletNote.tsx';
 
 export type SignInReason = keyof typeof REASONS;
@@ -38,6 +38,7 @@ export function SignInScreen({ reason, onSignedIn }: SignInScreenProps): ReactEl
   const { apiUrl, registry } = useConfig();
   const { name } = useLocation();
   const [choice, setChoice] = useState<readonly Wallet[]>([]);
+  useWarmWalletStores();
 
   const enter = useAction(async (wallets: readonly Wallet[], family: Family) => {
     const [first, ...others] = wallets;
@@ -46,7 +47,9 @@ export function SignInScreen({ reason, onSignedIn }: SignInScreenProps): ReactEl
     }
     setChoice(others.length === 0 ? [] : wallets);
     if (others.length > 0) return;
-    onSignedIn(await signInWith(new ApiClient({ baseUrl: apiUrl }), first, registry));
+    const session = await signInWith(new ApiClient({ baseUrl: apiUrl }), first, registry);
+    rememberWallet(first.family, first.preferenceKey);
+    onSignedIn(session);
   });
 
   return (

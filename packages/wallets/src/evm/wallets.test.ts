@@ -5,8 +5,8 @@ import { evmTestWallet } from '../../test/evm-wallet.ts';
 import type { DetectedEvmWallet } from './types.ts';
 import {
   connectEvmWallet,
-  discoverEip6963Wallets,
   getConnectedEvmWallet,
+  getEip6963WalletStore,
   subscribeEip6963Wallets,
   watchEvmWalletEvents,
 } from './wallets.ts';
@@ -31,7 +31,7 @@ describe('the EVM wallets of a browser', () => {
       icon: 'data:image/png;base64,AA==',
     });
 
-    expect(discoverEip6963Wallets()).toEqual([
+    expect(getEip6963WalletStore().read()).toEqual([
       {
         family: 'eip155',
         id: 'rabby-1',
@@ -60,7 +60,7 @@ describe('the EVM wallets of a browser', () => {
   ])('may announce themselves with %s', (_case, icon) => {
     installEvmWallet(evmTestWallet(), { name: 'Plain Wallet', icon });
 
-    const wallets = discoverEip6963Wallets();
+    const wallets = getEip6963WalletStore().read();
 
     expect(namesOf(wallets)).toEqual(['Plain Wallet']);
     expect(wallets[0]).not.toHaveProperty('icon');
@@ -70,6 +70,9 @@ describe('the EVM wallets of a browser', () => {
     ['nothing', undefined],
     ['a name without a provider', { info: { uuid: 'broken', name: 'Broken Wallet', rdns: 'test.broken' } }],
     ['a provider without a name', { provider: evmTestWallet() }],
+    ['an empty uuid', { info: { uuid: '', name: 'Broken', rdns: 'test.broken' }, provider: evmTestWallet() }],
+    ['a blank name', { info: { uuid: 'broken', name: '  ', rdns: 'test.broken' }, provider: evmTestWallet() }],
+    ['a provider without request', { info: { uuid: 'broken', name: 'Broken', rdns: 'test.broken' }, provider: {} }],
   ])('are not harmed by an extension that announces %s', (_case, detail) => {
     const onWallets = vi.fn();
     onTestFinished(subscribeEip6963Wallets(onWallets));
@@ -97,14 +100,14 @@ describe('the EVM wallets of a browser', () => {
   ])('include %s when it only sets window.ethereum', (name, facts) => {
     vi.stubGlobal('ethereum', { ...evmTestWallet(), ...facts });
 
-    expect(namesOf(discoverEip6963Wallets())).toEqual([name]);
+    expect(namesOf(getEip6963WalletStore().read())).toEqual([name]);
   });
 
   it('leave out window.ethereum when a wallet has announced itself', () => {
     vi.stubGlobal('ethereum', evmTestWallet());
     installEvmWallet(evmTestWallet(), { name: 'Rabby Wallet' });
 
-    expect(namesOf(discoverEip6963Wallets())).toEqual(['Rabby Wallet']);
+    expect(namesOf(getEip6963WalletStore().read())).toEqual(['Rabby Wallet']);
   });
 
   it('include one that starts after the page, for as long as someone listens', () => {

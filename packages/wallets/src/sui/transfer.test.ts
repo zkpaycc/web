@@ -11,6 +11,9 @@ const USDC = '0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7
 const PAYMENT = { sender: PAYER, depositAddress: DEPOSIT, amountAtomic: 25_000_000n };
 const WALLET: SuiWalletAdapter = {
   name: 'Slush',
+  chains: ['sui:mainnet', 'sui:testnet'],
+  isSingleFamily: true,
+  capabilities: { canPay: true, canSignIn: true },
   accounts: [],
   connect: () => Promise.resolve([{ address: PAYER }]),
   signPersonalMessage: () => Promise.reject(new Error('Not asked for')),

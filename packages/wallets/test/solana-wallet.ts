@@ -14,6 +14,9 @@ export type Rewrite = (transaction: Uint8Array) => Uint8Array;
 export function solanaTestWallet(abilities: Partial<SolanaWalletAdapter> = {}): SolanaWalletAdapter {
   return {
     name: 'Phantom',
+    chains: ['solana:mainnet', 'solana:devnet'],
+    isSingleFamily: true,
+    capabilities: { canPay: true, canSignIn: true },
     supportedTransactionVersions: ['legacy', 0],
     connect: () => Promise.resolve({ publicKey: { toBase58: () => PAYER } }),
     ...abilities,
