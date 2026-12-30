@@ -27,7 +27,7 @@ const FAMILY_MARK: Readonly<Record<Family, string>> = {
 
 export interface FamilyDestinationsProps {
   readonly family: Family;
-  readonly active: readonly CheckedDestination[];
+  readonly active: CheckedDestination | undefined;
   readonly onSaved: (message: string) => void;
   readonly onRetired: (retired: RetiredDestination) => void;
 }
@@ -45,7 +45,7 @@ export function FamilyDestinations({
     setIsSetting(false);
     onSaved(message);
   });
-  const current = active[0];
+  const current = active;
 
   return (
     <section aria-label={`${name} destination`}>
@@ -193,7 +193,11 @@ function OwnerControls({
         </AskFirst>
       </div>
       {isChanging ? (
-        <div className="rounded-xl border bg-muted p-4">
+        <div className="flex flex-col gap-3 rounded-xl border bg-muted p-4">
+          <p className="text-xs text-muted-foreground">
+            New payments use this address right away. Earlier links and payment channels keep
+            working automatically because each payment id commits to its own address.
+          </p>
           <AddressForm
             label={`New ${familyName(family)} address`}
             submitLabel="Change it with one signature"

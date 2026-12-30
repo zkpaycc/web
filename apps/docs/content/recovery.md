@@ -9,14 +9,14 @@ Keep the full `zkpay1...` id of every payment. It is the one thing that nobody c
 `zkpay-recover` needs Node.js 26 or newer. Look at the payment first:
 
 ```sh
-npx zkpay-recover@2.7.0 show <id>
-npx zkpay-recover@2.7.0 balances <id> --rpc <url>
+npx zkpay-recover@2.8.0 show <id>
+npx zkpay-recover@2.8.0 balances <id> --rpc <url>
 ```
 
 Then move the money to your wallet:
 
 ```sh
-npx zkpay-recover@2.7.0 sweep <id> --rpc <url> --key prompt
+npx zkpay-recover@2.8.0 sweep <id> --rpc <url> --key prompt
 ```
 
 The key only signs the transaction and pays for it. `--key prompt` asks for it, so it does not end up in the history of your shell. It does not have to be the key of the wallet that receives the money, so use one that holds nothing else.

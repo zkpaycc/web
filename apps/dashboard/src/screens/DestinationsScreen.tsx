@@ -57,7 +57,7 @@ export default function DestinationsScreen(): ReactElement {
               <FamilyDestinations
                 key={family}
                 family={family}
-                active={checked.filter(({ destination }) => destination.family === family)}
+                active={checked.find(({ destination }) => destination.family === family)}
                 onSaved={(saved) => {
                   setLast({ saved });
                 }}

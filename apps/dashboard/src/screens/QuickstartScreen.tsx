@@ -23,20 +23,17 @@ function snippetFor(
   framework: Framework,
   mode: Mode,
   merchantId: string,
-  evmDest: string,
-  solanaDest: string,
+  network: string,
+  destHint: string,
 ): string {
-  const destHint = evmDest !== '' ? evmDest : solanaDest !== '' ? solanaDest : '0xYOUR_DESTINATION';
-  const network = evmDest !== '' ? 'base-sepolia' : 'solana-devnet';
-
   if (mode === 'channel') {
     switch (framework) {
       case 'html':
-        return `<script type="module" src="https://unpkg.com/@zkpay/checkout/dist/browser.js"></script>\n<zkpay-channel\n  payment-id="zkpay1_YOUR_CHANNEL_ID"\n  expected-destination="${destHint}"\n></zkpay-channel>`;
+        return `<script type="module" src="https://unpkg.com/@zkpay/checkout@2.8.0/dist/browser.js"></script>\n<zkpay-channel\n  payment-id="zkpay1_YOUR_CHANNEL_ID"\n  expected-destination="${destHint}"\n></zkpay-channel>`;
       case 'nextjs':
-        return `// app/api/deposit-channel/route.ts\nimport { createZkpay } from '@zkpay/sdk';\n\nconst zkpay = createZkpay({\n  apiKey: process.env.ZKPAY_API_KEY,\n  destinations: { ${evmDest !== '' ? `evm: '${evmDest}'` : `solana: '${destHint}'`} },\n});\n\nexport async function POST(req: Request) {\n  const { customerId } = await req.json();\n  const channel = await zkpay.getOrCreateChannel({\n    network: '${network}',\n    asset: 'USDC',\n    referenceId: \`customer:\${customerId}\`,\n  });\n  return Response.json({ paymentId: channel.payment.id, address: channel.depositAddress });\n}`;
+        return `// app/api/deposit-channel/route.ts\nimport { createZkpay } from '@zkpay/sdk';\n\nconst zkpay = createZkpay({\n  apiKey: process.env.ZKPAY_API_KEY!,\n});\n\nexport async function POST(req: Request) {\n  const { customerId } = await req.json();\n  const channel = await zkpay.getOrCreateChannel({\n    network: '${network}',\n    asset: 'USDC',\n    referenceId: \`customer:\${customerId}\`,\n  });\n  return Response.json({ paymentId: channel.payment.id, address: channel.depositAddress });\n}`;
       case 'express':
-        return `import express from 'express';\nimport { createZkpay } from '@zkpay/sdk';\n\nconst zkpay = createZkpay({\n  apiKey: process.env.ZKPAY_API_KEY,\n  destinations: { ${evmDest !== '' ? `evm: '${evmDest}'` : `solana: '${destHint}'`} },\n});\n\napp.post('/deposit-channel', express.json(), async (req, res) => {\n  const channel = await zkpay.getOrCreateChannel({\n    network: '${network}',\n    asset: 'USDC',\n    referenceId: \`customer:\${req.body.customerId}\`,\n  });\n  res.json({ paymentId: channel.payment.id, address: channel.depositAddress });\n});`;
+        return `import express from 'express';\nimport { createZkpay } from '@zkpay/sdk';\n\nconst zkpay = createZkpay({\n  apiKey: process.env.ZKPAY_API_KEY!,\n});\n\napp.post('/deposit-channel', express.json(), async (req, res) => {\n  const channel = await zkpay.getOrCreateChannel({\n    network: '${network}',\n    asset: 'USDC',\n    referenceId: \`customer:\${req.body.customerId}\`,\n  });\n  res.json({ paymentId: channel.payment.id, address: channel.depositAddress });\n});`;
       case 'python':
         return `import os, requests\n\nres = requests.post(\n    "https://api.zkpay.cc/v2/payments",\n    headers={"Authorization": f"Bearer {os.environ['ZKPAY_API_KEY']}"},\n    json={\n        "network": "${network}",\n        "asset": "USDC",\n        "kind": "per_customer",\n        "reuse_channel": True,\n        "reference_id": "customer:user_123",\n    },\n)\nprint(res.json()["deposit_address"])`;
       case 'go':
@@ -48,11 +45,11 @@ function snippetFor(
 
   switch (framework) {
     case 'html':
-      return `<script type="module" src="https://unpkg.com/@zkpay/checkout/dist/browser.js"></script>\n<zkpay-pay-button\n  payment-id="zkpay1_YOUR_PAYMENT_ID"\n  display-amount="25.00"\n  asset="USDC"\n></zkpay-pay-button>`;
+      return `<script type="module" src="https://unpkg.com/@zkpay/checkout@2.8.0/dist/browser.js"></script>\n<zkpay-pay-button\n  payment-id="zkpay1_YOUR_PAYMENT_ID"\n  display-amount="25.00"\n  asset="USDC"\n></zkpay-pay-button>`;
     case 'nextjs':
-      return `// Server route: app/api/checkout/route.ts\nimport { createZkpay, parseAssetAmount } from '@zkpay/sdk';\n\nconst zkpay = createZkpay({\n  apiKey: process.env.ZKPAY_API_KEY,\n  destinations: { ${evmDest !== '' ? `evm: '${evmDest}'` : `solana: '${destHint}'`} },\n});\n\nexport async function POST() {\n  const amount = parseAssetAmount('25.00', '${network}', 'USDC');\n  const { checkoutUrl } = await zkpay.createPayment({\n    network: '${network}',\n    asset: 'USDC',\n    amount,\n    returnOn: 'detected',\n    autoRedirectSeconds: 5,\n    redirectUrl: 'https://shop.example/thanks',\n    cancelUrl: 'https://shop.example/cart',\n  });\n  return Response.json({ checkoutUrl });\n}`;
+      return `// Server route: app/api/checkout/route.ts\nimport { createZkpay, parseAssetAmount } from '@zkpay/sdk';\n\nconst zkpay = createZkpay({\n  apiKey: process.env.ZKPAY_API_KEY!,\n});\n\nexport async function POST() {\n  const amount = parseAssetAmount('25.00', '${network}', 'USDC');\n  const { payment, checkoutUrl } = await zkpay.createPayment({\n    network: '${network}',\n    asset: 'USDC',\n    amount,\n    returnOn: 'detected',\n    autoRedirectSeconds: 5,\n    redirectUrl: 'https://shop.example/thanks',\n    cancelUrl: 'https://shop.example/cart',\n  });\n  await db.orders.savePaymentId(payment.id);\n  return Response.json({ paymentId: payment.id, checkoutUrl });\n}`;
     case 'express':
-      return `import express from 'express';\nimport { createZkpay, parseAssetAmount } from '@zkpay/sdk';\n\nconst zkpay = createZkpay({\n  apiKey: process.env.ZKPAY_API_KEY,\n  destinations: { ${evmDest !== '' ? `evm: '${evmDest}'` : `solana: '${destHint}'`} },\n});\nconst knownOrders = new Set<string>();\n\napp.post('/checkout', async (_req, res) => {\n  const { payment, checkoutUrl } = await zkpay.createPayment({\n    network: '${network}',\n    asset: 'USDC',\n    amount: parseAssetAmount('25.00', '${network}', 'USDC'),\n    redirectUrl: 'https://shop.example/thanks',\n  });\n  knownOrders.add(payment.id);\n  res.json({ checkoutUrl });\n});\n\napp.post('/webhooks/zkpay', express.raw({ type: 'application/json' }), async (req, res) => {\n  const { event } = await zkpay.verifyWebhook(req.body, req.headers, {\n    isMyPayment: (id) => knownOrders.has(id),\n    expectedMerchantId: process.env.ZKPAY_MERCHANT_ID ?? '',\n  });\n  if (event.type === 'payment.confirmed') {\n    // fulfill order\n  }\n  res.sendStatus(204);\n});`;
+      return `import express from 'express';\nimport { createZkpay, isPaid, parseAssetAmount } from '@zkpay/sdk';\n\nconst zkpay = createZkpay({\n  apiKey: process.env.ZKPAY_API_KEY!,\n});\nconst knownOrders = new Set<string>();\n\napp.post('/checkout', async (_req, res) => {\n  const { payment, checkoutUrl } = await zkpay.createPayment({\n    network: '${network}',\n    asset: 'USDC',\n    amount: parseAssetAmount('25.00', '${network}', 'USDC'),\n    redirectUrl: 'https://shop.example/thanks',\n  });\n  knownOrders.add(payment.id);\n  res.json({ checkoutUrl });\n});\n\napp.post('/webhooks/zkpay', express.raw({ type: 'application/json' }), async (req, res) => {\n  const { event } = await zkpay.verifyWebhook(req.body, req.headers, {\n    isMyPayment: (id) => knownOrders.has(id),\n    expectedMerchantId: process.env.ZKPAY_MERCHANT_ID!,\n  });\n  const { payment } = event.data;\n  if (event.type === 'payment.confirmed' && payment !== undefined && isPaid(payment)) {\n    // fulfill order\n  }\n  res.sendStatus(204);\n});`;
     case 'python':
       return `import os, requests\n\nres = requests.post(\n    "https://api.zkpay.cc/v2/payments",\n    headers={"Authorization": f"Bearer {os.environ['ZKPAY_API_KEY']}"},\n    json={\n        "network": "${network}",\n        "asset": "USDC",\n        "amount": "25000000",\n        "return_on": "detected",\n        "auto_redirect_seconds": 5,\n        "redirect_url": "https://shop.example/thanks",\n        "cancel_url": "https://shop.example/cart",\n    },\n)\nprint(res.json()["checkout_url"])`;
     case 'go':
@@ -69,18 +66,31 @@ export default function QuickstartScreen(): ReactElement {
 
   const evmDest = destinations.find((d) => d.status === 'active' && d.family === 'eip155');
   const solanaDest = destinations.find((d) => d.status === 'active' && d.family === 'solana');
+  const suiDest = destinations.find((d) => d.status === 'active' && d.family === 'sui');
   const evmAddress = evmDest === undefined ? '' : addressOf(evmDest.destination);
   const solanaAddress = solanaDest === undefined ? '' : addressOf(solanaDest.destination);
+  const suiAddress = suiDest === undefined ? '' : addressOf(suiDest.destination);
 
-  const envBlock = [
-    `ZKPAY_MERCHANT_ID=${merchant.id}`,
-    evmAddress === '' ? undefined : `ZKPAY_DEST_EVM=${evmAddress}`,
-    solanaAddress === '' ? undefined : `ZKPAY_DEST_SOLANA=${solanaAddress}`,
-  ]
-    .filter((line): line is string => line !== undefined)
-    .join('\n');
+  const network =
+    evmAddress !== ''
+      ? 'base-sepolia'
+      : solanaAddress !== ''
+        ? 'solana-devnet'
+        : suiAddress !== ''
+          ? 'sui-testnet'
+          : 'base-sepolia';
+  const destHint =
+    evmAddress !== ''
+      ? evmAddress
+      : solanaAddress !== ''
+        ? solanaAddress
+        : suiAddress !== ''
+          ? suiAddress
+          : '0xYOUR_DESTINATION';
 
-  const snippet = snippetFor(framework, mode, merchant.id, evmAddress, solanaAddress);
+  const envBlock = `ZKPAY_MERCHANT_ID=${merchant.id}\nZKPAY_API_KEY=zk_test_...`;
+
+  const snippet = snippetFor(framework, mode, merchant.id, network, destHint);
 
   return (
     <Page

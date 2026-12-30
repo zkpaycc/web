@@ -31,8 +31,7 @@ Set where the checkout leads when it is done, and where its back link goes:
 import { createZkpay, parseAssetAmount } from '@zkpay/sdk';
 
 const zkpay = createZkpay({
-  apiKey: process.env['ZKPAY_API_KEY'] ?? '',
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
+  apiKey: process.env.ZKPAY_API_KEY!,
 });
 
 const { payment, checkoutUrl } = await zkpay.createPayment({
@@ -104,7 +103,7 @@ Your page must not send `Cross-Origin-Opener-Policy: same-origin`, because that 
 On a page without a build step, load one script and place a button. It needs a payment that your server created:
 
 ```html
-<script type="module" src="https://unpkg.com/@zkpay/checkout@2.7.0/dist/browser.js"></script>
+<script type="module" src="https://unpkg.com/@zkpay/checkout@2.8.0/dist/browser.js"></script>
 
 <zkpay-pay-button
   payment-id="zkpay1..."

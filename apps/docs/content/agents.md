@@ -15,7 +15,7 @@ Never ask me for a private key or a seed phrase. zkpay does not need one.
 
 ## Check the result
 
-- The address in `destinations` is yours. Compare it with your wallet, and not with what the agent says.
+- With an account, the active destination is configured in the dashboard and `createPayment` never passes `destination`. Without an account, confirm the `destination` passed on `createPayment` is yours.
 - The payment id is saved with the order before the customer sees the checkout.
 - The order is fulfilled only when `isPaid` is true for a payment id that you saved, from a [verified webhook](/webhooks) or from `getPayment`. It never depends on the browser coming back.
 - There is no private key and no seed phrase in the code or its settings.

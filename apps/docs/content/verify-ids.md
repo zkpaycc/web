@@ -9,13 +9,11 @@ The SDK creates ids on your own server and compares every response from the API 
 ```ts
 import { createZkpay } from '@zkpay/sdk';
 
-const zkpay = createZkpay({
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
-});
+const zkpay = createZkpay();
 
-export function paysMyWallet(paymentId: string): boolean {
+export function paysMyWallet(paymentId: string, myWallet: string): boolean {
   try {
-    zkpay.assertOwnId(paymentId);
+    zkpay.assertOwnId(paymentId, myWallet);
     return true;
   } catch {
     return false;
@@ -37,14 +35,13 @@ In another language, decode the id yourself and compare its destination with you
 ```ts
 import { createZkpay, parseAssetAmount } from '@zkpay/sdk';
 
-const zkpay = createZkpay({
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
-});
+const zkpay = createZkpay();
 
 const { id, deposit } = await zkpay.createPaymentId({
   network: 'base-sepolia',
   asset: 'USDC',
   amount: parseAssetAmount('10.00', 'base-sepolia', 'USDC'),
+  destination: '0x1111111111111111111111111111111111111111',
 });
 
 console.log(id, deposit.address);
@@ -65,9 +62,7 @@ curl https://api.zkpay.cc/v2/payments \
 ```ts
 import { createZkpay } from '@zkpay/sdk';
 
-const zkpay = createZkpay({
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
-});
+const zkpay = createZkpay();
 
 export async function printBalances(paymentId: string): Promise<void> {
   const { deposit, balances } = await zkpay.readDeposit(paymentId);

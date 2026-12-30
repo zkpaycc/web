@@ -12,8 +12,7 @@ A route handler creates the payment. The same function works wherever a route ge
 import { createZkpay, parseAssetAmount } from '@zkpay/sdk';
 
 const zkpay = createZkpay({
-  apiKey: process.env['ZKPAY_API_KEY'] ?? '',
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
+  apiKey: process.env.ZKPAY_API_KEY!,
 });
 
 interface Orders {
@@ -57,8 +56,7 @@ import { createZkpay, parseAssetAmount } from '@zkpay/sdk';
 import express from 'express';
 
 const zkpay = createZkpay({
-  apiKey: process.env['ZKPAY_API_KEY'] ?? '',
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
+  apiKey: process.env.ZKPAY_API_KEY!,
 });
 const prices = new Map([['ORD-4411', '25.00']]);
 const paymentIds = new Map<string, string>();
@@ -88,9 +86,7 @@ For webhooks, mount `express.raw({ type: 'application/json' })` on the webhook r
 import { WebhookVerificationError, createZkpay, isPaid } from '@zkpay/sdk';
 import express from 'express';
 
-const zkpay = createZkpay({
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
-});
+const zkpay = createZkpay();
 const orders = new Map<string, 'open' | 'fulfilled'>();
 const app = express();
 
@@ -98,7 +94,7 @@ app.post('/webhooks/zkpay', express.raw({ type: 'application/json' }), async (re
   try {
     const { event } = await zkpay.verifyWebhook(req.body, req.headers, {
       isMyPayment: (id) => orders.has(id),
-      expectedMerchantId: process.env['ZKPAY_MERCHANT_ID'] ?? '',
+      expectedMerchantId: process.env.ZKPAY_MERCHANT_ID!,
     });
     const { payment } = event.data;
     if (event.type === 'payment.confirmed' && payment !== undefined && isPaid(payment)) {

@@ -10,36 +10,23 @@ Use another wallet to sign in to the dashboard. The sign-in wallet manages your 
 
 ## Set it
 
-Without an account, name the wallet in each payment: `destination` in the API, or `destinations` in the SDK.
+With an account, set one active destination for each family of networks under [Destinations](https://app.zkpay.cc/settings/destinations). The owner wallet signs each change, so a stolen API key cannot redirect your money. When you pass `apiKey` to `createZkpay`, every `createPayment` and `getOrCreateChannel` call uses your active dashboard destination automatically.
 
-With an account, set one active destination for each family of networks under [Destinations](https://app.zkpay.cc/settings/destinations). The owner wallet signs each change, so a stolen API key cannot redirect your money.
+Without an account, leave out `apiKey` and pass `destination` on each payment (in both the SDK and the HTTP API).
 
-| Family | Networks | In the SDK |
-| --- | --- | --- |
-| EVM | Ethereum, Base, BNB Smart Chain | `evm` |
-| Solana | Solana | `solana` |
-| Sui | Sui | `sui` |
+| Family | Networks |
+| --- | --- |
+| EVM | Ethereum, Base, BNB Smart Chain |
+| Solana | Solana |
+| Sui | Sui |
 
 ## Change it
 
-A new destination applies to the payments that you create from then on. Older payments keep paying the old wallet, so keep access to it for as long as customers can still pay them. That matters most for [payment channels](/payment-channels), which never end.
+Update your address under [Destinations](https://app.zkpay.cc/settings/destinations) with one signature from your owner wallet. There is no code change and no list of old wallets to maintain.
 
-In the SDK, put the new wallet first and keep the old one behind it:
+New payments immediately use the new wallet. Older orders and [payment channels](/payment-channels) keep paying the wallet encoded in their payment id, and `getPayment`, `listPayments`, and `verifyWebhook` keep working for them automatically.
 
-```ts
-import { createZkpay } from '@zkpay/sdk';
-
-const zkpay = createZkpay({
-  destinations: {
-    evm: ['0x2222222222222222222222222222222222222222', '0x1111111111111111111111111111111111111111'],
-  },
-});
-```
-
-New payments go to the first wallet. The others still count as yours, so the events of older payments keep passing the check.
-
-> [!WARNING]
-> With an API key, the wallet in your code has to be the active destination of your account. Between changing one and changing the other, `createPayment` fails with `destination_not_pinned`, so do both at a quiet time.
+If you ever need to stop sharing an older address because it is no longer safe, retire it on the same screen. Anyone who opens an older link to a retired address sees a warning, while a normal replacement shows no warning.
 
 ## Check a destination
 
@@ -48,11 +35,12 @@ New payments go to the first wallet. The others still count as yours, so the eve
 ```ts
 import { createZkpay } from '@zkpay/sdk';
 
-const zkpay = createZkpay({
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
-});
+const zkpay = createZkpay();
 
-const { status } = await zkpay.checkDestination('base-sepolia');
+const { status } = await zkpay.checkDestination(
+  'base-sepolia',
+  '0x1111111111111111111111111111111111111111',
+);
 
 console.log(status);
 ```

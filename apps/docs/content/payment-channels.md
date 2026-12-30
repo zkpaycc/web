@@ -33,8 +33,7 @@ curl https://api.zkpay.cc/v2/payments \
 import { createZkpay } from '@zkpay/sdk';
 
 const zkpay = createZkpay({
-  apiKey: process.env['ZKPAY_API_KEY'] ?? '',
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
+  apiKey: process.env.ZKPAY_API_KEY!,
 });
 
 export async function getDepositAddress(customerId: string) {
@@ -42,6 +41,8 @@ export async function getDepositAddress(customerId: string) {
     network: 'base-sepolia',
     asset: 'USDC',
     referenceId: `customer:${customerId}`,
+    // Optional: overrides dashboard webhook endpoints for this channel only when created.
+    // webhookUrl: 'https://shop.example/webhooks/zkpay',
   });
   return { paymentId: payment.id, depositAddress, checkoutUrl };
 }
@@ -56,7 +57,7 @@ A channel is for one coin on one network. To accept more, create one channel for
 Send your customer to `checkoutUrl`, or show the channel on your own page:
 
 ```html
-<script type="module" src="https://unpkg.com/@zkpay/checkout@2.7.0/dist/browser.js"></script>
+<script type="module" src="https://unpkg.com/@zkpay/checkout@2.8.0/dist/browser.js"></script>
 
 <zkpay-channel
   payment-id="zkpay1..."
@@ -81,9 +82,7 @@ A channel is never "paid", so `isPaid` is always false for it. Handle the transf
 ```ts
 import { WebhookVerificationError, createZkpay } from '@zkpay/sdk';
 
-const zkpay = createZkpay({
-  destinations: { evm: '0x1111111111111111111111111111111111111111' },
-});
+const zkpay = createZkpay();
 
 interface Accounts {
   hasChannel(paymentId: string): Promise<boolean>;
@@ -94,7 +93,7 @@ export async function handleDeposit(request: Request, accounts: Accounts): Promi
   try {
     const { event, webhookId } = await zkpay.verifyWebhook(await request.text(), request.headers, {
       isMyPayment: (id) => accounts.hasChannel(id),
-      expectedMerchantId: process.env['ZKPAY_MERCHANT_ID'] ?? '',
+      expectedMerchantId: process.env.ZKPAY_MERCHANT_ID!,
     });
     const { payment, transfer } = event.data;
     if (event.type === 'payment.confirmed' && payment !== undefined && transfer !== undefined) {
