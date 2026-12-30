@@ -124,9 +124,9 @@ function SiteFooter() {
             private key.
           </p>
         </div>
-        <div className="columns-2 gap-x-6 sm:columns-3">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
           {FOOTER.map(({ title, links }) => (
-            <nav key={title} aria-label={title} className="mb-8 break-inside-avoid">
+            <nav key={title} aria-label={title} className="min-w-0">
               <p aria-hidden="true" className="mb-2 font-semibold text-foreground">
                 {title}
               </p>
