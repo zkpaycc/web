@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import packageJson from '../../package.json' with { type: 'json' };
 import { closeBrowser, openApp, signedInOwner } from '../../test/open-app.tsx';
 import { click } from '../../test/page.ts';
+
+const sameRelease = packageJson.dependencies['@zkpay/sdk'].split('.', 2).join('.');
 
 describe('QuickstartScreen', () => {
   afterEach(closeBrowser);
@@ -25,7 +28,7 @@ describe('QuickstartScreen', () => {
     expect(expressText).not.toContain("?? ''");
 
     click('Plain HTML');
-    expect(screen.getByRole('main').textContent).toContain('@zkpay/checkout@2.8.0');
+    expect(screen.getByRole('main').textContent).toContain(`@zkpay/checkout@${sameRelease}.`);
   });
 
   it('selects sui-testnet when the account only has an active Sui destination', async () => {
@@ -47,6 +50,6 @@ describe('QuickstartScreen', () => {
 
     await screen.findByText(/sui-testnet/);
     click('Plain HTML');
-    expect(screen.getByRole('main').textContent).toContain('@zkpay/checkout@2.8.0');
+    expect(screen.getByRole('main').textContent).toContain(`@zkpay/checkout@${sameRelease}.`);
   });
 });

@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { schemeConstants } from '@zkpay/sdk/evm';
+import { ZkpayInstruction } from '@zkpay/sdk/solana/sweep';
 import { test } from '@zkpay/ui/browser-checks';
 import { decodeBase58, decodeSolanaTransaction } from '@zkpay/wallets';
 import { encodeAbiParameters, pad, toEventSelector, zeroAddress, type Address } from 'viem';
@@ -153,7 +154,7 @@ test('a Solana wallet pays USDC through the zkpay program', async ({ page }) => 
   const [raw] = await signedTxs();
   expect(raw).toBeDefined();
   const { instructions } = decodeSolanaTransaction(Uint8Array.from(raw ?? []));
-  expect(instructions.some(({ programId, data }) => programId === SOL_PROGRAM_ID && data[0] === 3)).toBe(true);
+  expect(instructions.some(({ programId, data }) => programId === SOL_PROGRAM_ID && data[0] === ZkpayInstruction.PayToken)).toBe(true);
 });
 
 test('a Sui wallet pays USDC through the zkpay package', async ({ page }) => {

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { hexToBytes } from '@zkpay/core/bytes';
 import type { MintedId } from '@zkpay/sdk/mint';
-import { TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
+import { SYSTEM_PROGRAM_ID } from '@zkpay/sdk/solana';
+import { ZkpayInstruction } from '@zkpay/sdk/solana/sweep';
 import { decodeSolanaTransaction } from '@zkpay/wallets';
+import { numberToBytes } from 'viem';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { schemeConstants } from '@zkpay/sdk/evm';
 import { SOL_PROGRAM_ID, createSolanaFixtureReader, createSuiFixtureReader } from '../../test/chain-fixtures.ts';
@@ -201,6 +204,20 @@ describe('paying from an EVM wallet', () => {
 describe('paying from the wallets of the other networks', () => {
   const signer = () =>
     vi.fn(({ transaction }: { readonly transaction: Uint8Array }) => Promise.resolve([{ signedTransaction: transaction }]));
+  const signedInstructions = (sign: ReturnType<typeof signer>) =>
+    decodeSolanaTransaction(sign.mock.calls[0]?.[0].transaction ?? new Uint8Array()).instructions;
+  const asU64 = (amount: bigint) => numberToBytes(amount, { size: 8 }).reverse();
+
+  function expectSolPaidAndForwarded(sign: ReturnType<typeof signer>, payment: MintedId, amount: bigint): void {
+    const [transfer, sweep] = signedInstructions(sign).slice(-2);
+    expect(transfer).toMatchObject({
+      programId: SYSTEM_PROGRAM_ID,
+      accounts: [{}, { address: payment.deposit.address }],
+    });
+    expect([...(transfer?.data ?? [])]).toEqual([2, 0, 0, 0, ...asU64(amount)]);
+    expect(sweep?.programId).toBe(SOL_PROGRAM_ID);
+    expect([...(sweep?.data ?? [])]).toEqual([ZkpayInstruction.SweepNative, ...hexToBytes(payment.digest)]);
+  }
 
   it('sends SOL through the node of the payment, after the wallet has signed', async () => {
     const payment = await mint({ network: SOLANA, asset: 'SOL', amount: 10_000_000n });
@@ -212,6 +229,7 @@ describe('paying from the wallets of the other networks', () => {
 
     expect(await screen.findByRole('heading', { name: 'Sent from Phantom' })).toBeDefined();
     expect(sign).toHaveBeenCalledOnce();
+    expectSolPaidAndForwarded(sign, payment, 10_000_000n);
     expect(screen.getByRole('link', { name: /^1+\.\.\.1+/ }).getAttribute('href')).toBe(
       `https://solscan.io/tx/${'1'.repeat(64)}`,
     );
@@ -231,28 +249,32 @@ describe('paying from the wallets of the other networks', () => {
 
     expect(await screen.findByRole('heading', { name: 'Sent from Phantom' })).toBeDefined();
     expect(sign).toHaveBeenCalledOnce();
+    expectSolPaidAndForwarded(sign, payment, 100_000n);
   });
 
   it.each([
-    ['of the registry', 'USDC', 6],
-    ['that only the network knows', { address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', standard: 'spl' }, 5],
-  ])('sends a token %s with its own number of decimals', async (_token, asset, decimals) => {
-    const payment = await mint({ network: SOLANA, asset, amount: 25_000_000n });
+    ['of the registry', 'USDC', 'Pay 25.00 USDC with Phantom'],
+    [
+      'that only the network knows',
+      { address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', standard: 'spl' },
+      'Pay 25,000,000 smallest units with Phantom',
+    ],
+  ])('sends the exact amount of a token %s through the zkpay program', async (_token, asset, label) => {
+    const amount = 25_000_000n;
+    const payment = await mint({ network: SOLANA, asset, amount });
     const sign = signer();
     installStandardWallet(solanaWallet('Phantom', sign));
-    const mintAccount = new Uint8Array(82).fill(decimals, 44, 45).fill(1, 45, 46);
-    const getAccountInfo = { value: { owner: TOKEN_PROGRAM_ID, data: [btoa(String.fromCharCode(...mintAccount)), 'base64'] } };
-    openCheckout(payment, createSolanaFixtureReader(), {
-      options: { fetchFn: solanaNode('SolanaSignature777', { getAccountInfo }) },
-    });
+    openCheckout(payment, createSolanaFixtureReader(), { options: { fetchFn: solanaNode('SolanaSignature777') } });
 
-    await pressPay(/^Pay .+ with Phantom$/);
+    await pressPay(label);
 
     expect(await screen.findByRole('heading', { name: 'Sent from Phantom' })).toBeDefined();
-    const { instructions } = decodeSolanaTransaction(sign.mock.calls[0]?.[0].transaction ?? new Uint8Array());
-    const payToken = instructions.find(({ programId, data }) => programId === SOL_PROGRAM_ID && data[0] === 3);
-    expect(payToken).toBeDefined();
-    expect(decimals).toBeGreaterThan(0);
+    const [payToken] = signedInstructions(sign).filter(({ programId }) => programId === SOL_PROGRAM_ID);
+    expect([...(payToken?.data ?? [])]).toEqual([
+      ZkpayInstruction.PayToken,
+      ...hexToBytes(payment.digest),
+      ...asU64(amount),
+    ]);
   });
 
   it('asks a Solana wallet to sign for the network of the payment', async () => {

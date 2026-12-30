@@ -86,7 +86,6 @@ export async function sendSuiAtomicOrPlainPayment({
   id,
   anchor,
   amountAtomic,
-  fundingMode = 'coin',
   ...nodes
 }: Partial<RpcNodes> & {
   readonly wallet: SuiWalletAdapter;
@@ -94,7 +93,6 @@ export async function sendSuiAtomicOrPlainPayment({
   readonly id: DecodedId;
   readonly anchor: VerifiedAnchor;
   readonly amountAtomic: bigint;
-  readonly fundingMode?: 'coin' | 'balance';
 }): Promise<{ readonly digest: string; readonly executionMode: 'direct-settle' | 'plain-transfer' }> {
   const { address, plan } = await beforeSending(async () => {
     const [account] = await wallet.connect();
@@ -105,7 +103,6 @@ export async function sendSuiAtomicOrPlainPayment({
       anchor,
       sender: account.address,
       amount: amountAtomic,
-      fundingMode,
     });
     return { address: account.address, plan: built };
   });
