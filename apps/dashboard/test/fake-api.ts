@@ -31,7 +31,7 @@ interface WalletId {
 
 export interface FakeMerchant {
   id: string;
-  displayName: string | null;
+  displayName: string;
   owner: WalletId;
   staff: TeamWallet[];
   destinations: Destination[];
@@ -821,7 +821,6 @@ export function endpointWith(overrides: Partial<WebhookEndpoint> = {}): WebhookE
     types: null,
     envelope_version: 2,
     failing_since: null,
-    disabled_at: null,
     created_at: NOW,
     updated_at: NOW,
     ...overrides,

@@ -47,18 +47,19 @@ describe('loadKitRows', () => {
     );
   });
 
-  it('asks for months that follow each other without a gap', async () => {
-    await loadKitRows(source, NOW);
+  it('asks for slices that follow each other without a gap', async () => {
+    await loadKitRows({ ...source, since: '2024-07-01T00:00:00Z' }, NOW);
 
     const slices = api.callsTo('GET', '/v2/exports').map(({ query }) => query);
-    expect(slices[0]?.['from']).toBe('2026-07-01T00:00:00.000Z');
+    expect(slices).toHaveLength(3);
+    expect(slices[0]?.['from']).toBe('2024-07-01T00:00:00.000Z');
     expect(slices.at(-1)?.['to']).toBe(NOW.toISOString());
     expect(slices.slice(1).map(({ from }) => from)).toEqual(
       slices.slice(0, -1).map(({ to }) => to),
     );
   });
 
-  it('gives no part of the list when one month can not be read', async () => {
+  it('gives no part of the list when one slice can not be read', async () => {
     await loadKitRows(source, NOW);
     api.failNext('GET', '/v2/exports', { status: 503 });
 

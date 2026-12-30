@@ -131,10 +131,9 @@ function EndpointForm({
   );
 }
 
-function stateBadgeVariant(status: string): 'success' | 'warning' | 'destructive' | 'default' {
+function stateBadgeVariant(status: string): 'success' | 'warning' | 'default' {
   if (status === 'active') return 'success';
   if (status === 'failing') return 'warning';
-  if (status === 'disabled') return 'destructive';
   return 'default';
 }
 

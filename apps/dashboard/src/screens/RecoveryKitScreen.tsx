@@ -26,7 +26,7 @@ export default function RecoveryKitScreen(): ReactElement {
     });
     setKit(
       await buildRecoveryKit(rows, {
-        merchant: merchant.display_name ?? 'Merchant',
+        merchant: merchant.display_name,
         payHost,
         madeAt: new Date(),
       }),
