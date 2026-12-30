@@ -175,3 +175,57 @@ test('a Sui wallet pays USDC through the zkpay package', async ({ page }) => {
     ),
   ).toBe(true);
 });
+
+test('a late-registering Sui wallet appears while unsupported wallets are skipped', async ({ page }) => {
+  await page.addInitScript(() => {
+    const signOnlyWallet = {
+      name: 'SignOnlySui',
+      chains: ['sui:mainnet'],
+      accounts: [],
+      features: {
+        'standard:connect': { connect: () => Promise.resolve({ accounts: [] }) },
+        'sui:signPersonalMessage': { signPersonalMessage: () => Promise.resolve({ signature: 'sig' }) },
+      },
+    };
+    const wrongNetWallet = {
+      name: 'TestnetOnlySui',
+      chains: ['sui:testnet'],
+      accounts: [],
+      features: {
+        'standard:connect': { connect: () => Promise.resolve({ accounts: [] }) },
+        'sui:signAndExecuteTransaction': {
+          signAndExecuteTransaction: () => Promise.resolve({ digest: 'unused' }),
+        },
+      },
+    };
+    window.addEventListener('wallet-standard:app-ready', (event) => {
+      const { register } = (event as CustomEvent<{ readonly register: (...w: unknown[]) => void }>).detail;
+      register(signOnlyWallet, wrongNetWallet);
+    });
+  });
+  const sentTxs = await installSuiWallet(page, 'LateSuiWallet', SUI_DEST, { delayMs: 250 });
+  await openCheckout(page, sui.id);
+
+  await expect(button(page, 'Pay 25.00 USDC with LateSuiWallet')).toBeVisible();
+  await expect(page.getByText('SignOnlySui')).toHaveCount(0);
+  await expect(page.getByText('TestnetOnlySui')).toHaveCount(0);
+
+  await button(page, 'Pay 25.00 USDC with LateSuiWallet').click();
+  await expect(page.getByRole('heading', { name: 'Sent from LateSuiWallet' })).toBeVisible();
+  expect(await sentTxs()).toHaveLength(1);
+});
+
+test('EVM wallets render deterministically and remember the last wallet used', async ({ page }) => {
+  await installWallet(page, 'ZetaWallet', { rdns: 'com.zeta' });
+  await installWallet(page, 'AlphaWallet', { rdns: 'com.alpha' });
+  await openCheckout(page, usdc.id);
+
+  const region = page.getByRole('region', { name: 'Pay with your wallet' });
+  await expect(region.getByRole('button').first()).toHaveText('Pay 25.00 USDC with AlphaWallet');
+
+  await button(page, 'Pay 25.00 USDC with ZetaWallet').click();
+  await expect(page.getByRole('heading', { name: 'Sent from ZetaWallet' })).toBeVisible();
+
+  await page.reload();
+  await expect(region.getByRole('button').first()).toHaveText('Pay 25.00 USDC with ZetaWallet');
+});

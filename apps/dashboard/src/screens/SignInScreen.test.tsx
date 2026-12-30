@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { NETWORKS } from '@zkpay/registry';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { accountWith, closeBrowser, offerWallet, openApp, type World } from '../../test/open-app.tsx';
 import { button, click, clickWhenReady } from '../../test/page.ts';
 import { registryWithOpen } from '../../test/registries.ts';
+import { suiTestWallet } from '../../test/wallets.ts';
 import { readSession } from '../session/session.ts';
 
 describe('SignInScreen', () => {
@@ -122,5 +123,53 @@ describe('SignInScreen', () => {
     expect(
       screen.getByText('You were invited to a team. Sign in with the wallet that was invited.'),
     ).toBeDefined();
+  });
+
+  it('skips Sui wallets that cannot sign personal messages and accepts late-registering Sui wallets', async () => {
+    const payOnlySui = {
+      name: 'PayOnlySui',
+      chains: ['sui:mainnet'],
+      accounts: [],
+      features: {
+        'standard:connect': { connect: () => Promise.resolve({ accounts: [] }) },
+        'sui:signAndExecuteTransaction': {
+          signAndExecuteTransaction: () => Promise.resolve({ digest: 'unused' }),
+        },
+      },
+    };
+    openApp(world.api, '/');
+
+    let unregister: () => void = () => undefined;
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('wallet-standard:register-wallet', {
+          detail: ({ register }: { readonly register: (...w: unknown[]) => () => void }) => {
+            unregister = register(payOnlySui);
+          },
+        }),
+      );
+    });
+
+    click('Sign in with Sui wallet');
+    expect(await screen.findByText(/^No Sui wallet found. Install /)).toBeDefined();
+    unregister();
+
+    const validSui = suiTestWallet(new Uint8Array(32).fill(7));
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('wallet-standard:register-wallet', {
+          detail: ({ register }: { readonly register: (...w: unknown[]) => () => void }) => {
+            unregister = register(validSui);
+          },
+        }),
+      );
+    });
+
+    click('Sign in with Sui wallet');
+    expect(
+      await screen.findByText('zkpay sent a sign-in text that is not right. Nothing was signed.'),
+    ).toBeDefined();
+    expect(screen.queryByText(/^No Sui wallet found/)).toBeNull();
+    unregister();
   });
 });

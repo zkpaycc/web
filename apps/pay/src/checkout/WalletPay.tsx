@@ -148,9 +148,11 @@ export function WalletPay({
 
   const pay = async (wallet: BrowserWallet): Promise<void> => {
     if (payment === undefined || amount === undefined) return;
-    const isDirect =
-      !payment.display.caip2.startsWith('eip155:') ||
-      (payment.decoded.terms.asset === undefined && sumOf(payment.balances) === 0n && amount > 1n);
+    const isDirect = payment.display.caip2.startsWith('eip155:')
+      ? payment.decoded.terms.asset === undefined && sumOf(payment.balances) === 0n && amount > 1n
+      : payment.display.caip2.startsWith('sui:')
+        ? amount > 1n
+        : true;
     setNotice({ kind: 'confirm', wallet, isDirect });
     try {
       const outcome = await sendPayment(

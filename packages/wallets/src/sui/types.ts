@@ -1,8 +1,12 @@
 import type { AccountWatcher } from '../standard/accounts.ts';
+import type { WalletCapabilities } from '../standard/types.ts';
 
 export interface SuiWalletAdapter extends AccountWatcher {
   readonly name: string;
   readonly icon?: string;
+  readonly chains: readonly string[];
+  readonly isSingleFamily: boolean;
+  readonly capabilities: WalletCapabilities;
   readonly accounts: ReadonlyArray<{ readonly address: string }>;
   readonly connect: () => Promise<ReadonlyArray<{ readonly address: string }>>;
   readonly disconnect?: () => Promise<void>;

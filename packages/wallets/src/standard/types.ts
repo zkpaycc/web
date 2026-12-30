@@ -15,6 +15,13 @@ export interface WalletStandardWallet {
 
 export type StandardFamily = 'solana' | 'sui';
 
+export type WalletPurpose = 'pay' | 'sign-in';
+
+export interface WalletCapabilities {
+  readonly canPay: boolean;
+  readonly canSignIn: boolean;
+}
+
 export interface StandardConnectFeature {
   connect(): Promise<{ readonly accounts: readonly WalletStandardAccount[] }>;
 }

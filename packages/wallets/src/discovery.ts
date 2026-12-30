@@ -6,15 +6,3 @@ export function iconOf(icon: unknown): { readonly icon?: string } {
 export function browserWindow(): Window | undefined {
   return typeof window === 'undefined' ? undefined : window;
 }
-
-type Subscribe<T> = (onWallets: (wallets: readonly T[]) => void, win?: Window) => () => void;
-
-/** Relies on `subscribe` giving a first list before it returns. */
-export function currentWallets<T>(subscribe: Subscribe<T>, win: Window | undefined): readonly T[] {
-  let current: readonly T[] = [];
-  const stop = subscribe((wallets) => {
-    current = wallets;
-  }, win);
-  stop();
-  return current;
-}

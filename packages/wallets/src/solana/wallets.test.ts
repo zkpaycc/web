@@ -5,7 +5,12 @@ import { keyOf, someBytes } from '../../test/bytes.ts';
 import { accountOn, standardTestWallet, type StandardTestWallet } from '../../test/standard-wallet.ts';
 import { encodeBase58 } from './base58.ts';
 import type { SolanaWalletAdapter } from './types.ts';
-import { discoverSolanaWallets, subscribeSolanaWallets } from './wallets.ts';
+import {
+  getSolanaWalletStore,
+  solanaStandardChain,
+  subscribeSolanaWallets,
+  supportsSolanaWallet,
+} from './wallets.ts';
 
 const ACCOUNT = accountOn('solana:mainnet', keyOf(1));
 const OTHER_ACCOUNT = accountOn('solana:mainnet', keyOf(2));
@@ -18,7 +23,9 @@ function solanaWallet(options: Partial<Parameters<typeof standardTestWallet>[0]>
 
 function adapterOf(wallet: StandardTestWallet): SolanaWalletAdapter {
   installStandardWallets(wallet);
-  const adapter = discoverSolanaWallets().find(({ name }) => name === wallet.name);
+  const adapter = getSolanaWalletStore()
+    .read()
+    .find(({ name }) => name === wallet.name);
   if (adapter === undefined) throw new Error(`${wallet.name} was not found`);
   return adapter;
 }
@@ -35,7 +42,7 @@ describe('the Solana wallets of a browser', () => {
       standardTestWallet({ name: 'Slush', chains: ['sui:mainnet'] }),
     );
 
-    expect(discoverSolanaWallets()).toMatchObject([{ name: 'Phantom', icon }]);
+    expect(getSolanaWalletStore().read()).toMatchObject([{ name: 'Phantom', icon }]);
   });
 
   it('are told as they come, each with the same adapter in every list', () => {
@@ -56,7 +63,43 @@ describe('the Solana wallets of a browser', () => {
   it('do not include window.solana, whose calls have another form', () => {
     vi.stubGlobal('solana', { isPhantom: true, connect: vi.fn(), signTransaction: vi.fn() });
 
-    expect(discoverSolanaWallets()).toEqual([]);
+    expect(getSolanaWalletStore().read()).toEqual([]);
+  });
+
+  it('exposes declared chains, single-family specialization, and capability filters', () => {
+    const payOnly = adapterOf(
+      solanaWallet({
+        name: 'PayOnly',
+        chains: ['solana:mainnet', 'solana:devnet'],
+        features: { 'solana:signTransaction': { signTransaction: vi.fn() } },
+      }),
+    );
+    const multiFamilySignOnly = adapterOf(
+      solanaWallet({
+        name: 'MultiSign',
+        chains: ['solana:mainnet', 'sui:mainnet'],
+        features: { 'solana:signMessage': { signMessage: vi.fn() } },
+      }),
+    );
+
+    expect(solanaStandardChain(false)).toBe('solana:mainnet');
+    expect(solanaStandardChain(true)).toBe('solana:devnet');
+    expect(payOnly.chains).toEqual(['solana:mainnet', 'solana:devnet']);
+    expect(payOnly.isSingleFamily).toBe(true);
+    expect(payOnly.capabilities).toEqual({ canPay: true, canSignIn: false });
+    expect(supportsSolanaWallet(payOnly, { purpose: 'pay', chain: 'solana:devnet' })).toBe(true);
+    expect(supportsSolanaWallet(payOnly, { purpose: 'sign-in' })).toBe(false);
+
+    expect(multiFamilySignOnly.chains).toEqual(['solana:mainnet']);
+    expect(multiFamilySignOnly.isSingleFamily).toBe(false);
+    expect(multiFamilySignOnly.capabilities).toEqual({ canPay: false, canSignIn: true });
+    expect(supportsSolanaWallet(multiFamilySignOnly, { purpose: 'pay', chain: 'solana:mainnet' })).toBe(
+      false,
+    );
+    expect(supportsSolanaWallet(multiFamilySignOnly, { purpose: 'sign-in' })).toBe(true);
+    expect(supportsSolanaWallet(multiFamilySignOnly, { purpose: 'sign-in', chain: 'solana:devnet' })).toBe(
+      false,
+    );
   });
 
   it('show no icon that the page would have to load from elsewhere', () => {

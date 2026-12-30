@@ -10,6 +10,7 @@ export interface WalletCall {
 }
 
 export interface InstallWalletOptions {
+  readonly rdns?: string;
   readonly atomicCapability?: 'supported' | 'ready' | 'unsupported';
   readonly sendCallsErrorCode?: number;
 }
@@ -20,7 +21,7 @@ export async function installWallet(
   options: InstallWalletOptions = {},
 ): Promise<() => Promise<readonly WalletCall[]>> {
   await page.addInitScript(
-    ({ walletName, account, hash, batchId, atomicCapability, sendCallsErrorCode }) => {
+    ({ walletName, rdns, account, hash, batchId, atomicCapability, sendCallsErrorCode }) => {
       const calls: WalletCall[] = [];
       Object.assign(window, { walletCalls: calls });
       const answers: Readonly<Record<string, unknown>> = {
@@ -50,12 +51,13 @@ export async function installWallet(
         },
       };
       window.addEventListener('eip6963:requestProvider', () => {
-        const info = { uuid: walletName, name: walletName, icon: '', rdns: 'test.wallet' };
+        const info = { uuid: walletName, name: walletName, icon: '', rdns };
         window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: { info, provider } }));
       });
     },
     {
       walletName: name,
+      rdns: options.rdns ?? `test.${name.toLowerCase().replaceAll(/\s+/g, '-')}`,
       account: WALLET_ACCOUNT,
       hash: SENT_HASH,
       batchId: BATCH_ID,
@@ -114,22 +116,23 @@ export async function installSuiWallet(
   page: Page,
   name: string,
   payerAddress: string,
+  options: { readonly delayMs?: number; readonly chains?: readonly string[] } = {},
 ): Promise<() => Promise<readonly { readonly chain: string; readonly json: string }[]>> {
   await page.addInitScript(
-    ({ walletName, address, digest }) => {
+    ({ walletName, address, digest, delayMs, chains }) => {
       const txs: { chain: string; json: string }[] = [];
       Object.assign(window, { suiSentTxs: txs });
       const accounts = [
         {
           address,
           publicKey: new Uint8Array(32).fill(7),
-          chains: ['sui:mainnet'],
+          chains,
           features: ['sui:signAndExecuteTransaction'],
         },
       ];
       const wallet = {
         name: walletName,
-        chains: ['sui:mainnet'],
+        chains,
         accounts,
         features: {
           'standard:connect': { connect: () => Promise.resolve({ accounts }) },
@@ -145,11 +148,29 @@ export async function installSuiWallet(
           },
         },
       };
-      window.addEventListener('wallet-standard:app-ready', (event) => {
-        (event as CustomEvent<{ readonly register: (w: unknown) => void }>).detail.register(wallet);
-      });
+      if (delayMs > 0) {
+        window.setTimeout(() => {
+          window.dispatchEvent(
+            new CustomEvent('wallet-standard:register-wallet', {
+              detail: ({ register }: { readonly register: (w: unknown) => void }) => {
+                register(wallet);
+              },
+            }),
+          );
+        }, delayMs);
+      } else {
+        window.addEventListener('wallet-standard:app-ready', (event) => {
+          (event as CustomEvent<{ readonly register: (w: unknown) => void }>).detail.register(wallet);
+        });
+      }
     },
-    { walletName: name, address: payerAddress, digest: SUI_SENT_DIGEST },
+    {
+      walletName: name,
+      address: payerAddress,
+      digest: SUI_SENT_DIGEST,
+      delayMs: options.delayMs ?? 0,
+      chains: options.chains ?? ['sui:mainnet', 'sui:testnet'],
+    },
   );
   return () =>
     page.evaluate(
