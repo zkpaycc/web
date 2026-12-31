@@ -168,7 +168,10 @@ async function send(
     return built;
   });
   const hash = await whileSending(() =>
-    provider.request({ method: 'eth_sendTransaction', params: [transaction] }),
+    provider.request({
+      method: 'eth_sendTransaction',
+      params: [{ chainId: toHex(chainId), ...transaction }],
+    }),
   );
   return hash as Hex;
 }

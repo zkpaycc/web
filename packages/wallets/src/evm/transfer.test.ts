@@ -66,7 +66,9 @@ describe('sending from an EVM wallet', () => {
     const payment = { ...PAYMENT, tokenAddress: USDC };
 
     expect(await sendEvmPayerTransfer(walletWith(), payment)).toBe(HASH);
-    expect(sendTransaction).toHaveBeenCalledExactlyOnceWith([buildEvmPayerTransferTx(payment)]);
+    expect(sendTransaction).toHaveBeenCalledExactlyOnceWith([
+      { chainId: '0x2105', ...buildEvmPayerTransferTx(payment) },
+    ]);
   });
 
   it('has the wallet call the contract that forwards the money', async () => {
@@ -74,7 +76,7 @@ describe('sending from an EVM wallet', () => {
 
     expect(await sendEvmSweepTx(walletWith(), call)).toBe(HASH);
     expect(sendTransaction).toHaveBeenCalledExactlyOnceWith([
-      { from: PAYER, to: DEPOSIT, value: '0x0', data: '0x1234' },
+      { chainId: '0x2105', from: PAYER, to: DEPOSIT, value: '0x0', data: '0x1234' },
     ]);
   });
 
