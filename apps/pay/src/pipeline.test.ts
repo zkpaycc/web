@@ -301,6 +301,16 @@ describe('a Sui payment read over GraphQL', () => {
     expect((await runPaymentPipeline(onSui.id)).ok).toBe(true);
   });
 
+  it('reads receivable Sui coin balances over GraphQL', async () => {
+    answerWith(() => ({ balance: 20_000_000n }));
+
+    const result = verified(await runPaymentPipeline(onSui.id));
+    expect(result.balances).toMatchObject([
+      { amount: 20_000_000n, form: 'coin-objects' },
+      { amount: 0n, form: 'address-balance' },
+    ]);
+  });
+
   it('stops the payer when the second source returns another package', async () => {
     const another = { module: withLastByteChanged(publishedSuiModule()) };
     answerWith((url) => (url === SECOND ? another : {}));
