@@ -175,25 +175,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: pay chromium and firefox
-            artifact: pay-chromium-firefox
-            trace_paths: apps/pay/test-results
-            command: (cd apps/pay && pnpm exec playwright test --project=chromium --project=firefox)
           - label: pay webkit
             artifact: pay-webkit
             trace_paths: apps/pay/test-results
             command: (cd apps/pay && pnpm exec playwright test --project=webkit)
-          - label: dashboard
-            artifact: dashboard
-            trace_paths: apps/dashboard/test-results
-            command: (cd apps/dashboard && pnpm exec playwright test)
-          - label: docs, homepage and ui
-            artifact: sites-and-ui
+          - label: dashboard and homepage
+            artifact: dashboard-homepage
             trace_paths: |
-              apps/docs/test-results
+              apps/dashboard/test-results
               apps/homepage/test-results
+            command: (cd apps/dashboard && pnpm exec playwright test) && (cd apps/homepage && pnpm exec playwright test)
+          - label: pay chromium, firefox and ui
+            artifact: pay-chromium-firefox-ui
+            trace_paths: |
+              apps/pay/test-results
               packages/ui/test-results
-            command: (cd apps/docs && pnpm exec playwright test) && (cd apps/homepage && pnpm exec playwright test) && (cd packages/ui && pnpm exec playwright test)
+            command: (cd apps/pay && pnpm exec playwright test --project=chromium --project=firefox) && (cd packages/ui && pnpm exec playwright test)
+          - label: docs
+            artifact: docs
+            trace_paths: apps/docs/test-results
+            command: (cd apps/docs && pnpm exec playwright test)
     steps:
       - name: Checkout web
         uses: actions/checkout@v7.0.1
