@@ -123,7 +123,7 @@ export function PayApp({
               <Screen route={route} opened={opened} onNavigate={navigate} />
             </LoadBoundary>
           </main>
-          {isHosted() ? <AppFooter className="max-w-4xl" /> : null}
+          {isHosted() ? <AppFooter className="max-w-4xl pb-[max(1.5rem,env(safe-area-inset-bottom))]" /> : null}
         </div>
       </PayEnvironmentContext>
     </LanguageProvider>

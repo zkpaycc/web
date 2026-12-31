@@ -149,6 +149,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Received 20.00 USDC of 25.00 USDC' })).toBeDefined();
       expect(screen.getByRole('heading', { level: 2, name: 'Left to pay 5.00 USDC' })).toBeDefined();
+      press('Wallet QR');
       expect(screen.getByText(/uint256=5000000$/)).toBeDefined();
     });
   });
@@ -424,6 +425,7 @@ describe('the checkout of a payment on a network that tells whether an address c
 
     expect(await screen.findByText('Waiting for your payment')).toBeDefined();
     expect(screen.getByText(/^Computed on this device from the payment link/)).toBeDefined();
+    press('Wallet QR');
     expect(qrCode()?.dataset['qrEcc']).toBe('H');
     expect(screen.getByText(payment.deposit.address, { selector: '[data-slot="payment-qr"] *' })).toBeDefined();
     expect(pageText()).not.toContain('sui:pay');
@@ -525,6 +527,7 @@ describe('the checkout of a payment that takes any amount', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Set a specific amount' }));
     fireEvent.change(screen.getByLabelText('How much are you paying?'), { target: { value: '12.5' } });
+    press('Wallet QR');
 
     expect(screen.getByText(/uint256=12500000$/)).toBeDefined();
     expect(screen.getByRole('img', { name: 'Scan with your wallet. Send exactly 12.50 USDC on Base.' })).toBeDefined();

@@ -29,15 +29,22 @@ interface RequestCodeProps {
   readonly amount: bigint | undefined;
 }
 
+function defaultQrMode(phoneUrl: string | undefined): 'phone' | 'wallet' {
+  if (phoneUrl === undefined || typeof window === 'undefined') return 'wallet';
+  return typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 768px)').matches
+    ? 'phone'
+    : 'wallet';
+}
+
 export function RequestCode({ terms, payment, amount }: RequestCodeProps) {
   const { coin, display } = terms;
   const language = useLanguage();
   const ui = useUiStrings();
   const { qr: text } = language.text;
-  const [mode, setMode] = useState<'wallet' | 'phone'>('wallet');
 
   const phoneUrl =
     typeof window === 'undefined' ? undefined : phoneCheckoutUrlFor(terms.id, window.location, isHosted());
+  const [mode, setMode] = useState<'wallet' | 'phone'>(() => defaultQrMode(phoneUrl));
 
   if (payment === undefined) return <CodePlaceholder hasPhoneToggle={phoneUrl !== undefined} />;
 
@@ -65,17 +72,6 @@ export function RequestCode({ terms, payment, amount }: RequestCodeProps) {
         >
           <button
             type="button"
-            aria-pressed={mode === 'wallet'}
-            onClick={() => {
-              setMode('wallet');
-            }}
-            className={toggleButtonClass(mode === 'wallet')}
-          >
-            <QrCodeIcon aria-hidden="true" className="size-4 shrink-0" />
-            <span className="truncate">{text.walletTab}</span>
-          </button>
-          <button
-            type="button"
             aria-pressed={mode === 'phone'}
             onClick={() => {
               setMode('phone');
@@ -84,6 +80,17 @@ export function RequestCode({ terms, payment, amount }: RequestCodeProps) {
           >
             <SmartphoneIcon aria-hidden="true" className="size-4 shrink-0" />
             <span className="truncate">{text.phoneTab}</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === 'wallet'}
+            onClick={() => {
+              setMode('wallet');
+            }}
+            className={toggleButtonClass(mode === 'wallet')}
+          >
+            <QrCodeIcon aria-hidden="true" className="size-4 shrink-0" />
+            <span className="truncate">{text.walletTab}</span>
           </button>
         </div>
       )}

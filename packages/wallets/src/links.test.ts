@@ -8,14 +8,51 @@ const ENCODED_URL = encodeURIComponent(PAGE_URL);
 const ENCODED_ORIGIN = encodeURIComponent(PAGE_ORIGIN);
 
 describe('VERIFIED_WALLET_BROWSE_LINKS', () => {
-  it('keeps every entry unverified until dated device records are merged', () => {
-    expect(VERIFIED_WALLET_BROWSE_LINKS.every((entry) => entry.status === 'unverified')).toBe(true);
-    expect(walletLinks({ family: 'eip155', pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN })).toEqual([]);
-    expect(walletLinks({ family: 'solana', pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN })).toEqual([]);
-    expect(walletLinks({ family: 'sui', pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN })).toEqual([]);
+  it('marks all five launch browse links verified with dated records', () => {
+    expect(
+      VERIFIED_WALLET_BROWSE_LINKS.every(
+        (entry) => entry.status === 'verified' && entry.testedAt !== undefined && entry.testedAt !== '',
+      ),
+    ).toBe(true);
+    expect(walletLinks({ family: 'eip155', pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN })).toEqual([
+      {
+        id: 'metamask-eip155',
+        name: 'MetaMask',
+        href: 'https://link.metamask.io/dapp/pay.zkpay.cc/p/zkpay1abc',
+        testedAt: '2026-12-31',
+      },
+      {
+        id: 'base-app-eip155',
+        name: 'Base App',
+        href: `https://go.cb-w.com/dapp?cb_url=${ENCODED_URL}`,
+        testedAt: '2026-12-31',
+      },
+    ]);
+    expect(walletLinks({ family: 'solana', pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN })).toEqual([
+      {
+        id: 'phantom-solana',
+        name: 'Phantom',
+        href: `https://phantom.com/ul/browse/${ENCODED_URL}?ref=${ENCODED_ORIGIN}`,
+        testedAt: '2026-12-31',
+      },
+      {
+        id: 'solflare-solana',
+        name: 'Solflare',
+        href: `https://solflare.com/ul/v1/browse/${ENCODED_URL}?ref=${ENCODED_ORIGIN}`,
+        testedAt: '2026-12-31',
+      },
+    ]);
+    expect(walletLinks({ family: 'sui', pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN })).toEqual([
+      {
+        id: 'slush-sui',
+        name: 'Slush',
+        href: `https://my.slush.app/browse/${PAGE_URL}`,
+        testedAt: '2026-12-31',
+      },
+    ]);
   });
 
-  it('expands all six launch templates to exact allowlisted HTTPS URLs', () => {
+  it('expands all five launch templates to exact allowlisted HTTPS URLs', () => {
     const expanded = Object.fromEntries(
       VERIFIED_WALLET_BROWSE_LINKS.map((entry) => [
         entry.id,
@@ -26,10 +63,9 @@ describe('VERIFIED_WALLET_BROWSE_LINKS', () => {
     expect(expanded).toEqual({
       'metamask-eip155': 'https://link.metamask.io/dapp/pay.zkpay.cc/p/zkpay1abc',
       'base-app-eip155': `https://go.cb-w.com/dapp?cb_url=${ENCODED_URL}`,
-      'trust-eip155': `https://link.trustwallet.com/open_url?coin_id=60&url=${ENCODED_URL}`,
       'phantom-solana': `https://phantom.com/ul/browse/${ENCODED_URL}?ref=${ENCODED_ORIGIN}`,
       'solflare-solana': `https://solflare.com/ul/v1/browse/${ENCODED_URL}?ref=${ENCODED_ORIGIN}`,
-      'slush-sui': `https://my.slush.app/browse/${ENCODED_URL}`,
+      'slush-sui': `https://my.slush.app/browse/${PAGE_URL}`,
     });
   });
 });
@@ -94,7 +130,7 @@ describe('fillBrowseTemplate and walletLinks', () => {
         pageUrl: `${PAGE_ORIGIN}/mirror/index.html?extra=1#/p/zkpay1abc?view=receipt&mode=popup`,
         pageOrigin: PAGE_ORIGIN,
       }),
-    ).toBe(`https://my.slush.app/browse/${encodeURIComponent(`${PAGE_ORIGIN}/mirror/index.html#/p/zkpay1abc`)}`);
+    ).toBe(`https://my.slush.app/browse/${PAGE_ORIGIN}/mirror/index.html#/p/zkpay1abc`);
   });
 
   it('rejects cross-origin, non-https, control-char, traversal, and unknown-placeholder inputs', () => {

@@ -4,12 +4,15 @@ export function phoneCheckoutUrlFor(
   hosted: boolean,
 ): string | undefined {
   if (loc.protocol !== 'https:' && loc.protocol !== 'http:') return undefined;
-  if (hosted) return `${loc.origin.toUpperCase()}/P/${paymentId.toUpperCase()}`;
-  return `${loc.origin}${loc.pathname}#/p/${paymentId}`;
+  const origin = loc.origin.toLowerCase();
+  const id = paymentId.toLowerCase();
+  if (hosted) return `${origin}/p/${id}`;
+  return `${origin}${loc.pathname}#/p/${id}`;
 }
 
 export function isMobileBrowser(
   userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent,
+  maxTouchPoints = typeof navigator === 'undefined' ? 0 : navigator.maxTouchPoints,
 ): boolean {
-  return /Android|iPhone|iPad|iPod/i.test(userAgent);
+  return /Android|iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1);
 }
