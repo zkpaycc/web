@@ -121,6 +121,10 @@ export const payEn = {
       `${wallet} stayed on another network. Switch it to ${network} and try again. Nothing was sent.`,
     notEnough: (wallet: string) =>
       `${wallet} doesn't hold enough for this amount and the network fee. Nothing was sent.`,
+    tooSmall:
+      "This amount is below the network's minimum for an empty address. Nothing was sent. Contact the seller.",
+    recipientFrozen:
+      "The recipient's account for this coin is frozen, so the payment can't arrive. Nothing was sent. Don't send it to the address either, and ask the seller for another way to pay.",
     changed: "Your wallet changed this payment, so this page didn't send it. Copy the address instead.",
     failed: "Didn't send? Try again or use another way to pay.",
     walletSays: (wallet: string) => `${wallet} says`,

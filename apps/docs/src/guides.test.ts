@@ -5,6 +5,7 @@ import { formatAssetAmount } from '@zkpay/sdk';
 import { resolveNetwork } from '@zkpay/sdk/mint';
 import { AGENT_PROMPT } from '@zkpay/site';
 import { compileErrors } from '@zkpay/site/samples';
+import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
 import { describe, expect, it } from 'vitest';
 import { knownValues } from './generated-api.ts';
 import { CONTENT_DIR, readGuides } from './guides.ts';
@@ -47,6 +48,12 @@ describe('guides', () => {
 
     expect(versions.length).toBeGreaterThan(0);
     expect(new Set(versions)).toEqual(new Set([packageJson.dependencies['@zkpay/checkout']]));
+  });
+
+  it('gives the same recovery command as the other pages', () => {
+    const commands = guides.flatMap(({ markdown }) => markdown.match(/npx zkpay-recover@[\d.]+/g) ?? []);
+
+    expect(new Set(commands)).toEqual(new Set([RECOVER_CLI]));
   });
 
   it('gives coding agents the prompt that every zkpay site gives them', () => {

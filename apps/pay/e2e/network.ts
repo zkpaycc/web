@@ -14,6 +14,7 @@ import {
   suiGraphqlData,
   withLastByteChanged,
 } from '../test/chain-fixtures.ts';
+import { answerPayer } from '../test/solana-rpc.ts';
 import { isZkpayHost } from './zkpay-hosts.ts';
 
 export const ZKPAY_API = 'https://api.zkpay.invalid';
@@ -135,7 +136,8 @@ function tokenAccountWith(balance: bigint): object {
   return { lamports: 2_039_280, owner: TOKEN_PROGRAM, executable: false, data: [data.toString('base64'), 'base64'] };
 }
 
-function solanaAnswer({ method, params }: RpcCall, { mode, balance = 0n, tokenAccount }: NetworkOptions): unknown {
+function solanaAnswer(call: RpcCall, { mode, balance = 0n, tokenAccount }: NetworkOptions): unknown {
+  const { method, params } = call;
   switch (method) {
     case 'getGenesisHash':
       return SOL_MAINNET_GENESIS;
@@ -152,18 +154,12 @@ function solanaAnswer({ method, params }: RpcCall, { mode, balance = 0n, tokenAc
       return { value: { amount: String(balance), decimals: 6 } };
     case 'getMinimumBalanceForRentExemption':
       return (128 + Number(params[0])) * RENT_PER_BYTE;
-    case 'getLatestBlockhash':
-      return { value: { blockhash: 'EETubP5AKHgjPAhzPAFcb8BAY1hMH639CWCFTqi3hq1k', lastValidBlockHeight: 9_999 } };
-    case 'getEpochInfo':
-      return { absoluteSlot: 1, blockHeight: 1 };
-    case 'getSignatureStatuses':
-      return { context: { slot: 1 }, value: [{ err: null, confirmationStatus: 'confirmed' }] };
     case 'sendTransaction':
       return '1'.repeat(64);
     case 'getSignaturesForAddress':
       return [];
     default:
-      return { value: Number(balance) };
+      return answerPayer(call) ?? { value: Number(balance) };
   }
 }
 

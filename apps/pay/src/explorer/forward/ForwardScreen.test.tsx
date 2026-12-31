@@ -16,7 +16,7 @@ import {
 import { addressesInView, focusMovesTo, hears, pageText, press, pressOnceThere } from '../../../test/page.ts';
 import { BASE, MERCHANT, SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../../test/payments.ts';
 import { openPage } from '../../../test/render.tsx';
-import { solanaNode } from '../../../test/solana-rpc.ts';
+import { firstNodeRefuses, solanaNode } from '../../../test/solana-rpc.ts';
 import { SOLANA_DEVNET_PAYMENT, SUI_TESTNET_PAYMENT } from '../../../test/testnet-payments.ts';
 import {
   EVM_ACCOUNT,
@@ -166,6 +166,15 @@ describe('forwarding a payment on Solana', () => {
     expect(sign).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: /^1+\.\.\.1+/ })).toBeDefined();
     expect(addressesInView()).not.toContain(SOL_DEST);
+  });
+
+  it('goes through the next node of Solana when the first one turns the page away', async () => {
+    installStandardWallet(solanaWallet('Phantom', signer()));
+    openForward(payment.id, reader, firstNodeRefuses(SOLANA, solanaNode('SolanaForward777')));
+
+    await pressOnceThere('Forward with Phantom');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Forward sent' })).toBeDefined();
   });
 
   it('is signed for the network of the payment', async () => {

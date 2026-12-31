@@ -1,3 +1,6 @@
+import { decodeId } from '@zkpay/core';
+import { getSnapshot } from '@zkpay/registry';
+import { anchorFromRegistry, mintId } from '@zkpay/sdk/mint';
 import { SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { keyOf, someBytes } from '../../test/bytes.ts';
@@ -27,7 +30,11 @@ import {
   type SolanaAccountMeta,
   type SolanaWireInstruction,
 } from './instructions.ts';
-import { sendSolanaOperatorInstructions, sendSolanaPayerTransfer } from './send.ts';
+import {
+  sendSolanaAtomicOrPlainPayment,
+  sendSolanaOperatorInstructions,
+  sendSolanaPayerTransfer,
+} from './send.ts';
 import { decodeSolanaTransaction, type SignedTransaction } from './transaction.ts';
 import type { SolanaWalletAdapter } from './types.ts';
 
@@ -393,6 +400,124 @@ describe('a payment that the wallet has changed', () => {
     await sendSolanaPayerTransfer({ ...PAYMENT_IN_SOL, wallet: signingWallet(), fetchFn: node.fetchFn });
 
     expect(firstSent(node).instructions.at(-1)?.programId).toBe(SYSTEM_PROGRAM_ID);
+  });
+});
+
+describe('a payment that is tried on a node before the wallet opens', () => {
+  const NODES = { rpcUrl: 'https://first.example.test', fallbackRpcUrls: ['https://second.example.test'] };
+  const AMOUNT = 25_000_000n;
+  const DEVNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
+  /** An error of the zkpay program. */
+  const DESTINATION_FROZEN = 0x7a6b_0010;
+  const signTransaction = vi.fn<NonNullable<SolanaWalletAdapter['signTransaction']>>();
+  const onExecutionMode = vi.fn();
+
+  const simulated = (err: unknown) => () => ({ value: { err, logs: [], unitsConsumed: 450 } });
+  const closed = () => new NodeProblem({}, 403);
+
+  beforeEach(() => {
+    onExecutionMode.mockReset();
+    signTransaction
+      .mockReset()
+      .mockImplementation(({ transaction }) =>
+        Promise.resolve({ signedTransaction: withSignature(transaction) }),
+      );
+  });
+
+  async function pay(answersOf: (url: string) => NodeAnswers) {
+    const { id: text, deposit } = await mintId(
+      { network: 'solana-devnet', asset: 'SOL', amount: AMOUNT },
+      { destination: keyOf(5) },
+    );
+    const node = solanaTestNodes(answersOf);
+    const payment = sendSolanaAtomicOrPlainPayment({
+      ...NODES,
+      wallet: solanaTestWallet({ signTransaction }),
+      testnet: true,
+      id: decodeId(text),
+      anchor: anchorFromRegistry(getSnapshot(), 'solana', 1, DEVNET),
+      amountAtomic: AMOUNT,
+      onExecutionMode,
+      fetchFn: node.fetchFn,
+    });
+    return { node, deposit: deposit.address, payment };
+  }
+
+  it('goes out as it was planned, and the page hears how before the wallet is asked', async () => {
+    onExecutionMode.mockImplementation(() => {
+      expect(signTransaction).not.toHaveBeenCalled();
+    });
+
+    const { node, deposit, payment } = await pay(() => ({
+      ...HEALTHY_NODE,
+      simulateTransaction: simulated(null),
+    }));
+
+    expect(await payment).toEqual({
+      signature: encodeBase58(SIGNATURE),
+      executionMode: 'plain-transfer',
+    });
+    expect(onExecutionMode).toHaveBeenCalledExactlyOnceWith('plain-transfer');
+    expect(firstSent(node).instructions.at(-1)).toMatchObject({
+      programId: SYSTEM_PROGRAM_ID,
+      accounts: [{ address: PAYER }, { address: deposit }],
+    });
+  });
+
+  it.each([
+    ['the payer has nothing', 'InvalidAccountForFee', 'not-enough'],
+    ['the payer has less than the amount', { InstructionError: [1, { Custom: 1 }] }, 'not-enough'],
+    [
+      'the amount can not open the account it goes to',
+      { InsufficientFundsForRent: { account_index: 1 } },
+      'too-small',
+    ],
+    [
+      'the merchant has a frozen token account',
+      { InstructionError: [1, { Custom: DESTINATION_FROZEN }] },
+      'recipient-frozen',
+    ],
+    ['a program fails in another way', { InstructionError: [1, 'InvalidAccountData'] }, 'refused'],
+  ])('says why and does not open the wallet when %s', async (_case, err, reason) => {
+    const { payment } = await pay(() => ({ ...HEALTHY_NODE, simulateTransaction: simulated(err) }));
+
+    await expect(payment).rejects.toMatchObject({ name: 'NotSentError', reason });
+    expect(signTransaction).not.toHaveBeenCalled();
+  });
+
+  it('is tried on the next node when the first one turns the page away', async () => {
+    const { node, payment } = await pay((url) => ({
+      ...HEALTHY_NODE,
+      simulateTransaction: url === NODES.rpcUrl ? closed : simulated(null),
+    }));
+
+    await payment;
+
+    expect(new Set(node.callsTo('simulateTransaction').map(({ url }) => url))).toEqual(
+      new Set([NODES.rpcUrl, ...NODES.fallbackRpcUrls]),
+    );
+  });
+
+  it('asks a node that has answered when another one hangs', async () => {
+    const hangs = () => new Promise<never>(() => undefined);
+    const { node, payment } = await pay((url) =>
+      url === NODES.rpcUrl
+        ? { getLatestBlockhash: hangs, simulateTransaction: hangs, getEpochInfo: hangs }
+        : { ...HEALTHY_NODE, simulateTransaction: simulated(null) },
+    );
+
+    await payment;
+
+    expect(new Set(node.callsTo('simulateTransaction').map(({ url }) => url))).toEqual(
+      new Set(NODES.fallbackRpcUrls),
+    );
+  });
+
+  it('does not open the wallet when no node can try it', async () => {
+    const { payment } = await pay(() => ({ ...HEALTHY_NODE, simulateTransaction: closed }));
+
+    await expect(payment).rejects.toMatchObject({ name: 'NotSentError', reason: 'no-node' });
+    expect(signTransaction).not.toHaveBeenCalled();
   });
 });
 

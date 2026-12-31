@@ -63,21 +63,20 @@ async function payFromEvmWallet(
 
 async function payFromSolanaWallet(
   wallet: SolanaWalletAdapter,
-  { payment, amount, options: { fetchFn = globalThis.fetch } }: Transfer,
+  { payment, amount, options: { fetchFn = globalThis.fetch, rpcOverrideUrls } }: Transfer,
+  sendOptions?: SendOptions,
 ): Promise<TransferOutcome> {
-  const { decoded, anchor, coin, display, balances } = payment;
-  const rpcUrl = networkUrlOf(payment);
-  const priorDepositBalance = sumOf(balances);
+  const { decoded, anchor, display } = payment;
   const { signature, executionMode } = await sendSolanaAtomicOrPlainPayment({
     wallet,
-    rpcUrl,
+    rpcUrl: networkUrlOf(payment),
+    fallbackRpcUrls: getRpcUrlsForNetwork(display.caip2, rpcOverrideUrls),
     testnet: display.testnet,
     id: decoded,
     anchor,
     amountAtomic: amount,
-    mintDecimals: coin.decimals,
-    ...(priorDepositBalance > 0n ? { priorDepositBalance } : {}),
     fetchFn,
+    ...(sendOptions?.onExecutionMode === undefined ? {} : { onExecutionMode: sendOptions.onExecutionMode }),
   });
   return { kind: 'sent', hash: signature, executionMode };
 }
@@ -109,7 +108,7 @@ export function sendPayment(
     case 'eip155':
       return payFromEvmWallet(wallet.provider, transfer, sendOptions).finally(wallet.refresh);
     case 'solana':
-      return payFromSolanaWallet(wallet.adapter, transfer).finally(wallet.refresh);
+      return payFromSolanaWallet(wallet.adapter, transfer, sendOptions).finally(wallet.refresh);
     case 'sui':
       return payFromSuiWallet(wallet.adapter, transfer).finally(wallet.refresh);
   }

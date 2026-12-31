@@ -40,9 +40,9 @@ The response has the whole payment. These are the fields that you need now:
 
 ```json
 {
-  "id": "zkpay1qgqszqcpfg6pgs343...",
+  "id": "zkpay1qgqszqcpfg6pfnsqy...",
   "status": "waiting",
-  "checkout_url": "https://pay.zkpay.cc/p/zkpay1qgqszqcpfg6pgs343..."
+  "checkout_url": "https://pay.zkpay.cc/p/zkpay1qgqszqcpfg6pfnsqy..."
 }
 ```
 

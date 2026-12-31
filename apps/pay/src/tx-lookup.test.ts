@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSolanaFixtureReader } from '../test/chain-fixtures.ts';
 import { IN_ENGLISH } from '../test/english.ts';
 import { SOLANA, mint } from '../test/payments.ts';
+import { sweptLogs } from '../test/solana-logs.ts';
 import type { Coin } from './money.ts';
 import { runPaymentPipeline } from './pipeline.ts';
 import { PAY_REGISTRY } from './registry.ts';
@@ -565,34 +566,12 @@ describe('a Solana signature', () => {
       decodeSolanaPubkeyRaw(TOKEN_PROGRAM_ID),
       decodeSolanaPubkeyRaw(mint),
     ).address;
-    const toB64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
-    const u64 = (n: bigint) => {
-      const b = new Uint8Array(8);
-      new DataView(b.buffer).setBigUint64(0, n, true);
-      return b;
-    };
-    const sweptLine = (mintBytes: Uint8Array) =>
-      [
-        new TextEncoder().encode('zkpay.swept'),
-        Uint8Array.of(1),
-        mintBytes,
-        digestBytes,
-        destBytes,
-        u64(995n),
-        u64(5n),
-        Uint8Array.of(0),
-      ]
-        .map(toB64)
-        .join(' ');
+    const paid = { digest: digestBytes, destination: destBytes, merchantAmount: 995n, fee: 5n };
     const txWith = (emitter: string, mintBytes: Uint8Array) => ({
       meta: {
         preBalances: [10],
         postBalances: [10],
-        logMessages: [
-          `Program ${emitter} invoke [1]`,
-          `Program data: ${sweptLine(mintBytes)}`,
-          `Program ${emitter} success`,
-        ],
+        logMessages: sweptLogs(emitter, { ...paid, mint: mintBytes }),
       },
       transaction: {
         message: { accountKeys: [{ pubkey: 'Payer' }, { pubkey: TOKEN_PROGRAM_ID }, { pubkey: emitter }] },

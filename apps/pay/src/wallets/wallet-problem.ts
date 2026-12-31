@@ -1,13 +1,23 @@
 import { NotSentError, SolanaNodeError, type NotSentReason } from '@zkpay/wallets';
 
 export interface WalletProblem {
-  readonly kind: 'cancelled' | 'stayed' | 'not_enough' | 'changed' | 'failed';
+  readonly kind:
+    | 'cancelled'
+    | 'stayed'
+    | 'not_enough'
+    | 'too_small'
+    | 'recipient_frozen'
+    | 'changed'
+    | 'failed';
   readonly detail?: string;
 }
 
 const KIND_OF_REASON: Readonly<Partial<Record<NotSentReason, WalletProblem['kind']>>> = {
   declined: 'cancelled',
   'wrong-network': 'stayed',
+  'not-enough': 'not_enough',
+  'too-small': 'too_small',
+  'recipient-frozen': 'recipient_frozen',
   changed: 'changed',
 };
 const TOLD_BY_A_NODE: ReadonlySet<NotSentReason> = new Set(['refused', 'failed', 'expired', 'no-node']);

@@ -12,21 +12,21 @@ const SUI_TESTNET_CHAIN_ID = '69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD';
 
 export const SOLANA_DEVNET_PAYMENT = {
   network: 'Solana Devnet',
-  id: 'zkpay1qgpszgxwt8d4pq8u93knhnmu4yr3957zuhnv9re87r0mhx2nhkcgjnqr4vswfcd4ah99dmn97qae57mujpaarguw4v2w64xrlnz29e3hrusefneq8dmgqh7xlh9h49u83gqtjgwthy22tre0pa2mynxfc5vsap58gup64r3frpk3xk6z8usfk6g2rqcvwc2q32d',
-  deposit: 'G2fXyqEbKfVs4BGeMZKEGbe7ScjBNaaeXnkmCLrbub97',
+  id: 'zkpay1qgpszgxwt8d4pq8u93knhnmu4yr3957zuhnv9re87r0mhx2nhkcgjnqr4vsygpyj59k8gxt2sj9a205cr7lfrxehm202slm4yu58ld0uyj74nu3q8dmgqh7xlh9h49u83gqtjgwthy22tre0pa2mynxfc5vsap58gup64r3frpk3xk6z8usfk6g2rqcvw5umhl9',
+  deposit: '5mdVVq84FtDhEBULjzc9XmXG2p64QrJLZ2XLTtdFvcn',
   reader: createSolanaFixtureReader({
     genesisHash: DEVNET_GENESIS,
-    programId: 'GQTaLRu7LeCNhF27ssio3poDEJoSTWvG4ibQuqMgtu3c',
+    programId: '5aWmXKYqdefpqHNAjMrg4pSJVrMP85ikTDQvE4xE4PNq',
   }),
 };
 
 export const SUI_TESTNET_PAYMENT = {
   network: 'Sui Testnet',
-  id: 'zkpay1qgzszpzv0zk6cgy0ylc2fzv3um0a8fg8uj0rpgpp2w7vkr7kv3d5p64kc3f9jvgtcvsg7lzvfnu00myzsjahy2qzcu9dcaxmel57mudalv3vhg8aldnuyej34ljuwwmnzq6de3wz984hlm2wqgpzwygsrxttr',
-  deposit: '0x9818a73e32b8b717f59f47822e0cd0a1676411af90f006592ffc520d86276004',
+  id: 'zkpay1qgzszpzv0zk6cgz0y4gx0q9j9jjtvp4pr0fju7rau06f4x2q8ac67lmvsmnyqrq02ysg7lzvfnu00myzsjahy2qzcu9dcaxmel57mudalv3vhg8aldnuyej34ljuwwmnzq6de3wz984hlm2wqgpzwygtptk64',
+  deposit: '0x0cb3fcf372ecf9b49e64ae16461575616b7f0aa1d42ef2a0bce3387c5daa40a9',
   reader: createSuiFixtureReader({
     chainIdentifier: SUI_TESTNET_CHAIN_ID,
-    registryId: '0x8f27f0a48991e6dfd3a507e49e30a02153bccb0fd6645b40eab6c45259310bc3',
+    registryId: '0x4f25506780b22ca4b606a11bd32e787de3f49a99403f71af7f6c86e6400c0f51',
   }),
 };
 
