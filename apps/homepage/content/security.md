@@ -10,7 +10,7 @@ Your wallet is part of the payment address. Another wallet gives another address
 
 ### The contracts
 
-The contracts have no owner and no admin. Nobody can pause them, change them or take money out.
+The contracts have no owner and no admin. Nobody can pause them, change them or take your money out.
 
 ### Who gets the money
 
@@ -39,8 +39,6 @@ If we found a mistake in a contract, we would move new payments to a new one, an
 ### Coins can be frozen
 
 The companies that issue USDC and USDT can freeze their coins in any wallet or contract.
-
-On Sui, USDC can't be forwarded while Circle, its issuer, blocks the wallet that gets our fee. We don't expect that. It would delay your money, not lose it.
 
 ### A lost wallet stays lost
 

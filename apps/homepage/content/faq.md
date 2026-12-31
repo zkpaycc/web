@@ -44,7 +44,7 @@ Not through zkpay. The money arrives in your wallet as the coin your customer pa
 
 ### What does it cost?
 
-0.5% of each payment, and nothing else. The contract pays it to zkpay in the same transaction that pays you, and our bot pays the network fee for that. Your customer pays the network fee of their own transfer, and on Solana sometimes a little more. [See the fees in numbers](/fees).
+0.5% of each payment, and nothing else. The contract takes it in the same transaction that pays you, and our bot pays the network fee for that. Your customer pays the network fee of their own transfer, and on Solana sometimes a little more. [See the fees in numbers](/fees).
 
 ### Which networks and coins can I use?
 

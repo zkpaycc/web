@@ -89,8 +89,8 @@ export function MoneyPath() {
               fee. It can&apos;t change where the money goes, and anyone else can make the same call.
             </li>
             <li className={STEP_CLASSES}>
-              <strong className="font-semibold text-foreground">The contract pays you {received} USDC,</strong> and
-              zkpay its 0.5% fee of {fee} USDC, in the same transaction. That is all the contract can do.
+              <strong className="font-semibold text-foreground">The contract pays you {received} USDC</strong> and
+              takes our 0.5% fee of {fee} USDC in the same transaction. That is all the contract can do.
             </li>
           </ol>
         </div>

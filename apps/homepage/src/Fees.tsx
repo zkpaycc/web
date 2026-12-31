@@ -20,7 +20,7 @@ const MAINNET_NAMES = new Intl.ListFormat('en-GB').format(listMainnets().map(({ 
 const WHO_PAYS: readonly TitledText[] = [
   {
     title: 'You pay the 0.5%',
-    text: <p>Our fee comes out of the payment. The contract sends it to zkpay in the same transaction that pays you.</p>,
+    text: <p>Our fee comes out of the payment. The contract takes it in the same transaction that pays you.</p>,
   },
   {
     title: 'Our bot pays to call the contract',
