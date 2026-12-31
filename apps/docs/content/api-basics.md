@@ -81,12 +81,13 @@ Use `code` in your program. `message` is for people and can change. [Error codes
 
 | What | Limit |
 | --- | --- |
-| Creating payments | 10 requests in 10 seconds for each IP address, with or without a key |
+| Creating payments without a key | 10 requests in 10 seconds for each IP address |
 | Creating payments with a key | 600 a minute for each account |
+| Getting a sign-in nonce | 10 requests in 10 seconds for each IP address |
 | Downloading exports | 10 files a minute for each account |
 | Sending events again | 60 an hour for each account |
 
-Above a limit you get a 429. The limit for an IP address applies before a request reaches the API, so that response has no JSON body: check the status first, and wait 10 seconds. The others have the code `rate_limited` and the seconds to wait in the `Retry-After` header.
+Above any of these limits you get a 429 with the code `rate_limited` and the seconds to wait in the `Retry-After` header. A separate edge flood limit of 100 requests in 10 seconds for each IP address also protects `POST /v2/payments` and `GET /v2/auth/nonce` before requests reach the API; that response has no JSON body, so check the status first and wait 10 seconds.
 
 ## Read a list
 
