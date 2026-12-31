@@ -15,11 +15,7 @@ import { setDestinations } from '../owner-actions/actions.ts';
 import { AddressForm } from './AddressForm.tsx';
 import type { CheckedDestination } from './check-destinations.ts';
 import { DestinationAddress } from './DestinationAddress.tsx';
-import {
-  detectEvmContractMismatch,
-  type CodeReader,
-  type EvmContractMismatch,
-} from './detect-evm-contract.ts';
+import { detectEvmContractMismatch, type EvmContractMismatch } from './detect-evm-contract.ts';
 import { SingleOwnerControls } from './NetworkDestination.tsx';
 
 export interface EvmDestinationsProps {
@@ -28,7 +24,6 @@ export interface EvmDestinationsProps {
   readonly livemode: boolean;
   readonly onSaved: (message: string) => void;
   readonly onRetired: (retired: RetiredDestination) => void;
-  readonly readCode?: CodeReader;
 }
 
 const LIST_FORMAT = new Intl.ListFormat('en-GB');
@@ -43,7 +38,6 @@ export function EvmDestinations({
   livemode,
   onSaved,
   onRetired,
-  readCode,
 }: EvmDestinationsProps): ReactElement {
   const { client, isOwner, reload, signAsOwner } = useAccount();
   const [separate, setSeparate] = useState(false);
@@ -86,7 +80,7 @@ export function EvmDestinations({
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      void detectEvmContractMismatch(canonical, selectedNetworks, readCode).then((result) => {
+      void detectEvmContractMismatch(canonical, selectedNetworks).then((result) => {
         if (!cancelled) setMismatch(result);
       });
     }, 250);
@@ -94,7 +88,7 @@ export function EvmDestinations({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [batchAddress, editingBatch, readCode, selectedNetworks]);
+  }, [batchAddress, editingBatch, selectedNetworks]);
 
   async function saveBatch(rawAddress: string, targetNetworks: readonly Network[]): Promise<void> {
     if (targetNetworks.length === 0) {

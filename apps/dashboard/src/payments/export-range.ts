@@ -7,7 +7,8 @@ export interface ExportRange {
   readonly to: string;
 }
 
-export function exportRange(end: Date = new Date()): ExportRange {
+export function exportRange(): ExportRange {
+  const end = new Date();
   return {
     from: new Date(end.getTime() - MOST_EXPORT_DAYS * DAY_MS).toISOString(),
     to: end.toISOString(),

@@ -7,7 +7,6 @@ import { ErrorNotice } from './ErrorNotice.tsx';
 
 export interface LoadedProps<T> {
   readonly loading: Loading<T>;
-  readonly fallback?: ReactNode;
   readonly children: (data: T) => ReactNode;
 }
 
@@ -27,9 +26,9 @@ export function LoadingNote(): ReactElement {
   );
 }
 
-export function Loaded<T>({ loading, fallback, children }: LoadedProps<T>): ReactElement {
+export function Loaded<T>({ loading, children }: LoadedProps<T>): ReactElement {
   const { state, reload } = loading;
-  if (state.status === 'loading') return <>{fallback ?? <LoadingNote />}</>;
+  if (state.status === 'loading') return <LoadingNote />;
   if (state.status === 'ready') return <>{children(state.data)}</>;
   return (
     <div className="flex flex-col items-start gap-3">

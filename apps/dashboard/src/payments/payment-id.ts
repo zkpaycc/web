@@ -115,13 +115,3 @@ export async function checkPayment(
     return { status: 'refused', reason };
   }
 }
-
-export function isSameOpenPayment(one: PaymentTerms, other: PaymentTerms): boolean {
-  return (
-    one.network === other.network &&
-    one.asset === other.asset &&
-    one.destination === other.destination &&
-    one.amount === undefined &&
-    other.amount === undefined
-  );
-}

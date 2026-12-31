@@ -1,4 +1,4 @@
-import { formatDisplayAmount, formatExactDecimal, parseExactDecimal } from '@zkpay/i18n';
+import { formatDisplayAmount, parseExactDecimal } from '@zkpay/i18n';
 import type { Asset, Snapshot } from '@zkpay/registry';
 import { shortAddress } from '../accounts.ts';
 import { findAsset } from './registry.ts';
@@ -18,12 +18,6 @@ function tokenIn(assetId: string): string {
   return assetId.slice(assetId.lastIndexOf(':') + 1);
 }
 
-export function amountToType(amount: bigint, asset: Asset | undefined): string {
-  return asset === undefined
-    ? String(amount)
-    : formatExactDecimal(amount, asset.decimals, Math.min(MIN_DECIMALS_SHOWN, asset.decimals));
-}
-
-export function readAmount(typed: string, asset: Asset | undefined): bigint {
-  return parseExactDecimal(typed.trim(), asset?.decimals ?? 0);
+export function readAmount(typed: string, { decimals }: Asset): bigint {
+  return parseExactDecimal(typed.trim(), decimals);
 }

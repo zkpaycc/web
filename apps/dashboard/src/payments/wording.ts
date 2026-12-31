@@ -137,8 +137,3 @@ function optionsFrom(states: Readonly<Record<string, Words>>): readonly Option[]
 export const PAYMENT_STATUS_OPTIONS = optionsFrom(PAYMENT_STATES);
 
 export const EXCEPTION_OPTIONS = optionsFrom(EXCEPTIONS);
-
-export const KIND_OPTIONS: readonly Option[] = Object.entries(KINDS).map(([value, label]) => ({
-  value,
-  label,
-}));

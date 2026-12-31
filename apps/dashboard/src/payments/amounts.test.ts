@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REGISTRY } from '../../test/payments.ts';
-import { amountToType, describeAmount, readAmount } from './amounts.ts';
+import { describeAmount, readAmount } from './amounts.ts';
 import { assetsOn, findAsset } from './registry.ts';
 
 const [USDC] = assetsOn(REGISTRY, 'eip155:84532');
@@ -31,15 +31,8 @@ describe('describeAmount', () => {
 });
 
 describe('a typed amount', () => {
-  it('goes to the smallest unit and back', () => {
-    expect(readAmount(' 25.5 ', USDC)).toBe(25500000n);
-    expect(amountToType(25500000n, USDC)).toBe('25.50');
-  });
-
-  it('is in the smallest unit for a token that is not listed', () => {
-    expect(readAmount('25500000', undefined)).toBe(25500000n);
-    expect(amountToType(25500000n, undefined)).toBe('25500000');
-    expect(() => readAmount('25.5', undefined)).toThrow('at most 0 decimals');
+  it('goes to the smallest unit', () => {
+    expect(USDC && readAmount(' 25.5 ', USDC)).toBe(25500000n);
   });
 });
 

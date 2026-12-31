@@ -851,12 +851,7 @@ function named({ id, displayName }: FakeMerchant): Pick<Merchant, 'id' | 'displa
 function foundIn({ destinations, staff }: FakeMerchant): Found {
   return {
     destination: (reference) => {
-      const row = destinations.find(
-        ({ id, network, status, destination }) =>
-          id === reference ||
-          addressOf(destination) === reference ||
-          (network === reference && status === 'active'),
-      );
+      const row = destinations.find(({ id }) => id === reference);
       if (row === undefined) throw new Refusal(404, 'not_found', 'There is no such destination.');
       return {
         family: row.family,

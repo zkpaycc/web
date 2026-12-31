@@ -13,13 +13,12 @@ export interface AmountProps {
   readonly asset: string;
   /** In the smallest unit. */
   readonly amount: string;
-  readonly className?: string;
 }
 
-export function Amount({ asset, amount, className }: AmountProps): ReactElement {
+export function Amount({ asset, amount }: AmountProps): ReactElement {
   const { registry } = useConfig();
   return (
-    <bdi dir="ltr" className={cn('whitespace-nowrap tabular-nums', className)}>
+    <bdi dir="ltr" className="whitespace-nowrap tabular-nums">
       {describeAmount(registry, asset, BigInt(amount))}
     </bdi>
   );
@@ -56,7 +55,7 @@ export interface TransactionLinkProps {
 
 export function TransactionLink({ network, hash }: TransactionLinkProps): ReactElement {
   const { registry } = useConfig();
-  const href = explorerHref(registry, network, 'tx', hash);
+  const href = explorerHref(registry, network, hash);
   const label = shortAddress(hash);
   if (href === undefined) {
     return (

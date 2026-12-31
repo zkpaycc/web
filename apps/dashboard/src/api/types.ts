@@ -13,7 +13,6 @@ export type Payment = Schemas['PaymentResponseDto'];
 export type PaymentEvent = Schemas['EventDto'];
 export type ReceivedInvite = Schemas['ReceivedWalletInviteDto'];
 export type RetiredDestination = Schemas['RetiredDestinationDto'];
-export type SignInNonce = Schemas['SignInNonceDto'];
 export type TeamWallet = Schemas['TeamWalletDto'];
 export type Transfer = Schemas['PayerTransferDto'];
 export type WebhookEndpoint = Schemas['WebhookEndpointDto'];
