@@ -4,7 +4,7 @@ import { repeatWhileVisible } from './while-visible.ts';
 export type SentTxState =
   | { readonly kind: 'pending' }
   | { readonly kind: 'included'; readonly blockNumber?: string }
-  | { readonly kind: 'failed'; readonly isContractBusy?: boolean };
+  | { readonly kind: 'failed'; readonly isContractBusy: boolean };
 
 const POLL_MS = 2_000;
 const PENDING_STATE: SentTxState = { kind: 'pending' };
@@ -33,7 +33,7 @@ async function probeEvmReceipt({ hash, rpcUrls, fetchFn, signal }: ProbeOptions)
       };
       const receipt = body.result;
       if (receipt === null) return PENDING_STATE;
-      if (receipt?.status === '0x0') return { kind: 'failed' };
+      if (receipt?.status === '0x0') return { kind: 'failed', isContractBusy: false };
       if (receipt?.status === '0x1') {
         const blockNumber =
           typeof receipt.blockNumber === 'string' && receipt.blockNumber.startsWith('0x')
@@ -70,7 +70,7 @@ async function probeSolanaSignature({ hash, rpcUrls, fetchFn, signal }: ProbeOpt
       };
       const entry = body.result?.value?.[0];
       if (entry == null) return PENDING_STATE;
-      if (entry.err != null) return { kind: 'failed' };
+      if (entry.err != null) return { kind: 'failed', isContractBusy: false };
       if (entry.confirmationStatus === 'confirmed' || entry.confirmationStatus === 'finalized') {
         return { kind: 'included' };
       }

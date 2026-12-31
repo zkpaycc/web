@@ -153,7 +153,7 @@ export function WalletPay({
     const isDirect = payment.display.caip2.startsWith('eip155:')
       ? payment.decoded.terms.asset === undefined && sumOf(payment.balances) === 0n && amount > 1n
       : payment.display.caip2.startsWith('sui:')
-        ? amount > 1n && !isContractBusy
+        ? amount > 1n
         : true;
     setNotice({ kind: 'confirm', wallet, isDirect });
     try {

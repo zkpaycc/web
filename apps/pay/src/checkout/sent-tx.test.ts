@@ -30,7 +30,7 @@ describe('probeSentTransaction', () => {
         fetchFn: failFetch,
         signal: new AbortController().signal,
       }),
-    ).toEqual({ kind: 'failed' });
+    ).toEqual({ kind: 'failed', isContractBusy: false });
 
     const pendingFetch = vi.fn(() =>
       Promise.resolve(Response.json({ jsonrpc: '2.0', id: 1, result: null })),
@@ -83,7 +83,7 @@ describe('probeSentTransaction', () => {
         fetchFn: errFetch,
         signal: new AbortController().signal,
       }),
-    ).toEqual({ kind: 'failed' });
+    ).toEqual({ kind: 'failed', isContractBusy: false });
   });
 
   it.each([

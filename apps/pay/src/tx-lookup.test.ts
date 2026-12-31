@@ -3,10 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSolanaFixtureReader } from '../test/chain-fixtures.ts';
 import { IN_ENGLISH } from '../test/english.ts';
 import { SOLANA, mint } from '../test/payments.ts';
-import { everythingOpen } from '../test/registries.ts';
 import { sweptLogs } from '../test/solana-logs.ts';
+import { verify } from '../test/verified-payment.ts';
 import type { Coin } from './money.ts';
-import { runPaymentPipeline } from './pipeline.ts';
 import { PAY_REGISTRY } from './registry.ts';
 import { getRpcUrlsForNetwork } from './rpc.ts';
 import { classifyTxHash, lookupTransaction, type TxLookupOptions, type TxLookupResult } from './tx-lookup.ts';
@@ -465,11 +464,7 @@ describe('a transaction on another network than the payment', () => {
 
 it('expects the coin and the token account that the payment id names', async () => {
   const { id, deposit } = await mint({ network: SOLANA });
-  const opened = await runPaymentPipeline(id, {
-    registry: everythingOpen(),
-    openReader: () => createSolanaFixtureReader(),
-  });
-  if (!opened.ok) throw new Error(opened.stop.kind);
+  const opened = await verify(id, createSolanaFixtureReader());
 
   expect(expectedOf(opened)).toEqual({
     family: 'solana',

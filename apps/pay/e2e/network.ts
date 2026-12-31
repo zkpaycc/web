@@ -49,7 +49,7 @@ export interface MockedNetworks {
   readonly announce: (payment: Payment) => Promise<void>;
 }
 
-export function contractOn(caip2: string): string {
+function contractOn(caip2: string): string {
   const deployment = PAY_REGISTRY.getSnapshot().schemeDeployments.find((candidate) => candidate.caip2 === caip2);
   if (deployment === undefined) throw new Error(`The registry lists no contract on ${caip2}`);
   return deployment.anchor;

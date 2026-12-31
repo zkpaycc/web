@@ -6,8 +6,7 @@ import { decodeBase58, decodeSolanaTransaction } from '@zkpay/wallets';
 import { encodeAbiParameters, pad, toEventSelector, zeroAddress, type Address } from 'viem';
 import { SOL_DEST, SUI_DEST, SUI_PACKAGE_ID } from '../test/chain-fixtures.ts';
 import { paymentAnswer, settlementAnswer, transferAnswer } from '../test/payment-answer.ts';
-import { SOLANA_DEVNET } from '../test/payments.ts';
-import { contractOn, mockNetworks, type NetworkOptions } from './network.ts';
+import { mockNetworks, type NetworkOptions } from './network.ts';
 import { PAYMENTS, WITH_ZKPAY, button } from './screens.ts';
 import { SENT_HASH, installSolanaWallet, installSuiWallet, installWallet, registerLateSuiWallet } from './wallet.ts';
 
@@ -19,6 +18,22 @@ async function openCheckout(page: Page, id: string, options: NetworkOptions = {}
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await mockNetworks(page, options);
   await page.goto(`${base}/p/${id}`);
+}
+
+async function expectOnePayCall(sentTxs: Awaited<ReturnType<typeof installSuiWallet>>): Promise<void> {
+  const sentList = await sentTxs();
+  expect(sentList).toHaveLength(1);
+  const [sent] = sentList;
+  expect(sent?.chain).toBe('sui:testnet');
+  const parsed = JSON.parse(sent?.json ?? '{}') as {
+    readonly commands?: readonly { readonly MoveCall?: { readonly package?: string; readonly module?: string; readonly function?: string } }[];
+  };
+  expect(
+    parsed.commands?.some(
+      ({ MoveCall }) =>
+        MoveCall?.package === SUI_PACKAGE_ID && MoveCall.module === 'deposit' && MoveCall.function === 'pay',
+    ),
+  ).toBe(true);
 }
 
 test('a wallet that can batch calls pays and forwards in one batch, without a signature', async ({ page }) => {
@@ -154,7 +169,7 @@ test('a Solana wallet pays USDC through the zkpay program', async ({ page }) => 
   const [raw] = await signedTxs();
   expect(raw).toBeDefined();
   const { instructions } = decodeSolanaTransaction(Uint8Array.from(raw ?? []));
-  const toZkpay = instructions.filter(({ programId }) => programId === contractOn(SOLANA_DEVNET));
+  const toZkpay = instructions.filter(({ programId }) => programId === solana.deposit.extras['programId']);
   expect(toZkpay.some(({ data }) => data[0] === ZkpayInstruction.PayToken)).toBe(true);
 });
 
@@ -200,19 +215,7 @@ test('Sui wallet discovery skips unsupported wallets, accepts late registration,
 
     await button(page, 'Pay 25.00 USDC with LateSuiWallet').click();
     await expect(page.getByRole('heading', { name: 'Sent from LateSuiWallet' })).toBeVisible();
-    const sentList = await lateSentTxs();
-    expect(sentList).toHaveLength(1);
-    const [sent] = sentList;
-    expect(sent?.chain).toBe('sui:testnet');
-    const parsed = JSON.parse(sent?.json ?? '{}') as {
-      readonly commands?: readonly { readonly MoveCall?: { readonly package?: string; readonly module?: string; readonly function?: string } }[];
-    };
-    expect(
-      parsed.commands?.some(
-        ({ MoveCall }) =>
-          MoveCall?.package === SUI_PACKAGE_ID && MoveCall.module === 'deposit' && MoveCall.function === 'pay',
-      ),
-    ).toBe(true);
+    await expectOnePayCall(lateSentTxs);
   });
 
   await test.step('early-registered Sui wallet skips unsupported wallets and pays through deposit::pay', async () => {
@@ -226,19 +229,7 @@ test('Sui wallet discovery skips unsupported wallets, accepts late registration,
 
     await button(page, 'Pay 25.00 USDC with Slush').click();
     await expect(page.getByRole('heading', { name: 'Sent from Slush' })).toBeVisible();
-    const sentList = await slushSentTxs();
-    expect(sentList).toHaveLength(1);
-    const [sent] = sentList;
-    expect(sent?.chain).toBe('sui:testnet');
-    const parsed = JSON.parse(sent?.json ?? '{}') as {
-      readonly commands?: readonly { readonly MoveCall?: { readonly package?: string; readonly module?: string; readonly function?: string } }[];
-    };
-    expect(
-      parsed.commands?.some(
-        ({ MoveCall }) =>
-          MoveCall?.package === SUI_PACKAGE_ID && MoveCall.module === 'deposit' && MoveCall.function === 'pay',
-      ),
-    ).toBe(true);
+    await expectOnePayCall(slushSentTxs);
   });
 });
 

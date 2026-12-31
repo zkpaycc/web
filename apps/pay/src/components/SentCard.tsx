@@ -54,13 +54,8 @@ export function SentCard({
     : isIncluded
       ? walletText.txIncluded(networkName ?? caip2)
       : heading;
-  const resolvedNext = isFailed
-    ? txState.isContractBusy === true
-      ? walletText.txContractBusyNext
-      : walletText.txFailedNext
-    : isIncluded
-      ? walletText.txIncludedNext
-      : next;
+  const failedNext = isFailed && txState.isContractBusy ? walletText.txContractBusyNext : walletText.txFailedNext;
+  const resolvedNext = isFailed ? failedNext : isIncluded ? walletText.txIncludedNext : next;
 
   return (
     <StatusCard

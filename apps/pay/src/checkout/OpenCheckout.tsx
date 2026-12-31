@@ -282,7 +282,7 @@ export function OpenCheckout({
       gate={gate}
       addressRef={address}
       wallets={wallets}
-      isContractBusy={sentTxState.kind === 'failed' && sentTxState.isContractBusy === true}
+      isContractBusy={sentTxState.kind === 'failed' && sentTxState.isContractBusy}
       onSent={(transfer) => {
         setSent({ ...transfer, receivedBefore: received });
       }}

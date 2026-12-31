@@ -86,6 +86,7 @@ async function payFromSolanaWallet(
 async function payFromSuiWallet(
   wallet: SuiWalletAdapter,
   { payment: { decoded, anchor, deposit, display }, amount, isContractBusy = false, options }: Transfer,
+  sendOptions?: SendOptions,
 ): Promise<TransferOutcome> {
   const { caip2, contractAddress: coinType } = display;
   const [rpcUrl, ...fallbackRpcUrls] = getRpcUrlsForNetwork(caip2, options.rpcOverrideUrls);
@@ -97,6 +98,7 @@ async function payFromSuiWallet(
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
   };
   if (isContractBusy) {
+    sendOptions?.onExecutionMode?.('plain-transfer');
     const hash = await sendSuiPayerTransfer({
       ...request,
       depositAddress: deposit.address,
@@ -120,6 +122,6 @@ export function sendPayment(
     case 'solana':
       return payFromSolanaWallet(wallet.adapter, transfer, sendOptions).finally(wallet.refresh);
     case 'sui':
-      return payFromSuiWallet(wallet.adapter, transfer).finally(wallet.refresh);
+      return payFromSuiWallet(wallet.adapter, transfer, sendOptions).finally(wallet.refresh);
   }
 }

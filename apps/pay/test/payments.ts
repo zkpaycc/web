@@ -1,12 +1,9 @@
 import { FAMILY_CODES, decodeId, encodeId, type Eip155Reader, type Term } from '@zkpay/core';
+import { NETWORKS } from '@zkpay/registry';
 import { mintId, type MintParams, type MintedId } from '@zkpay/sdk/mint';
 import { SOL_DEST, SUI_DEST, buildActiveSnapshot, createEip155FixtureReader } from './chain-fixtures.ts';
 
-export const BASE = 'eip155:8453';
-export const SOLANA = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
-export const SOLANA_DEVNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
-export const SUI = 'sui:mainnet';
-export const SUI_TESTNET = 'sui:testnet';
+export const { BASE, SOLANA_MAINNET: SOLANA, SOLANA_DEVNET, SUI_MAINNET: SUI, SUI_TESTNET } = NETWORKS;
 export const MERCHANT = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
 
 const RECIPIENTS: Readonly<Record<string, string>> = {

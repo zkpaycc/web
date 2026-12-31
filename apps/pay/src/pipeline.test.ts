@@ -9,11 +9,11 @@ import {
   createSolanaFixtureReader,
   createSuiFixtureReader,
   publishedSuiModule,
-  suiGraphqlData,
+  suiNode,
   withLastByteChanged,
 } from '../test/chain-fixtures.ts';
 import { paymentAnswer } from '../test/payment-answer.ts';
-import { BASE, MERCHANT, SOLANA, SUI, mint } from '../test/payments.ts';
+import { BASE, MERCHANT, SOLANA, SUI, SUI_TESTNET, mint } from '../test/payments.ts';
 import { everythingOpen, withStatus } from '../test/registries.ts';
 import { sweptLogs } from '../test/solana-logs.ts';
 import { REPLACED_PAYMENTS, SOLANA_DEVNET_PAYMENT, SUI_TESTNET_PAYMENT } from '../test/testnet-payments.ts';
@@ -183,7 +183,7 @@ describe('the payment address', () => {
 
   it('is still computed for our contract when that takes no new payments', async () => {
     const { id, deposit, reader } = SUI_TESTNET_PAYMENT;
-    const options = { registry: withStatus('sui:testnet', 'issuance-closed'), openReader: () => reader };
+    const options = { registry: withStatus(SUI_TESTNET, 'issuance-closed'), openReader: () => reader };
 
     expect(await runPaymentPipeline(id, options)).toMatchObject({ ok: true, deposit: { address: deposit } });
   });
@@ -299,19 +299,14 @@ describe('the payment address', () => {
 
 describe('a Sui payment read over GraphQL', () => {
   const [FIRST, SECOND] = ['https://first.example.test/graphql', 'https://second.example.test/graphql'];
-  const answerWith = (optionsFor: (url: string) => Parameters<typeof suiGraphqlData>[1]): void => {
-    vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
-      Promise.resolve(Response.json({ data: suiGraphqlData(init.body as string, optionsFor(url)) })),
-    );
-  };
 
   it('trusts the package that the publish transaction froze', async () => {
-    answerWith(() => ({}));
+    vi.stubGlobal('fetch', suiNode(() => ({})));
     expect((await runPaymentPipeline(onSui.id, { registry })).ok).toBe(true);
   });
 
   it('reads receivable Sui coin balances over GraphQL', async () => {
-    answerWith(() => ({ balance: 20_000_000n }));
+    vi.stubGlobal('fetch', suiNode(() => ({ balance: 20_000_000n })));
 
     const result = verified(await runPaymentPipeline(onSui.id, { registry }));
     expect(result.balances).toMatchObject([
@@ -322,7 +317,7 @@ describe('a Sui payment read over GraphQL', () => {
 
   it('stops the payer when the second source returns another package', async () => {
     const another = { module: withLastByteChanged(publishedSuiModule()) };
-    answerWith((url) => (url === SECOND ? another : {}));
+    vi.stubGlobal('fetch', suiNode((url) => (url === SECOND ? another : {})));
 
     expect(await runPaymentPipeline(onSui.id, { registry, rpcOverrideUrls: { [SUI]: [FIRST, SECOND] } })).toMatchObject({
       ok: false,
@@ -331,7 +326,7 @@ describe('a Sui payment read over GraphQL', () => {
   });
 
   it('needs another source when this one has dropped the publish transaction', async () => {
-    answerWith(() => ({ publishTransactionPruned: true }));
+    vi.stubGlobal('fetch', suiNode(() => ({ publishTransactionPruned: true })));
 
     expect(await runPaymentPipeline(onSui.id, { registry })).toMatchObject({
       ok: false,

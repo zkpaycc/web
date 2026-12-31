@@ -192,16 +192,15 @@ export function publishedSuiModule(): Uint8Array {
 export interface SuiReaderOptions {
   readonly chainIdentifier?: string;
   readonly registryId?: string;
-  readonly module?: Uint8Array;
   readonly immutable?: boolean;
 }
 
 export function createSuiFixtureReader({
   chainIdentifier = SUI_MAINNET_CHAIN_ID,
   registryId = SUI_REGISTRY_ID,
-  module = publishedSuiModule(),
   immutable = true,
 }: SuiReaderOptions = {}): SuiReader {
+  const modules = { deposit: publishedSuiModule() };
   return {
     chainIdentifier: () => Promise.resolve(chainIdentifier),
     getObject: (id) =>
@@ -214,8 +213,7 @@ export function createSuiFixtureReader({
             }
           : null,
       ),
-    getPackage: () =>
-      Promise.resolve({ packageId: SUI_PACKAGE_ID, modules: { deposit: module }, immutable }),
+    getPackage: () => Promise.resolve({ packageId: SUI_PACKAGE_ID, modules, immutable }),
     getBalance: () =>
       Promise.resolve({ totalBalance: 0n, coinObjectsBalance: 0n, addressBalance: 0n }),
     listCoins: () => Promise.resolve([]),
@@ -255,7 +253,7 @@ export interface SuiGraphqlOptions {
   readonly sweptEvents?: readonly { readonly type: string; readonly bcs: string }[];
 }
 
-const SUI_COIN_ID = `0x${'c'.repeat(64)}`;
+export const SUI_COIN_ID = `0x${'c'.repeat(64)}`;
 
 function suiCoinBcs(objectId: string, balance: bigint): Uint8Array {
   const bytes = new Uint8Array(40);
@@ -348,4 +346,9 @@ export function suiGraphqlData(
       },
     },
   };
+}
+
+export function suiNode(optionsFor: (url: string) => SuiGraphqlOptions): typeof fetch {
+  return (url, init) =>
+    Promise.resolve(Response.json({ data: suiGraphqlData(init?.body as string, optionsFor(url as string)) }));
 }
