@@ -7,8 +7,7 @@ import {
   decodeSolanaPubkeyRaw,
   schemeConstants as solanaSchemeConstants,
 } from '@zkpay/sdk/solana';
-import { parseSuiAddress, patchMoveModuleSelfAddress } from '@zkpay/sdk/sui';
-import { buildImmutablePublishTx } from '@zkpay/sdk/sui/sweep';
+import { parseSuiAddress } from '@zkpay/sdk/sui';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { numberToBytes } from 'viem';
 import { toBase64 } from './solana-logs.ts';
@@ -20,8 +19,9 @@ export const SOL_PROGRAM_DATA_ID = 'BPFLoaderUpgradeab1e11111111111111111111112'
 export const SOL_DEST = 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m';
 const SUI_MAINNET_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
 export const SUI_TESTNET_CHAIN_ID = '69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD';
-export const SUI_PACKAGE_ID = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-export const SUI_REGISTRY_ID = '0x1111111111111111111111111111111111111111111111111111111111111111';
+/** Our contract on Sui Testnet. `fixtures/sui-publish.bcs` is the transaction that made both. */
+export const SUI_PACKAGE_ID = '0x7722b724eea283751a6d47cb99ad8f03b28a880cf44d6e85f5e9e40be31cd856';
+export const SUI_REGISTRY_ID = '0xc5917c590dc622e957c1f83c6e888c81be8822aa5111312d7d460eb07f8e1788';
 export const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
 
 const MAINNET_ANCHORS = [
@@ -84,7 +84,7 @@ export const SILENT_READER: Eip155Reader & SolanaReader & SuiReader = {
   getCode: noAnswer,
   getGenesisHash: noAnswer,
   getObject: noAnswer,
-  getPackage: noAnswer,
+  getPublishTransaction: noAnswer,
   getSignaturesForAddress: noAnswer,
   getTokenAccountBalance: noAnswer,
   listCoins: noAnswer,
@@ -177,32 +177,23 @@ export function createSolanaFixtureReader({
   };
 }
 
-export function publishedSuiModule(packageId = SUI_PACKAGE_ID): Uint8Array {
-  const publish = buildImmutablePublishTx(SUI_DEST)
-    .getData()
-    .commands.find((command) => command.$kind === 'Publish');
-  const moduleBase64 = publish?.Publish.modules[0];
-  if (moduleBase64 === undefined) {
-    throw new Error('@zkpay/sdk/sui/sweep has no sui/1 module to publish');
-  }
-  const module = Uint8Array.from(atob(moduleBase64), (ch) => ch.charCodeAt(0));
-  return patchMoveModuleSelfAddress(module, parseSuiAddress(packageId));
+export function suiPublish(): Uint8Array {
+  return Uint8Array.from(fs.readFileSync(path.resolve(import.meta.dirname, 'fixtures/sui-publish.bcs')));
 }
 
 export interface SuiReaderOptions {
   readonly chainIdentifier?: string;
   readonly registryId?: string;
   readonly packageId?: string;
-  readonly immutable?: boolean;
+  readonly publish?: Uint8Array;
 }
 
 export function createSuiFixtureReader({
   chainIdentifier = SUI_MAINNET_CHAIN_ID,
   registryId = SUI_REGISTRY_ID,
   packageId = SUI_PACKAGE_ID,
-  immutable = true,
+  publish = suiPublish(),
 }: SuiReaderOptions = {}): SuiReader {
-  const modules = { deposit: publishedSuiModule(packageId) };
   return {
     chainIdentifier: () => Promise.resolve(chainIdentifier),
     getObject: (id) =>
@@ -211,30 +202,16 @@ export function createSuiFixtureReader({
           ? {
               objectId: registryId,
               type: `${packageId}::deposit::Registry`,
-              content: { ownerType: 'Shared', contents: parseSuiAddress(registryId) },
+              content: { ownerType: 'Shared' },
             }
           : null,
       ),
-    getPackage: () => Promise.resolve({ packageId, modules, immutable }),
+    getPublishTransaction: () => Promise.resolve(publish),
     getBalance: () =>
       Promise.resolve({ totalBalance: 0n, coinObjectsBalance: 0n, addressBalance: 0n }),
     listCoins: () => Promise.resolve([]),
   };
 }
-
-const IMMUTABLE_PUBLISH_COMMANDS = {
-  pageInfo: { hasNextPage: false },
-  nodes: [
-    { __typename: 'PublishCommand' },
-    {
-      __typename: 'MoveCallCommand',
-      function: {
-        fullyQualifiedName: `0x${'2'.padStart(64, '0')}::package::make_immutable`,
-      },
-      arguments: [{ cmd: 0 }],
-    },
-  ],
-};
 
 const CANCELLED_FOR_BUSY_CONTRACT = {
   effects: {
@@ -249,7 +226,7 @@ export interface SuiGraphqlOptions {
   readonly chainIdentifier?: string;
   readonly registryId?: string;
   readonly packageId?: string;
-  readonly module?: Uint8Array;
+  readonly publish?: Uint8Array;
   readonly publishTransactionPruned?: boolean;
   readonly isContractBusy?: boolean;
   readonly balance?: bigint;
@@ -271,7 +248,7 @@ export function suiGraphqlData(
     chainIdentifier = SUI_MAINNET_CHAIN_ID,
     registryId = SUI_REGISTRY_ID,
     packageId = SUI_PACKAGE_ID,
-    module = publishedSuiModule(packageId),
+    publish = suiPublish(),
     publishTransactionPruned = false,
     isContractBusy = false,
     balance = 0n,
@@ -292,19 +269,9 @@ export function suiGraphqlData(
   if (requestBody.includes('transaction(digest')) {
     return { transaction: isContractBusy ? CANCELLED_FOR_BUSY_CONTRACT : null };
   }
-  if (requestBody.includes('asMovePackage')) {
+  if (requestBody.includes('previousTransaction')) {
     return {
-      object: {
-        address: packageId,
-        previousTransaction: publishTransactionPruned
-          ? null
-          : { kind: { commands: IMMUTABLE_PUBLISH_COMMANDS } },
-        asMovePackage: {
-          address: packageId,
-          linkage: [],
-          modules: { nodes: [{ name: 'deposit', bytes: toBase64(module) }] },
-        },
-      },
+      object: { previousTransaction: publishTransactionPruned ? null : { transactionBcs: toBase64(publish) } },
     };
   }
   if (requestBody.includes('asMoveObject')) {

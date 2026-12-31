@@ -13,7 +13,7 @@ import {
   type PaymentRequest,
   type VerifiedAnchor,
 } from '@zkpay/core';
-import type { RegistryClient, SchemeDeployment } from '@zkpay/registry';
+import type { RegistryClient } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
 import {
   decodeAbiParameters,
@@ -221,27 +221,24 @@ interface ContractAnswer {
   readonly anchor?: VerifiedAnchor;
 }
 
-/** On Sui the id doesn't name the package, so a source could answer with somebody else's. */
 async function askAboutContract(
   terms: PaymentTerms,
-  { packageId }: SchemeDeployment,
   { host, reader }: Witness,
 ): Promise<ContractAnswer | undefined> {
   const check = await adapterOf(terms).checkAnchor(terms.decoded, { reader });
-  if (check.status === 'unchecked') return undefined;
-  if (check.status === 'unsupported') return check.reason === 'network-mismatch' ? undefined : { host };
-  return check.anchor.constants['packageId'] === packageId ? { host, anchor: check.anchor } : { host };
+  if (check.status === 'verified') return { host, anchor: check.anchor };
+  const knowsNothing = check.status === 'unchecked' || check.reason === 'network-mismatch';
+  return knowsNothing ? undefined : { host };
 }
 
 async function compareAnswers(
   terms: PaymentTerms,
-  listed: SchemeDeployment,
   witnesses: readonly Witness[],
 ): Promise<readonly ContractAnswer[]> {
-  const asked = await Promise.all(witnesses.slice(0, 2).map((witness) => askAboutContract(terms, listed, witness)));
+  const asked = await Promise.all(witnesses.slice(0, 2).map((witness) => askAboutContract(terms, witness)));
   const answers = asked.filter((answer) => answer !== undefined);
   const others = witnesses.slice(2);
-  return answers.length > 0 || others.length === 0 ? answers : compareAnswers(terms, listed, others);
+  return answers.length > 0 || others.length === 0 ? answers : compareAnswers(terms, others);
 }
 
 type AnchorResult = { readonly ok: true; readonly anchor: VerifiedAnchor } | Stopped<VerificationStop>;
@@ -263,7 +260,7 @@ async function verifyAnchor(
   const listed = listedContract(display.caip2, adapter.formatAddress(anchor, networkRef), registry);
   if (listed === undefined) return stopWith({ kind: 'anchor_failed', decoded, reason: 'not-listed' });
 
-  const answers = await compareAnswers(terms, listed, witnesses);
+  const answers = await compareAnswers(terms, witnesses);
   const hosts = answers.filter((answer) => answer.anchor === undefined).map(({ host }) => host);
   if (hosts.length > 0) return stopWith({ kind: 'other_contract', decoded, hosts });
   const confirmed = answers[0]?.anchor;
