@@ -77,7 +77,7 @@ function guideFor(
     '',
     '## In a browser',
     '',
-    `1. Open https://${payHost}/x?mode=merchant, or any copy of that page.`,
+    `1. Open https://${payHost}/x#mode=merchant, or any copy of that page.`,
     `2. Import ${lists.map(({ name }) => name).join(', ')} into the watch list. It reads the balances from the chain.`,
     '3. Forward what is there with your own wallet.',
     '',
