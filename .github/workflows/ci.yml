@@ -49,7 +49,7 @@ jobs:
           for (const html of fs.globSync('apps/*/index.html')) {
             const root = path.dirname(html);
             const app = { name: path.basename(root), dir: path.join(root, 'dist') };
-            for (const file of ['_headers', '_redirects', 'favicon.svg']) {
+            for (const file of ['_headers', 'favicon.svg']) {
               if (!fs.existsSync(path.join(app.dir, file))) throw new Error(`${app.name}: missing ${file} in dist`);
             }
 
@@ -67,7 +67,8 @@ jobs:
               }
             }
 
-            const redirects = fs.readFileSync(path.join(app.dir, '_redirects'), 'utf8');
+            const redirectsFile = path.join(app.dir, '_redirects');
+            const redirects = fs.existsSync(redirectsFile) ? fs.readFileSync(redirectsFile, 'utf8') : '';
             const isSinglePage = redirects.includes('/* /index.html 200');
             if (isSinglePage === fs.existsSync(path.join(app.dir, '404.html'))) {
               throw new Error(`${app.name}: needs either a 404.html or the SPA fallback in _redirects`);

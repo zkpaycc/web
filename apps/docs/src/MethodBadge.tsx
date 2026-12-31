@@ -5,7 +5,6 @@ const LOOKS: Readonly<Record<string, ComponentProps<typeof Badge>['variant']>> =
   GET: 'info',
   POST: 'success',
   PATCH: 'warning',
-  PUT: 'warning',
   DELETE: 'destructive',
 };
 

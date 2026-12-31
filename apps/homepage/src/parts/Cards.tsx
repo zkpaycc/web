@@ -10,7 +10,6 @@ export interface TitledText {
 const COLUMN_CLASSES = {
   2: 'md:grid-cols-2',
   3: 'md:grid-cols-3',
-  4: 'sm:grid-cols-2 lg:grid-cols-4',
 } as const;
 
 interface CardsProps {
