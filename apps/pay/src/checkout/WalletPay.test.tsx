@@ -155,7 +155,7 @@ describe('paying from an EVM wallet', () => {
 
     await pressPay('Pay 25.00 USDC with MetaMask');
 
-    expect(await screen.findByRole('heading', { name: 'Transaction failed on Base' })).toBeDefined();
+    expect(await screen.findByRole('heading', { name: 'Payment failed on Base' })).toBeDefined();
     expect(screen.getByText(/^The network rejected this transaction, so nothing was paid\./)).toBeDefined();
     expect(await payButton()).toBeDefined();
   });
@@ -394,7 +394,7 @@ describe('paying from the wallets of the other networks', () => {
     openCheckout(payment, createSuiFixtureReader(), { options: { fetchFn } });
 
     await pressPay('Pay 0.05 SUI with Slush');
-    expect(await screen.findByRole('heading', { name: 'Transaction failed on Sui' })).toBeDefined();
+    expect(await screen.findByRole('heading', { name: 'Payment failed on Sui' })).toBeDefined();
     expect(screen.getByText(/this time with a plain transfer to the payment address\.$/)).toBeDefined();
     await pressPay('Pay 0.05 SUI with Slush');
 

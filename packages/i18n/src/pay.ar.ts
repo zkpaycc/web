@@ -78,7 +78,7 @@ export const payAr: PayMessages = {
     submitted: (wallet) => `تم الإرسال في ${isolate(wallet)}. في انتظار المعاملة...`,
     txIncluded: (network) => `تم التضمين على ${network}`,
     txIncludedNext: 'في انتظار أن ترصد zkpay المعاملة. يتم تحديث هذه الصفحة تلقائيا.',
-    txFailed: (network) => `فشلت المعاملة على ${network}`,
+    txFailed: (network) => `فشلت الدفعة على ${network}`,
     txFailedNext: 'رفضت الشبكة هذه المعاملة، لذلك لم يتم دفع أي مبلغ. يمكنك المحاولة مرة أخرى أدناه.',
     txContractBusyNext:
       'أجريت مدفوعات كثيرة في الوقت نفسه، فألغت الشبكة هذه المعاملة ولم يتم دفع أي مبلغ. يمكنك الدفع مرة أخرى أدناه، وهذه المرة بتحويل عادي إلى عنوان الدفع.',

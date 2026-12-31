@@ -111,7 +111,7 @@ export const payEn = {
     submitted: (wallet: string) => `Submitted in ${wallet}. Waiting for the transaction...`,
     txIncluded: (network: string) => `Included on ${network}`,
     txIncludedNext: 'Waiting for zkpay to see it. This page updates by itself.',
-    txFailed: (network: string) => `Transaction failed on ${network}`,
+    txFailed: (network: string) => `Payment failed on ${network}`,
     txFailedNext: 'The network rejected this transaction, so nothing was paid. You can try again below.',
     txContractBusyNext:
       'Too many payments were made at once, so the network cancelled this one and nothing was paid. You can pay again below, this time with a plain transfer to the payment address.',
