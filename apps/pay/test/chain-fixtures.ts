@@ -253,6 +253,15 @@ export interface SuiGraphqlOptions {
   readonly sweptEvents?: readonly { readonly type: string; readonly bcs: string }[];
 }
 
+const SUI_COIN_ID = `0x${'c'.repeat(64)}`;
+
+function suiCoinBcs(objectId: string, balance: bigint): Uint8Array {
+  const bytes = new Uint8Array(40);
+  bytes.set(parseSuiAddress(objectId), 0);
+  new DataView(bytes.buffer).setBigUint64(32, balance, true);
+  return bytes;
+}
+
 export function suiGraphqlData(
   requestBody: string,
   {
@@ -309,23 +318,28 @@ export function suiGraphqlData(
         : null,
     };
   }
-  const reportedBalance =
-    requestBody.includes(SUI_DEST) && balance === 0n ? '100000000' : String(balance);
+  const reportedAmount = requestBody.includes(SUI_DEST) && balance === 0n ? 100_000_000n : balance;
+  const reportedBalance = String(reportedAmount);
   return {
     address: {
       balance: { totalBalance: reportedBalance, coinBalance: reportedBalance, addressBalance: '0' },
       objects: {
         pageInfo: { hasNextPage: false, endCursor: null },
-        nodes: requestBody.includes('objects(filter:')
-          ? [
-              {
-                address: `0x${'c'.repeat(64)}`,
-                version: 1,
-                digest: '22222222222222222222222222222222',
-                contents: { json: { balance: '100000000' } },
-              },
-            ]
-          : [],
+        nodes:
+          requestBody.includes('objects(filter:') && reportedAmount > 0n
+            ? [
+                {
+                  address: SUI_COIN_ID,
+                  version: 1,
+                  digest: '22222222222222222222222222222222',
+                  owner: { __typename: 'AddressOwner' },
+                  contents: {
+                    json: { balance: reportedBalance },
+                    bcs: toBase64(suiCoinBcs(SUI_COIN_ID, reportedAmount)),
+                  },
+                },
+              ]
+            : [],
       },
     },
   };

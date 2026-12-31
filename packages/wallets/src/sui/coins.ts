@@ -13,7 +13,7 @@ const COINS_QUERY = `query ($owner: SuiAddress!, $type: String!, $cursor: String
   address(address: $owner) {
     objects(filter: { type: $type }, first: 50, after: $cursor) {
       pageInfo { hasNextPage endCursor }
-      nodes { address version digest contents { json } }
+      nodes { address version digest owner { __typename } contents { json } }
     }
   }
 }`;
@@ -36,6 +36,7 @@ interface CoinsAnswer {
         readonly address: string;
         readonly version: number;
         readonly digest: string;
+        readonly owner?: { readonly __typename?: string | null } | null;
         readonly contents: { readonly json: { readonly balance: string } };
       }[];
     };
@@ -61,14 +62,16 @@ export function coinClient(nodes: RpcNodeList): ClientWithCoreApi {
       const type = `0x2::coin::Coin<${coinType}>`;
       const { address } = await ask<CoinsAnswer>(nodes, COINS_QUERY, { owner, type, cursor });
       const { pageInfo, nodes: coins } = address.objects;
-      const objects = coins.map(({ address: objectId, version, digest, contents }) => ({
-        objectId,
-        version: String(version),
-        digest,
-        balance: contents.json.balance,
-        type,
-        owner: { $kind: 'AddressOwner' as const, AddressOwner: owner },
-      }));
+      const objects = coins
+        .filter(({ owner: coinOwner }) => coinOwner?.__typename === 'AddressOwner')
+        .map(({ address: objectId, version, digest, contents }) => ({
+          objectId,
+          version: String(version),
+          digest,
+          balance: contents.json.balance,
+          type,
+          owner: { $kind: 'AddressOwner' as const, AddressOwner: owner },
+        }));
       return { objects, hasNextPage: pageInfo.hasNextPage, cursor: pageInfo.endCursor };
     },
   };

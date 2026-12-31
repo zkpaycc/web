@@ -115,6 +115,7 @@ describe('sendPayment', () => {
       address: `0x${'22'.repeat(32)}`,
       version: 1,
       digest: '11111111111111111111111111111111',
+      owner: { __typename: 'AddressOwner' },
       contents: { json: { balance: '30000000' } },
     };
     const fetchFn = vi.fn<typeof fetch>(() =>

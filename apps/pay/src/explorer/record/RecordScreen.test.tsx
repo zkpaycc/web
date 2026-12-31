@@ -191,6 +191,15 @@ describe('the record of a payment', () => {
       ...createSuiFixtureReader(),
       getBalance: () =>
         Promise.resolve({ totalBalance: 25_000_000n, coinObjectsBalance: 15_000_000n, addressBalance: 10_000_000n }),
+      listCoins: () =>
+        Promise.resolve([
+          {
+            coinObjectId: `0x${'1'.repeat(64)}`,
+            version: '1',
+            digest: '11111111111111111111111111111111',
+            balance: 15_000_000n,
+          },
+        ]),
     });
 
     await screen.findByText('zkpay contract verified');

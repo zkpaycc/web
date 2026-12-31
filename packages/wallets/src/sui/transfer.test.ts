@@ -268,4 +268,17 @@ describe('a payment that a Sui wallet reads', () => {
       });
     });
   });
+
+  it('ignores party coins when selecting payer coins', async () => {
+    const { wallet, texts } = readingWallet();
+    const { fetchFn } = suiTestNodes(payerHolds([30_000_000n], 0n, [100_000_000n]));
+
+    await sendSuiPayerTransfer({ wallet, ...TOKEN_PAYMENT, fetchFn });
+
+    expect(texts).toHaveLength(1);
+    const inputs = inputsOf(texts[0]);
+    const serialized = JSON.stringify(inputs);
+    expect(serialized).toContain(coinId(0));
+    expect(serialized).not.toContain(coinId(1));
+  });
 });

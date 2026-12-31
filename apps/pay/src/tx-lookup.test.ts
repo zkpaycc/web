@@ -655,8 +655,15 @@ describe('a Sui digest', () => {
   });
   const usdc = { ...sui, expectedAssetContract: coin, coin: USDC };
   const change = (over = {}) => ({ address: deposit, coinType: coin, amount: '25000000', ...over });
+  const EMPTY_OBJECT_CHANGES = { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] };
   const transaction = (balanceChangesJson: readonly unknown[] | null, over = {}) => ({
-    effects: { status: 'SUCCESS', checkpoint: { sequenceNumber: 42 }, balanceChangesJson, ...over },
+    effects: {
+      status: 'SUCCESS',
+      checkpoint: { sequenceNumber: 42 },
+      balanceChangesJson,
+      objectChanges: EMPTY_OBJECT_CHANGES,
+      ...over,
+    },
   });
   const SUI_FIELDS = new Set([
     'transaction',
@@ -666,6 +673,19 @@ describe('a Sui digest', () => {
     'checkpoint',
     'sequenceNumber',
     'balanceChangesJson',
+    'objectChanges',
+    'pageInfo',
+    'hasNextPage',
+    'endCursor',
+    'after',
+    'inputState',
+    'outputState',
+    'owner',
+    '__typename',
+    'on',
+    'ConsensusAddressOwner',
+    'address',
+    'asMoveObject',
     'events',
     'first',
     '50',
@@ -763,6 +783,141 @@ describe('a Sui digest', () => {
 
     expect((await lookUp(SUI_DIGEST, trusted, suiNode(withEvent(SUI_PACKAGE_ID)))).status).toBe('matched');
     expect((await lookUp(SUI_DIGEST, trusted, suiNode(withEvent(`0x${'9'.repeat(64)}`)))).status).toBe('not_seen');
+  });
+
+  function encodeCoinBcs(balance: bigint): string {
+    const bytes = new Uint8Array(40);
+    new DataView(bytes.buffer).setBigUint64(32, balance, true);
+    return btoa(String.fromCharCode(...bytes));
+  }
+
+  function partyCoinNode(amount: bigint, coinType = coin, owner = deposit) {
+    return {
+      outputState: {
+        owner: { __typename: 'ConsensusAddressOwner', address: { address: owner } },
+        asMoveObject: {
+          contents: {
+            type: { repr: `0x2::coin::Coin<${coinType}>` },
+            bcs: encodeCoinBcs(amount),
+          },
+        },
+      },
+    };
+  }
+
+  it('does not count a pure party-object coin payment as paid', async () => {
+    const found = transaction([change({ amount: '25000000' })], {
+      objectChanges: {
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: [partyCoinNode(25_000_000n)],
+      },
+    });
+
+    expect((await lookUp(SUI_DIGEST, usdc, suiNode(found))).status).toBe('not_seen');
+  });
+
+  it('counts a mixed party + normal coin payment only when normal portion is positive', async () => {
+    const found = transaction([change({ amount: '30000000' })], {
+      objectChanges: {
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: [partyCoinNode(25_000_000n)],
+      },
+    });
+
+    expect((await lookUp(SUI_DIGEST, usdc, suiNode(found))).status).toBe('matched');
+  });
+
+  it('paginates objectChanges past 50 nodes to detect a party coin on page 2', async () => {
+    const first = transaction([change({ amount: '25000000' })], {
+      objectChanges: {
+        pageInfo: { hasNextPage: true, endCursor: 'cursor-1' },
+        nodes: Array.from({ length: 50 }, () => ({})),
+      },
+    });
+    const pagedNode: Nodes = (_url, { query = '' }) =>
+      Response.json({
+        data: {
+          transaction: query.includes('$after')
+            ? {
+                effects: {
+                  objectChanges: {
+                    pageInfo: { hasNextPage: false, endCursor: null },
+                    nodes: [partyCoinNode(25_000_000n)],
+                  },
+                },
+              }
+            : first,
+        },
+      });
+
+    expect((await lookUp(SUI_DIGEST, usdc, pagedNode)).status).toBe('not_seen');
+  });
+
+  it.each([
+    [
+      'objectChanges is missing',
+      transaction([change()], { objectChanges: null }),
+    ],
+    [
+      'a ConsensusAddressOwner Coin has malformed BCS',
+      transaction([change()], {
+        objectChanges: {
+          pageInfo: { hasNextPage: false, endCursor: null },
+          nodes: [
+            {
+              outputState: {
+                owner: { __typename: 'ConsensusAddressOwner', address: { address: deposit } },
+                asMoveObject: {
+                  contents: { type: { repr: `0x2::coin::Coin<${coin}>` }, bcs: btoa('short') },
+                },
+              },
+            },
+          ],
+        },
+      }),
+    ],
+    [
+      'objectChanges claims hasNextPage with no endCursor',
+      transaction([change()], {
+        objectChanges: {
+          pageInfo: { hasNextPage: true, endCursor: null },
+          nodes: [],
+        },
+      }),
+    ],
+  ])('fails closed to unknown when %s', async (_case, found) => {
+    expect(await lookUp(SUI_DIGEST, usdc, suiNode(found))).toMatchObject({
+      status: 'not_seen',
+      headline: 'Found on Sui',
+    });
+  });
+
+  it('fails closed to unknown when objectChanges exceeds the 25-page cap', async () => {
+    let page = 0;
+    const endlessNode: Nodes = () => {
+      page += 1;
+      return Response.json({
+        data: {
+          transaction: {
+            effects: {
+              status: 'SUCCESS',
+              checkpoint: { sequenceNumber: 42 },
+              balanceChangesJson: [change()],
+              objectChanges: {
+                pageInfo: { hasNextPage: true, endCursor: `cursor-${String(page)}` },
+                nodes: [],
+              },
+            },
+          },
+        },
+      });
+    };
+
+    expect(await lookUp(SUI_DIGEST, usdc, endlessNode)).toMatchObject({
+      status: 'not_seen',
+      headline: 'Found on Sui',
+    });
+    expect(page).toBe(25);
   });
 
   it.each([

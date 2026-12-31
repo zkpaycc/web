@@ -304,12 +304,34 @@ const readSolanaTx: ReadTx = async (node, question) => {
   return { outcome: status.err === null ? 'unknown' : 'failed', isConfirmed: status.confirmationStatus === commitment };
 };
 
+const MAX_OBJECT_CHANGE_PAGES = 25;
+const SUI_OBJECT_CHANGE_NODES = `pageInfo { hasNextPage endCursor }
+        nodes {
+          inputState {
+            owner {
+              __typename
+              ... on ConsensusAddressOwner { address { address } }
+            }
+            asMoveObject { contents { type { repr } bcs } }
+          }
+          outputState {
+            owner {
+              __typename
+              ... on ConsensusAddressOwner { address { address } }
+            }
+            asMoveObject { contents { type { repr } bcs } }
+          }
+        }`;
+
 const SUI_TX_QUERY = `query ($digest: String!) {
   transaction(digest: $digest) {
     effects {
       status
       checkpoint { sequenceNumber }
       balanceChangesJson
+      objectChanges(first: 50) {
+        ${SUI_OBJECT_CHANGE_NODES}
+      }
       events(first: 50) {
         nodes {
           contents {
@@ -317,6 +339,16 @@ const SUI_TX_QUERY = `query ($digest: String!) {
             bcs
           }
         }
+      }
+    }
+  }
+}`;
+
+const SUI_OBJECT_CHANGES_PAGE_QUERY = `query ($digest: String!, $after: String!) {
+  transaction(digest: $digest) {
+    effects {
+      objectChanges(first: 50, after: $after) {
+        ${SUI_OBJECT_CHANGE_NODES}
       }
     }
   }
@@ -335,6 +367,29 @@ interface SuiEventNode {
   } | null;
 }
 
+interface SuiObjectState {
+  readonly owner?: {
+    readonly __typename: string;
+    readonly address?: { readonly address?: string | null } | null;
+  } | null;
+  readonly asMoveObject?: {
+    readonly contents?: {
+      readonly type?: { readonly repr?: string | null } | null;
+      readonly bcs?: string | null;
+    } | null;
+  } | null;
+}
+
+interface SuiObjectChangeNode {
+  readonly inputState?: SuiObjectState | null;
+  readonly outputState?: SuiObjectState | null;
+}
+
+interface SuiObjectChangesConnection {
+  readonly pageInfo: { readonly hasNextPage: boolean; readonly endCursor: string | null };
+  readonly nodes: readonly SuiObjectChangeNode[];
+}
+
 interface SuiAnswer {
   readonly errors?: readonly unknown[];
   readonly data?: {
@@ -343,16 +398,114 @@ interface SuiAnswer {
         readonly status: string;
         readonly checkpoint: { readonly sequenceNumber: number } | null;
         readonly balanceChangesJson: readonly SuiBalanceChange[] | null;
+        readonly objectChanges?: SuiObjectChangesConnection | null;
         readonly events?: { readonly nodes?: readonly SuiEventNode[] } | null;
       };
     } | null;
   } | null;
 }
 
+interface SuiObjectChangesPageAnswer {
+  readonly errors?: readonly unknown[];
+  readonly data?: {
+    readonly transaction?: {
+      readonly effects?: {
+        readonly objectChanges?: SuiObjectChangesConnection | null;
+      } | null;
+    } | null;
+  } | null;
+}
+
+const SUI_COIN_TYPE = `${normalizeSuiAddress('0x2')}::coin::Coin`;
+const COIN_GENERIC = /^([^<]+)<(.+)>$/;
+
 function normalizeSuiCoinType(raw: string): string {
-  const [address = '', ...path] = raw.split('::');
-  const prefixed = address.startsWith('0x') ? address : `0x${address}`;
-  return [normalizeSuiAddress(prefixed), ...path].join('::');
+  const compact = raw.trim().replace(/\s*([<>,])\s*/g, '$1');
+  return compact.replace(
+    /(^|[<,])(?:0x)?([0-9a-fA-F]{1,64})(?=::)/g,
+    (_match, separator: string, hex: string) => `${separator}${normalizeSuiAddress(`0x${hex}`)}`,
+  );
+}
+
+function extractCoinType(objectType: string | undefined): string | undefined {
+  if (objectType === undefined) return undefined;
+  const match = COIN_GENERIC.exec(objectType.trim());
+  const outer = match?.[1];
+  const inner = match?.[2];
+  if (outer === undefined || inner === undefined) return undefined;
+  if (normalizeSuiCoinType(outer) !== SUI_COIN_TYPE) return undefined;
+  return normalizeSuiCoinType(inner);
+}
+
+function decodeCoinBalanceBcs(bcs: string): bigint | undefined {
+  try {
+    const binary = atob(bcs);
+    if (binary.length !== 40) return undefined;
+    const bytes = new Uint8Array(40);
+    for (let i = 0; i < 40; i += 1) bytes[i] = binary.charCodeAt(i);
+    return new DataView(bytes.buffer).getBigUint64(32, true);
+  } catch {
+    return undefined;
+  }
+}
+
+function partyKey(address: string, coinType: string): string {
+  return `${normalizeSuiAddress(address)}|${normalizeSuiCoinType(coinType)}`;
+}
+
+function recordPartyState(
+  deltas: Map<string, bigint>,
+  state: SuiObjectState | null | undefined,
+  sign: 1n | -1n,
+): boolean {
+  if (state?.owner?.__typename !== 'ConsensusAddressOwner') return true;
+  const ownerAddress = state.owner.address?.address;
+  if (typeof ownerAddress !== 'string') return false;
+  const contents = state.asMoveObject?.contents;
+  const repr = contents?.type?.repr;
+  if (typeof repr !== 'string') return false;
+  const coinType = extractCoinType(repr);
+  if (coinType === undefined) return true;
+  if (typeof contents?.bcs !== 'string') return false;
+  const balance = decodeCoinBalanceBcs(contents.bcs);
+  if (balance === undefined) return false;
+  const key = partyKey(ownerAddress, coinType);
+  deltas.set(key, (deltas.get(key) ?? 0n) + sign * balance);
+  return true;
+}
+
+function suiPartyCoinDeltas(nodes: readonly SuiObjectChangeNode[]): Map<string, bigint> | undefined {
+  const deltas = new Map<string, bigint>();
+  for (const node of nodes) {
+    if (!recordPartyState(deltas, node.inputState, -1n)) return undefined;
+    if (!recordPartyState(deltas, node.outputState, 1n)) return undefined;
+  }
+  return deltas;
+}
+
+async function readAllSuiObjectChanges(
+  node: string,
+  hash: string,
+  firstPage: SuiObjectChangesConnection | null | undefined,
+  fetchFn: typeof fetch,
+): Promise<readonly SuiObjectChangeNode[] | undefined> {
+  if (firstPage === null || firstPage === undefined) return undefined;
+  const nodes = [...firstPage.nodes];
+  let { pageInfo } = firstPage;
+  for (let page = 1; pageInfo.hasNextPage; page += 1) {
+    if (page >= MAX_OBJECT_CHANGE_PAGES || !pageInfo.endCursor) return undefined;
+    const answer = await postJson<SuiObjectChangesPageAnswer>(
+      node,
+      { query: SUI_OBJECT_CHANGES_PAGE_QUERY, variables: { digest: hash, after: pageInfo.endCursor } },
+      fetchFn,
+    );
+    if (answer?.errors !== undefined) return undefined;
+    const nextPage = answer?.data?.transaction?.effects?.objectChanges;
+    if (nextPage === null || nextPage === undefined) return undefined;
+    nodes.push(...nextPage.nodes);
+    pageInfo = nextPage.pageInfo;
+  }
+  return nodes;
 }
 
 function trustedSuiPackageId({ network, expected }: TxQuestion): string | undefined {
@@ -360,10 +513,27 @@ function trustedSuiPackageId({ network, expected }: TxQuestion): string | undefi
   return PAY_REGISTRY.getSchemeDeployment(network.caip2, 'sui/1')?.packageId;
 }
 
-function suiCredits(changes: readonly SuiBalanceChange[]): Credit[] {
-  return changes
-    .filter(({ amount }) => BigInt(amount) > 0n)
-    .map(({ address, coinType }) => ({ to: normalizeSuiAddress(address), asset: normalizeAsset('sui', coinType) }));
+function suiCredits(changes: readonly SuiBalanceChange[], partyDeltas: ReadonlyMap<string, bigint>): Credit[] {
+  const remaining = new Map(partyDeltas);
+  const credits: Credit[] = [];
+  for (const { address, coinType, amount } of changes) {
+    const key = partyKey(address, coinType);
+    const partyDelta = remaining.get(key) ?? 0n;
+    remaining.delete(key);
+    if (BigInt(amount) - partyDelta > 0n) {
+      credits.push({ to: normalizeSuiAddress(address), asset: normalizeAsset('sui', coinType) });
+    }
+  }
+  for (const [key, partyDelta] of remaining) {
+    if (-partyDelta > 0n) {
+      const sep = key.indexOf('|');
+      credits.push({
+        to: key.slice(0, sep),
+        asset: normalizeAsset('sui', key.slice(sep + 1)),
+      });
+    }
+  }
+  return credits;
 }
 
 async function suiSweptCredits(
@@ -393,12 +563,16 @@ const readSuiTx: ReadTx = async (node, question) => {
   const tx = answer?.data?.transaction;
   if (tx === null || tx === undefined) return tx;
 
-  const { status, checkpoint, balanceChangesJson, events } = tx.effects;
+  const { status, checkpoint, balanceChangesJson, objectChanges, events } = tx.effects;
   const isConfirmed = checkpoint !== null;
   if (status === 'FAILURE') return { outcome: 'failed', isConfirmed };
   if (status !== 'SUCCESS' || balanceChangesJson === null) return { outcome: 'unknown', isConfirmed };
+  const allObjectChanges = await readAllSuiObjectChanges(node, hash, objectChanges, fetchFn);
+  if (allObjectChanges === undefined) return { outcome: 'unknown', isConfirmed };
+  const partyDeltas = suiPartyCoinDeltas(allObjectChanges);
+  if (partyDeltas === undefined) return { outcome: 'unknown', isConfirmed };
   const swept = await suiSweptCredits(events?.nodes ?? [], trustedSuiPackageId(question)).catch(() => []);
-  return { outcome: 'succeeded', isConfirmed, credits: [...suiCredits(balanceChangesJson), ...swept] };
+  return { outcome: 'succeeded', isConfirmed, credits: [...suiCredits(balanceChangesJson, partyDeltas), ...swept] };
 };
 
 export function normalizeAddress(family: TxLookupFamily, raw: string): string {

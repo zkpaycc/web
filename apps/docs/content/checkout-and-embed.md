@@ -103,7 +103,7 @@ Your page must not send `Cross-Origin-Opener-Policy: same-origin`, because that 
 On a page without a build step, load one script and place a button. It needs a payment that your server created:
 
 ```html
-<script type="module" src="https://unpkg.com/@zkpay/checkout@2.9.0/dist/browser.js"></script>
+{{CHECKOUT_BROWSER_SCRIPT}}
 
 <zkpay-pay-button
   payment-id="zkpay1..."
