@@ -50,7 +50,7 @@ export async function checkOwnerProof(
     livemode: destination.livemode,
     address: addressOf(destination.destination),
   };
-  if (text === null || !isTextFor(wallet, text, { merchant, origin: window.location.origin })) {
+  if (!isTextFor(wallet, text, { merchant, origin: window.location.origin })) {
     return {
       status: 'refused',
       reason: `The text that the owner signed doesn't name this ${name} address.`,
@@ -81,7 +81,7 @@ function walletOnRecord(
   { signed_by: signedBy }: Destination,
 ): SigningWallet | undefined {
   const [family = ''] = owner.split(':');
-  const chainId = Number(signedBy?.split(':')[1]) || undefined;
+  const chainId = Number(signedBy.split(':')[1]) || undefined;
   return isFamily(family) ? { family, address: addressOf(owner), chainId } : undefined;
 }
 

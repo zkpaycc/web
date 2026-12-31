@@ -622,8 +622,7 @@ export class FakeApi {
         payment.owner?.reference_id === query['reference_id']) &&
       (query['created_from'] === undefined || payment.created_at >= query['created_from']) &&
       (query['created_to'] === undefined || payment.created_at < query['created_to']) &&
-      (query['exception'] === undefined ||
-        (payment.exceptions.length > 0 && !payment.owner?.resolution));
+      (query['exception'] === undefined || needsDecision(payment));
     return ok(pageOf(this.#merchantOf(call).payments.filter(isWanted), query));
   }
 
@@ -839,6 +838,10 @@ function isSame(one: WalletId, other: WalletId): boolean {
   return (
     one.family === other.family && one.address.toLowerCase() === other.address.toLowerCase()
   );
+}
+
+function needsDecision({ amount_status: amountStatus, exceptions, owner }: Payment): boolean {
+  return (amountStatus === 'partial' || exceptions.length > 0) && !owner?.resolution;
 }
 
 function named({ id, displayName }: FakeMerchant): Pick<Merchant, 'id' | 'display_name'> {

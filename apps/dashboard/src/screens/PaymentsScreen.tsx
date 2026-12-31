@@ -213,12 +213,7 @@ interface RowProps extends CheckedPayment {
 }
 
 function ExceptionTags({ payment }: { readonly payment: Payment }): ReactElement | null {
-  const tags = [
-    ...(payment.amount_status === 'partial' && !payment.exceptions.includes('partial')
-      ? ['partial']
-      : []),
-    ...payment.exceptions,
-  ];
+  const tags = [...(payment.amount_status === 'partial' ? ['partial'] : []), ...payment.exceptions];
   if (tags.length === 0) return null;
   return (
     <div className="mt-1 flex flex-wrap gap-1">

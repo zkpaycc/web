@@ -43,7 +43,6 @@ const FORWARD_STATES: Readonly<Record<string, string>> = {
   pending: 'Waiting to forward',
   forwarded: 'Sent to you',
   held: 'Held',
-  forward_failed: 'Could not be forwarded',
 };
 
 const EXCEPTIONS = {

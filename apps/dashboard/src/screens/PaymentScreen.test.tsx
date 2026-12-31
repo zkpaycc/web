@@ -120,7 +120,7 @@ describe('PaymentScreen', () => {
   });
 
   it('records a decision, and takes it back', async () => {
-    await open({ status: 'partial', exceptions: ['partial'] });
+    await open({ status: 'partial', amount_status: 'partial' });
 
     click('Accept as paid');
     await screen.findByText('You accepted it as paid.');

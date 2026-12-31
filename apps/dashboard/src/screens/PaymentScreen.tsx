@@ -248,9 +248,8 @@ function deliverySummary(
   if (deliveries.some((d) => d.status === 'delivered')) {
     return { label: 'delivered', variant: 'success' };
   }
-  const failing = deliveries.find((d) => d.status === 'failed' || d.status === 'dead');
-  if (failing !== undefined) {
-    return { label: failing.status, variant: 'warning' };
+  if (deliveries.some((d) => d.status === 'failed')) {
+    return { label: 'failed', variant: 'warning' };
   }
   return { label: deliveries[0]?.status ?? 'pending', variant: 'outline' };
 }
