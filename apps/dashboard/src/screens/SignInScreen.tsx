@@ -53,7 +53,7 @@ export function SignInScreen({ reason, onSignedIn }: SignInScreenProps): ReactEl
   });
 
   return (
-    <Card className="shadow-sm">
+    <Card className="rounded-3xl shadow-stage">
       <title>Sign in - zkpay dashboard</title>
       <CardHeader>
         <CardTitle render={<h1 className="text-2xl font-semibold tracking-tight" />}>

@@ -209,7 +209,11 @@ export function WalletPay({
         <SpokenNote variant="warning" Icon={AlertTriangleIcon} lines={balanceWarnings} />
       ) : null}
       {hint === undefined ? null : <Note>{hint}</Note>}
-      {notice === undefined || payment === undefined ? null : <WalletNotice notice={notice} payment={payment} />}
+      {notice === undefined || payment === undefined ? null : (
+        <div key={notice.kind} className="min-h-14 motion-safe:animate-stage-enter">
+          <WalletNotice notice={notice} payment={payment} />
+        </div>
+      )}
       <div className="flex flex-col gap-1 text-sm text-pretty text-muted-foreground">
         {main.connection === undefined ? (
           <p>{text.connectFirst}</p>

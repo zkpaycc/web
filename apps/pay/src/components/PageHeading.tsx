@@ -10,8 +10,13 @@ export function PageHeading({ takesFocus = false, children }: PageHeadingProps) 
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!takesFocus) return;
-    heading.current?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    const node = heading.current;
+    node?.focus({ preventScroll: true });
+    const rect = node?.getBoundingClientRect();
+    if (rect !== undefined && rect.top < 0) {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
+    }
   }, [takesFocus]);
 
   return (

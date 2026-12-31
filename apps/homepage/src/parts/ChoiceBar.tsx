@@ -11,7 +11,7 @@ export function ChoiceBar({ name, choices, defaultValue }: ChoiceBarProps) {
       {choices.map(({ value, label }) => (
         <label
           key={value}
-          className="relative flex min-h-11 items-center justify-center rounded-lg border border-transparent px-2 text-center text-xs font-medium text-muted-foreground tabular-nums transition-colors select-none hover:text-foreground has-checked:border-border has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs contrast-more:has-checked:border-foreground sm:px-5 sm:text-sm dark:has-checked:bg-accent forced-colors:has-checked:border-[Highlight] forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText] forced-colors:has-checked:forced-color-adjust-none"
+          className="relative flex min-h-11 items-center justify-center rounded-lg border border-transparent px-2 text-center text-sm font-medium text-muted-foreground tabular-nums transition-[color,background-color,border-color,box-shadow] duration-200 ease-out select-none hover:text-foreground has-checked:border-border has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs contrast-more:has-checked:border-foreground sm:px-5 dark:has-checked:bg-accent forced-colors:has-checked:border-[Highlight] forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText] forced-colors:has-checked:forced-color-adjust-none"
         >
           <input
             type="radio"

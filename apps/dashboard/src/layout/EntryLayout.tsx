@@ -1,6 +1,5 @@
 import { ZkpayLogo } from '@zkpay/ui/brand/logo';
 import { AppFooter } from '@zkpay/ui/components/app-footer';
-import { Badge } from '@zkpay/ui/components/badge';
 import { DisplaySettings } from '@zkpay/ui/components/display-settings';
 import { SkipLink } from '@zkpay/ui/components/skip-link';
 import type { ReactElement, ReactNode } from 'react';
@@ -8,13 +7,14 @@ import { UnsavedKeysPanel } from '../account/unsaved-keys.tsx';
 
 export function EntryLayout({ children }: { readonly children: ReactNode }): ReactElement {
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div className="flex min-h-dvh flex-col bg-background bg-ambient-surface bg-size-[100%_44rem] bg-no-repeat text-foreground">
       <SkipLink />
-      <header className="border-b bg-card">
-        <div className="mx-auto flex min-h-14 w-full max-w-lg items-center justify-between gap-3 px-4 sm:px-6">
+      <header className="bg-transparent">
+        <div className="mx-auto flex min-h-16 w-full max-w-lg items-center justify-between gap-3 px-4 sm:px-6">
           <span className="flex items-center gap-2.5">
-            <ZkpayLogo />
-            <Badge>Dashboard</Badge>
+            <ZkpayLogo className="h-5 w-auto sm:h-6" />
+            <span aria-hidden="true" className="h-4 w-px bg-border" />
+            <span className="text-sm font-medium text-muted-foreground">Dashboard</span>
           </span>
           <DisplaySettings />
         </div>

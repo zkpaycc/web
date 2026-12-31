@@ -70,7 +70,7 @@ function ForwardCard({ payment, wallets, recipientRef, onSent }: ForwardCardProp
   const isEmpty = balances.every(({ amount }) => amount === 0n);
   const canForward = balances.some(({ amount }) => amount > 1n);
   return (
-    <Card>
+    <Card className="rounded-2xl shadow-surface">
       <CardContent className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 md:gap-10">
         <AddressBlock
           ref={recipientRef}
@@ -155,7 +155,7 @@ function RecoverCommand({ payment: { activeRpcUrl, display, id } }: Pick<ToolPro
   const source = rpcUrl === undefined ? '<RPC_URL>' : `'${rpcUrl.replaceAll("'", "'\\''")}'`;
   const command = `${RECOVER_CLI} sweep ${id} --rpc ${source} --key env:SWEEPER_KEY`;
   return (
-    <Card data-testid="explorer-forward-recovery-panel" data-source="local">
+    <Card data-testid="explorer-forward-recovery-panel" data-source="local" className="rounded-2xl shadow-surface">
       <CardHeader>
         <CardTitle>{text.cli}</CardTitle>
         <CardDescription>{text.cliHint}</CardDescription>

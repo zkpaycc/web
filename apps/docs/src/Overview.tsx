@@ -1,4 +1,17 @@
-import { ArrowRightIcon, InfoIcon } from 'lucide-react';
+import {
+  AlertCircleIcon,
+  ArrowRightIcon,
+  BookOpenIcon,
+  Code2Icon,
+  FileCode2Icon,
+  InfoIcon,
+  LayersIcon,
+  RepeatIcon,
+  RocketIcon,
+  ShieldAlertIcon,
+  WebhookIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { DESCRIPTION, openNetworkNames } from '@zkpay/site';
 import { CodeBlock } from '@zkpay/site/code-block';
 import { Heading } from '@zkpay/site/heading';
@@ -23,14 +36,14 @@ const RESPONSE = `{
   "amount": "10000000",
   "network": "eip155:84532",
   "deposit_address": "0x5cE1...",
-  "checkout_url": "https://pay.zkpay.cc/p/zkpay1qgqs...",
-  ...
+  "checkout_url": "https://pay.zkpay.cc/p/zkpay1qgqs..."
 }`;
 
 interface Topic {
   readonly href: string;
   readonly title: string;
   readonly text: string;
+  readonly Icon: LucideIcon;
 }
 
 const TASKS: readonly Topic[] = [
@@ -38,39 +51,55 @@ const TASKS: readonly Topic[] = [
     href: '/checkout-and-embed',
     title: 'Add a checkout',
     text: 'Redirect to the hosted page, open it in a popup, or show the payment on your own page.',
+    Icon: LayersIcon,
   },
   {
     href: '/payment-channels',
     title: 'Take repeated deposits',
     text: 'Give each customer one address that they can pay again and again.',
+    Icon: RepeatIcon,
   },
   {
     href: '/webhooks',
     title: 'Get told about payments',
     text: 'Receive a signed event for each change, and fulfil the order when the money is confirmed.',
+    Icon: WebhookIcon,
   },
   {
     href: '/payment-statuses',
     title: 'Handle every outcome',
     text: 'Know what to do when a customer pays late, too little, too much or in another coin.',
+    Icon: ShieldAlertIcon,
   },
   {
     href: '/integrations',
     title: 'Start from your framework',
     text: 'Complete routes for Next.js, Express, Hono, Python, Go and PHP.',
+    Icon: Code2Icon,
   },
   {
     href: '/go-live',
     title: 'Go live',
     text: 'A checklist for your destinations, keys, webhooks and fulfilment.',
+    Icon: RocketIcon,
   },
 ];
 
 const REFERENCES: readonly Topic[] = [
-  { href: API_PATH, title: 'API reference', text: 'Every route and webhook event, with samples.' },
-  { href: '/errors', title: 'Error codes', text: 'What each code means and how to fix it.' },
-  { href: 'https://github.com/zkpaycc/ts-sdk', title: 'TypeScript SDK', text: 'Create, check and embed payments from Node.js and the browser.' },
-  { href: 'https://github.com/zkpaycc/spec', title: 'Payment id format', text: 'The open format behind every payment id and address.' },
+  { href: API_PATH, title: 'API reference', text: 'Every route and webhook event, with samples.', Icon: FileCode2Icon },
+  { href: '/errors', title: 'Error codes', text: 'What each code means and how to fix it.', Icon: AlertCircleIcon },
+  {
+    href: 'https://github.com/zkpaycc/ts-sdk',
+    title: 'TypeScript SDK',
+    text: 'Create, check and embed payments from Node.js and the browser.',
+    Icon: Code2Icon,
+  },
+  {
+    href: 'https://github.com/zkpaycc/spec',
+    title: 'Payment id format',
+    text: 'The open format behind every payment id and address.',
+    Icon: BookOpenIcon,
+  },
 ];
 
 const STEPS: readonly { readonly title: string; readonly text: string }[] = [
@@ -83,13 +112,27 @@ const STEPS: readonly { readonly title: string; readonly text: string }[] = [
 function TopicLinks({ topics }: { readonly topics: readonly Topic[] }) {
   return (
     <ul role="list" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      {topics.map(({ href, title, text }) => (
-        <li key={href} className="relative rounded-2xl border bg-card p-5 pe-12 shadow-xs transition-colors hover:border-primary">
-          <a href={href} className="rounded-xs text-lg font-semibold tracking-tight after:absolute after:inset-0">
-            {title}
-          </a>
-          <p className="mt-1 text-sm text-pretty text-muted-foreground">{text}</p>
-          <ArrowRightIcon aria-hidden="true" className="absolute inset-e-5 top-6.5 size-4 text-muted-foreground" />
+      {topics.map(({ href, title, text, Icon }) => (
+        <li
+          key={href}
+          className="group/topic relative flex flex-col gap-3 rounded-2xl border bg-card p-5 pe-12 shadow-surface transition-[border-color,box-shadow] duration-200 ease-out hover:border-primary/50 hover:shadow-stage sm:flex-row sm:gap-4"
+        >
+          <span
+            aria-hidden="true"
+            className="flex size-10 shrink-0 items-center justify-center rounded-xl border bg-muted/60 text-primary"
+          >
+            <Icon className="size-4.5" />
+          </span>
+          <div className="min-w-0">
+            <a href={href} className="rounded-xs text-lg font-semibold tracking-tight after:absolute after:inset-0">
+              {title}
+            </a>
+            <p className="mt-1 text-sm text-pretty text-muted-foreground">{text}</p>
+          </div>
+          <ArrowRightIcon
+            aria-hidden="true"
+            className="absolute inset-e-5 top-6.5 size-4 text-muted-foreground transition-transform duration-200 ease-out group-hover/topic:translate-x-0.5 group-hover/topic:text-primary rtl:group-hover/topic:-translate-x-0.5"
+          />
         </li>
       ))}
     </ul>
@@ -131,7 +174,7 @@ export function Overview() {
           <CodeBlock language="sh" title="Request">
             {REQUEST}
           </CodeBlock>
-          <CodeBlock language="text" title="Response">
+          <CodeBlock language="json" title="Response">
             {RESPONSE}
           </CodeBlock>
         </div>

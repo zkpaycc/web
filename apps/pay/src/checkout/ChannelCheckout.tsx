@@ -4,10 +4,12 @@ import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
 import { Badge } from '@zkpay/ui/components/badge';
 import { Button, buttonVariants } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
+import { useUiStrings } from '@zkpay/ui/components/ui-provider';
 import { cn } from 'cn';
 import { ArrowLeftIcon, CircleCheckIcon, InfoIcon, XIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Money } from '../components/Money.tsx';
+import { PaymentContextBar } from '../components/PaymentContextBar.tsx';
 import { SentCard } from '../components/SentCard.tsx';
 import { useLanguage } from '../language.tsx';
 import { formatMoney, listedCoin, UNKNOWN_COIN } from '../money.ts';
@@ -31,6 +33,7 @@ interface ChannelCheckoutProps {
   readonly sent: SentTransfer | undefined;
   readonly sentTxState?: SentTxState | undefined;
   readonly isOnItsWay: boolean;
+  readonly hasTransitioned?: boolean;
   readonly popupBridge: PopupBridge;
   readonly payCard: ReactNode;
   readonly payAgain: ReactNode;
@@ -46,11 +49,13 @@ export function ChannelCheckout({
   sent,
   sentTxState,
   isOnItsWay,
+  hasTransitioned = false,
   popupBridge,
   payCard,
   payAgain,
 }: ChannelCheckoutProps) {
   const language = useLanguage();
+  const ui = useUiStrings();
   const {
     arrivals: arrivalText,
     channel: channelText,
@@ -138,29 +143,32 @@ export function ChannelCheckout({
         ) : null}
       </div>
 
-      <Card data-slot="channel-kpis" className="@container py-0">
-        <CardContent className="grid grid-cols-1 gap-3 py-4 sm:gap-6 @2xs:grid-cols-3">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <p className="text-[11px]/tight font-medium text-muted-foreground sm:text-xs">
+      <div className="@container">
+        <div
+          data-slot="channel-kpis"
+          className="grid grid-cols-1 divide-y rounded-2xl border bg-card shadow-surface @2xs:grid-cols-3 @2xs:divide-x @2xs:divide-y-0"
+        >
+          <div className="flex min-w-0 flex-col gap-0.5 px-4 py-3.5 sm:px-5 sm:py-4">
+            <p className="text-xs font-medium text-muted-foreground">
               {channelText.totalReceived}
             </p>
             <p className="text-sm font-semibold tabular-nums sm:text-lg">
               {known === undefined ? '-' : <Money amount={received} coin={coin} />}
             </p>
           </div>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <p className="text-[11px]/tight font-medium text-muted-foreground sm:text-xs">
+          <div className="flex min-w-0 flex-col gap-0.5 px-4 py-3.5 sm:px-5 sm:py-4">
+            <p className="text-xs font-medium text-muted-foreground">
               {channelText.paymentsReceived}
             </p>
             <p className="text-sm font-semibold tabular-nums sm:text-lg">
               {known === undefined ? '-' : String(orderedTransfers.length)}
             </p>
           </div>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <p className="text-[11px]/tight font-medium text-muted-foreground sm:text-xs">
+          <div className="flex min-w-0 flex-col gap-0.5 px-4 py-3.5 sm:px-5 sm:py-4">
+            <p className="text-xs font-medium text-muted-foreground">
               {channelText.statusLabel}
             </p>
-            <p className="flex items-center gap-1.5 text-sm font-semibold sm:gap-2 sm:text-lg">
+            <p className="flex items-center gap-2 text-sm font-semibold sm:text-lg">
               <span
                 aria-hidden="true"
                 className={cn(
@@ -173,11 +181,15 @@ export function ChannelCheckout({
               <span>{statusLabel}</span>
             </p>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {showArrivalBanner ? (
-        <Alert variant="success" role="status" className="flex items-start justify-between gap-2">
+        <Alert
+          variant="success"
+          role="status"
+          className="flex items-start justify-between gap-2 motion-safe:animate-stage-enter"
+        >
           <div className="flex items-start gap-2">
             <CircleCheckIcon className="mt-0.5 size-4 shrink-0" />
             <AlertDescription>
@@ -188,8 +200,8 @@ export function ChannelCheckout({
           </div>
           <button
             type="button"
-            aria-label="Dismiss"
-            className="shrink-0 rounded-sm p-1 text-current opacity-70 hover:opacity-100"
+            aria-label={ui.close}
+            className="shrink-0 rounded-sm p-1 text-current opacity-70 transition-opacity duration-150 ease-out hover:opacity-100"
             onClick={() => {
               setDismissedKey(latestKey);
             }}
@@ -217,6 +229,8 @@ export function ChannelCheckout({
       {isOnItsWay && sent !== undefined ? (
         <>
           <SentCard
+            header={<PaymentContextBar terms={terms} />}
+            animate={hasTransitioned}
             heading={walletText.sent(sent.wallet)}
             next={walletText.sentNext}
             caip2={display.caip2}

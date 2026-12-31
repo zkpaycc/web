@@ -18,6 +18,7 @@ export interface TableProps {
   readonly emptyAction?: ReactNode;
   readonly emptyIcon?: ReactNode;
   readonly mobileCards?: readonly ReactNode[];
+  readonly framed?: boolean;
   readonly children: readonly ReactNode[];
 }
 
@@ -29,6 +30,7 @@ export function Table({
   emptyAction,
   emptyIcon,
   mobileCards,
+  framed = true,
   children,
 }: TableProps): ReactElement {
   const isDesktop = useIsDesktop();
@@ -56,21 +58,33 @@ export function Table({
 
   const normalized = columns.map((col) => (typeof col === 'string' ? { label: col, align: 'start' as const } : col));
 
+  const table = (
+    <UiTable label={caption}>
+      <caption className="sr-only">{caption}</caption>
+      <TableHeader>
+        <TableRow>
+          {normalized.map(({ label, align }) => (
+            <TableHead key={label} className={align === 'end' ? 'text-end' : undefined}>
+              {label}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>{children}</TableBody>
+    </UiTable>
+  );
+
+  if (!framed) {
+    return mobileCards === undefined ? (
+      table
+    ) : (
+      <div className="hidden md:block">{table}</div>
+    );
+  }
+
   return (
     <Card className={mobileCards === undefined ? 'overflow-hidden' : 'hidden overflow-hidden md:flex'}>
-      <UiTable label={caption}>
-        <caption className="sr-only">{caption}</caption>
-        <TableHeader>
-          <TableRow>
-            {normalized.map(({ label, align }) => (
-              <TableHead key={label} className={align === 'end' ? 'text-end' : undefined}>
-                {label}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>{children}</TableBody>
-      </UiTable>
+      {table}
     </Card>
   );
 }

@@ -20,12 +20,12 @@ export function CodeTabs({ groupName, samples }: CodeTabsProps): ReactElement {
   }
   return (
     <CodeFrame data-tabs="">
-      <figcaption className="flex items-center justify-between gap-2 border-b ps-1.5 pe-1">
+      <figcaption className="flex items-center justify-between gap-2 rounded-t-xl border-b bg-muted/40 ps-1.5 pe-1">
         <div role="radiogroup" aria-label="Language" className="flex min-w-0 flex-wrap">
           {samples.map(({ language, code }, index) => (
             <label
               key={language}
-              className="relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground has-checked:text-foreground has-checked:after:absolute has-checked:after:inset-x-2.5 has-checked:after:-bottom-px has-checked:after:h-0.5 has-checked:after:bg-primary"
+              className="relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground has-checked:text-foreground has-checked:after:absolute has-checked:after:inset-x-2.5 has-checked:after:-bottom-px has-checked:after:h-0.5 has-checked:after:bg-primary"
             >
               <input
                 type="radio"

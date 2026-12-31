@@ -62,10 +62,10 @@ export function LookupCard({ isPageHeading }: { readonly isPageHeading: boolean 
     target?.kind === 'transaction' && lookup.result?.foundNetworkCaip2 === undefined ? target.addressPath : undefined;
 
   return (
-    <Card>
+    <Card className="rounded-3xl shadow-stage">
       <CardContent className="gap-6">
         <div className="flex flex-col gap-2">
-          <Heading className={cn('font-semibold text-balance', isPageHeading ? 'text-2xl' : 'text-lg')}>
+          <Heading className={cn('font-semibold tracking-tight text-balance', isPageHeading ? 'text-2xl sm:text-3xl' : 'text-lg')}>
             {text.heading}
           </Heading>
           <p className="max-w-2xl text-pretty text-muted-foreground">{text.intro}</p>

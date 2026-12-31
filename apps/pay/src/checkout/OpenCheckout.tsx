@@ -1,9 +1,11 @@
 import type { StatusText } from '@zkpay/i18n';
+import { validateReturnUrl } from '@zkpay/i18n';
 import { isDetectedInFull, isPaid } from '@zkpay/sdk';
-import { Button } from '@zkpay/ui/components/button';
+import { Button, buttonVariants } from '@zkpay/ui/components/button';
 import { useAnnounce } from '@zkpay/ui/components/ui-provider';
 import { useFocusAfterAlert } from '@zkpay/ui/lib/use-focus-after-alert';
-import { ChevronDownIcon } from 'lucide-react';
+import { cn } from 'cn';
+import { ArrowLeftIcon, ChevronDownIcon } from 'lucide-react';
 import { lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NetworkDown } from '../components/NetworkDown.tsx';
 import { UncheckedAddress } from '../components/UncheckedAddress.tsx';
@@ -69,11 +71,11 @@ function PayAgain({ label, hint, children }: PayAgainProps) {
           }}
         >
           {label}
-          <ChevronDownIcon className={isOpen ? 'rotate-180' : undefined} />
+          <ChevronDownIcon className={cn('transition-transform duration-200 ease-out', isOpen && 'rotate-180')} />
         </Button>
         {hint === undefined ? null : <p className="text-sm text-muted-foreground">{hint}</p>}
       </div>
-      {isOpen ? children : null}
+      {isOpen ? <div className="motion-safe:animate-stage-enter">{children}</div> : null}
     </>
   );
 }
@@ -128,6 +130,7 @@ export function OpenCheckout({
   if (received !== lastReceived) setLastReceived(received);
   const receivedAtOpen = useFirstKnown(known === undefined ? undefined : received);
   const [isRevealed, setIsRevealed] = useState(false);
+  const [autoPaused, setAutoPaused] = useState(false);
 
   const popupBridge = useMemo(
     () =>
@@ -174,6 +177,28 @@ export function OpenCheckout({
   const isOnItsWay = sent?.receivedBefore === received;
   const isChannel = asked === undefined || (live !== null && live.kind === 'per_customer');
   const isAskingToPay = (isChannel || isWaiting) && !isOnItsWay;
+  const stageKey =
+    state.view === 'receipt'
+      ? 'receipt'
+      : isOnItsWay
+        ? `sent:${sentTxState.kind}`
+        : known === undefined
+          ? 'checking'
+          : isChannel
+            ? 'channel'
+            : isWaiting
+              ? 'waiting'
+              : status;
+  const [firstSettledStage, setFirstSettledStage] = useState<string | undefined>(
+    stageKey === 'checking' ? undefined : stageKey,
+  );
+  if (firstSettledStage === undefined && stageKey !== 'checking') {
+    setFirstSettledStage(stageKey);
+  }
+  const [hasTransitioned, setHasTransitioned] = useState(false);
+  if (!hasTransitioned && firstSettledStage !== undefined && stageKey !== firstSettledStage) {
+    setHasTransitioned(true);
+  }
   const answers: StatusAnswers =
     known === undefined
       ? { happened: statusText.checking, next: statusText.checkingNext }
@@ -199,14 +224,16 @@ export function OpenCheckout({
   if (state.view === 'receipt' && known !== undefined) {
     return (
       <LoadBoundary loading={null}>
-        <ReceiptView
-          payment={known}
-          live={live}
-          received={received}
-          onBack={() => {
-            navigateState({ ...state, view: undefined });
-          }}
-        />
+        <div className={hasTransitioned ? 'motion-safe:animate-stage-enter' : undefined}>
+          <ReceiptView
+            payment={known}
+            live={live}
+            received={received}
+            onBack={() => {
+              navigateState({ ...state, view: undefined });
+            }}
+          />
+        </div>
       </LoadBoundary>
     );
   }
@@ -218,6 +245,35 @@ export function OpenCheckout({
   ) : isUnchecked ? (
     <UncheckedAddress payment={payment} gate={{ retry, onReveal: reveal }} />
   ) : undefined;
+
+  const allowLocalhost = live === null ? import.meta.env.DEV : import.meta.env.DEV || !live.livemode;
+  const cancelLink =
+    live?.cancel_url == null ? undefined : validateReturnUrl(live.cancel_url, { allowLocalhost });
+  const waitingBackBar =
+    !isChannel && isWaiting && !isOnItsWay && (popupBridge.active || cancelLink?.ok === true) ? (
+      <div className="flex items-center border-b bg-muted/25 px-5 py-2.5 sm:px-8">
+        {popupBridge.active ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="-ms-3"
+            onClick={() => {
+              popupBridge.send('cancelled', live);
+              window.close();
+            }}
+          >
+            <ArrowLeftIcon />
+            {language.text.fastReturn.backTo(popupBridge.host ?? 'merchant')}
+          </Button>
+        ) : cancelLink?.ok === true ? (
+          <a href={cancelLink.url} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), '-ms-3')}>
+            <ArrowLeftIcon />
+            {language.text.fastReturn.backTo(cancelLink.domain.hostname)}
+          </a>
+        ) : null}
+      </div>
+    ) : undefined;
 
   const payCard = (
     <PayCard
@@ -233,6 +289,7 @@ export function OpenCheckout({
       isRemainder={missing > 0n && received > 0n}
       isChannel={isChannel}
       isPageHeading={isAskingToPay}
+      header={waitingBackBar}
       footer={
         isAskingToPay && !isChannel ? (
           <StatusLine title={answers.happened} isChecking={payment === undefined} blindSpot={answers.blindSpot}>
@@ -271,6 +328,7 @@ export function OpenCheckout({
           sent={sent}
           sentTxState={sentTxState}
           isOnItsWay={isOnItsWay}
+          hasTransitioned={hasTransitioned}
           popupBridge={popupBridge}
           payCard={payCard}
           payAgain={payAgain}
@@ -286,7 +344,12 @@ export function OpenCheckout({
           sent={sent}
           sentTxState={sentTxState}
           isOnItsWay={isOnItsWay}
+          hasTransitioned={hasTransitioned}
           popupBridge={popupBridge}
+          autoPaused={autoPaused}
+          onPauseAuto={() => {
+            setAutoPaused(true);
+          }}
           onOpenReceipt={() => {
             navigateState({ ...state, view: 'receipt' });
           }}

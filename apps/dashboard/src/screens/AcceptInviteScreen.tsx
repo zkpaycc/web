@@ -36,7 +36,7 @@ export function AcceptInviteScreen({
     return { invite, text: inviteText(invite, session) };
   });
   return (
-    <Card className="shadow-sm">
+    <Card className="rounded-2xl shadow-stage">
       <title>Join a team - zkpay dashboard</title>
       <CardHeader>
         <CardTitle render={<h1 className="text-2xl font-semibold tracking-tight" />}>
@@ -91,7 +91,7 @@ function ReceivedInviteForm({
         <pre
           dir="ltr"
           translate="no"
-          className="overflow-x-auto rounded-xl border bg-muted p-4 font-mono text-xs/relaxed whitespace-pre-wrap text-foreground"
+          className="overflow-x-auto rounded-xl border bg-muted/60 p-4 font-mono text-xs/relaxed whitespace-pre-wrap text-foreground"
         >
           {text}
         </pre>

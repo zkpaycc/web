@@ -92,16 +92,22 @@ export function PayApp({
     setSourceOf(undefined);
   };
 
+  const isCheckout = route.kind === 'pay' || route.kind === 'unsupported_order';
+
   return (
     <LanguageProvider initial={language} navigate={navigate}>
       <PayEnvironmentContext value={environment}>
-        <div className="flex min-h-dvh flex-col">
+        <div className={cn('flex min-h-dvh flex-col', isCheckout && 'bg-ambient-surface bg-size-[100%_44rem] bg-no-repeat')}>
           <SkipLink />
           <Header route={route.kind} />
           <main
             ref={main}
             id="main-content"
-            className={cn('mx-auto w-full max-w-4xl flex-1 px-4 py-6 outline-none sm:px-6 sm:py-10', LOADING_CLASSES)}
+            className={cn(
+              'mx-auto w-full flex-1 px-4 py-6 outline-none sm:px-6',
+              isCheckout ? 'max-w-4xl sm:py-8' : 'max-w-4xl sm:py-10',
+              LOADING_CLASSES,
+            )}
           >
             <LoadBoundary loading={null} failed={sourceOf === undefined ? null : undefined}>
               <SourcePicker

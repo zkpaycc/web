@@ -4,7 +4,6 @@ import { uiEn } from '@zkpay/i18n';
 import { MenuButton, SiteMenu, ThemeButton, type LayoutProps } from '@zkpay/site';
 import { TextColumns } from '@zkpay/site/text-page';
 import { ZkpayLogo } from '@zkpay/ui/brand/logo';
-import { Badge } from '@zkpay/ui/components/badge';
 import { buttonVariants } from '@zkpay/ui/components/button';
 import { Skeleton } from '@zkpay/ui/components/skeleton';
 import { SkipLink } from '@zkpay/ui/components/skip-link';
@@ -51,7 +50,7 @@ function SearchButton() {
       aria-keyshortcuts="/ Meta+K Control+K"
       className={cn(
         buttonVariants({ variant: 'outline' }),
-        'text-muted-foreground max-md:size-11 max-md:p-0 md:w-72 md:justify-start lg:w-60 xl:w-96 noscript:hidden',
+        'bg-muted/40 text-muted-foreground hover:bg-accent max-md:size-11 max-md:p-0 md:w-72 md:justify-start lg:w-60 xl:w-96 noscript:hidden',
       )}
     >
       <SearchIcon />
@@ -84,10 +83,12 @@ function PartsOfTheDocs({ path, className, linkClassName }: { readonly path: str
 
 function DocsHeader({ path }: { readonly path: string | undefined }) {
   return (
-    <header className="sticky top-0 z-40 border-b bg-card">
+    <header className="sticky top-0 z-40 border-b bg-card/90 backdrop-blur-md contrast-more:bg-card">
       <div className="mx-auto flex min-h-16 max-w-[90rem] items-center gap-2 px-4 lg:gap-6 lg:px-8">
         <a href={OVERVIEW_PATH} className="@container me-auto flex min-h-11 grow items-center gap-2.5 rounded-xs lg:me-0 lg:w-69 lg:grow-0">
-          <ZkpayLogo /> <Badge className="@max-[9rem]:hidden">Docs</Badge>
+          <ZkpayLogo className="h-5 w-auto lg:h-6" />
+          <span aria-hidden="true" className="h-4 w-px bg-border @max-[9rem]:hidden" />
+          <span className="text-sm font-medium text-muted-foreground @max-[9rem]:hidden">Docs</span>
         </a>
         <PartsOfTheDocs
           path={path}
@@ -160,7 +161,7 @@ function TurnPage({ link, isNext }: { readonly link: MenuLink; readonly isNext: 
     <a
       href={link.path}
       className={cn(
-        'flex flex-col gap-1 rounded-xl border bg-card p-4 hover:border-primary',
+        'flex flex-col gap-1 rounded-xl border bg-card p-4 shadow-surface transition-[border-color,box-shadow] duration-200 ease-out hover:border-primary/50 hover:shadow-stage',
         isNext && 'sm:col-start-2 sm:items-end sm:text-end',
       )}
     >

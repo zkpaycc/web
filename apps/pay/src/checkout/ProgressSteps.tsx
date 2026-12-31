@@ -19,7 +19,7 @@ export function ProgressSteps({ done }: { readonly done: number }) {
             >
               <span
                 className={cn(
-                  'w-1.5 shrink-0 rounded-full @min-[15rem]:h-1.5 @min-[15rem]:w-full',
+                  'w-1.5 shrink-0 rounded-full transition-colors duration-200 ease-out @min-[15rem]:h-2 @min-[15rem]:w-full',
                   isDone ? 'bg-success' : 'bg-border',
                   isCurrent && 'bg-success/40 motion-safe:animate-pulse',
                 )}

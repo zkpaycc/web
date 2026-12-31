@@ -72,7 +72,7 @@ function AmountPicker() {
 export function CostCard({ children }: { readonly children: ReactNode }) {
   return (
     <div>
-      <div className="@container overflow-hidden rounded-3xl border bg-card shadow-xs">
+      <div className="@container overflow-hidden rounded-3xl border bg-card shadow-stage">
         <dl className="grid grid-cols-1 max-sm:divide-y sm:grid-cols-2 lg:grid-cols-4">
           {COSTS.map(({ figure, when, why }) => (
             <div

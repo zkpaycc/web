@@ -7,7 +7,7 @@ import { ExternalLink, TEXT_LINK_CLASSES } from '@zkpay/ui/components/link';
 import { TableCell, TableRow } from '@zkpay/ui/components/table';
 import { statusLook } from '@zkpay/ui/lib/payment-status';
 import { cn } from 'cn';
-import { ArrowLeftIcon, RefreshCwIcon } from 'lucide-react';
+import { ArrowLeftIcon, CheckIcon, RefreshCwIcon } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { addressOf, shortAddress } from '../accounts.ts';
@@ -65,6 +65,37 @@ function isSettledOneTime(payment: Payment): boolean {
     payment.kind === 'single' &&
     ['paid', 'paid_within_tolerance', 'paid_late', 'overpaid'].includes(payment.status) &&
     payment.settlement_status === 'forwarded'
+  );
+}
+
+function LifecycleStepper({ payment }: { readonly payment: Payment }): ReactElement {
+  const hasTransfer = payment.transfers.length > 0;
+  const isConfirmed = ['paid', 'paid_within_tolerance', 'paid_late', 'overpaid'].includes(payment.status);
+  const isSent = payment.settlement_status === 'forwarded';
+  const steps = [
+    { label: 'Created', done: true },
+    { label: 'Seen', done: hasTransfer || isConfirmed || isSent },
+    { label: 'Confirmed', done: isConfirmed || isSent },
+    { label: 'Sent to your address', done: isSent },
+  ] as const;
+
+  return (
+    <ol aria-label="Payment progress" className="grid grid-cols-2 gap-3 border-b pb-5 sm:grid-cols-4">
+      {steps.map(({ label, done }) => (
+        <li key={label} className="flex min-w-0 flex-col gap-2">
+          <span className={cn('h-1.5 rounded-full', done ? 'bg-success' : 'bg-border')} />
+          <span
+            className={cn(
+              'flex items-center gap-1.5 text-xs font-medium',
+              done ? 'text-foreground' : 'text-muted-foreground',
+            )}
+          >
+            {done ? <CheckIcon aria-hidden="true" className="size-3.5 shrink-0 text-success" /> : null}
+            <span>{label}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -166,6 +197,7 @@ function PaymentDetail({
             </CardDescription>
           </CardHeader>
           <CardContent className="gap-5">
+            {isChannel ? null : <LifecycleStepper payment={payment} />}
             <Facts
               rows={[
                 ['Asked for', <AskedAmount key="asked" payment={payment} />],

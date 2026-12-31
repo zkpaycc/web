@@ -44,7 +44,7 @@ export default function WebhooksScreen(): ReactElement {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/50 px-4 py-3">
             <Code long>{merchant.id}</Code>
             <CopyButton value={merchant.id} label="Copy account id" size="sm" />
           </div>
@@ -214,7 +214,7 @@ function VerifyingWebhooks({ merchantId }: { readonly merchantId: string }): Rea
           dir="ltr"
           translate="no"
           tabIndex={0}
-          className="overflow-x-auto rounded-xl border bg-muted p-4 font-mono text-xs/relaxed text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="overflow-x-auto rounded-xl border bg-muted/60 p-4 font-mono text-xs/relaxed text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {snippet}
         </pre>

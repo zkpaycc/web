@@ -325,7 +325,7 @@ function Marks() {
           <ChainMark key={item} network={item} className="size-8" />
         ))}
         {COINS.map((item) => (
-          <AssetMark key={item} symbol={item} className="size-8" />
+          <AssetMark key={item ?? 'unknown'} symbol={item} className="size-8" />
         ))}
         <NetworkBadge name="Base Sepolia" testnet />
       </div>
