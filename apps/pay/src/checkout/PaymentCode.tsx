@@ -29,7 +29,9 @@ export function PaymentCode({ terms, payment, amount }: PaymentCodeProps) {
       >
         <QrCodeIcon />
         {text.otherDevice}
-        <ChevronDownIcon className={isOpen ? 'rotate-180' : undefined} />
+        <ChevronDownIcon
+          className={cn('transition-transform duration-200 ease-out', isOpen && 'rotate-180')}
+        />
       </Button>
       <div id={id} className={cn('md:flex', isOpen ? 'flex' : 'hidden')}>
         <RequestCode terms={terms} payment={payment} amount={amount} />

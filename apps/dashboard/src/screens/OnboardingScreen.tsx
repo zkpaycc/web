@@ -1,4 +1,3 @@
-import { Badge } from '@zkpay/ui/components/badge';
 import { Button } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { CheckboxField } from '@zkpay/ui/components/checkbox-field';
@@ -58,11 +57,15 @@ export function OnboardingScreen(): ReactElement {
   });
 
   return (
-    <Card className="shadow-sm">
+    <Card className="rounded-3xl shadow-stage">
       <title>Set your test destinations - zkpay dashboard</title>
       <CardHeader>
-        <div className="pb-1">
-          <Badge variant="info">Step 1 of 2</Badge>
+        <div className="flex flex-col gap-2 pb-1">
+          <div className="grid grid-cols-2 gap-2" aria-hidden="true">
+            <span className="h-1.5 rounded-full bg-primary" />
+            <span className="h-1.5 rounded-full bg-border" />
+          </div>
+          <p className="text-xs font-medium text-muted-foreground">Step 1 of 2</p>
         </div>
         <CardTitle render={<h1 className="text-2xl font-semibold tracking-tight" />}>
           Set your test destinations

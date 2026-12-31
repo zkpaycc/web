@@ -65,7 +65,7 @@ export function CodeFrame(props: ComponentProps<'figure'>) {
     <figure
       data-slot="code-block"
       dir="ltr"
-      className="not-prose rounded-xl border bg-card text-start text-card-foreground"
+      className="not-prose rounded-xl border bg-card text-start text-card-foreground shadow-surface"
       {...props}
     />
   );
@@ -78,7 +78,7 @@ interface CodeBlockProps extends CodeProps {
 export function CodeBlock({ language, title, children }: CodeBlockProps) {
   return (
     <CodeFrame>
-      <figcaption className="flex min-h-11 items-center justify-between gap-3 border-b ps-3 pe-1 text-xs font-medium text-muted-foreground sm:ps-4">
+      <figcaption className="flex min-h-11 items-center justify-between gap-3 rounded-t-xl border-b bg-muted/40 ps-3 pe-1 text-xs font-medium text-muted-foreground sm:ps-4">
         {title ?? codeTitle(language, children)}
         <CopyButton slot="copy-code" label="Copy" variant="ghost" />
       </figcaption>

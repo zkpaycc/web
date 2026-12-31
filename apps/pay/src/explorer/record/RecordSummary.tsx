@@ -178,7 +178,7 @@ export function RecordSummary({ terms, checked, addressRef }: RecordSummaryProps
   const { href } = usePayEnvironment();
   const isFromZkpay = checked?.progress.source === 'zkpay';
   return (
-    <Card data-testid="explorer-record-summary" data-source="local">
+    <Card data-testid="explorer-record-summary" data-source="local" className="rounded-2xl shadow-surface">
       <CardContent className="gap-6">
         <div className="@container flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <RecordHeading terms={terms}>

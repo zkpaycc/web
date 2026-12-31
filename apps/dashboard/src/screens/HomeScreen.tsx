@@ -104,16 +104,18 @@ export function HomeScreen(): ReactElement {
             client.get('/v2/payments', { query: { ...query, exception: 'any' }, signal })
           }
         />
-        <Card size="sm">
+        <Card size="sm" className="transition-[border-color,box-shadow] duration-200 ease-out hover:border-primary/40 hover:shadow-stage">
           <CardContent className="relative gap-3">
-            <WalletIcon
+            <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-e-4 top-0 size-4 text-muted-foreground"
-            />
+              className="pointer-events-none absolute inset-e-4 top-0 flex items-center justify-center text-muted-foreground lg:size-8 lg:rounded-lg lg:bg-muted"
+            >
+              <WalletIcon className="size-4" />
+            </span>
             <AppLink
               to="destinations"
               standalone
-              className="pe-6 text-sm font-medium text-muted-foreground no-underline hover:text-foreground hover:underline"
+              className="pe-6 text-sm font-medium text-muted-foreground no-underline hover:text-foreground hover:underline lg:pe-10"
             >
               Active destinations
             </AppLink>
@@ -137,6 +139,7 @@ export function HomeScreen(): ReactElement {
           <Loaded loading={recent}>
             {({ rows }) => (
               <Table
+                framed={false}
                 caption="Latest five payments"
                 columns={['Payment', 'Type', { label: 'Amount', align: 'end' }, 'Network', 'Status']}
                 empty="No payments yet."
@@ -166,7 +169,7 @@ export function HomeScreen(): ReactElement {
                         {payment.owner?.reference_id ?? <Code>{payment.ref}</Code>}
                       </AppLink>
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Code>{payment.ref}</Code>
+                        {payment.owner?.reference_id == null ? null : <Code>{payment.ref}</Code>}
                         <Time at={payment.created_at} />
                       </div>
                     </TableCell>
@@ -197,7 +200,7 @@ export function HomeScreen(): ReactElement {
             <AppLink
               to="payments"
               query={{ exception: 'any' }}
-              className="flex min-h-11 items-center justify-between gap-3 rounded-xl border bg-background p-4 transition-colors hover:bg-accent"
+              className="group/action flex min-h-11 items-center justify-between gap-3 rounded-xl border bg-background p-4 transition-[color,background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-accent"
             >
               <div className="flex min-w-0 items-start gap-3">
                 <AlertTriangleIcon className="mt-0.5 size-5 shrink-0 text-primary" />
@@ -208,11 +211,11 @@ export function HomeScreen(): ReactElement {
                   </span>
                 </div>
               </div>
-              <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" />
+              <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-out group-hover/action:translate-x-0.5 rtl:group-hover/action:-translate-x-0.5" />
             </AppLink>
             <AppLink
               to="recoveryKit"
-              className="flex min-h-11 items-center justify-between gap-3 rounded-xl border bg-background p-4 transition-colors hover:bg-accent"
+              className="group/action flex min-h-11 items-center justify-between gap-3 rounded-xl border bg-background p-4 transition-[color,background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-accent"
             >
               <div className="flex min-w-0 items-start gap-3">
                 <DownloadIcon className="mt-0.5 size-5 shrink-0 text-primary" />
@@ -225,7 +228,7 @@ export function HomeScreen(): ReactElement {
                   </span>
                 </div>
               </div>
-              <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" />
+              <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-out group-hover/action:translate-x-0.5 rtl:group-hover/action:-translate-x-0.5" />
             </AppLink>
           </div>
         </CardContent>
@@ -244,17 +247,19 @@ interface CountCardProps {
 function CountCard({ label, target, Icon, load }: CountCardProps): ReactElement {
   const { state, reload } = useLoad(`${target.to}:${JSON.stringify(target.query ?? {})}`, load);
   return (
-    <Card size="sm">
+    <Card size="sm" className="transition-[border-color,box-shadow] duration-200 ease-out hover:border-primary/40 hover:shadow-stage">
       <CardContent className="relative gap-3">
-        <Icon
+        <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-e-4 top-0 size-4 text-muted-foreground"
-        />
+          className="pointer-events-none absolute inset-e-4 top-0 flex items-center justify-center text-muted-foreground lg:size-8 lg:rounded-lg lg:bg-muted"
+        >
+          <Icon className="size-4" />
+        </span>
         <AppLink
           to={target.to}
           {...(target.query === undefined ? {} : { query: target.query })}
           standalone
-          className="pe-6 text-sm font-medium text-muted-foreground no-underline hover:text-foreground hover:underline"
+          className="pe-6 text-sm font-medium text-muted-foreground no-underline hover:text-foreground hover:underline lg:pe-10"
         >
           {label}
         </AppLink>

@@ -1,5 +1,8 @@
 import { formatLocalTime } from '@zkpay/i18n';
 import type { Payment } from '@zkpay/sdk';
+import { AssetMark } from '@zkpay/ui/brand/asset-mark';
+import { ChainMark } from '@zkpay/ui/brand/chain-mark';
+import { ZkpayLogo } from '@zkpay/ui/brand/logo';
 import { Button } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
@@ -99,14 +102,12 @@ export default function ReceiptView({ payment, live, received, onBack }: Receipt
         </div>
       </div>
 
-      <Card data-receipt-card="true" className="print:border print:shadow-none">
-        <CardHeader className="border-b pb-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                zkpay
-              </p>
-              <CardTitle className="mt-1 text-2xl">{receipt.title}</CardTitle>
+      <Card data-receipt-card="true" className="overflow-hidden rounded-3xl py-0 shadow-stage print:rounded-none print:border print:shadow-none">
+        <CardHeader className="border-b bg-muted/25 px-5 py-6 sm:px-8 print:bg-transparent">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-col gap-2">
+              <ZkpayLogo className="h-5 w-auto text-foreground" />
+              <CardTitle className="text-2xl tracking-tight">{receipt.title}</CardTitle>
             </div>
             <div className="text-start sm:text-end">
               <p className="text-xs text-muted-foreground">{receipt.ref}</p>
@@ -115,13 +116,21 @@ export default function ReceiptView({ payment, live, received, onBack }: Receipt
               </p>
             </div>
           </div>
-          <p className="mt-3 text-3xl font-semibold tabular-nums">
-            <Money amount={received} coin={payment.coin} />
-          </p>
-          <p className="text-sm text-muted-foreground">{payment.display.networkName}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <span aria-hidden="true" className="flex shrink-0 items-center gap-1.5 print:hidden">
+              <AssetMark symbol={payment.coin.symbol} className="size-7" />
+              <ChainMark network={payment.display.networkName} className="size-7" />
+            </span>
+            <div>
+              <p className="text-3xl font-semibold tracking-tight tabular-nums">
+                <Money amount={received} coin={payment.coin} />
+              </p>
+              <p className="text-sm text-muted-foreground">{payment.display.networkName}</p>
+            </div>
+          </div>
         </CardHeader>
 
-        <CardContent className="pt-6">
+        <CardContent className="px-5 py-6 sm:px-8">
           <FactList>
             {paidAtDate === undefined ? null : (
               <>

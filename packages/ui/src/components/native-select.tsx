@@ -10,7 +10,7 @@ function NativeSelect({ className, ...props }: ComponentProps<'select'>) {
     >
       <select
         data-slot="native-select"
-        className="min-h-11 w-full min-w-0 appearance-none rounded-lg border border-input bg-card py-2 ps-3 pe-10 text-base text-foreground shadow-xs transition-colors disabled:cursor-not-allowed aria-invalid:border-destructive md:text-sm"
+        className="min-h-11 w-full min-w-0 appearance-none rounded-lg border border-input bg-card py-2 ps-3 pe-10 text-base text-foreground shadow-xs transition-[border-color,box-shadow,background-color] duration-200 ease-out hover:border-foreground/50 disabled:cursor-not-allowed aria-invalid:border-destructive md:text-sm"
         {...props}
       />
       <ChevronDownIcon className="pointer-events-none absolute inset-e-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

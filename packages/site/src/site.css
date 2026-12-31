@@ -30,8 +30,15 @@
 
 @utility bg-hero-surface {
   background-image:
-    radial-gradient(60rem 36rem at 82% -8%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 68%),
-    radial-gradient(42rem 28rem at 12% 10%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 72%);
+    radial-gradient(72rem 38rem at 50% -10%, color-mix(in srgb, var(--primary) 13%, transparent), transparent 68%),
+    radial-gradient(48rem 30rem at 82% 10%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 72%),
+    radial-gradient(42rem 28rem at 18% 12%, color-mix(in srgb, var(--info) 5%, transparent), transparent 72%);
+
+  @variant dark {
+    background-image:
+      radial-gradient(72rem 40rem at 50% -12%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 66%),
+      radial-gradient(46rem 28rem at 80% 8%, color-mix(in srgb, var(--info) 11%, transparent), transparent 70%);
+  }
 
   @media (forced-colors: active), (prefers-contrast: more) {
     background-image: none;
@@ -73,11 +80,14 @@
     inset-inline-start: 0;
     width: 2rem;
     height: 2rem;
-    border: 1px solid var(--border);
+    border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
     border-radius: 50%;
     background: var(--card);
+    color: var(--primary);
     font-size: 0.875rem;
+    font-weight: 600;
     letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
     content: attr(data-step);
   }
 }
@@ -153,15 +163,38 @@
 @layer components {
   .hljs-comment {
     color: var(--muted-foreground);
+    font-style: italic;
   }
 
-  .hljs-string {
+  .hljs-string,
+  .hljs-addition {
     color: var(--success);
   }
 
   .hljs-keyword,
+  .hljs-selector-tag,
   .hljs-literal,
-  .hljs-number {
+  .hljs-section {
     color: var(--primary);
+  }
+
+  .hljs-attr,
+  .hljs-property,
+  .hljs-attribute,
+  .hljs-variable,
+  .hljs-name {
+    color: var(--info);
+  }
+
+  .hljs-number,
+  .hljs-built_in,
+  .hljs-type,
+  .hljs-title,
+  .hljs-symbol {
+    color: var(--warning);
+  }
+
+  .hljs-deletion {
+    color: var(--destructive);
   }
 }

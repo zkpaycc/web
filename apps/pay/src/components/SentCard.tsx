@@ -15,10 +15,24 @@ interface SentCardProps {
   readonly networkName?: string | undefined;
   readonly hash: string;
   readonly txState?: SentTxState | undefined;
+  readonly header?: ReactNode;
+  readonly grounded?: boolean;
+  readonly animate?: boolean;
   readonly children?: ReactNode;
 }
 
-export function SentCard({ heading, next, caip2, networkName, hash, txState, children }: SentCardProps) {
+export function SentCard({
+  heading,
+  next,
+  caip2,
+  networkName,
+  hash,
+  txState,
+  header,
+  grounded = false,
+  animate = false,
+  children,
+}: SentCardProps) {
   const { receipt: text, wallet: walletText } = useText();
   const [elapsed, setElapsed] = useState(0);
   const isFailed = txState?.kind === 'failed';
@@ -50,6 +64,10 @@ export function SentCard({ heading, next, caip2, networkName, hash, txState, chi
     <StatusCard
       takesFocus
       isActive={!isFailed}
+      header={header}
+      grounded={grounded}
+      animate={animate}
+      contentKey={txState?.kind ?? 'pending'}
       look={isFailed ? { variant: 'warning', Icon: AlertTriangleIcon } : { variant: 'info', Icon: SendIcon }}
       heading={resolvedHeading}
       lines={[resolvedNext]}

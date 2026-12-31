@@ -79,6 +79,30 @@ function singleFileMirrorCspPlugin(): Plugin {
   };
 }
 
+function relaxDevCsp(csp: string): string {
+  return csp
+    .replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")
+    .replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
+}
+
+const DEV_SERVER_HEADERS = {
+  ...DEV_SECURITY_HEADERS,
+  'Content-Security-Policy': relaxDevCsp(DEV_SECURITY_HEADERS['Content-Security-Policy']),
+} as const;
+
+function devServerCspPlugin(): Plugin {
+  return {
+    name: 'zkpay-dev-server-csp',
+    apply: 'serve',
+    transformIndexHtml(html) {
+      return html.replace(
+        /(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)(")/i,
+        (_match, open: string, csp: string, close: string) => `${open}${relaxDevCsp(csp)}${close}`,
+      );
+    },
+  };
+}
+
 function payCoopMiddleware(): Plugin {
   return {
     name: 'zkpay-pay-coop-override',
@@ -106,13 +130,14 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    devServerCspPlugin(),
     payCoopMiddleware(),
     ...(isMirrorBuild ? [] : [brandIcons({ name: 'zkpay' })]),
     ...(isSingleFileMirror ? [viteSingleFile(), singleFileMirrorCspPlugin()] : []),
   ],
   server: {
     port: 5173,
-    headers: DEV_SECURITY_HEADERS,
+    headers: DEV_SERVER_HEADERS,
   },
   preview: {
     port: 4173,

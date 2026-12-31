@@ -60,7 +60,7 @@ export function WaysToGetPaid() {
           <article
             key={title}
             className={cn(
-              '@container flex min-w-0 flex-col overflow-hidden rounded-3xl border bg-card shadow-xs',
+              '@container flex min-w-0 flex-col overflow-hidden rounded-3xl border bg-card shadow-surface transition-shadow duration-200 ease-out hover:shadow-stage',
               isWide ? 'lg:col-span-7' : 'lg:col-span-5',
             )}
           >

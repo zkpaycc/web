@@ -21,7 +21,7 @@ function Table({ label, className, ...props }: TableProps) {
 }
 
 function TableHeader({ className, ...props }: ComponentProps<'thead'>) {
-  return <thead data-slot="table-header" className={cn('[&_tr]:border-b', className)} {...props} />;
+  return <thead data-slot="table-header" className={cn('bg-muted/35 [&_tr]:border-b', className)} {...props} />;
 }
 
 function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
@@ -31,7 +31,13 @@ function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
 }
 
 function TableRow({ className, ...props }: ComponentProps<'tr'>) {
-  return <tr data-slot="table-row" className={cn('border-b', className)} {...props} />;
+  return (
+    <tr
+      data-slot="table-row"
+      className={cn('border-b transition-colors duration-150 ease-out', className)}
+      {...props}
+    />
+  );
 }
 
 function TableHead({ className, ...props }: ComponentProps<'th'>) {

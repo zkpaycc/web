@@ -32,7 +32,14 @@ export function ShopView({ paymentId, news: { payment, items }, emptyText }: Sho
       </CardHeader>
       <CardContent aria-live="polite">
         {paymentId === undefined ? (
-          <p className="text-sm text-muted-foreground">{emptyText}</p>
+          <div className="flex flex-col gap-4">
+            <p className="text-sm text-muted-foreground">{emptyText}</p>
+            <ol role="list" className="divide-y border-y text-sm text-muted-foreground">
+              <li className="py-2.5">Payment created</li>
+              <li className="py-2.5">Transfer seen</li>
+              <li className="py-2.5">Transfer confirmed</li>
+            </ol>
+          </div>
         ) : (
           <>
             <dl className="flex flex-col gap-3 text-sm">

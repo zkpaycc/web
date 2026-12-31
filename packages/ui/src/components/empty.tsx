@@ -30,7 +30,7 @@ function EmptyMedia({ className, ...props }: ComponentProps<'div'>) {
       data-slot="empty-media"
       aria-hidden="true"
       className={cn(
-        "mb-1 flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-muted-foreground [&_svg:not([class*='size-'])]:size-5",
+        "mb-1 flex size-11 shrink-0 items-center justify-center rounded-xl border bg-secondary text-muted-foreground shadow-xs [&_svg:not([class*='size-'])]:size-5",
         className,
       )}
       {...props}

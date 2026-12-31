@@ -76,7 +76,7 @@ export default function TeamScreen(): ReactElement {
         {({ data }) => (
           <Table
             caption="Wallets in this account"
-            columns={['Wallet', 'Network', 'Role', 'Since', 'Remove']}
+            columns={isOwner ? ['Wallet', 'Network', 'Role', 'Since', 'Remove'] : ['Wallet', 'Network', 'Role', 'Since']}
             empty="No wallets."
             emptyIcon={<UsersIcon />}
             mobileCards={data.map((wallet) => (
@@ -167,7 +167,7 @@ function InviteToShare({ id, address, expiresAt }: SentInvite): ReactElement {
             <CopyButton value={link} label="Copy the invite link" variant="outline" size="sm" />
           </div>
         </div>
-        <div className="flex justify-center">
+        <div className="flex flex-col items-center gap-3">
           <QrCode payload={link} ecc="M" caption="Opens the invite" />
         </div>
       </CardContent>
@@ -210,23 +210,25 @@ function WalletRow({ wallet, onRemoved }: WalletRowProps): ReactElement {
       <TableCell className="text-muted-foreground">
         <Time at={wallet.added_at} />
       </TableCell>
-      <TableCell>
-        {isOwner && role !== 'owner' ? (
-          <AskFirst
-            label="Remove"
-            question="Remove this wallet from your team?"
-            confirmLabel="Remove it"
-            busy={remove.busy}
-            onConfirm={remove.run}
-          >
-            <p>
-              <Code>{shortAddress(address)}</Code> is signed out at once and sees nothing of this
-              account any more.
-            </p>
-          </AskFirst>
-        ) : null}
-        <ErrorNotice message={remove.error} />
-      </TableCell>
+      {isOwner ? (
+        <TableCell>
+          {role !== 'owner' ? (
+            <AskFirst
+              label="Remove"
+              question="Remove this wallet from your team?"
+              confirmLabel="Remove it"
+              busy={remove.busy}
+              onConfirm={remove.run}
+            >
+              <p>
+                <Code>{shortAddress(address)}</Code> is signed out at once and sees nothing of this
+                account any more.
+              </p>
+            </AskFirst>
+          ) : null}
+          <ErrorNotice message={remove.error} />
+        </TableCell>
+      ) : null}
     </TableRow>
   );
 }

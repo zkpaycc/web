@@ -35,15 +35,25 @@ export function Shell({ onSignOut, children }: ShellProps): ReactElement {
     setMenuOpen(false);
   };
 
+  const initial = (merchant.display_name.trim()[0] ?? 'Z').toUpperCase();
+
   const sidebarFooter = (
     <div className="mt-auto flex flex-col gap-2 border-t pt-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium">{merchant.display_name}</span>
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Code className="text-xs">{shortAddress(session.address)}</Code>
-            <span>({merchant.role})</span>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted text-xs font-semibold text-foreground"
+          >
+            {initial}
           </span>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-sm font-medium">{merchant.display_name}</span>
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Code className="text-xs">{shortAddress(session.address)}</Code>
+              <span>({merchant.role})</span>
+            </span>
+          </div>
         </div>
         <DisplaySettings />
       </div>

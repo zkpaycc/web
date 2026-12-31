@@ -8,7 +8,7 @@ import { Skeleton } from '@zkpay/ui/components/skeleton';
 import { useUiStrings } from '@zkpay/ui/components/ui-provider';
 
 const BLOCK_CLASSES = 'flex min-w-0 flex-col gap-2';
-const FRAME_CLASSES = 'flex flex-col gap-3 rounded-xl border bg-muted p-3 sm:p-4';
+const FRAME_CLASSES = 'flex flex-col gap-3 rounded-xl border bg-muted/65 p-3 sm:p-4 dark:bg-muted/80';
 /** Margins instead of spaces, so that a copy by hand gets the address in one piece. */
 const GROUP_CLASSES = 'me-2 inline-block last:me-0';
 /** The margins make up for the padding and the borders, so that an address wraps like its placeholder. */

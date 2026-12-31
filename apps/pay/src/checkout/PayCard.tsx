@@ -1,6 +1,7 @@
 import { Button } from '@zkpay/ui/components/button';
 import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { TextField } from '@zkpay/ui/components/text-field';
+import { cn } from 'cn';
 import { AlertTriangleIcon } from 'lucide-react';
 import { useCallback, useState, type ReactNode, type Ref } from 'react';
 import { AmountToPay } from '../components/AmountToPay.tsx';
@@ -28,6 +29,7 @@ interface PayCardProps {
   readonly isRemainder: boolean;
   readonly isChannel: boolean;
   readonly isPageHeading: boolean;
+  readonly header?: ReactNode;
   readonly footer: ReactNode;
 }
 
@@ -44,6 +46,7 @@ export function PayCard({
   isRemainder,
   isChannel,
   isPageHeading,
+  header,
   footer,
 }: PayCardProps) {
   const language = useLanguage();
@@ -133,7 +136,7 @@ export function PayCard({
   );
 
   const addressSection = (
-    <div className="flex flex-col gap-4">
+    <div className={cn('flex flex-col gap-4', hasWallet && !isChannel && 'border-t pt-5')}>
       {payment === undefined ? null : <UncheckedAddress payment={payment} />}
       <PaymentAddress
         ref={addressRef}
@@ -165,7 +168,7 @@ export function PayCard({
 
   if (gate !== undefined) {
     return (
-      <SplitCard>
+      <SplitCard header={header}>
         {whatToSend}
         {gate}
       </SplitCard>
@@ -173,6 +176,7 @@ export function PayCard({
   }
   return (
     <SplitCard
+      header={header}
       side={
         <div className="flex flex-col gap-4">
           <PaymentCode terms={terms} payment={payment} amount={amount} />

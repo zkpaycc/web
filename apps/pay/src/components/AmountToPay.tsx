@@ -2,6 +2,7 @@ import { Badge } from '@zkpay/ui/components/badge';
 import { CopyButton } from '@zkpay/ui/components/copy-button';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { useUiStrings } from '@zkpay/ui/components/ui-provider';
+import { AssetMark } from '@zkpay/ui/brand/asset-mark';
 import { ChainMark } from '@zkpay/ui/brand/chain-mark';
 import { formatLocalTime } from '@zkpay/i18n';
 import { useEffect, useState } from 'react';
@@ -39,9 +40,12 @@ function NetworkPill({ display, coin }: Pick<PaymentTerms, 'display' | 'coin'>) 
   const language = useLanguage();
   const { testnet } = useUiStrings();
   return (
-    <p className="flex flex-wrap items-center gap-2">
-      <span className="inline-flex min-w-0 items-center gap-2 rounded-4xl border bg-card py-1 ps-1.5 pe-3 text-sm font-medium">
-        <ChainMark network={display.networkName} />
+    <p className="flex flex-wrap items-center gap-2.5">
+      <span className="inline-flex min-w-0 items-center gap-2.5 text-sm font-medium text-foreground">
+        <span aria-hidden="true" className="flex shrink-0 items-center gap-1.5">
+          {isUnlisted(coin) ? null : <AssetMark symbol={coin.symbol} className="size-5" />}
+          <ChainMark network={display.networkName} className="size-5" />
+        </span>
         {language.text.amount.only(coinName(coin, language), display.networkName)}
       </span>
       {display.testnet ? <Badge variant="warning">{testnet}</Badge> : null}

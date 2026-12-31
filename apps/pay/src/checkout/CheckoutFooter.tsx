@@ -15,7 +15,7 @@ export default function CheckoutFooter({ payment, hasRef }: CheckoutFooterProps)
   const { details: text } = useText();
   if (payment === undefined) return null;
   return (
-    <div className="flex flex-col gap-4 text-sm text-muted-foreground">
+    <div className="flex flex-col gap-4 text-sm text-muted-foreground motion-safe:animate-stage-enter">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div className="-mx-4 flex flex-wrap">
           <ProblemSolver payment={payment} />

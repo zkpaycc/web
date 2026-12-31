@@ -9,6 +9,38 @@
   }
 }
 
+@keyframes header-scroll {
+  from {
+    border-bottom-color: transparent;
+    background-color: transparent;
+    box-shadow: none;
+  }
+  to {
+    border-bottom-color: var(--border);
+    background-color: color-mix(in srgb, var(--card) 88%, transparent);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground) 4%, transparent);
+  }
+}
+
+/* On hero-led pages the header sits borderless over the top surface, then separates cleanly on scroll. */
+@utility header-on-scroll {
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+      border-bottom-color: transparent;
+      background-color: transparent;
+      animation: header-scroll linear both;
+      animation-timeline: scroll();
+      animation-range: 0px 80px;
+    }
+  }
+
+  @media (forced-colors: active), (prefers-contrast: more) {
+    animation: none;
+    border-bottom-color: var(--border);
+    background-color: var(--card);
+  }
+}
+
 /* A path of the length 1 that grows while the reader scrolls its drawing into view. */
 @utility drawn-by-scrolling {
   @supports (animation-timeline: view()) {
@@ -23,8 +55,8 @@
 
 @utility bg-dark-band {
   background-image:
-    radial-gradient(48rem 32rem at 85% 15%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 70%),
-    radial-gradient(38rem 26rem at 10% 90%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 72%);
+    radial-gradient(54rem 34rem at 78% 12%, color-mix(in srgb, var(--primary) 17%, transparent), transparent 68%),
+    radial-gradient(40rem 28rem at 14% 88%, color-mix(in srgb, var(--info) 12%, transparent), transparent 72%);
 
   @media (forced-colors: active), (prefers-contrast: more) {
     background-image: none;
@@ -33,8 +65,11 @@
 
 @utility bg-picture {
   background-image:
-    radial-gradient(28rem 18rem at 80% 0%, color-mix(in srgb, var(--primary) 20%, transparent), transparent 72%),
-    linear-gradient(color-mix(in srgb, var(--primary) 5%, var(--muted)), color-mix(in srgb, var(--primary) 9%, var(--muted)));
+    radial-gradient(30rem 20rem at 82% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 72%),
+    linear-gradient(
+      color-mix(in srgb, var(--primary) 4%, var(--muted)),
+      color-mix(in srgb, var(--primary) 8%, var(--muted))
+    );
 
   @media (forced-colors: active), (prefers-contrast: more) {
     background-image: none;

@@ -59,7 +59,7 @@ export function FoldedFields({ title, ...list }: FoldedFieldsProps) {
   return (
     <details className="group/fields rounded-lg border open:bg-card">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-sm text-muted-foreground hover:text-foreground sm:min-h-9 [&::-webkit-details-marker]:hidden">
-        <PlusIcon aria-hidden="true" className="size-3.5 transition-transform group-open/fields:rotate-45" />
+        <PlusIcon aria-hidden="true" className="size-3.5 transition-transform duration-200 ease-out group-open/fields:rotate-45" />
         {title}
       </summary>
       <FieldList {...list} className="border-t border-b-0 px-3" />

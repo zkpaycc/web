@@ -11,7 +11,7 @@ import {
 import { RadioGroup, RadioGroupItem } from '@zkpay/ui/components/radio-group';
 
 const CHOICE_CLASSES =
-  'w-full cursor-pointer rounded-lg border bg-card transition-colors hover:border-input has-data-checked:border-primary has-data-checked:bg-info-subtle';
+  'w-full cursor-pointer rounded-lg border bg-card transition-[border-color,background-color,box-shadow] duration-200 ease-out hover:border-input has-data-checked:border-primary has-data-checked:bg-primary/5';
 
 interface Choice<Value> {
   readonly value: Value;
@@ -73,7 +73,7 @@ function SegmentedField<Value extends string | number>({
           <RadioPrimitive.Root
             key={choice.value}
             value={choice.value}
-            className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-transparent px-2 text-center text-sm font-medium text-muted-foreground transition-colors select-none hover:text-foreground data-checked:border-border data-checked:bg-card data-checked:text-foreground data-checked:shadow-xs contrast-more:data-checked:border-foreground dark:data-checked:bg-accent forced-colors:data-checked:border-[Highlight] forced-colors:data-checked:bg-[Highlight] forced-colors:data-checked:text-[HighlightText] forced-colors:data-checked:forced-color-adjust-none"
+            className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-transparent px-2 text-center text-sm font-medium text-muted-foreground transition-[color,background-color,border-color,box-shadow] duration-200 ease-out select-none hover:text-foreground data-checked:border-border data-checked:bg-card data-checked:text-foreground data-checked:shadow-xs contrast-more:data-checked:border-foreground dark:data-checked:bg-accent forced-colors:data-checked:border-[Highlight] forced-colors:data-checked:bg-[Highlight] forced-colors:data-checked:text-[HighlightText] forced-colors:data-checked:forced-color-adjust-none"
           >
             {choice.label}
           </RadioPrimitive.Root>

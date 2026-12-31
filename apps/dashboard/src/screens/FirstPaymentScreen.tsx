@@ -1,4 +1,3 @@
-import { Badge } from '@zkpay/ui/components/badge';
 import { Button } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { ExternalLink } from '@zkpay/ui/components/link';
@@ -66,10 +65,14 @@ export function FirstPaymentScreen(): ReactElement {
       title="Try it in test mode"
       intro="Your test addresses are saved. Create a test payment and see what your customer sees."
     >
-      <Card className="max-w-2xl">
+      <Card className="max-w-2xl rounded-3xl shadow-stage">
         <CardHeader>
-          <div className="pb-1">
-            <Badge variant="success">Step 2 of 2</Badge>
+          <div className="flex flex-col gap-2 pb-1">
+            <div className="grid grid-cols-2 gap-2" aria-hidden="true">
+              <span className="h-1.5 rounded-full bg-success" />
+              <span className="h-1.5 rounded-full bg-primary" />
+            </div>
+            <p className="text-xs font-medium text-muted-foreground">Step 2 of 2</p>
           </div>
           <CardTitle>Your first test payment</CardTitle>
           <CardDescription>
@@ -79,27 +82,29 @@ export function FirstPaymentScreen(): ReactElement {
           </CardDescription>
         </CardHeader>
         <CardContent className="gap-5">
-          <div className="flex flex-wrap items-center gap-3">
-            {demoNetwork !== undefined && demoAsset !== undefined && demoDestination !== undefined ? (
-              <Button
-                busy={createDemo.busy}
-                onClick={() => {
-                  createDemo.run();
-                }}
-              >
-                Create 10.00 {demoAsset.symbol} test payment
-                <ArrowRightIcon />
-              </Button>
-            ) : (
-              <AppLink to="newPayment" testMode buttonVariant="default">
-                Create a test payment
-                <ArrowRightIcon />
+          <div className="flex flex-col items-start gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {demoNetwork !== undefined && demoAsset !== undefined && demoDestination !== undefined ? (
+                <Button
+                  busy={createDemo.busy}
+                  onClick={() => {
+                    createDemo.run();
+                  }}
+                >
+                  Create 10.00 {demoAsset.symbol} test payment
+                  <ArrowRightIcon />
+                </Button>
+              ) : (
+                <AppLink to="newPayment" testMode buttonVariant="default">
+                  Create a test payment
+                  <ArrowRightIcon />
+                </AppLink>
+              )}
+              <AppLink to="home" testMode buttonVariant="outline">
+                Go to test dashboard
               </AppLink>
-            )}
-            <AppLink to="home" testMode buttonVariant="outline">
-              Go to test dashboard
-            </AppLink>
-            <AppLink to="destinations" testMode={false} buttonVariant="ghost">
+            </div>
+            <AppLink to="destinations" testMode={false} standalone className="inline-flex min-h-11 items-center text-sm">
               Set up live destinations
             </AppLink>
           </div>

@@ -6,7 +6,7 @@ import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { Fact, FactList } from '@zkpay/ui/components/fact-list';
 import { statusLook } from '@zkpay/ui/lib/payment-status';
 import { CircleCheckIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Money } from '../components/Money.tsx';
 import { StatusCard } from '../components/StatusCard.tsx';
 import { TransactionLink } from '../components/TransactionLink.tsx';
@@ -67,7 +67,10 @@ function PartialProgressBar({ received, asked, label }: PartialProgressBarProps)
       aria-valuemax={100}
       className="h-2 w-full overflow-hidden rounded-full bg-secondary"
     >
-      <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${String(clamped)}%` }} />
+      <div
+        className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
+        style={{ width: `${String(clamped)}%` }}
+      />
     </div>
   );
 }
@@ -339,8 +342,13 @@ interface PaymentStatusProps {
   readonly live: Payment | null;
   readonly progress: PaymentProgress;
   readonly answers: StatusAnswers;
+  readonly header?: ReactNode;
+  readonly grounded?: boolean | undefined;
+  readonly animate?: boolean | undefined;
   readonly popupBridge?: PopupBridge | undefined;
   readonly onOpenReceipt?: (() => void) | undefined;
+  readonly autoPaused?: boolean | undefined;
+  readonly onPauseAuto?: (() => void) | undefined;
 }
 
 export function PaymentStatus({
@@ -348,12 +356,25 @@ export function PaymentStatus({
   live,
   progress,
   answers,
+  header,
+  grounded = false,
+  animate = false,
   popupBridge,
   onOpenReceipt,
+  autoPaused: controlledAutoPaused,
+  onPauseAuto,
 }: PaymentStatusProps) {
   const { fastReturn: fastText } = useText();
   const { href } = usePayEnvironment();
-  const [autoPaused, setAutoPaused] = useState(false);
+  const [localAutoPaused, setLocalAutoPaused] = useState(false);
+  const autoPaused = controlledAutoPaused ?? localAutoPaused;
+  const pauseAuto = (): void => {
+    if (onPauseAuto !== undefined) {
+      onPauseAuto();
+    } else {
+      setLocalAutoPaused(true);
+    }
+  };
   const { status, received } = progress;
   const asked = payment.decoded.terms.amount;
   const done = live === null ? undefined : stepsDone(status, live);
@@ -378,7 +399,15 @@ export function PaymentStatus({
   const statusLink = new URL(href(`/p/${payment.id}`), window.location.href).href;
 
   return (
-    <StatusCard look={look} heading={heading} lines={lines}>
+    <StatusCard
+      look={look}
+      heading={heading}
+      lines={lines}
+      header={header}
+      grounded={grounded}
+      animate={animate}
+      contentKey={fastReturn ? 'fast-return' : status}
+    >
       {showProgressBar ? <PartialProgressBar received={received} asked={asked} label={heading} /> : null}
       {done === undefined ? null : (
         <div className="flex flex-col gap-2">
@@ -400,9 +429,7 @@ export function PaymentStatus({
           popupBridge={popupBridge}
           onOpenReceipt={onOpenReceipt}
           autoPaused={autoPaused}
-          onPauseAuto={() => {
-            setAutoPaused(true);
-          }}
+          onPauseAuto={pauseAuto}
         />
       ) : null}
       {live === null ? null : <Facts payment={payment} live={live} received={received} status={status} />}

@@ -63,13 +63,19 @@ const FOOTER: readonly { readonly title: string; readonly links: readonly MenuLi
 ];
 
 function SiteHeader({ path }: { readonly path: string | undefined }) {
+  const isHome = path === '/';
   // The front page has its own main button right below, and only one of them should stand out.
-  const variant = path === '/' ? 'outline' : 'default';
+  const variant = isHome ? 'outline' : 'default';
   return (
-    <header className="sticky top-0 z-40 border-b bg-card/90 backdrop-blur-md contrast-more:bg-card">
+    <header
+      className={cn(
+        'sticky top-0 z-40 border-b backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-200 ease-out contrast-more:border-border contrast-more:bg-card',
+        isHome ? 'header-on-scroll bg-background/80' : 'border-border bg-card/90',
+      )}
+    >
       <Container className="flex min-h-18 items-center gap-3 lg:gap-6">
         <a href="/" className="me-auto flex min-h-11 items-center rounded-xs lg:me-0">
-          <ZkpayLogo />
+          <ZkpayLogo className="h-5 w-auto lg:h-6" />
         </a>
         <SiteMenu className="lg:static lg:me-auto lg:block lg:max-h-none lg:overflow-visible lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
           <nav aria-label="Main">
@@ -79,7 +85,7 @@ function SiteHeader({ path }: { readonly path: string | undefined }) {
                   <a
                     href={href}
                     aria-current={href === path ? 'page' : undefined}
-                    className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+                    className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-[color,background-color] duration-150 ease-out hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
                   >
                     {title}
                   </a>
@@ -154,7 +160,7 @@ export function SiteLayout({ path, children }: LayoutProps) {
   return (
     <UiProvider strings={uiEn}>
       <SkipLink targetId="content" />
-      <div className="flex min-h-dvh flex-col">
+      <div className={cn('flex min-h-dvh flex-col', path === '/' && 'bg-hero-surface bg-size-[100%_64rem] bg-no-repeat')}>
         <SiteHeader path={path} />
         <main id="content" className="grow">
           {children}

@@ -125,9 +125,9 @@ export function OperationSection({ document, operation }: OperationSectionProps)
                 {summary}
               </a>
             </h3>
-            <p className="flex flex-wrap items-center gap-2.5 text-sm">
+            <p className="flex flex-wrap items-center gap-2.5 rounded-xl border bg-muted/40 px-3 py-2 text-sm">
               <MethodBadge method={method} />{' '}
-              <code className="font-mono wrap-anywhere">
+              <code className="font-mono font-medium wrap-anywhere">
                 <BreakableRoute>{name}</BreakableRoute>
               </code>
             </p>

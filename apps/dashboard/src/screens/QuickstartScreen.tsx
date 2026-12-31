@@ -145,13 +145,13 @@ export default function QuickstartScreen(): ReactElement {
               Read the guides
             </ExternalLink>
           </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Framework">
+          <div className="flex flex-wrap gap-1 rounded-xl border bg-muted/60 p-1" role="group" aria-label="Framework">
             {FRAMEWORKS.map((item) => (
               <Button
                 key={item.id}
                 type="button"
                 size="sm"
-                variant={framework === item.id ? 'secondary' : 'ghost'}
+                variant={framework === item.id ? 'outline' : 'ghost'}
                 onClick={() => {
                   setFramework(item.id);
                 }}
@@ -161,12 +161,17 @@ export default function QuickstartScreen(): ReactElement {
             ))}
           </div>
         </CardHeader>
-        <CardContent className="gap-3">
-          <pre className="overflow-x-auto rounded-lg border bg-muted p-4 text-xs/relaxed">
-            <code>{snippet}</code>
-          </pre>
-          <div>
-            <CopyButton value={snippet} label="Copy snippet" size="sm" />
+        <CardContent className="gap-0">
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <div className="flex min-h-11 items-center justify-between gap-3 border-b bg-muted/40 ps-4 pe-1.5">
+              <span className="text-xs font-medium text-muted-foreground">
+                {FRAMEWORKS.find((item) => item.id === framework)?.label ?? framework}
+              </span>
+              <CopyButton value={snippet} label="Copy snippet" variant="ghost" size="sm" />
+            </div>
+            <pre className="overflow-x-auto bg-muted/20 p-4 font-mono text-[0.8125rem]/relaxed">
+              <code>{snippet}</code>
+            </pre>
           </div>
         </CardContent>
       </Card>

@@ -28,7 +28,7 @@ export function CreateAccountScreen({
     await onCreated();
   });
   return (
-    <Card className="shadow-sm">
+    <Card className="rounded-2xl shadow-stage">
       <title>Create a merchant account - zkpay dashboard</title>
       <CardHeader>
         <CardTitle render={<h1 className="text-2xl font-semibold tracking-tight" />}>

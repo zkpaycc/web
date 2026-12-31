@@ -121,10 +121,10 @@ export default function PaymentsScreen(): ReactElement {
               query={tab.query}
               current={isSelected}
               className={cn(
-                'inline-flex min-h-11 min-w-11 items-center justify-center border-b-2 px-2.5 text-sm font-medium no-underline transition-colors sm:px-3',
+                'inline-flex min-h-11 min-w-11 items-center justify-center border-b-2 px-2.5 text-sm font-medium no-underline transition-[color,border-color] duration-150 ease-out sm:px-3',
                 isSelected
                   ? 'border-primary text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground',
+                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',
               )}
             >
               {tab.label}

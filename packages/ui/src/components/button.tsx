@@ -4,11 +4,11 @@ import { cn } from 'cn';
 import { Spinner } from '@zkpay/ui/components/spinner';
 
 const buttonVariants = cva(
-  "relative inline-flex max-w-full shrink-0 items-center justify-center gap-2 rounded-lg border bg-clip-padding font-medium transition-colors select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-70 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[1rem]",
+  "relative inline-flex max-w-full shrink-0 items-center justify-center gap-2 rounded-lg border bg-clip-padding font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-200 ease-out select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-70 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[1rem]",
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-primary text-center text-primary-foreground hover:bg-primary-hover',
+        default: 'border-transparent bg-primary text-center text-primary-foreground shadow-xs hover:bg-primary-hover',
         outline:
           'border-border bg-card text-center text-card-foreground shadow-xs hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent',
         secondary:

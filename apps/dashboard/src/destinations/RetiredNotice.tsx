@@ -36,6 +36,7 @@ export function RetiredNotice({
           </CardHeader>
           <CardContent className="px-0 pb-0">
             <Table
+              framed={false}
               caption="Payment channels to the retired address"
               columns={['Ref', 'Kind', 'Your reference', 'Created']}
               empty=""

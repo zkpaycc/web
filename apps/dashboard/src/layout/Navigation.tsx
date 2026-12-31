@@ -75,7 +75,7 @@ export function Navigation({ onNavigate }: NavigationProps): ReactElement {
                     current={isOpen}
                     onClick={onNavigate}
                     className={cn(
-                      'flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground md:min-h-8.5',
+                      'flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-[color,background-color] duration-150 ease-out hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:font-medium aria-[current=page]:text-primary contrast-more:aria-[current=page]:bg-secondary contrast-more:aria-[current=page]:text-foreground md:min-h-8.5',
                     )}
                   >
                     <Icon className="size-4 shrink-0" />

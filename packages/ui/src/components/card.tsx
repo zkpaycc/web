@@ -12,7 +12,7 @@ function Card({ className, size = 'default', ...props }: ComponentProps<'div'> &
       data-slot="card"
       data-size={size}
       className={cn(
-        'group/card flex min-w-0 flex-col gap-(--card-spacing) rounded-2xl border bg-card py-(--card-spacing) text-card-foreground shadow-xs [--card-spacing:--spacing(5)] data-[size=sm]:[--card-spacing:--spacing(4)] sm:data-[size=default]:[--card-spacing:--spacing(6)]',
+        'group/card flex min-w-0 flex-col gap-(--card-spacing) rounded-2xl border border-border/90 bg-card py-(--card-spacing) text-card-foreground shadow-surface [--card-spacing:--spacing(5)] data-[size=sm]:[--card-spacing:--spacing(4)] sm:data-[size=default]:[--card-spacing:--spacing(6)] dark:border-border',
         FULL_WIDTH_TABLE_CLASSES,
         className,
       )}

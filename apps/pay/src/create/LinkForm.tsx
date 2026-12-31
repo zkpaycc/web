@@ -1,4 +1,6 @@
 import type { RegistryClient } from '@zkpay/registry';
+import { AssetMark } from '@zkpay/ui/brand/asset-mark';
+import { ChainMark } from '@zkpay/ui/brand/chain-mark';
 import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
 import { Button } from '@zkpay/ui/components/button';
 import { FieldGroup } from '@zkpay/ui/components/field';
@@ -146,15 +148,24 @@ function Summary({ reading: { network, amountText, amount, coin }, isChecking }:
   const { create: text } = useText();
   return (
     <div className="flex flex-col gap-5 border-t pt-5 md:border-t-0 md:pt-0">
-      <div className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">{text.summaryHeading}</h2>
-        {amountText.trim() === '' || amount === undefined || coin === undefined ? (
-          <p className="text-sm text-pretty">{text.anyAmount}</p>
-        ) : (
-          <p className="text-lg font-semibold tabular-nums">
-            <Money amount={amount} coin={coin} />
-          </p>
-        )}
+      <div className="flex flex-col gap-4">
+        <h2 className="text-sm font-medium text-muted-foreground">{text.summaryHeading}</h2>
+        <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-surface">
+          <div className="flex flex-wrap items-center gap-2.5 text-sm font-medium">
+            <span aria-hidden="true" className="flex shrink-0 items-center gap-1.5">
+              {coin?.symbol !== undefined ? <AssetMark symbol={coin.symbol} className="size-5" /> : null}
+              <ChainMark network={network.name} className="size-5" />
+            </span>
+            <span className="min-w-0">{network.name}</span>
+          </div>
+          {amountText.trim() === '' || amount === undefined || coin === undefined ? (
+            <p className="text-sm text-pretty text-muted-foreground">{text.anyAmount}</p>
+          ) : (
+            <p className="text-2xl font-semibold tracking-tight tabular-nums">
+              <Money amount={amount} coin={coin} />
+            </p>
+          )}
+        </div>
         {network.family === 'eip155' && coin?.isNative === true ? <Note>{text.lowGas}</Note> : null}
       </div>
       <Button type="submit" size="lg" busy={isChecking} className="w-full">
