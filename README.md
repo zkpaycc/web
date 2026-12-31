@@ -14,8 +14,8 @@ This repo holds the web apps and the packages they share, as one pnpm workspace.
 - `apps/realtime` (`@zkpay/realtime`) - Cloudflare Worker that sends open pay pages every change of their payment (`rt.zkpay.cc`).
 - `packages/ui` (`@zkpay/ui`) - The theme, the [shadcn/ui](https://ui.shadcn.com) components on Tailwind CSS, and the payment components made from them. `pnpm --filter @zkpay/ui gallery` shows them all.
 - `packages/site` (`@zkpay/site`) - Turns pages into static HTML at build time, with a Markdown copy of each, `404.html`, `robots.txt`, `sitemap.xml` and `llms.txt`.
-- `packages/i18n` (`@zkpay/i18n`) - ICU message catalogues, locale loading, RTL support, and host normalisation.
-- `packages/wallets` (`@zkpay/wallets`) - Multi-family wallet connectors (EIP-6963, Wallet Standard, Sui dApp Kit, and later families).
+- `packages/i18n` (`@zkpay/i18n`) - The texts of the pay page in English and Arabic, locale loading, RTL support, and host normalisation.
+- `packages/wallets` (`@zkpay/wallets`) - Wallet connectors for EVM (EIP-6963), Solana and Sui (Wallet Standard).
 
 ## Toolchain
 

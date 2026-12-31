@@ -49,7 +49,6 @@ const SAFE_JSX_WRAPPERS = new Set([
   'IdText',
   'AddressBlock',
   'PaymentRef',
-  'PaymentRefText',
   'TransactionLink',
   'Code',
   'bdi',

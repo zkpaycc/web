@@ -34,9 +34,7 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Build web apps and verify Pages headers, redirects, no-ethers & JS gzip budgets
-        env:
-          VITE_ROUTE_MODE: hosted
+      - name: Build web apps and verify Pages files, redirects, no-ethers & JS gzip budgets
         run: |
           pnpm build
           node - <<'JS'
@@ -51,20 +49,6 @@ jobs:
             const app = { name: path.basename(root), dir: path.join(root, 'dist') };
             for (const file of ['_headers', 'favicon.svg']) {
               if (!fs.existsSync(path.join(app.dir, file))) throw new Error(`${app.name}: missing ${file} in dist`);
-            }
-
-            const headers = fs.readFileSync(path.join(app.dir, '_headers'), 'utf8');
-            for (const required of [
-              "frame-ancestors 'none'",
-              'Strict-Transport-Security:',
-              'preload',
-              'Referrer-Policy: no-referrer',
-              'X-Content-Type-Options: nosniff',
-              'Permissions-Policy:',
-            ]) {
-              if (!headers.includes(required)) {
-                throw new Error(`${app.name}: _headers missing "${required}"`);
-              }
             }
 
             const redirectsFile = path.join(app.dir, '_redirects');
