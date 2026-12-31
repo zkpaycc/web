@@ -745,9 +745,7 @@ it.each([
   fireEvent.change(screen.getByLabelText(/Transaction/i), { target: { value: txHash } });
   press('Check transaction');
   await pressOnceThere('Change network source');
-  fireEvent.click(await screen.findByRole('radio', { name: 'Another source' }));
-  fireEvent.change(screen.getByLabelText('URL of the source'), { target: { value: 'https://silent.example.test/rpc' } });
-  press('Use this source');
+  await pressOnceThere('Use this source');
 
   await waitFor(() => {
     expect(screen.queryByRole('dialog')).toBeNull();

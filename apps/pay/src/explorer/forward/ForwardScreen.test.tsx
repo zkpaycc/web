@@ -26,6 +26,7 @@ import {
   solanaWallet,
   suiWallet,
 } from '../../../test/wallets.ts';
+import type { PipelineOptions } from '../../pipeline.ts';
 import { saveCustomRpcUrl } from '../../rpc.ts';
 
 const BASE_CHAIN = 8453;
@@ -35,8 +36,8 @@ const LOCAL_PARTS = ['header', 'summary-sheet', 'asset-actions', 'recovery-panel
 const bill = () => screen.getByTestId('explorer-forward-summary-sheet').textContent;
 const command = async () => (await screen.findByRole('code')).textContent;
 
-function openForward(id: string, reader: unknown, fetchFn?: typeof fetch): void {
-  openPage(`/x/${id}#area=forward`, { options: { openReader: () => reader, ...(fetchFn === undefined ? {} : { fetchFn }) } });
+function openForward(id: string, reader: unknown, options: PipelineOptions = {}): void {
+  openPage(`/x/${id}#area=forward`, { options: { openReader: () => reader, ...options } });
 }
 
 describe('forwarding a payment on Base', () => {
@@ -48,7 +49,7 @@ describe('forwarding a payment on Base', () => {
   it('says who the page is for and where the money goes, without asking zkpay', async () => {
     const fetchFn = vi.fn<typeof fetch>();
     installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, () => HASH));
-    openForward(payment.id, evmNetworkOf(payment, 100_000_000n), fetchFn);
+    openForward(payment.id, evmNetworkOf(payment, 100_000_000n), { fetchFn });
 
     await screen.findByRole('button', { name: 'Forward with MetaMask' });
     expect(screen.getByText(/^For merchants and operators: .+ it's a scam\.$/)).toBeDefined();
@@ -158,7 +159,7 @@ describe('forwarding a payment on Solana', () => {
   it('lets the wallet sign, and sends the transaction through the network source', async () => {
     const sign = signer();
     installStandardWallet(solanaWallet('Phantom', sign));
-    openForward(payment.id, reader, solanaNode('SolanaForward777'));
+    openForward(payment.id, reader, { fetchFn: solanaNode('SolanaForward777') });
 
     await pressOnceThere('Forward with Phantom');
 
@@ -170,7 +171,7 @@ describe('forwarding a payment on Solana', () => {
 
   it('goes through the next node of Solana when the first one turns the page away', async () => {
     installStandardWallet(solanaWallet('Phantom', signer()));
-    openForward(payment.id, reader, firstNodeRefuses(SOLANA, solanaNode('SolanaForward777')));
+    openForward(payment.id, reader, firstNodeRefuses(solanaNode('SolanaForward777')));
 
     await pressOnceThere('Forward with Phantom');
 
@@ -182,7 +183,7 @@ describe('forwarding a payment on Solana', () => {
     installStandardWallet(solanaWallet('Phantom', sign));
     const { id } = await mint({ network: SOLANA_DEVNET });
     const onDevnet = { ...SOLANA_DEVNET_PAYMENT.reader, getTokenAccountBalance: () => Promise.resolve(25_000_000n) };
-    openForward(id, onDevnet, solanaNode('SolanaForward777'));
+    openForward(id, onDevnet, { fetchFn: solanaNode('SolanaForward777') });
 
     await pressOnceThere('Forward with Phantom');
 
@@ -193,7 +194,7 @@ describe('forwarding a payment on Solana', () => {
   it('is refused by a wallet that only knows the old kind of transaction, and left to the command', async () => {
     const sign = signer();
     installStandardWallet(solanaWallet('Oldtimer', sign, ['legacy']));
-    openForward(payment.id, reader, solanaNode('SolanaForward777'));
+    openForward(payment.id, reader, { fetchFn: solanaNode('SolanaForward777') });
 
     await pressOnceThere('Forward with Oldtimer');
 
@@ -204,7 +205,7 @@ describe('forwarding a payment on Solana', () => {
 
   it('opens the token account of an address that has none, and keeps the way to forward', async () => {
     installStandardWallet(solanaWallet('Phantom', signer()));
-    openForward(payment.id, reader, solanaNode('SolanaAccount888'));
+    openForward(payment.id, reader, { fetchFn: solanaNode('SolanaAccount888') });
     expect(await screen.findByRole('heading', { name: 'Open the USDC account of this address' })).toBeDefined();
 
     press('Create it with Phantom');

@@ -129,7 +129,10 @@ function nativeCredits({ to, value }: EvmTx): Credit[] {
   return to !== null && BigInt(value) > 0n ? [{ to: to.toLowerCase(), asset: undefined }] : [];
 }
 
-async function newestConfirmedBlock(node: string, { network, nodes, fetchFn }: TxQuestion): Promise<number | undefined> {
+export async function newestConfirmedBlock(
+  node: string,
+  { network, nodes, fetchFn }: Pick<TxQuestion, 'network' | 'nodes' | 'fetchFn'>,
+): Promise<number | undefined> {
   const { kind, value } = network.finality;
   if (kind === 'depth' && typeof value === 'number') {
     const depth = BigInt(value);

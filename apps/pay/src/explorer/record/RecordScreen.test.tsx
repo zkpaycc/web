@@ -276,7 +276,7 @@ describe('the address in the record', () => {
     openRecord(id, createSolanaFixtureReader({ upgradeable: true }));
 
     expect(await screen.findByRole('heading', { level: 1, name: "Don't pay" })).toBeDefined();
-    expect(pageText()).toContain('api.mainnet-beta.solana.com');
+    expect(pageText()).toContain('solana-rpc.publicnode.com');
     expect(pageText()).not.toContain(deposit.address);
   });
 

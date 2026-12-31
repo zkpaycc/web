@@ -64,6 +64,8 @@ export const payEn = {
     otherUrl: 'URL of the source',
     otherHint: 'A JSON-RPC or GraphQL address that starts with https://.',
     refused: 'Enter an http:// or https:// address without a username or password.',
+    anotherNetwork: (network: string) => `This source is for another network, not ${network}.`,
+    noAnswer: "This source doesn't answer. Check the address, or try another one.",
     use: 'Use this source',
     privacy: 'A source sees your IP address and which payments you look at.',
   },
@@ -308,7 +310,6 @@ export const payEn = {
     confirming: 'Confirming',
     setAmount: 'Set a specific amount',
     hideAmount: 'Hide amount field',
-    payFromWallet: 'Pay from connected wallet',
   },
 
   fastReturn: {
@@ -679,7 +680,6 @@ export const payEn = {
     splitHint: 'Based on the balance now. Your wallet pays the network fee.',
     balanceUnknown: "Without it, this page can't tell how much there is to forward.",
     atAddress: 'At the payment address',
-    toRecipient: 'To the recipient',
     tooSmall: 'Too small to forward. It will go with the next payment.',
     nothing: 'There is nothing to forward at this address right now.',
     with: (wallet: string) => `Forward with ${wallet}`,

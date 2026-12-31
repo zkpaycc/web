@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { MintedId } from '@zkpay/sdk/mint';
+import { numberToHex } from 'viem';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
   createEip155FixtureReader,
   publishedSuiModule,
   suiGraphqlData,
+  suiNode,
   withLastByteChanged,
 } from '../test/chain-fixtures.ts';
 import { payControls, press, pressOnceThere } from '../test/page.ts';
@@ -103,6 +105,8 @@ it('puts the usual address in the place of the one in a printed QR code', async 
 
 describe('another source for a network', () => {
   const CHOSEN = 'https://chosen.example.test';
+  const SAVED = 'zkpay.customRpcs.v2';
+  const BASE_SEPOLIA_CHAIN = 84_532;
   let onBaseSepolia: MintedId;
   beforeAll(async () => {
     onBaseSepolia = await mint({ network: 'eip155:84532' });
@@ -119,14 +123,15 @@ describe('another source for a network', () => {
     const asked: string[] = [];
     vi.stubGlobal('fetch', (url: string) => {
       asked.push(url);
-      return Promise.reject(new TypeError('Failed to fetch'));
+      return Promise.resolve(Response.json({ jsonrpc: '2.0', id: 1, result: numberToHex(BASE_SEPOLIA_CHAIN) }));
     });
     openPage(`/p/${onBaseSepolia.id}`);
     await chooseSource(CHOSEN);
     await waitFor(() => {
-      expect(asked).toContain(CHOSEN);
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
-    expect(localStorage.getItem('zkpay.customRpcs.v2')).toBe(JSON.stringify({ 'eip155:84532': [CHOSEN] }));
+    expect(asked).toContain(CHOSEN);
+    expect(localStorage.getItem(SAVED)).toBe(JSON.stringify({ 'eip155:84532': [CHOSEN] }));
 
     asked.length = 0;
     goTo('/new');
@@ -157,6 +162,65 @@ describe('another source for a network', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: "Don't pay" })).toBeDefined();
     expect(payControls()).toHaveLength(0);
+  });
+
+  it('takes the place of one that showed another contract', async () => {
+    const { id } = await mint({ network: SUI });
+    const another = { module: withLastByteChanged(publishedSuiModule()) };
+    const nodes = suiNode((url) => (url === CHOSEN ? {} : another));
+    let answerAboutContract: () => void = () => undefined;
+    const isAnswering = new Promise<void>((resolve) => {
+      answerAboutContract = resolve;
+    });
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (url === CHOSEN && (init.body as string).includes('asMoveObject')) await isAnswering;
+      return nodes(url, init);
+    });
+    openPage(`/p/${id}`);
+    await screen.findByRole('heading', { level: 1, name: "Don't pay" });
+
+    await chooseSource(CHOSEN);
+
+    expect(await screen.findAllByText('Checking the payment address')).not.toHaveLength(0);
+    expect(screen.queryByRole('heading', { level: 1, name: "Don't pay" })).toBeNull();
+    answerAboutContract();
+    expect(await screen.findByText('Waiting for your payment')).toBeDefined();
+    expect(payControls()).not.toHaveLength(0);
+  });
+
+  it.each([
+    ['serves another network', () => Promise.resolve(Response.json({ result: '0x89' })), 'This source is for another network, not Base Sepolia.'],
+    [
+      'gives no answer',
+      () => Promise.reject(new TypeError('Failed to fetch')),
+      "This source doesn't answer. Check the address, or try another one.",
+    ],
+  ])('is refused and not remembered when it %s', async (_problem, answer, reason) => {
+    vi.stubGlobal('fetch', answer);
+    openPage(`/p/${onBaseSepolia.id}`, { options: { openReader: () => SILENT_READER } });
+
+    await chooseSource(CHOSEN);
+
+    expect(await screen.findByText(reason)).toBeDefined();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('is not taken any more when the payer has closed the window before it answers', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (answer = resolve)));
+    openPage(`/p/${onBaseSepolia.id}`, { options: { openReader: () => SILENT_READER } });
+    await chooseSource(CHOSEN);
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await act(async () => {
+      answer(Response.json({ result: numberToHex(BASE_SEPOLIA_CHAIN) }));
+      await Promise.resolve();
+    });
+
+    expect(localStorage.length).toBe(0);
   });
 
   it('is refused when the page could not read it', async () => {

@@ -1,6 +1,8 @@
 import { TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
 import { decodeSolanaTransaction } from '@zkpay/wallets';
+import type { PipelineOptions } from '../src/pipeline.ts';
 import { getRpcUrlsForNetwork } from '../src/rpc.ts';
+import { SOLANA } from './payments.ts';
 import { sweptLogs, toBase64 } from './solana-logs.ts';
 
 export interface SolanaCall {
@@ -48,9 +50,12 @@ export function solanaNode(signature: string, others: Readonly<Record<string, un
   };
 }
 
-/** The first node of Solana mainnet does this to every browser. */
-export function firstNodeRefuses(caip2: string, others: typeof fetch): typeof fetch {
-  const [first] = getRpcUrlsForNetwork(caip2);
-  return (url, init) =>
-    url === first ? Promise.resolve(new Response(null, { status: 403 })) : others(url, init);
+/** Some public nodes do this to every browser. */
+export function firstNodeRefuses(others: typeof fetch): Pick<PipelineOptions, 'rpcOverrideUrls' | 'fetchFn'> {
+  const refusing = 'https://refusing.example.test';
+  return {
+    rpcOverrideUrls: { [SOLANA]: [refusing, ...getRpcUrlsForNetwork(SOLANA)] },
+    fetchFn: (url, init) =>
+      url === refusing ? Promise.resolve(new Response(null, { status: 403 })) : others(url, init),
+  };
 }

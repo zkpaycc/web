@@ -1,6 +1,15 @@
+import type { Network } from '@zkpay/registry';
 import { useEffect, useRef, useState } from 'react';
-import { askNode, postJson, type SolanaStatuses } from '../tx-readers.ts';
+import { PAY_REGISTRY } from '../registry.ts';
+import { askNode, newestConfirmedBlock, postJson, type SolanaStatuses } from '../tx-readers.ts';
+import type { SentTransfer } from './WalletPay.tsx';
 import { repeatWhileVisible } from './while-visible.ts';
+
+export interface SentPayment extends SentTransfer {
+  readonly receivedBefore: bigint;
+  /** 1 for the first payment that went out from this page. */
+  readonly nth: number;
+}
 
 export type SentTxState =
   | { readonly kind: 'pending' | 'included' }
@@ -12,24 +21,39 @@ const INCLUDED: SentTxState = { kind: 'included' };
 const FAILED: SentTxState = { kind: 'failed', isContractBusy: false };
 const SUI_CONTRACT_BUSY = 'EXECUTION_CANCELED_DUE_TO_CONSENSUS_OBJECT_CONGESTION';
 
-/** `undefined` when the source gives no answer. */
-type ReadState = (url: string, hash: string, fetchFn: typeof fetch) => Promise<SentTxState | undefined>;
+interface TxQuestion {
+  /** Missing on an EVM network that the registry doesn't list. */
+  readonly network: Network | undefined;
+  readonly hash: string;
+  readonly fetchFn: typeof fetch;
+}
 
-const readEvmState: ReadState = async (url, hash, fetchFn) => {
-  const receipt = await askNode<{ readonly status?: string }>(url, 'eth_getTransactionReceipt', [hash], fetchFn);
-  if (receipt === undefined) return undefined;
-  if (receipt?.status === '0x0') return FAILED;
-  return receipt?.status === '0x1' ? INCLUDED : PENDING;
+/** `undefined` when the source gives no answer. */
+type ReadState = (url: string, question: TxQuestion) => Promise<SentTxState | undefined>;
+
+interface EvmReceipt {
+  readonly status?: string;
+  readonly blockNumber: string;
+}
+
+const readEvmState: ReadState = async (url, { network, hash, fetchFn }) => {
+  const receipt = await askNode<EvmReceipt>(url, 'eth_getTransactionReceipt', [hash], fetchFn);
+  if (receipt === null) return PENDING;
+  if (receipt?.status === '0x1') return INCLUDED;
+  if (receipt?.status !== '0x0') return undefined;
+  const newestConfirmed = network && (await newestConfirmedBlock(url, { network, nodes: [], fetchFn }));
+  return newestConfirmed !== undefined && Number(receipt.blockNumber) <= newestConfirmed ? FAILED : PENDING;
 };
 
-const readSolanaState: ReadState = async (url, hash, fetchFn) => {
+const readSolanaState: ReadState = async (url, { network, hash, fetchFn }) => {
   const params = [[hash], { searchTransactionHistory: true }];
   const answer = await askNode<SolanaStatuses>(url, 'getSignatureStatuses', params, fetchFn);
   if (!answer) return undefined;
   const [status] = answer.value;
-  const isSettled = status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized';
-  if (!isSettled) return PENDING;
-  return status.err === null ? INCLUDED : FAILED;
+  if (!status) return PENDING;
+  const { err, confirmationStatus } = status;
+  if (err != null) return confirmationStatus === network?.finality.value ? FAILED : PENDING;
+  return confirmationStatus === 'confirmed' || confirmationStatus === 'finalized' ? INCLUDED : PENDING;
 };
 
 interface SuiEffects {
@@ -39,26 +63,28 @@ interface SuiEffects {
 
 interface SuiAnswer {
   readonly data?: { readonly transaction?: { readonly effects?: SuiEffects | null } | null } | null;
+  readonly errors?: readonly unknown[];
 }
 
+/** `null` when the source doesn't know the transaction. */
 async function askForSuiEffects(
   url: string,
-  hash: string,
   field: keyof SuiEffects,
-  fetchFn: typeof fetch,
+  { hash, fetchFn }: TxQuestion,
 ): Promise<SuiEffects | null | undefined> {
   const query = `query($digest: String!) { transaction(digest: $digest) { effects { ${field} } } }`;
   const answer = await postJson<SuiAnswer>(url, { query, variables: { digest: hash } }, fetchFn);
-  if (!answer?.data) return undefined;
-  return answer.data.transaction?.effects ?? null;
+  const transaction = answer?.data?.transaction;
+  if (transaction === null && answer?.errors === undefined) return null;
+  return transaction?.effects ?? undefined;
 }
 
-const readSuiState: ReadState = async (url, hash, fetchFn) => {
-  const effects = await askForSuiEffects(url, hash, 'status', fetchFn);
+const readSuiState: ReadState = async (url, question) => {
+  const effects = await askForSuiEffects(url, 'status', question);
   if (effects === undefined) return undefined;
   if (effects?.status === 'SUCCESS') return INCLUDED;
   if (effects?.status !== 'FAILURE') return PENDING;
-  const details = await askForSuiEffects(url, hash, 'effectsJson', fetchFn);
+  const details = await askForSuiEffects(url, 'effectsJson', question);
   return { kind: 'failed', isContractBusy: details?.effectsJson?.status?.error?.kind === SUI_CONTRACT_BUSY };
 };
 
@@ -75,15 +101,23 @@ interface SentTransaction {
   readonly fetchFn: typeof fetch;
 }
 
-/** A payer who reads that a payment failed pays again, so one of several sources isn't enough for that. */
+/** A payer who reads that a payment failed pays again, so it has to be final, and one of several sources isn't enough. */
 export async function probeSentTransaction({ caip2, hash, rpcUrls, fetchFn }: SentTransaction): Promise<SentTxState> {
   const read = READERS[caip2.split(':')[0] ?? ''];
-  let hasFailed = false;
+  if (read === undefined) return PENDING;
+  const network = PAY_REGISTRY.getNetwork(caip2);
+
+  let failures = 0;
+  let isContractBusy = false;
   for (const url of rpcUrls) {
-    const state = await read?.(url, hash, fetchFn);
+    const state = await read(url, { network, hash, fetchFn }).catch(() => undefined);
     if (state === undefined) continue;
-    if (state.kind !== 'failed' || hasFailed || rpcUrls.length === 1) return state;
-    hasFailed = true;
+    if (state.kind === 'included') return state;
+    if (state.kind === 'failed') {
+      failures += 1;
+      isContractBusy ||= state.isContractBusy;
+      if (failures === 2 || rpcUrls.length === 1) return { kind: 'failed', isContractBusy };
+    } else if (failures === 0) return state;
   }
   return PENDING;
 }

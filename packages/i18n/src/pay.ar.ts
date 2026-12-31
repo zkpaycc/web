@@ -33,6 +33,8 @@ export const payAr: PayMessages = {
     otherUrl: 'رابط المصدر',
     otherHint: `عنوان JSON-RPC أو GraphQL يبدأ بـ ${isolate('https://')}.`,
     refused: `أدخل عنوانا يبدأ بـ ${isolate('http://')} أو ${isolate('https://')} من دون اسم مستخدم أو كلمة مرور.`,
+    anotherNetwork: (network) => `هذا المصدر لشبكة أخرى، وليس لشبكة ${network}.`,
+    noAnswer: 'هذا المصدر لا يجيب. تحقق من العنوان، أو جرب مصدرا آخر.',
     use: 'استخدام هذا المصدر',
     privacy: 'يرى المصدر عنوان IP الخاص بك والدفعات التي تطلع عليها.',
   },
@@ -283,7 +285,6 @@ export const payAr: PayMessages = {
     confirming: 'جار التأكيد',
     setAmount: 'تحديد مبلغ معين',
     hideAmount: 'إخفاء خانة المبلغ',
-    payFromWallet: 'الدفع من المحفظة المتصلة',
   },
 
   fastReturn: {
@@ -643,7 +644,6 @@ export const payAr: PayMessages = {
     splitHint: 'حسب الرصيد الآن. تدفع محفظتك رسوم الشبكة.',
     balanceUnknown: 'من دونها لا تستطيع هذه الصفحة معرفة المبلغ المتاح للتحويل.',
     atAddress: 'في عنوان الدفع',
-    toRecipient: 'إلى المستلم',
     tooSmall: 'المبلغ أصغر من أن يحول. سيذهب مع الدفعة التالية.',
     nothing: 'لا يوجد ما يمكن تحويله من هذا العنوان الآن.',
     with: (wallet) => `تحويل عبر ${isolate(wallet)}`,

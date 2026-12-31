@@ -1,12 +1,14 @@
 import { CORE_TERM_TAGS, FAMILY_CODES, decodeId, encodeId, type IdFields } from '@zkpay/core';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { formatSolanaAddress } from '@zkpay/sdk/solana';
+import { pad, type Hex } from 'viem';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
   SOL_DEST,
   SOL_DEVNET_GENESIS,
   SUI_DEST,
+  SUI_TESTNET_CHAIN_ID,
   createEip155FixtureReader,
   createSolanaFixtureReader,
   createSuiFixtureReader,
@@ -236,6 +238,24 @@ describe('the payment address', () => {
     });
   });
 
+  it('is not confirmed by a source of another EVM network, where our contract has the same address', async () => {
+    const answers: Readonly<Record<string, string>> = {
+      eth_chainId: '0x38',
+      eth_getCode: '0x60',
+      eth_call: pad(onBase.deposit.address as Hex),
+    };
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+      const { id, method } = JSON.parse(init.body as string) as { readonly id: number; readonly method: string };
+      return Promise.resolve(Response.json({ jsonrpc: '2.0', id, result: answers[method] ?? '0x0' }));
+    });
+
+    const options = { rpcOverrideUrls: { [BASE]: ['https://bsc.example.test'] } };
+    expect(await runPaymentPipeline(onBase.id, options)).toMatchObject({
+      crossCheck: { kind: 'unchecked', reason: 'unreachable' },
+      rpcDegraded: true,
+    });
+  });
+
   it('is vouched for by zkpay alone when the network gives no answer', async () => {
     const zkpay = zkpayAnswers(() => Response.json(paymentAnswer(onBase)));
 
@@ -360,6 +380,16 @@ describe('a Sui payment read over GraphQL', () => {
       ok: false,
       stop: { kind: 'other_contract', hosts: ['second.example.test'] },
     });
+  });
+
+  it('reads nothing from a source of another network', async () => {
+    const onTestnet = { chainIdentifier: SUI_TESTNET_CHAIN_ID, balance: 7n };
+    vi.stubGlobal('fetch', suiNode((url) => (url === FIRST ? onTestnet : { balance: 20_000_000n })));
+
+    const options = { registry, rpcOverrideUrls: { [SUI]: [FIRST, SECOND] } };
+    const result = verified(await runPaymentPipeline(onSui.id, options));
+
+    expect(sumOf(result.balances)).toBe(20_000_000n);
   });
 
   it('needs another source when this one has dropped the publish transaction', async () => {

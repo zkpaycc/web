@@ -163,8 +163,6 @@ test('updates live over WebSocket and keeps paid Solana and Sui receipts when th
       await page.getByRole('textbox', { name: /Transaction/i }).fill(txHash);
       await button(page, 'Check transaction').click();
       await button(page, 'Change network source').click();
-      await page.getByRole('radio', { name: 'Another source' }).click();
-      await page.getByRole('textbox', { name: 'URL of the source' }).fill('https://silent.example.test/rpc');
       await button(page, 'Use this source').click();
 
       await expect(page.getByRole('heading', { level: 1, name: 'Paid in full' })).toBeVisible();

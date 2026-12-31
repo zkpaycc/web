@@ -7,9 +7,8 @@ import type { PaymentProgress } from '../payment-progress.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import { PaymentStatus } from './PaymentStatus.tsx';
 import type { PopupBridge } from './popup-bridge.ts';
-import type { SentTxState } from './sent-tx.ts';
+import type { SentPayment, SentTxState } from './sent-tx.ts';
 import type { StatusAnswers } from './status-text.ts';
-import type { SentTransfer } from './WalletPay.tsx';
 
 interface OneTimeCheckoutProps {
   readonly terms: PaymentTerms;
@@ -18,7 +17,7 @@ interface OneTimeCheckoutProps {
   readonly progress: PaymentProgress;
   readonly answers: StatusAnswers;
   readonly isWaiting: boolean;
-  readonly sent: SentTransfer | undefined;
+  readonly sent: SentPayment | undefined;
   readonly sentTxState?: SentTxState | undefined;
   readonly isOnItsWay: boolean;
   readonly hasTransitioned?: boolean | undefined;
@@ -62,6 +61,7 @@ export function OneTimeCheckout({
     return (
       <>
         <SentCard
+          key={sent.nth}
           header={contextBar}
           grounded={sentTxState?.kind !== 'failed'}
           animate={hasTransitioned}

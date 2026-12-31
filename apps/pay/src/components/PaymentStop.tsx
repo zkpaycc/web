@@ -39,14 +39,19 @@ function useStopText(stop: FinalStop): StopText {
   }
 }
 
-function ChangeSource({ caip2 }: { readonly caip2: string }) {
+interface ChangeSourceProps {
+  readonly caip2: string;
+  readonly refusedHosts: readonly string[];
+}
+
+function ChangeSource({ caip2, refusedHosts }: ChangeSourceProps) {
   const { warnings: text } = useText();
   const { changeSource } = usePayEnvironment();
   return (
     <Button
       variant="outline"
       onClick={() => {
-        changeSource(caip2);
+        changeSource(caip2, refusedHosts);
       }}
     >
       {text.changeSource}
@@ -77,7 +82,9 @@ export function PaymentStop({ stop, children }: PaymentStopProps) {
           ))}
         </p>
       )}
-      {stop.kind === 'other_contract' ? <ChangeSource caip2={networkOf(stop.decoded).caip2} /> : null}
+      {stop.kind === 'other_contract' ? (
+        <ChangeSource caip2={networkOf(stop.decoded).caip2} refusedHosts={stop.hosts} />
+      ) : null}
       {children}
     </StopScreen>
   );

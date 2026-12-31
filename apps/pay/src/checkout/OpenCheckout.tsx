@@ -24,11 +24,10 @@ import { ChannelCheckout } from './ChannelCheckout.tsx';
 import { OneTimeCheckout } from './OneTimeCheckout.tsx';
 import { PayCard } from './PayCard.tsx';
 import { createPopupBridge } from './popup-bridge.ts';
-import { useSentTransaction } from './sent-tx.ts';
+import { useSentTransaction, type SentPayment } from './sent-tx.ts';
 import { describeStatus, type StatusAnswers } from './status-text.ts';
 import { StatusLine } from './StatusLine.tsx';
 import { useLivePayment } from './use-live-payment.ts';
-import type { SentTransfer } from './WalletPay.tsx';
 import { Warnings } from './Warnings.tsx';
 
 const CheckoutFooter = lazy(() => import('./CheckoutFooter.tsx'));
@@ -106,7 +105,7 @@ export function OpenCheckout({
   if (payment !== undefined && payment !== lastVerified) setLastVerified(payment);
   const known = payment ?? lastVerified;
   const wallets = useBrowserWallets(terms);
-  const [sent, setSent] = useState<SentTransfer & { readonly receivedBefore: bigint }>();
+  const [sent, setSent] = useState<SentPayment>();
   const [lastReceived, setLastReceived] = useState(0n);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const sentPending = sent !== undefined && sent.receivedBefore === lastReceived;
@@ -284,7 +283,7 @@ export function OpenCheckout({
       wallets={wallets}
       isContractBusy={sentTxState.kind === 'failed' && sentTxState.isContractBusy}
       onSent={(transfer) => {
-        setSent({ ...transfer, receivedBefore: received });
+        setSent((last) => ({ ...transfer, receivedBefore: received, nth: (last?.nth ?? 0) + 1 }));
       }}
       due={due}
       isRemainder={missing > 0n && received > 0n}
@@ -303,6 +302,7 @@ export function OpenCheckout({
 
   const payAgain = (
     <PayAgain
+      key={sent?.nth}
       label={isOnItsWay ? walletText.payAgain : statusText.payAgain}
       {...(isOnItsWay ? { hint: walletText.payAgainHint } : {})}
     >

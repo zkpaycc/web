@@ -150,8 +150,15 @@ describe('paying from an EVM wallet', () => {
 
   it('offers to pay again after the network has rejected the transfer', async () => {
     installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, () => HASH));
-    const failedReceipt = (): Promise<Response> => Promise.resolve(Response.json({ result: { status: '0x0' } }));
-    openCheckout(payment, evmNetworkOf(payment), { options: { fetchFn: failedReceipt } });
+    const answers: Readonly<Record<string, unknown>> = {
+      eth_getTransactionReceipt: { status: '0x0', blockNumber: '0x1' },
+      eth_blockNumber: '0x65',
+    };
+    const fetchFn: typeof fetch = (_url, init) => {
+      const { method } = JSON.parse(init?.body as string) as { readonly method: string };
+      return Promise.resolve(Response.json({ result: answers[method] }));
+    };
+    openCheckout(payment, evmNetworkOf(payment), { options: { fetchFn } });
 
     await pressPay('Pay 25.00 USDC with MetaMask');
 
@@ -179,6 +186,20 @@ describe('paying from an EVM wallet', () => {
     expect(screen.queryByText('Your transaction')).toBeNull();
     expect(screen.getByText('Only if your wallet says that the first transfer failed.')).toBeDefined();
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('folds the way to pay again after each payment', async () => {
+    let sent = 0;
+    installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, () => `0x${String((sent += 1)).repeat(64)}`));
+    open();
+    await pressPay('Pay 25.00 USDC with MetaMask');
+    fireEvent.click(await screen.findByRole('button', { name: 'Pay again' }));
+
+    await pressPay('Pay 25.00 USDC with MetaMask');
+
+    expect(await screen.findByRole('link', { name: /0x2222/ })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Pay 25.00 USDC with MetaMask' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pay again' }).getAttribute('aria-expanded')).toBe('false');
   });
 
   it('names the coin of the network that the wallet has run out of', async () => {
@@ -334,7 +355,7 @@ describe('paying from the wallets of the other networks', () => {
     const sign = signer();
     installStandardWallet(solanaWallet('Phantom', sign));
     openCheckout(payment, createSolanaFixtureReader(), {
-      options: { fetchFn: firstNodeRefuses(SOLANA, solanaNode('SolanaSignature777')) },
+      options: firstNodeRefuses(solanaNode('SolanaSignature777')),
     });
 
     await pressPay('Pay 0.01 SOL with Phantom');

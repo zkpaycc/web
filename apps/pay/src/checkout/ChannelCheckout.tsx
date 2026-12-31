@@ -16,9 +16,8 @@ import { formatMoney, listedCoin, UNKNOWN_COIN } from '../money.ts';
 import type { PaymentProgress } from '../payment-progress.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import type { PopupBridge } from './popup-bridge.ts';
-import type { SentTxState } from './sent-tx.ts';
+import type { SentPayment, SentTxState } from './sent-tx.ts';
 import { sortTransfersNewestFirst, TransferActivity, transferKey } from './TransferActivity.tsx';
-import type { SentTransfer } from './WalletPay.tsx';
 import type { StatusAnswers } from './status-text.ts';
 
 const EMPTY_KEYS: ReadonlySet<string> = new Set();
@@ -30,7 +29,7 @@ interface ChannelCheckoutProps {
   readonly progress: PaymentProgress;
   readonly answers: StatusAnswers;
   readonly receivedAtOpen: bigint | undefined;
-  readonly sent: SentTransfer | undefined;
+  readonly sent: SentPayment | undefined;
   readonly sentTxState?: SentTxState | undefined;
   readonly isOnItsWay: boolean;
   readonly hasTransitioned?: boolean;
@@ -229,6 +228,7 @@ export function ChannelCheckout({
       {isOnItsWay && sent !== undefined ? (
         <>
           <SentCard
+            key={sent.nth}
             header={<PaymentContextBar terms={terms} />}
             animate={hasTransitioned}
             heading={walletText.sent(sent.wallet)}

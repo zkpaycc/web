@@ -35,7 +35,7 @@ import {
 import { normalizeSuiAddress } from '@zkpay/sdk/sui';
 import type { Coin } from './money.ts';
 import { PAY_ADAPTERS, listedContract, resolvePaymentDisplay, type PaymentDisplay } from './registry.ts';
-import { createReaderForFamily, getRpcUrlsForNetwork, type RpcOverrides } from './rpc.ts';
+import { createReaderForFamily, getRpcUrlsForNetwork, hostOf, type RpcOverrides } from './rpc.ts';
 import { readPayment } from './zkpay-api.ts';
 
 const DEPOSIT_ADDRESS_VIEW_ABI = [
@@ -197,22 +197,19 @@ interface NetworkSources {
   readonly witnesses: readonly Witness[];
 }
 
-function hostOf(url: string): string {
-  return URL.canParse(url) ? new URL(url).host : url;
-}
-
 function openSources(
   { decoded, display }: PaymentTerms,
   { rpcOverrideUrls, openReader = createReaderForFamily }: PipelineOptions,
 ): NetworkSources {
-  const family = decoded.familyName ?? '';
+  const open = (from: string | readonly string[]): unknown =>
+    openReader(decoded.familyName ?? '', from, decoded.fields.networkRef);
   const urls = getRpcUrlsForNetwork(display.caip2, rpcOverrideUrls);
   const [first, second, ...others] = urls;
   const witnesses = [second, first, ...others].filter((url) => url !== undefined);
   return {
     firstUrl: first,
-    reader: first === undefined ? undefined : openReader(family, urls),
-    witnesses: witnesses.map((url) => ({ host: hostOf(url), reader: openReader(family, url) })),
+    reader: first === undefined ? undefined : open(urls),
+    witnesses: witnesses.map((url) => ({ host: hostOf(url), reader: open(url) })),
   };
 }
 
@@ -236,7 +233,6 @@ async function askAboutContract(
   return check.anchor.constants['packageId'] === packageId ? { host, anchor: check.anchor } : { host };
 }
 
-/** Asks two at a time, and the next ones only while nobody has answered. */
 async function compareAnswers(
   terms: PaymentTerms,
   listed: SchemeDeployment,
