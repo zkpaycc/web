@@ -1,6 +1,7 @@
 import { getAddress, type Address, type Hex } from 'viem';
 import { createSiweMessage } from 'viem/siwe';
-import { beforeSending } from '../errors.ts';
+import { NotSentError, beforeSending } from '../errors.ts';
+import { isMissingChainAccountPermission, refreshAccountPermissions } from './permissions.ts';
 import type { Eip1193Provider } from './types.ts';
 
 export function buildEvmSiweMessage(params: {
@@ -30,8 +31,32 @@ export async function signEvmPersonalMessage(
   address: Address,
   message: string,
 ): Promise<Hex> {
-  const signature = await beforeSending(() =>
-    provider.request({ method: 'personal_sign', params: [message, getAddress(address)] }),
-  );
-  return signature as Hex;
+  const checksummed = getAddress(address);
+  return beforeSending(async () => {
+    try {
+      return (await provider.request({ method: 'personal_sign', params: [message, checksummed] })) as Hex;
+    } catch (error: unknown) {
+      if (!isMissingChainAccountPermission(error)) throw error;
+      const accounts = await refreshAccountPermissions(provider);
+      if (!accounts.includes(checksummed)) {
+        throw new NotSentError(
+          'no-account',
+          'Your wallet did not permit this account on this network. Disconnect this site in your wallet settings and try again.',
+          { cause: error },
+        );
+      }
+      try {
+        return (await provider.request({ method: 'personal_sign', params: [message, checksummed] })) as Hex;
+      } catch (retryError: unknown) {
+        if (isMissingChainAccountPermission(retryError)) {
+          throw new NotSentError(
+            'no-account',
+            'Your wallet did not permit this account on this network. Disconnect this site in your wallet settings and try again.',
+            { cause: retryError },
+          );
+        }
+        throw retryError;
+      }
+    }
+  });
 }

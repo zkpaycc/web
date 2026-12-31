@@ -226,4 +226,49 @@ describe('sending from an EVM wallet', () => {
     expect(payload[0].calls[1]?.to.toLowerCase()).toBe(bytesToHex(decoded.fields.anchor).toLowerCase());
     expect(sendTransaction).not.toHaveBeenCalled();
   });
+
+  it('refreshes chain account permissions once and succeeds on MetaMask Mobile -32602', async () => {
+    const minted = await mintId({ network: 'base-sepolia', asset: 'ETH', amount: '100000' }, { destination: DEPOSIT });
+    const decoded = decodeId(minted.id);
+    const anchor = anchorFromRegistry(getSnapshot(), 'eip155', 1, 'eip155:84532');
+    let activeChain = 84532;
+    const sendNative = vi
+      .fn<(params: readonly unknown[]) => unknown>()
+      .mockImplementationOnce(() => {
+        throw Object.assign(new Error('Invalid parameters: must provide an Ethereum address.'), {
+          code: -32602,
+        });
+      })
+      .mockReturnValueOnce(HASH);
+
+    const wallet = evmTestWallet({
+      accounts: [PAYER.toLowerCase()],
+      chainId: () => activeChain,
+      answers: {
+        eth_sendTransaction: sendNative,
+        wallet_revokePermissions: () => {
+          activeChain = 1;
+          return null;
+        },
+        wallet_switchEthereumChain: ([params]) => {
+          activeChain = Number((params as { chainId: string }).chainId);
+          return null;
+        },
+      },
+    });
+
+    const res = await sendEvmAtomicOrPlainPayment(wallet, {
+      id: decoded,
+      anchor,
+      chainId: 84532,
+      from: PAYER,
+      amountAtomic: 100_000n,
+    });
+
+    expect(res).toEqual({ hash: HASH, executionMode: 'direct-settle' });
+    expect(wallet.asked).toContain('wallet_revokePermissions');
+    expect(wallet.asked).toContain('wallet_switchEthereumChain');
+    expect(sendNative).toHaveBeenCalledTimes(2);
+    expect(sendNative.mock.calls[1]?.[0]).toEqual(sendNative.mock.calls[0]?.[0]);
+  });
 });

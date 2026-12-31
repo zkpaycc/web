@@ -8,6 +8,7 @@ import {
   switchOrAddEvmChain,
   type EvmAddChainParams,
 } from './network.ts';
+import { withChainAccountPermissionRetry } from './permissions.ts';
 import type { Eip1193Provider } from './types.ts';
 import { readAccounts } from './wallets.ts';
 
@@ -65,7 +66,13 @@ export function sendEvmPayerTransfer(
   request: EvmPayerTransferRequest,
   addChainParams?: EvmAddChainParams,
 ): Promise<Hex> {
-  return send(provider, request.chainId, () => buildEvmPayerTransferTx(request), addChainParams);
+  return send(
+    provider,
+    request.chainId,
+    request.from,
+    (from) => buildEvmPayerTransferTx({ ...request, from }),
+    addChainParams,
+  );
 }
 
 export async function sendEvmAtomicOrPlainPayment(
@@ -85,38 +92,44 @@ export async function sendEvmAtomicOrPlainPayment(
   const { detectEvmAtomicCapability, planEvmPayment, sendEvmPayment } = await import(
     '@zkpay/sdk/evm/pay'
   );
-  const plan = await beforeSending(async () => {
-    await switchOrAddEvmChain(provider, request.chainId, addChainParams);
-    await requireAccount(provider, getAddress(request.from));
-    const actual = await readVerifiedEvmChainId(provider);
-    if (actual !== request.chainId) throw new EvmNetworkMismatchError(request.chainId, actual);
-    const atomicSupport = await detectEvmAtomicCapability(
-      provider,
-      getAddress(request.from),
-      request.chainId,
-    );
-    return planEvmPayment({
-      id: request.id,
-      anchor: request.anchor,
-      amount: request.amountAtomic,
-      atomicSupport,
-      priorDepositBalance: request.priorDepositBalance ?? 0n,
-    });
-  });
-  request.onExecutionMode?.(plan.kind === 'plain-transfer' ? 'plain-transfer' : 'direct-settle');
-  const sent = await whileSending(() =>
-    sendEvmPayment({
-      plan,
-      from: getAddress(request.from),
-      chainId: request.chainId,
-      provider,
-      ...(request.onSubmitted === undefined ? {} : { onSubmitted: request.onSubmitted }),
-    }),
+  return withChainAccountPermissionRetry(
+    provider,
+    { chainId: request.chainId, from: getAddress(request.from), addChainParams },
+    async (account) => {
+      const plan = await beforeSending(async () => {
+        await switchOrAddEvmChain(provider, request.chainId, addChainParams);
+        await requireAccount(provider, account);
+        const actual = await readVerifiedEvmChainId(provider);
+        if (actual !== request.chainId) throw new EvmNetworkMismatchError(request.chainId, actual);
+        const atomicSupport = await detectEvmAtomicCapability(
+          provider,
+          account,
+          request.chainId,
+        );
+        return planEvmPayment({
+          id: request.id,
+          anchor: request.anchor,
+          amount: request.amountAtomic,
+          atomicSupport,
+          priorDepositBalance: request.priorDepositBalance ?? 0n,
+        });
+      });
+      request.onExecutionMode?.(plan.kind === 'plain-transfer' ? 'plain-transfer' : 'direct-settle');
+      const sent = await whileSending(() =>
+        sendEvmPayment({
+          plan,
+          from: account,
+          chainId: request.chainId,
+          provider,
+          ...(request.onSubmitted === undefined ? {} : { onSubmitted: request.onSubmitted }),
+        }),
+      );
+      return {
+        hash: sent.hash,
+        executionMode: sent.kind === 'plain-transfer' ? 'plain-transfer' : 'direct-settle',
+      };
+    },
   );
-  return {
-    hash: sent.hash,
-    executionMode: sent.kind === 'plain-transfer' ? 'plain-transfer' : 'direct-settle',
-  };
 }
 
 export function sendEvmSweepTx(
@@ -134,33 +147,40 @@ export function sendEvmSweepTx(
   },
   addChainParams?: EvmAddChainParams,
 ): Promise<Hex> {
-  const build = (): BuiltEvmTransferTx => ({
-    from: getAddress(from),
+  const build = (account: Address): BuiltEvmTransferTx => ({
+    from: getAddress(account),
     to: getAddress(to),
     value: '0x0',
     data,
   });
-  return send(provider, chainId, build, addChainParams);
+  return send(provider, chainId, from, build, addChainParams);
 }
 
 async function send(
   provider: Eip1193Provider,
   chainId: number,
-  build: () => BuiltEvmTransferTx,
+  from: Address,
+  build: (account: Address) => BuiltEvmTransferTx,
   addChainParams: EvmAddChainParams | undefined,
 ): Promise<Hex> {
-  const transaction = await beforeSending(async () => {
-    const built = build();
-    await switchOrAddEvmChain(provider, chainId, addChainParams);
-    await requireAccount(provider, built.from);
-    const actual = await readVerifiedEvmChainId(provider);
-    if (actual !== chainId) throw new EvmNetworkMismatchError(chainId, actual);
-    return built;
-  });
-  const hash = await whileSending(() =>
-    provider.request({ method: 'eth_sendTransaction', params: [transaction] }),
+  return withChainAccountPermissionRetry(
+    provider,
+    { chainId, from: getAddress(from), addChainParams },
+    async (account) => {
+      const transaction = await beforeSending(async () => {
+        const built = build(account);
+        await switchOrAddEvmChain(provider, chainId, addChainParams);
+        await requireAccount(provider, built.from);
+        const actual = await readVerifiedEvmChainId(provider);
+        if (actual !== chainId) throw new EvmNetworkMismatchError(chainId, actual);
+        return built;
+      });
+      const hash = await whileSending(() =>
+        provider.request({ method: 'eth_sendTransaction', params: [transaction] }),
+      );
+      return hash as Hex;
+    },
   );
-  return hash as Hex;
 }
 
 async function requireAccount(provider: Eip1193Provider, address: Address): Promise<void> {

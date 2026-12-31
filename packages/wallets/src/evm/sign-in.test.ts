@@ -54,4 +54,46 @@ describe('signing a text with an EVM wallet', () => {
       signEvmPersonalMessage(evmTestWallet({ answers: { personal_sign } }), ADDRESS, '0x'),
     ).rejects.toMatchObject({ name: 'NotSentError', reason: 'declined', code: 4001 });
   });
+
+  it('refreshes permissions once on MetaMask Mobile -32602 when the same account is re-permitted', async () => {
+    let calls = 0;
+    const wallet = evmTestWallet({
+      accounts: [ADDRESS.toLowerCase()],
+      answers: {
+        wallet_revokePermissions: () => null,
+        personal_sign: () => {
+          calls += 1;
+          if (calls === 1) {
+            throw Object.assign(new Error('Invalid parameters: must provide an Ethereum address.'), {
+              code: -32602,
+            });
+          }
+          return '0xsig';
+        },
+      },
+    });
+
+    expect(await signEvmPersonalMessage(wallet, ADDRESS, '0x6869')).toBe('0xsig');
+    expect(calls).toBe(2);
+    expect(wallet.asked).toContain('wallet_revokePermissions');
+  });
+
+  it('refuses to sign if permission refresh returns a different account', async () => {
+    const wallet = evmTestWallet({
+      accounts: ['0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC'],
+      answers: {
+        wallet_revokePermissions: () => null,
+        personal_sign: () => {
+          throw Object.assign(new Error('Invalid parameters: must provide an Ethereum address.'), {
+            code: -32602,
+          });
+        },
+      },
+    });
+
+    await expect(signEvmPersonalMessage(wallet, ADDRESS, '0x6869')).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'no-account',
+    });
+  });
 });
