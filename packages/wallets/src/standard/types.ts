@@ -26,10 +26,6 @@ export interface StandardConnectFeature {
   connect(): Promise<{ readonly accounts: readonly WalletStandardAccount[] }>;
 }
 
-export interface StandardDisconnectFeature {
-  disconnect(): Promise<void>;
-}
-
 export interface StandardEventsFeature {
   on(
     event: 'change',

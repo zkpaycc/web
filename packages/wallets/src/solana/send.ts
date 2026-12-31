@@ -6,12 +6,7 @@ import { NotSentError, beforeSending, fieldOf, messageOf, type NotSentReason } f
 import { nodesOf, type RpcNodeList, type RpcNodes } from '../rpc-nodes.ts';
 import { encodeBase64 } from './base64.ts';
 import { deliverSolanaTransaction, type SignedSolanaTransaction } from './delivery.ts';
-import {
-  buildSolanaPayerTransferInstructions,
-  kitInstructionToWire,
-  type SolanaPayerTransferRequest,
-  type SolanaWireInstruction,
-} from './instructions.ts';
+import { kitInstructionToWire, type SolanaWireInstruction } from './instructions.ts';
 import { fetchRecentBlockhash } from './nodes.ts';
 import { meansTheSame, signatureOf } from './signed-transaction.ts';
 import { compileSolanaTransaction } from './transaction.ts';
@@ -50,27 +45,13 @@ interface OperationSteps {
   ) => Operation['instructions'] | Promise<Operation['instructions']>;
 }
 
-/** With a wallet that sends by itself, this resolves before the network has confirmed the payment. */
-export function sendSolanaPayerTransfer({
-  depositAddress,
-  amountAtomic,
-  referenceAddress,
-  token,
-  ...options
-}: SendOptions & Omit<SolanaPayerTransferRequest, 'feePayer'>): Promise<string> {
-  const transfer = { depositAddress, amountAtomic, referenceAddress, ...(token && { token }) };
-  return signAndSend(options, PAYMENT_CHANGED, {
-    openAccount: () => connect(options.wallet),
-    plan: (feePayer) => buildSolanaPayerTransferInstructions({ feePayer, ...transfer }),
-  });
-}
-
 interface PaymentThroughZkpay {
   readonly id: DecodedId;
   readonly anchor: VerifiedAnchor;
   readonly amountAtomic: bigint;
 }
 
+/** With a wallet that sends by itself, this resolves before the network has confirmed the payment. */
 export function sendSolanaAtomicOrPlainPayment({
   id,
   anchor,

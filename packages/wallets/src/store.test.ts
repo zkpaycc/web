@@ -2,9 +2,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { browserWindow, iconOf } from './discovery.ts';
 import { getEip6963WalletStore, subscribeEip6963Wallets } from './evm/wallets.ts';
-import { getSolanaWalletStore, subscribeSolanaWallets } from './solana/wallets.ts';
+import { getSolanaWalletStore } from './solana/wallets.ts';
 import { createWalletStore } from './store.ts';
-import { getSuiWalletStore, subscribeSuiWallets } from './sui/wallets.ts';
+import { getSuiWalletStore } from './sui/wallets.ts';
 
 describe('createWalletStore', () => {
   it('starts on the first subscriber, shares the source, keeps snapshot identity, and stops on the last unsubscribe', () => {
@@ -120,11 +120,9 @@ describe('looking for wallets outside of a page', () => {
       expect(getEip6963WalletStore().read()).toEqual([]);
       expect(getSolanaWalletStore().read()).toEqual([]);
       expect(getSuiWalletStore().read()).toEqual([]);
-      for (const subscribe of [subscribeEip6963Wallets, subscribeSolanaWallets, subscribeSuiWallets]) {
-        const onWallets = vi.fn();
-        subscribe(onWallets)();
-        expect(onWallets).not.toHaveBeenCalled();
-      }
+      const onWallets = vi.fn();
+      subscribeEip6963Wallets(onWallets)();
+      expect(onWallets).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }

@@ -1,4 +1,3 @@
-import { browserWindow } from '../discovery.ts';
 import {
   createWalletStore,
   memoizeStorePerWindow,
@@ -67,16 +66,6 @@ function connectStandardWallets<Adapter>(
     },
     request,
   };
-}
-
-export function subscribeStandardWallets<Adapter>(
-  family: StandardFamily,
-  adapt: (wallet: WalletStandardWallet) => Adapter,
-  onWallets: (wallets: readonly Adapter[]) => void,
-  win = browserWindow(),
-): () => void {
-  if (win === undefined) return () => undefined;
-  return connectStandardWallets(family, adapt, onWallets, win).stop;
 }
 
 export function createStandardWalletStore<Adapter>(

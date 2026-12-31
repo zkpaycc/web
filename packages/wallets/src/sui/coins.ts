@@ -1,5 +1,4 @@
 import type { ClientWithCoreApi, CoreClient } from '@mysten/sui/client';
-import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
 import { NotSentError, messageOf } from '../errors.ts';
 import { nodesOf, postJson, type RpcNode, type RpcNodeList, type RpcNodes } from '../rpc-nodes.ts';
 
@@ -44,10 +43,8 @@ interface CoinsAnswer {
 }
 
 export function suiNodesOf(chain: string, { rpcUrl, ...nodes }: Partial<RpcNodes>): RpcNodeList {
-  if (rpcUrl !== undefined) return nodesOf({ rpcUrl, ...nodes });
-  const [publicUrl, ...fallbackRpcUrls] = getPublicRpcs(chain).filter((url) => url.endsWith('/graphql'));
-  if (publicUrl === undefined) throw new NotSentError('no-node', `There is no public node for ${chain}`);
-  return nodesOf({ ...nodes, rpcUrl: publicUrl, fallbackRpcUrls });
+  if (rpcUrl === undefined) throw new NotSentError('no-node', `There is no public node for ${chain}`);
+  return nodesOf({ rpcUrl, ...nodes });
 }
 
 /** The Sui SDK's own client would add 50 kB to the page, and picking coins needs only these two facts. */

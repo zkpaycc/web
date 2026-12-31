@@ -5,12 +5,7 @@ import { keyOf, someBytes } from '../../test/bytes.ts';
 import { accountOn, standardTestWallet, type StandardTestWallet } from '../../test/standard-wallet.ts';
 import { encodeBase58 } from './base58.ts';
 import type { SolanaWalletAdapter } from './types.ts';
-import {
-  getSolanaWalletStore,
-  solanaStandardChain,
-  subscribeSolanaWallets,
-  supportsSolanaWallet,
-} from './wallets.ts';
+import { getSolanaWalletStore, solanaStandardChain, supportsSolanaWallet } from './wallets.ts';
 
 const ACCOUNT = accountOn('solana:mainnet', keyOf(1));
 const OTHER_ACCOUNT = accountOn('solana:mainnet', keyOf(2));
@@ -46,18 +41,18 @@ describe('the Solana wallets of a browser', () => {
   });
 
   it('are told as they come, each with the same adapter in every list', () => {
+    const store = getSolanaWalletStore();
     const lists: (readonly SolanaWalletAdapter[])[] = [];
-    onTestFinished(subscribeSolanaWallets((wallets) => lists.push(wallets)));
+    onTestFinished(store.subscribe(() => lists.push(store.getSnapshot())));
 
     registerStandardWallets(solanaWallet());
     registerStandardWallets(solanaWallet({ name: 'Solflare' }));
 
     expect(lists.map((wallets) => wallets.map(({ name }) => name))).toEqual([
-      [],
       ['Phantom'],
       ['Phantom', 'Solflare'],
     ]);
-    expect(lists[2]?.[0]).toBe(lists[1]?.[0]);
+    expect(lists[1]?.[0]).toBe(lists[0]?.[0]);
   });
 
   it('do not include window.solana, whose calls have another form', () => {
@@ -356,23 +351,5 @@ describe('a Solana wallet', () => {
     const adapter = adapterOf(solanaWallet({ features: { 'standard:events': undefined } }));
 
     expect(adapter).not.toHaveProperty('watchAccounts');
-  });
-
-  it('forgets its account when it disconnects', async () => {
-    const wallet = solanaWallet({
-      features: {
-        'standard:disconnect': {
-          disconnect: () => {
-            wallet.moveTo([]);
-            return Promise.resolve();
-          },
-        },
-      },
-    });
-    const adapter = adapterOf(wallet);
-
-    await adapter.disconnect?.();
-
-    expect(adapter.publicKey).toBeNull();
   });
 });

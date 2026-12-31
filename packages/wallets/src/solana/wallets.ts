@@ -1,18 +1,12 @@
 import { iconOf } from '../discovery.ts';
 import { beforeSending, whileSending } from '../errors.ts';
 import { accountToSign, accountsOf, openAccounts, watchAccounts } from '../standard/accounts.ts';
-import type {
-  StandardDisconnectFeature,
-  WalletPurpose,
-  WalletStandardAccount,
-  WalletStandardWallet,
-} from '../standard/types.ts';
+import type { WalletPurpose, WalletStandardAccount, WalletStandardWallet } from '../standard/types.ts';
 import {
   adapterPerWallet,
   createStandardWalletStore,
   familyChains,
   isSingleFamilyWallet,
-  subscribeStandardWallets,
 } from '../standard/wallets.ts';
 import { encodeBase58 } from './base58.ts';
 import type { SolanaWalletAdapter } from './types.ts';
@@ -25,7 +19,6 @@ interface TransactionInput {
 
 interface SolanaFeatures {
   readonly 'standard:connect'?: { connect?: unknown };
-  readonly 'standard:disconnect'?: StandardDisconnectFeature;
   readonly 'solana:signMessage'?: {
     signMessage(input: {
       readonly account: WalletStandardAccount;
@@ -44,13 +37,6 @@ interface SolanaFeatures {
   };
 }
 
-export function subscribeSolanaWallets(
-  onWallets: (wallets: readonly SolanaWalletAdapter[]) => void,
-  win?: Window,
-): () => void {
-  return subscribeStandardWallets('solana', adapterOf, onWallets, win);
-}
-
 export function solanaStandardChain(testnet: boolean): 'solana:mainnet' | 'solana:devnet' {
   return testnet ? 'solana:devnet' : 'solana:mainnet';
 }
@@ -58,7 +44,6 @@ export function solanaStandardChain(testnet: boolean): 'solana:mainnet' | 'solan
 const adapterOf = adapterPerWallet((wallet): SolanaWalletAdapter => {
   const {
     'standard:connect': connectFeature,
-    'standard:disconnect': disconnectFeature,
     'solana:signMessage': messageFeature,
     'solana:signTransaction': signFeature,
     'solana:signAndSendTransaction': sendFeature,
@@ -91,7 +76,6 @@ const adapterOf = adapterPerWallet((wallet): SolanaWalletAdapter => {
       opened = account.address;
       return { publicKey: publicKeyOf(account) };
     },
-    ...(disconnectFeature && { disconnect: () => disconnectFeature.disconnect() }),
     ...watchAccounts(wallet, 'solana'),
     ...(messageFeature && {
       signMessage: (message) =>

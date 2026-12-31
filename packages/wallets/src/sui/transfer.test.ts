@@ -240,32 +240,14 @@ describe('a payment that a Sui wallet reads', () => {
     expect(new Set(questions.map(({ url }) => url))).toEqual(new Set([NODE, OTHER_NODE]));
   });
 
-  describe('on a page that names no node', () => {
-    const payOn = (chain: string, fetchFn: typeof fetch): Promise<string> =>
-      sendSuiPayerTransfer({ wallet: readingWallet().wallet, chain, ...PAYMENT, coinType: USDC, fetchFn });
+  it('was not sent on a network that the page has no node for', async () => {
+    const { wallet } = readingWallet();
+    const payment = { wallet, chain: 'sui:devnet', ...PAYMENT, coinType: USDC };
 
-    it('asks a public one of the network', async () => {
-      const { fetchFn, questions } = suiTestNodes(payerHolds([30_000_000n]));
-
-      expect(await payOn('sui:testnet', fetchFn)).toBe('SuiDigest');
-      expect(questions[0]?.url).toContain('testnet');
-    });
-
-    it('asks no public one that does not speak GraphQL', async () => {
-      const { fetchFn, questions } = suiTestNodes(unreachable);
-
-      await expect(payOn('sui:testnet', fetchFn)).rejects.toMatchObject({ name: 'NotSentError' });
-      for (const { url } of questions) expect(url).toMatch(/\/graphql$/);
-    });
-
-    it('was not sent on a network without public nodes', async () => {
-      const { fetchFn } = suiTestNodes(payerHolds([30_000_000n]));
-
-      await expect(payOn('sui:devnet', fetchFn)).rejects.toMatchObject({
-        name: 'NotSentError',
-        reason: 'no-node',
-        message: 'There is no public node for sui:devnet',
-      });
+    await expect(sendSuiPayerTransfer(payment)).rejects.toMatchObject({
+      name: 'NotSentError',
+      reason: 'no-node',
+      message: 'There is no public node for sui:devnet',
     });
   });
 

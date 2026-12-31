@@ -4,7 +4,7 @@ import { installStandardWallets, registerStandardWallets } from '../../test/brow
 import { keyOf, someBytes } from '../../test/bytes.ts';
 import { accountOn, standardTestWallet, type StandardTestWallet } from '../../test/standard-wallet.ts';
 import type { SuiWalletAdapter } from './types.ts';
-import { getSuiWalletStore, subscribeSuiWallets, supportsSuiWallet } from './wallets.ts';
+import { getSuiWalletStore, supportsSuiWallet } from './wallets.ts';
 
 const ACCOUNT = accountOn('sui:mainnet', `0x${'0d'.repeat(32)}`);
 const OTHER_ACCOUNT = accountOn('sui:mainnet', `0x${'0e'.repeat(32)}`);
@@ -39,18 +39,15 @@ describe('the Sui wallets of a browser', () => {
   });
 
   it('are told as they come, each with the same adapter in every list', () => {
+    const store = getSuiWalletStore();
     const lists: (readonly SuiWalletAdapter[])[] = [];
-    onTestFinished(subscribeSuiWallets((wallets) => lists.push(wallets)));
+    onTestFinished(store.subscribe(() => lists.push(store.getSnapshot())));
 
     registerStandardWallets(suiWallet());
     registerStandardWallets(suiWallet({ name: 'Suiet' }));
 
-    expect(lists.map((wallets) => wallets.map(({ name }) => name))).toEqual([
-      [],
-      ['Slush'],
-      ['Slush', 'Suiet'],
-    ]);
-    expect(lists[2]?.[0]).toBe(lists[1]?.[0]);
+    expect(lists.map((wallets) => wallets.map(({ name }) => name))).toEqual([['Slush'], ['Slush', 'Suiet']]);
+    expect(lists[1]?.[0]).toBe(lists[0]?.[0]);
   });
 
   it('do not include window.suiWallet, whose calls have another form', () => {
@@ -264,23 +261,5 @@ describe('a Sui wallet', () => {
     wallet.moveTo([ACCOUNT]);
 
     expect(onChange.mock.calls).toEqual([[[OTHER_ACCOUNT.address]]]);
-  });
-
-  it('forgets its accounts when it disconnects', async () => {
-    const wallet = suiWallet({
-      features: {
-        'standard:disconnect': {
-          disconnect: () => {
-            wallet.moveTo([]);
-            return Promise.resolve();
-          },
-        },
-      },
-    });
-    const adapter = adapterOf(wallet);
-
-    await adapter.disconnect?.();
-
-    expect(adapter.accounts).toEqual([]);
   });
 });

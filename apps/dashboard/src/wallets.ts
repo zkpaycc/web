@@ -8,7 +8,6 @@ import {
   getSolanaWalletStore,
   getSuiWalletStore,
   orderWallets,
-  sendEvmPayerTransfer,
   signEvmPersonalMessage,
   signSolanaCaip122,
   subscribeEip6963Wallets,
@@ -22,21 +21,12 @@ import {
   type SuiWalletAdapter,
 } from '@zkpay/wallets';
 import { useEffect } from 'react';
-import { getAddress, type Address } from 'viem';
 import type { Family } from './families.ts';
 
 export interface WalletAccount {
   readonly address: string;
   readonly chainId?: number;
   readonly sign: (text: string) => Promise<string>;
-}
-
-export interface Transfer {
-  readonly network: string;
-  readonly asset: string;
-  readonly to: string;
-  /** In the smallest unit. */
-  readonly amount: bigint;
 }
 
 export interface Wallet {
@@ -47,10 +37,6 @@ export interface Wallet {
   readonly isSingleFamily?: boolean;
   readonly connect: (preferred?: string) => Promise<WalletAccount>;
   readonly switchNetwork?: (network: string, registry: Snapshot) => Promise<void>;
-  readonly prepareTransfer?: (
-    transfer: Transfer,
-    registry: Snapshot,
-  ) => Promise<() => Promise<string>>;
 }
 
 function lastWalletKey(family: Family): string {
@@ -133,11 +119,6 @@ function watchEvmAccount(
 }
 
 function evmWallet({ rdns, name, provider }: DetectedEvmWallet): Wallet {
-  const switchNetwork = (network: string, registry: Snapshot): Promise<void> => {
-    const nodes = getPublicRpcs(network).filter((url) => url.startsWith('https://'));
-    const facts = describeEvmNetwork(registry, network, nodes);
-    return switchOrAddEvmChain(provider, evmChainId(network), facts);
-  };
   return {
     family: 'eip155',
     key: rdns,
@@ -151,32 +132,16 @@ function evmWallet({ rdns, name, provider }: DetectedEvmWallet): Wallet {
         sign: (text) => signEvmPersonalMessage(provider, address, text),
       };
     },
-    switchNetwork,
-    prepareTransfer: async ({ network, asset, to, amount }, registry) => {
-      const tokenAddress = evmTokenIn(asset);
-      const { address: from } = await connectEvmWallet(provider);
-      await switchNetwork(network, registry);
-      const request = {
-        chainId: evmChainId(network),
-        from,
-        depositAddress: getAddress(to),
-        amountAtomic: amount,
-        tokenAddress,
-      };
-      return () => sendEvmPayerTransfer(provider, request);
+    switchNetwork: (network, registry) => {
+      const nodes = getPublicRpcs(network).filter((url) => url.startsWith('https://'));
+      const facts = describeEvmNetwork(registry, network, nodes);
+      return switchOrAddEvmChain(provider, evmChainId(network), facts);
     },
   };
 }
 
 export function evmChainId(network: string): number {
   return Number(network.replace('eip155:', ''));
-}
-
-function evmTokenIn(asset: string): Address | null {
-  if (/^eip155:\d+\/slip44:\d+$/.test(asset)) return null;
-  const token = /^eip155:\d+\/erc20:(0x[0-9a-f]{40})$/i.exec(asset)?.[1];
-  if (token === undefined) throw new Error("This page can't send this token. Use your wallet.");
-  return getAddress(token);
 }
 
 function solanaWallet(wallet: SolanaWalletAdapter): Wallet {

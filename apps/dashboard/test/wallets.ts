@@ -8,18 +8,9 @@ import type { Eip1193Provider, WalletStandardAccount, WalletStandardWallet } fro
 import { numberToHex, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
-export interface SentTransaction {
-  readonly from: string;
-  readonly to: string;
-  readonly value?: string;
-  readonly data?: string;
-}
-
 export class EvmTestWallet implements Eip1193Provider {
   readonly signed: string[] = [];
-  readonly sent: SentTransaction[] = [];
   isDeclining = false;
-  isSilent = false;
   chainId = 84532;
   isStayingOnNetwork = false;
   knownChains: readonly number[] | undefined;
@@ -73,11 +64,6 @@ export class EvmTestWallet implements Eip1193Provider {
         this.signed.push(message);
         return this.#account.signMessage({ message });
       }
-      case 'eth_sendTransaction':
-        this.#throwIfDeclining();
-        this.sent.push(first as SentTransaction);
-        if (this.isSilent) return new Promise(() => undefined);
-        return numberToHex(this.sent.length, { size: 32 });
       default:
         throw new Error(`The test wallet does not know ${method}`);
     }

@@ -9,7 +9,6 @@ export interface SuiWalletAdapter extends AccountWatcher {
   readonly capabilities: WalletCapabilities;
   readonly accounts: ReadonlyArray<{ readonly address: string }>;
   readonly connect: () => Promise<ReadonlyArray<{ readonly address: string }>>;
-  readonly disconnect?: () => Promise<void>;
   readonly signPersonalMessage: (input: {
     readonly message: Uint8Array;
     readonly address: string;
