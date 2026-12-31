@@ -1,13 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import {
-  doubleLetters,
-  expectAccessibleInEveryTheme,
-  expectToFitEveryWidth,
-  findKeyboardProblems,
-  findMisfits,
-  findSmallTargets,
-  test,
-} from '@zkpay/ui/browser-checks';
+import { checkScreen, doubleLetters, test } from '@zkpay/ui/browser-checks';
 
 const PHONE = { width: 360, height: 740 };
 
@@ -31,7 +23,9 @@ function nextFrame(page: Page): Promise<void> {
 function testMenu(): void {
   const openMenu = (page: Page): Promise<void> => page.getByRole('button', { name: 'Menu' }).click();
 
-  test('an open menu closes when the screen gets wide enough to show it', async ({ page }) => {
+  test('menu closes on wide screens, stays reachable in landscape, and opens below its button when zoomed', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 800, height: 1100 });
     await page.goto('/');
     await openMenu(page);
@@ -40,135 +34,101 @@ function testMenu(): void {
     await page.setViewportSize({ width: 1100, height: 800 });
     await nextFrame(page);
     await expect(page.locator('#menu:popover-open')).toHaveCount(0);
-  });
 
-  test('the last link of the menu is in reach on a phone held sideways', async ({ page }) => {
     await page.setViewportSize({ width: 740, height: 340 });
-    await page.goto('/');
     await openMenu(page);
     const lastLink = page.locator('#menu a').filter({ visible: true }).last();
     await lastLink.scrollIntoViewIfNeeded();
-
     await expect(lastLink).toBeInViewport({ ratio: 1 });
-  });
+    await page.keyboard.press('Escape');
 
-  test('the menu opens below its button, also with letters twice as large', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });
-    await page.goto('/');
     await doubleLetters(page);
     await openMenu(page);
-
     const button = await page.getByRole('button', { name: 'Menu' }).boundingBox();
     const menu = await page.locator('#menu').boundingBox();
     expect(menu?.y).toBeGreaterThanOrEqual((button?.y ?? 0) + (button?.height ?? 0));
   });
+}
 
-  test.describe('on a phone without JavaScript', () => {
-    test.use({ viewport: PHONE, javaScriptEnabled: false });
+function testNoJs(paths: readonly string[]): void {
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
 
-    test('the menu stays out of the way until it is opened', async ({ page }) => {
+    test('every page renders text and the phone menu navigates cleanly', async ({ page }) => {
+      for (const path of paths) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Copy' }), path).toHaveCount(0);
+      }
+
+      await page.setViewportSize(PHONE);
       await page.goto('/');
       const link = page.locator('#menu a[href^="/"]:not([aria-current])').first();
-      const path = (await link.getAttribute('href')) ?? '';
+      const target = (await link.getAttribute('href')) ?? '';
       await expect(link).toBeHidden();
 
-      await openMenu(page);
+      await page.getByRole('button', { name: 'Menu' }).click();
       await link.click();
 
-      await expect(page).toHaveURL(path);
+      await expect(page).toHaveURL(target);
     });
   });
 }
 
 function testScreen({ name, show }: SiteScreen): void {
-  test(`${name} is accessible in every theme, on a phone and on a desktop`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+  test(name, async ({ page }) => {
     await show(page);
-
-    await expectAccessibleInEveryTheme(page);
-  });
-
-  test(`everything fits in windows of every width: ${name}`, async ({ page }) => {
-    await show(page);
-
-    await expectToFitEveryWidth(page);
-  });
-
-  test(`nothing is cut off on a narrow phone with letters twice as large: ${name}`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 740 });
-    await show(page);
-    await doubleLetters(page);
-
-    expect(await findMisfits(page)).toEqual([]);
-  });
-
-  test(`no table is wider than a narrow phone: ${name}`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 740 });
-    await show(page);
-    const cutOff = await page
-      .locator('[data-slot="table-container"]')
-      .evaluateAll((tables) =>
-        tables.filter((table) => table.scrollWidth > table.clientWidth).map((table) => table.getAttribute('aria-label')),
-      );
-
-    expect(cutOff).toEqual([]);
-  });
-
-  test(`a finger can hit every control of ${name}`, async ({ page }) => {
-    await page.setViewportSize(PHONE);
-    await show(page);
-
-    expect(await findSmallTargets(page)).toEqual([]);
-  });
-
-  test(`the Tab key reaches every control of ${name}, and shows where it is`, async ({ page }) => {
-    await show(page);
-
-    expect(await findKeyboardProblems(page)).toEqual([]);
+    await checkScreen(page, { tablesFitPhone: true, doubleLetters: true });
   });
 }
 
 function testPage(path: string): void {
-  testScreen({ name: `the page ${path}`, show: (page) => page.goto(path) });
-
-  test(`the page ${path} loads nothing from elsewhere`, async ({ page, baseURL }) => {
+  test(`the page ${path}`, async ({ page, baseURL }) => {
     const elsewhere: string[] = [];
     page.on('request', (request) => {
       if (!request.url().startsWith(`${baseURL ?? ''}/`)) elsewhere.push(request.url());
     });
     await page.goto(path, { waitUntil: 'networkidle' });
 
-    expect(elsewhere).toEqual([]);
-  });
-
-  test.describe('without JavaScript', () => {
-    test.use({ javaScriptEnabled: false });
-
-    test(`the page ${path} shows its text and no button that needs it`, async ({ page }) => {
-      await page.goto(path);
-
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Copy' })).toHaveCount(0);
+    await checkScreen(page, {
+      tablesFitPhone: true,
+      doubleLetters: true,
+      beforeResize: () => {
+        expect(elsewhere).toEqual([]);
+        return Promise.resolve();
+      },
     });
   });
 }
 
 /** `states` are what a page looks like after a click, or after an answer from the network. */
 export function testSite(paths: readonly string[], states: readonly SiteScreen[] = []): void {
-  test('a link to the site has a picture to show in a chat', async ({ page, request }) => {
+  test('site metadata serves an og:image and answers 404 for unknown routes', async ({
+    page,
+    request,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'Static HTTP responses are identical across engines');
     await page.goto('/');
     const url = await page.locator('meta[property="og:image"]').getAttribute('content');
     const picture = await request.get(new URL(url ?? '').pathname);
-
     expect(picture.status()).toBe(200);
     expect(picture.headers()['content-type']).toBe('image/png');
-  });
-
-  test('an address without a page answers 404', async ({ request }) => {
     expect((await request.get('/no-such-page')).status()).toBe(404);
   });
 
+  test('the theme that a reader chose is there before the next page is drawn', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Switch between light and dark' }).click();
+    await page.goto(paths[1] ?? '/404', { waitUntil: 'commit' });
+    await page.waitForFunction(() => performance.getEntriesByType('paint').length > 0);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  });
+
   testMenu();
+  testNoJs([...paths, '/404']);
   for (const path of [...paths, '/404']) testPage(path);
   for (const state of states) testScreen(state);
 }

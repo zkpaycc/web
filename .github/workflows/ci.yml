@@ -175,60 +175,25 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: pay chromium accessibility
-            artifact: pay-chromium-a11y
+          - label: pay chromium and firefox
+            artifact: pay-chromium-firefox
             trace_paths: apps/pay/test-results
-            command: (cd apps/pay && pnpm exec playwright test --project=chromium --grep "is accessible in every theme")
-          - label: pay chromium functional
-            artifact: pay-chromium-functional
+            command: (cd apps/pay && pnpm exec playwright test --project=chromium --project=firefox)
+          - label: pay webkit
+            artifact: pay-webkit
             trace_paths: apps/pay/test-results
-            command: (cd apps/pay && pnpm exec playwright test --project=chromium --grep-invert "is accessible in every theme")
-          - label: pay webkit accessibility 1/2
-            artifact: pay-webkit-a11y-1-of-2
-            trace_paths: apps/pay/test-results
-            command: (cd apps/pay && pnpm exec playwright test --project=webkit --grep "is accessible in every theme" --shard=1/2)
-          - label: pay webkit accessibility 2/2
-            artifact: pay-webkit-a11y-2-of-2
-            trace_paths: apps/pay/test-results
-            command: (cd apps/pay && pnpm exec playwright test --project=webkit --grep "is accessible in every theme" --shard=2/2)
-          - label: pay webkit functional 1/2
-            artifact: pay-webkit-functional-1-of-2
-            trace_paths: apps/pay/test-results
-            command: (cd apps/pay && pnpm exec playwright test --project=webkit --grep-invert "is accessible in every theme" --shard=1/2)
-          - label: pay webkit functional 2/2
-            artifact: pay-webkit-functional-2-of-2
-            trace_paths: apps/pay/test-results
-            command: (cd apps/pay && pnpm exec playwright test --project=webkit --grep-invert "is accessible in every theme" --shard=2/2)
-          - label: dashboard chromium
-            artifact: dashboard-chromium
+            command: (cd apps/pay && pnpm exec playwright test --project=webkit)
+          - label: dashboard
+            artifact: dashboard
             trace_paths: apps/dashboard/test-results
-            command: (cd apps/dashboard && pnpm exec playwright test --project=chromium)
-          - label: dashboard webkit accessibility
-            artifact: dashboard-webkit-a11y
-            trace_paths: apps/dashboard/test-results
-            command: (cd apps/dashboard && pnpm exec playwright test --project=webkit --grep "is accessible in every theme")
-          - label: dashboard webkit functional
-            artifact: dashboard-webkit-functional
-            trace_paths: apps/dashboard/test-results
-            command: (cd apps/dashboard && pnpm exec playwright test --project=webkit --grep-invert "is accessible in every theme")
-          - label: docs, homepage, ui chromium and pay firefox
-            artifact: sites-ui-chromium-pay-firefox
+            command: (cd apps/dashboard && pnpm exec playwright test)
+          - label: docs, homepage and ui
+            artifact: sites-and-ui
             trace_paths: |
               apps/docs/test-results
               apps/homepage/test-results
               packages/ui/test-results
-              apps/pay/test-results
-            command: (cd apps/docs && pnpm exec playwright test --project=chromium) && (cd apps/homepage && pnpm exec playwright test --project=chromium) && (cd packages/ui && pnpm exec playwright test --project=chromium) && (cd apps/pay && pnpm exec playwright test --project=firefox)
-          - label: docs and ui webkit
-            artifact: docs-ui-webkit
-            trace_paths: |
-              apps/docs/test-results
-              packages/ui/test-results
-            command: (cd apps/docs && pnpm exec playwright test --project=webkit) && (cd packages/ui && pnpm exec playwright test --project=webkit)
-          - label: homepage webkit
-            artifact: homepage-webkit
-            trace_paths: apps/homepage/test-results
-            command: (cd apps/homepage && pnpm exec playwright test --project=webkit)
+            command: (cd apps/docs && pnpm exec playwright test) && (cd apps/homepage && pnpm exec playwright test) && (cd packages/ui && pnpm exec playwright test)
     steps:
       - name: Checkout web
         uses: actions/checkout@v7.0.1

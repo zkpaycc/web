@@ -14,8 +14,8 @@ async function saveFile(page: Page, buttonName: string): Promise<{ readonly name
   return { name: download.suggestedFilename(), path: await download.path() };
 }
 
-test.describe('a text that can be a transaction hash or an address', () => {
-  async function lookUp(page: Page, text: string): Promise<void> {
+test('looks up transactions and falls back cleanly to address routes', async ({ page }) => {
+  async function lookUp(text: string): Promise<void> {
     await page.goto('/x');
     await page.getByRole('textbox', { name: 'Payment link, id, transaction hash or address' }).fill(text);
     await button(page, 'Look up').click();
@@ -25,21 +25,23 @@ test.describe('a text that can be a transaction hash or an address', () => {
     ['Confirmed on Base', NEWEST_BLOCK],
     ['Pending on Base', NEWEST_BLOCK + 1],
   ] as const) {
-    test(`is "${headline}" for a transaction in block ${String(block)}`, async ({ page }) => {
+    await test.step(`${headline} in block ${String(block)}`, async () => {
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
       const transaction = { network: BASE, to: usdc.deposit.address, block };
       await mockNetworks(page, { transactions: { [HASH_OR_SUI_ADDRESS]: transaction } });
 
-      await lookUp(page, HASH_OR_SUI_ADDRESS);
+      await lookUp(HASH_OR_SUI_ADDRESS);
 
       await expect(page.getByTestId('tx-lookup-result')).toContainText(headline);
       await expect(page).toHaveURL('/x');
     });
   }
 
-  test('opens as the address on Solana when no network knows such a transaction', async ({ page }) => {
+  await test.step('Solana address fallback when no transaction matches', async () => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
     await mockNetworks(page);
 
-    await lookUp(page, DIGEST_OR_SOLANA_ADDRESS);
+    await lookUp(DIGEST_OR_SOLANA_ADDRESS);
 
     await expect(page).toHaveURL(`/x/addr/solana/${DIGEST_OR_SOLANA_ADDRESS}`);
   });
@@ -48,10 +50,11 @@ test.describe('a text that can be a transaction hash or an address', () => {
     ['Transaction not found', 'healthy'],
     ["Can't reach the networks right now", 'silent'],
   ] as const) {
-    test(`is up to the visitor after "${headline}"`, async ({ page }) => {
+    await test.step(`visitor chooses address after "${headline}"`, async () => {
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
       await mockNetworks(page, { mode });
 
-      await lookUp(page, HASH_OR_SUI_ADDRESS);
+      await lookUp(HASH_OR_SUI_ADDRESS);
       await expect(page.getByTestId('tx-lookup-result')).toContainText(headline);
       await page.getByRole('link', { name: 'Open it as an address' }).click();
 
