@@ -10,7 +10,7 @@ describe('statusLook', () => {
     expect(new Set(icons).size).toBe(PAYMENT_STATUSES.length - 1);
   });
 
-  it.each(['refund_pending', 'constructor', ''])('stays neutral about "%s", which it does not know', (status) => {
+  it.each(['under_review', 'constructor', ''])('stays neutral about "%s", which it does not know', (status) => {
     expect(isPaymentStatus(status)).toBe(false);
     expect(statusLook(status)).toEqual({ variant: 'default', Icon: InfoIcon });
   });

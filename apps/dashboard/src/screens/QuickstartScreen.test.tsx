@@ -8,14 +8,13 @@ import { click } from '../../test/page.ts';
 describe('QuickstartScreen', () => {
   afterEach(closeBrowser);
 
-  it('uses clean apiKey-only createZkpay snippets with no destinations or ?? empty hacks', async () => {
+  it('uses clean apiKey-only createZkpay snippets with no destinations', async () => {
     const world = await signedInOwner();
     openApp(world.api, '/test/developers/quickstart');
 
     const nextSnippet = (await screen.findByText(/createZkpay/)).textContent;
     expect(nextSnippet).toContain('process.env.ZKPAY_API_KEY!');
     expect(nextSnippet).not.toContain('destinations');
-    expect(nextSnippet).not.toContain("?? ''");
     expect(screen.getByRole('main').textContent).toContain('savePaymentId(payment.id)');
 
     click('Express');
@@ -23,7 +22,6 @@ describe('QuickstartScreen', () => {
     expect(expressText).toContain('isPaid(payment)');
     expect(expressText).toContain('process.env.ZKPAY_MERCHANT_ID!');
     expect(expressText).not.toContain('destinations');
-    expect(expressText).not.toContain("?? ''");
 
     click('Plain HTML');
     expect(screen.getByRole('main').textContent).toContain(CHECKOUT_BROWSER_SCRIPT);

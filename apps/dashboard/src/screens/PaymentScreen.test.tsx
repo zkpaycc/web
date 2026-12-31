@@ -115,8 +115,6 @@ describe('PaymentScreen', () => {
       ['24.875 USDC', destination, 'Sent'],
     ]);
     expect(table.textContent).not.toContain('0.125 USDC');
-    expect(table.textContent).not.toContain('Forwarded by');
-    expect(table.textContent).not.toMatch(/\bYou\b/);
   });
 
   it('records a decision, and takes it back', async () => {

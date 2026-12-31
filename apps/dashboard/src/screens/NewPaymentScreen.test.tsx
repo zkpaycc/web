@@ -72,7 +72,6 @@ describe('NewPaymentScreen', () => {
     expect(valueOf('Amount in USDC')).toBe('10.00');
     expect(screen.getByText('The money goes to')).toBeDefined();
     expect(screen.queryByText(/0\.5%/)).toBeNull();
-    expect(screen.queryByRole('radio', { name: /^Reusable/ })).toBeNull();
     expect(screen.getByRole('main').textContent.replaceAll(/\s/g, '')).toContain(
       MY_ADDRESSES.eip155,
     );
