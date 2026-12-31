@@ -7,13 +7,15 @@ import { PAY_REGISTRY } from '../src/registry.ts';
 import { getRpcUrlsForNetwork } from '../src/rpc.ts';
 import { SANCTIONS_CONTRACT } from '../src/sanctions-check.ts';
 import {
-  SOL_MAINNET_GENESIS,
+  SOL_DEVNET_GENESIS,
+  SUI_TESTNET_CHAIN_ID,
   publishedSolanaElf,
   publishedSuiModule,
   solanaProgramAccounts,
   suiGraphqlData,
   withLastByteChanged,
 } from '../test/chain-fixtures.ts';
+import { SOLANA_DEVNET, SUI_TESTNET } from '../test/payments.ts';
 import { answerPayer } from '../test/solana-rpc.ts';
 import { isZkpayHost } from './zkpay-hosts.ts';
 
@@ -37,6 +39,7 @@ export interface NetworkOptions {
   readonly sweptLogs?: readonly { readonly data: string }[];
   readonly tokenAccount?: string;
   readonly transactions?: Readonly<Record<string, MockedTransaction>>;
+  readonly isContractBusy?: boolean;
   readonly registered?: Payment;
   readonly isZkpayDown?: boolean;
 }
@@ -44,6 +47,12 @@ export interface NetworkOptions {
 export interface MockedNetworks {
   readonly zkpayRequests: readonly string[];
   readonly announce: (payment: Payment) => Promise<void>;
+}
+
+export function contractOn(caip2: string): string {
+  const deployment = PAY_REGISTRY.getSnapshot().schemeDeployments.find((candidate) => candidate.caip2 === caip2);
+  if (deployment === undefined) throw new Error(`The registry lists no contract on ${caip2}`);
+  return deployment.anchor;
 }
 
 const word = (value: bigint): string => `0x${value.toString(16).padStart(64, '0')}`;
@@ -140,11 +149,14 @@ function solanaAnswer(call: RpcCall, { mode, balance = 0n, tokenAccount }: Netwo
   const { method, params } = call;
   switch (method) {
     case 'getGenesisHash':
-      return SOL_MAINNET_GENESIS;
+      return SOL_DEVNET_GENESIS;
     case 'getAccountInfo': {
       if (params[0] === tokenAccount) return { value: tokenAccountWith(balance) };
       const elf = publishedSolanaElf();
-      const accounts = solanaProgramAccounts({ elf: mode === 'replaced-contracts' ? withLastByteChanged(elf) : elf });
+      const accounts = solanaProgramAccounts({
+        programId: contractOn(SOLANA_DEVNET),
+        elf: mode === 'replaced-contracts' ? withLastByteChanged(elf) : elf,
+      });
       const account = accounts.get(String(params[0]));
       if (account === undefined) return { value: null };
       const data = [Buffer.from(account.data).toString('base64'), 'base64'];
@@ -163,9 +175,15 @@ function solanaAnswer(call: RpcCall, { mode, balance = 0n, tokenAccount }: Netwo
   }
 }
 
-function suiAnswer(query: string, { mode, balance = 0n }: NetworkOptions): unknown {
+function suiAnswer(query: string, { mode, balance = 0n, isContractBusy = false }: NetworkOptions): unknown {
   const module = publishedSuiModule();
-  return suiGraphqlData(query, { module: mode === 'replaced-contracts' ? withLastByteChanged(module) : module, balance });
+  return suiGraphqlData(query, {
+    chainIdentifier: SUI_TESTNET_CHAIN_ID,
+    registryId: contractOn(SUI_TESTNET),
+    module: mode === 'replaced-contracts' ? withLastByteChanged(module) : module,
+    isContractBusy,
+    balance,
+  });
 }
 
 function networkAnswer(request: Request, options: NetworkOptions): unknown {

@@ -34,6 +34,12 @@ function contractOn(caip2: string): string | undefined {
   return deploymentsOn(caip2).find(isDeployed)?.anchor;
 }
 
+/** The code of a contract doesn't tell whose it is, because anyone can publish it again. */
+export function isUnlistedContract(caip2: string, anchor: string, registry: RegistryClient = PAY_REGISTRY): boolean {
+  const isKnownNetwork = registry.getNetwork(caip2) !== undefined;
+  return isKnownNetwork && !deploymentsOn(caip2, registry).some((deployment) => deployment.anchor === anchor);
+}
+
 export function isClosedForNewPayments(caip2: string, registry?: RegistryClient): boolean {
   const deployments = deploymentsOn(caip2, registry);
   return deployments.some(isDeployed) && !deployments.some(isOpen);

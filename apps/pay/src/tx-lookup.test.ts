@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSolanaFixtureReader } from '../test/chain-fixtures.ts';
 import { IN_ENGLISH } from '../test/english.ts';
 import { SOLANA, mint } from '../test/payments.ts';
+import { everythingOpen } from '../test/registries.ts';
 import { sweptLogs } from '../test/solana-logs.ts';
 import type { Coin } from './money.ts';
 import { runPaymentPipeline } from './pipeline.ts';
@@ -464,7 +465,10 @@ describe('a transaction on another network than the payment', () => {
 
 it('expects the coin and the token account that the payment id names', async () => {
   const { id, deposit } = await mint({ network: SOLANA });
-  const opened = await runPaymentPipeline(id, { openReader: () => createSolanaFixtureReader() });
+  const opened = await runPaymentPipeline(id, {
+    registry: everythingOpen(),
+    openReader: () => createSolanaFixtureReader(),
+  });
   if (!opened.ok) throw new Error(opened.stop.kind);
 
   expect(expectedOf(opened)).toEqual({

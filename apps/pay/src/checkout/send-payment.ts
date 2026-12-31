@@ -3,6 +3,7 @@ import {
   sendEvmAtomicOrPlainPayment,
   sendSolanaAtomicOrPlainPayment,
   sendSuiAtomicOrPlainPayment,
+  sendSuiPayerTransfer,
   switchOrAddEvmChain,
   type Eip1193Provider,
   type SolanaWalletAdapter,
@@ -17,6 +18,7 @@ export type PaymentExecutionMode = 'direct-settle' | 'plain-transfer';
 export interface Transfer {
   readonly payment: VerifiedPayment;
   readonly amount: bigint;
+  readonly isContractBusy?: boolean;
   readonly options: Pick<PipelineOptions, 'fetchFn' | 'rpcOverrideUrls'>;
 }
 
@@ -83,18 +85,26 @@ async function payFromSolanaWallet(
 
 async function payFromSuiWallet(
   wallet: SuiWalletAdapter,
-  { payment: { decoded, anchor, display }, amount, options }: Transfer,
+  { payment: { decoded, anchor, deposit, display }, amount, isContractBusy = false, options }: Transfer,
 ): Promise<TransferOutcome> {
-  const [rpcUrl, ...fallbackRpcUrls] = getRpcUrlsForNetwork(display.caip2, options.rpcOverrideUrls);
-  const { digest, executionMode } = await sendSuiAtomicOrPlainPayment({
+  const { caip2, contractAddress: coinType } = display;
+  const [rpcUrl, ...fallbackRpcUrls] = getRpcUrlsForNetwork(caip2, options.rpcOverrideUrls);
+  const request = {
     wallet,
-    chain: display.caip2,
-    id: decoded,
-    anchor,
+    chain: caip2,
     amountAtomic: amount,
     ...(rpcUrl === undefined ? {} : { rpcUrl, fallbackRpcUrls }),
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
-  });
+  };
+  if (isContractBusy) {
+    const hash = await sendSuiPayerTransfer({
+      ...request,
+      depositAddress: deposit.address,
+      ...(coinType === undefined ? {} : { coinType }),
+    });
+    return { kind: 'sent', hash, executionMode: 'plain-transfer' };
+  }
+  const { digest, executionMode } = await sendSuiAtomicOrPlainPayment({ ...request, id: decoded, anchor });
   return { kind: 'sent', hash: digest, executionMode };
 }
 

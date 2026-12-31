@@ -14,6 +14,7 @@ import {
 } from '../test/chain-fixtures.ts';
 import { paymentAnswer } from '../test/payment-answer.ts';
 import { BASE, MERCHANT, SOLANA, SUI, mint } from '../test/payments.ts';
+import { everythingOpen, withStatus } from '../test/registries.ts';
 import { sweptLogs } from '../test/solana-logs.ts';
 import { REPLACED_PAYMENTS, SOLANA_DEVNET_PAYMENT, SUI_TESTNET_PAYMENT } from '../test/testnet-payments.ts';
 import {
@@ -30,6 +31,7 @@ import {
 const API = 'https://api.example.test';
 const SOMEBODY_ELSE = '0x000000000000000000000000000000000000dEaD';
 const FAR_AWAY = new Uint8Array(8).fill(0xff);
+const registry = everythingOpen();
 
 const changed = ({ id }: MintedId, changes: Partial<IdFields>): string =>
   encodeId({ ...decodeId(id).fields, ...changes });
@@ -170,7 +172,7 @@ describe('the payment address', () => {
   );
 
   it.each(REPLACED_PAYMENTS)(
-    'of a payment to the replaced contract on $network is not computed',
+    'of a payment to another contract on $network is not computed, even if it runs our code',
     async ({ id, reason, reader }) => {
       expect(await runPaymentPipeline(id, { openReader: () => reader })).toMatchObject({
         ok: false,
@@ -179,11 +181,18 @@ describe('the payment address', () => {
     },
   );
 
+  it('is still computed for our contract when that takes no new payments', async () => {
+    const { id, deposit, reader } = SUI_TESTNET_PAYMENT;
+    const options = { registry: withStatus('sui:testnet', 'issuance-closed'), openReader: () => reader };
+
+    expect(await runPaymentPipeline(id, options)).toMatchObject({ ok: true, deposit: { address: deposit } });
+  });
+
   it.each([
     ['a Solana program that somebody can still change', () => onSolana, createSolanaFixtureReader({ upgradeable: true }), 'upgradeable'],
     ['a Sui package that somebody can still change', () => onSui, createSuiFixtureReader({ immutable: false }), 'not-immutable'],
   ])('is not computed for %s', async (_contract, payment, reader, reason) => {
-    expect(await runPaymentPipeline(payment().id, { openReader: () => reader })).toMatchObject({
+    expect(await runPaymentPipeline(payment().id, { registry, openReader: () => reader })).toMatchObject({
       ok: false,
       stop: { kind: 'anchor_failed', reason },
     });
@@ -280,7 +289,7 @@ describe('the payment address', () => {
     it('stops the payer on Solana, where two of them are compared through the contract', async () => {
       const readers = { [FIRST]: createSolanaFixtureReader(), [SECOND]: createSolanaFixtureReader({ upgradeable: true }) };
 
-      expect(await runPaymentPipeline(onSolana.id, answering(SOLANA, readers))).toMatchObject({
+      expect(await runPaymentPipeline(onSolana.id, { registry, ...answering(SOLANA, readers) })).toMatchObject({
         ok: false,
         stop: { kind: 'mismatch', source: 'network', hosts: ['first.example.test', 'second.example.test'] },
       });
@@ -298,13 +307,13 @@ describe('a Sui payment read over GraphQL', () => {
 
   it('trusts the package that the publish transaction froze', async () => {
     answerWith(() => ({}));
-    expect((await runPaymentPipeline(onSui.id)).ok).toBe(true);
+    expect((await runPaymentPipeline(onSui.id, { registry })).ok).toBe(true);
   });
 
   it('reads receivable Sui coin balances over GraphQL', async () => {
     answerWith(() => ({ balance: 20_000_000n }));
 
-    const result = verified(await runPaymentPipeline(onSui.id));
+    const result = verified(await runPaymentPipeline(onSui.id, { registry }));
     expect(result.balances).toMatchObject([
       { amount: 20_000_000n, form: 'coin-objects' },
       { amount: 0n, form: 'address-balance' },
@@ -315,7 +324,7 @@ describe('a Sui payment read over GraphQL', () => {
     const another = { module: withLastByteChanged(publishedSuiModule()) };
     answerWith((url) => (url === SECOND ? another : {}));
 
-    expect(await runPaymentPipeline(onSui.id, { rpcOverrideUrls: { [SUI]: [FIRST, SECOND] } })).toMatchObject({
+    expect(await runPaymentPipeline(onSui.id, { registry, rpcOverrideUrls: { [SUI]: [FIRST, SECOND] } })).toMatchObject({
       ok: false,
       stop: { kind: 'mismatch', hosts: ['first.example.test', 'second.example.test'] },
     });
@@ -324,14 +333,17 @@ describe('a Sui payment read over GraphQL', () => {
   it('needs another source when this one has dropped the publish transaction', async () => {
     answerWith(() => ({ publishTransactionPruned: true }));
 
-    expect(await runPaymentPipeline(onSui.id)).toMatchObject({ ok: false, stop: { kind: 'rpc_unreachable' } });
+    expect(await runPaymentPipeline(onSui.id, { registry })).toMatchObject({
+      ok: false,
+      stop: { kind: 'rpc_unreachable' },
+    });
   });
 });
 
 describe('what a wallet is asked for', () => {
   const requestOf = async (payment: MintedId, reader: unknown, suiPayUriVerified = false): Promise<string> => {
     const { paymentRequest } = verified(
-      await runPaymentPipeline(payment.id, { openReader: () => reader, suiPayUriVerified }),
+      await runPaymentPipeline(payment.id, { registry, openReader: () => reader, suiPayUriVerified }),
     );
     return paymentRequest.kind === 'uri' ? paymentRequest.uri : paymentRequest.address;
   };
@@ -486,6 +498,7 @@ describe('a payment that was forwarded, read without zkpay', () => {
     const verifiedSol = verified(
       await runPaymentPipeline(paymentId.id, {
         apiBaseUrl: null,
+        registry,
         openReader: () => createSolanaFixtureReader(),
         fetchFn,
         readSweptHistory: true,
@@ -554,6 +567,7 @@ describe('a payment that was forwarded, read without zkpay', () => {
     const verifiedSui = verified(
       await runPaymentPipeline(paymentId.id, {
         apiBaseUrl: null,
+        registry,
         openReader: () => createSuiFixtureReader(),
         fetchFn,
         readSweptHistory: true,
@@ -577,6 +591,7 @@ describe('a payment that was forwarded, read without zkpay', () => {
     const verifiedSui = verified(
       await runPaymentPipeline(paymentId.id, {
         apiBaseUrl: null,
+        registry,
         openReader: () => partyOnlyReader,
       }),
     );

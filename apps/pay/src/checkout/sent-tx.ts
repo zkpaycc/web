@@ -4,10 +4,11 @@ import { repeatWhileVisible } from './while-visible.ts';
 export type SentTxState =
   | { readonly kind: 'pending' }
   | { readonly kind: 'included'; readonly blockNumber?: string }
-  | { readonly kind: 'failed' };
+  | { readonly kind: 'failed'; readonly isContractBusy?: boolean };
 
 const POLL_MS = 2_000;
 const PENDING_STATE: SentTxState = { kind: 'pending' };
+const SUI_CONTRACT_BUSY = 'EXECUTION_CANCELED_DUE_TO_CONSENSUS_OBJECT_CONGESTION';
 
 interface ProbeOptions {
   readonly caip2: string;
@@ -81,7 +82,7 @@ async function probeSolanaSignature({ hash, rpcUrls, fetchFn, signal }: ProbeOpt
 }
 
 async function probeSuiDigest({ hash, rpcUrls, fetchFn, signal }: ProbeOptions): Promise<SentTxState> {
-  const query = 'query($digest: String!) { transaction(digest: $digest) { effects { status } } }';
+  const query = 'query($digest: String!) { transaction(digest: $digest) { effects { status effectsJson } } }';
   for (const url of rpcUrls) {
     try {
       const res = await fetchFn(url, {
@@ -94,13 +95,20 @@ async function probeSuiDigest({ hash, rpcUrls, fetchFn, signal }: ProbeOptions):
       const body = (await res.json()) as {
         readonly errors?: readonly unknown[];
         readonly data?: {
-          readonly transaction?: { readonly effects?: { readonly status?: string } | null } | null;
+          readonly transaction?: {
+            readonly effects?: {
+              readonly status?: string;
+              readonly effectsJson?: { readonly status?: { readonly error?: { readonly kind?: string } | null } };
+            } | null;
+          } | null;
         };
       };
       if (body.errors !== undefined && body.errors.length > 0) continue;
-      const status = body.data?.transaction?.effects?.status;
-      if (status === 'SUCCESS') return { kind: 'included' };
-      if (status === 'FAILURE') return { kind: 'failed' };
+      const effects = body.data?.transaction?.effects;
+      if (effects?.status === 'SUCCESS') return { kind: 'included' };
+      if (effects?.status === 'FAILURE') {
+        return { kind: 'failed', isContractBusy: effects.effectsJson?.status?.error?.kind === SUI_CONTRACT_BUSY };
+      }
     } catch {
       if (signal.aborted) return PENDING_STATE;
     }

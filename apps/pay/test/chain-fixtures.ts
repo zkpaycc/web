@@ -7,21 +7,19 @@ import {
   decodeSolanaPubkeyRaw,
   schemeConstants as solanaSchemeConstants,
 } from '@zkpay/sdk/solana';
-import {
-  parseSuiAddress,
-  patchMoveModuleSelfAddress,
-  schemeConstants as suiSchemeConstants,
-} from '@zkpay/sdk/sui';
+import { parseSuiAddress, patchMoveModuleSelfAddress } from '@zkpay/sdk/sui';
 import { buildImmutablePublishTx } from '@zkpay/sdk/sui/sweep';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { numberToBytes } from 'viem';
 import { toBase64 } from './solana-logs.ts';
 
-export const SOL_MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
+const SOL_MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
+export const SOL_DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 export const SOL_PROGRAM_ID = '7zkPay11111111111111111111111111111111111111';
 export const SOL_PROGRAM_DATA_ID = 'BPFLoaderUpgradeab1e11111111111111111111112';
 export const SOL_DEST = 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m';
 const SUI_MAINNET_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
+export const SUI_TESTNET_CHAIN_ID = '69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD';
 export const SUI_PACKAGE_ID = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 export const SUI_REGISTRY_ID = '0x1111111111111111111111111111111111111111111111111111111111111111';
 export const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
@@ -41,7 +39,6 @@ const MAINNET_ANCHORS = [
     scheme: 'sui/1',
     anchor: SUI_REGISTRY_ID,
     packageId: SUI_PACKAGE_ID,
-    treasury: suiSchemeConstants().treasury,
   },
 ] as const;
 
@@ -192,13 +189,6 @@ export function publishedSuiModule(): Uint8Array {
   return patchMoveModuleSelfAddress(module, parseSuiAddress(SUI_PACKAGE_ID));
 }
 
-function suiRegistryContents(registryId: string = SUI_REGISTRY_ID): Uint8Array {
-  return Uint8Array.from([
-    ...parseSuiAddress(registryId),
-    ...parseSuiAddress(suiSchemeConstants().treasury),
-  ]);
-}
-
 export interface SuiReaderOptions {
   readonly chainIdentifier?: string;
   readonly registryId?: string;
@@ -220,7 +210,7 @@ export function createSuiFixtureReader({
           ? {
               objectId: registryId,
               type: `${SUI_PACKAGE_ID}::deposit::Registry`,
-              content: { ownerType: 'Shared', contents: suiRegistryContents(registryId) },
+              content: { ownerType: 'Shared', contents: parseSuiAddress(registryId) },
             }
           : null,
       ),
@@ -246,9 +236,21 @@ const IMMUTABLE_PUBLISH_COMMANDS = {
   ],
 };
 
+const CANCELLED_FOR_BUSY_CONTRACT = {
+  effects: {
+    status: 'FAILURE',
+    effectsJson: {
+      status: { success: false, error: { kind: 'EXECUTION_CANCELED_DUE_TO_CONSENSUS_OBJECT_CONGESTION' } },
+    },
+  },
+};
+
 export interface SuiGraphqlOptions {
+  readonly chainIdentifier?: string;
+  readonly registryId?: string;
   readonly module?: Uint8Array;
   readonly publishTransactionPruned?: boolean;
+  readonly isContractBusy?: boolean;
   readonly balance?: bigint;
   readonly sweptEvents?: readonly { readonly type: string; readonly bcs: string }[];
 }
@@ -265,14 +267,17 @@ function suiCoinBcs(objectId: string, balance: bigint): Uint8Array {
 export function suiGraphqlData(
   requestBody: string,
   {
+    chainIdentifier = SUI_MAINNET_CHAIN_ID,
+    registryId = SUI_REGISTRY_ID,
     module = publishedSuiModule(),
     publishTransactionPruned = false,
+    isContractBusy = false,
     balance = 0n,
     sweptEvents = [],
   }: SuiGraphqlOptions = {},
 ): unknown {
   if (requestBody.includes('chainIdentifier')) {
-    return { chainIdentifier: SUI_MAINNET_CHAIN_ID };
+    return { chainIdentifier };
   }
   if (requestBody.includes('events(filter:')) {
     return {
@@ -283,7 +288,7 @@ export function suiGraphqlData(
     };
   }
   if (requestBody.includes('transaction(digest')) {
-    return { transaction: null };
+    return { transaction: isContractBusy ? CANCELLED_FOR_BUSY_CONTRACT : null };
   }
   if (requestBody.includes('asMovePackage')) {
     return {
@@ -302,16 +307,16 @@ export function suiGraphqlData(
   }
   if (requestBody.includes('asMoveObject')) {
     return {
-      object: requestBody.toLowerCase().includes(SUI_REGISTRY_ID)
+      object: requestBody.toLowerCase().includes(registryId)
         ? {
-            address: SUI_REGISTRY_ID,
+            address: registryId,
             version: 1,
             digest: '11111111111111111111111111111111',
             owner: { __typename: 'Shared' },
             asMoveObject: {
               contents: {
                 type: { repr: `${SUI_PACKAGE_ID}::deposit::Registry` },
-                bcs: toBase64(suiRegistryContents()),
+                bcs: toBase64(parseSuiAddress(registryId)),
               },
             },
           }

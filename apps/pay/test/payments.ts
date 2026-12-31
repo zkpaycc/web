@@ -6,9 +6,15 @@ export const BASE = 'eip155:8453';
 export const SOLANA = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 export const SOLANA_DEVNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
 export const SUI = 'sui:mainnet';
+export const SUI_TESTNET = 'sui:testnet';
 export const MERCHANT = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
 
-const RECIPIENTS: Readonly<Record<string, string>> = { [SOLANA]: SOL_DEST, [SOLANA_DEVNET]: SOL_DEST, [SUI]: SUI_DEST };
+const RECIPIENTS: Readonly<Record<string, string>> = {
+  [SOLANA]: SOL_DEST,
+  [SOLANA_DEVNET]: SOL_DEST,
+  [SUI]: SUI_DEST,
+  [SUI_TESTNET]: SUI_DEST,
+};
 const SNAPSHOT = buildActiveSnapshot();
 
 interface WantedPayment extends Omit<Partial<MintParams>, 'network' | 'amount'> {

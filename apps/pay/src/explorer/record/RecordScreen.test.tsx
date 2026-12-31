@@ -266,7 +266,7 @@ describe('the address in the record', () => {
 
       const alert = await screen.findByRole('alert');
       expect(alert.textContent).toMatch(/^Don't send anything to an address from this record/);
-      expect(alert.textContent).toMatch(/contract that (this record names )?isn't zkpay's\./);
+      expect(alert.textContent).toMatch(/contract that (this record names )?isn't (zkpay's|on zkpay's list)\./);
       expect(fact('Contract check failed with')).toBe(reason);
       expect(pageText()).not.toContain(deposit);
       expect(payControls()).toHaveLength(0);

@@ -86,6 +86,29 @@ describe('probeSentTransaction', () => {
     ).toEqual({ kind: 'failed' });
   });
 
+  it.each([
+    ['too many payments wanted the contract at once', 'EXECUTION_CANCELED_DUE_TO_CONSENSUS_OBJECT_CONGESTION', true],
+    ['the contract refused it', 'MOVE_ABORT', false],
+  ])('knows that Sui did not run a payment because %s', async (_reason, kind, isContractBusy) => {
+    const status = { success: false, error: { description: 'Not run', kind } };
+    const fetchFn = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        Response.json({ data: { transaction: { effects: { status: 'FAILURE', effectsJson: { status } } } } }),
+      ),
+    );
+
+    expect(
+      await probeSentTransaction({
+        caip2: 'sui:testnet',
+        hash: 'digest-busy',
+        rpcUrls: ['https://sui.example/graphql'],
+        fetchFn,
+        signal: new AbortController().signal,
+      }),
+    ).toEqual({ kind: 'failed', isContractBusy });
+    expect(fetchFn.mock.calls[0]?.[1]?.body).toContain('effectsJson');
+  });
+
   it('knows an included or failed Sui transaction via GraphQL v2, and ignores GraphQL errors', async () => {
     const okFetch = vi.fn<typeof fetch>(() =>
       Promise.resolve(Response.json({ data: { transaction: { effects: { status: 'SUCCESS' } } } })),
@@ -115,7 +138,7 @@ describe('probeSentTransaction', () => {
         fetchFn: failedFetch,
         signal: new AbortController().signal,
       }),
-    ).toEqual({ kind: 'failed' });
+    ).toEqual({ kind: 'failed', isContractBusy: false });
 
     const errorFetch = vi.fn(() =>
       Promise.resolve(Response.json({ errors: [{ message: 'schema error' }], data: null })),

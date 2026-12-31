@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Transaction } from '@mysten/sui/transactions';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { hexToBytes } from '@zkpay/core/bytes';
 import type { MintedId } from '@zkpay/sdk/mint';
@@ -8,10 +9,16 @@ import { decodeSolanaTransaction } from '@zkpay/wallets';
 import { numberToBytes } from 'viem';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { schemeConstants } from '@zkpay/sdk/evm';
-import { SOL_PROGRAM_ID, createSolanaFixtureReader, createSuiFixtureReader } from '../../test/chain-fixtures.ts';
+import {
+  SOL_PROGRAM_ID,
+  createSolanaFixtureReader,
+  createSuiFixtureReader,
+  suiGraphqlData,
+} from '../../test/chain-fixtures.ts';
 import { focusMovesTo } from '../../test/page.ts';
 import { SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../test/payments.ts';
 import { openCheckout } from '../../test/render.tsx';
+import { toBase64 } from '../../test/solana-logs.ts';
 import { firstNodeRefuses, solanaNode } from '../../test/solana-rpc.ts';
 import { SOLANA_DEVNET_PAYMENT } from '../../test/testnet-payments.ts';
 import {
@@ -359,5 +366,28 @@ describe('paying from the wallets of the other networks', () => {
     expect(await screen.findByRole('heading', { name: 'Sent from Slush' })).toBeDefined();
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ chain: 'sui:mainnet' }));
     expect(screen.getByRole('link', { name: /SuiPay\.\.\.t999/ })).toBeDefined();
+  });
+
+  it('sends the next payment straight to the address after Sui has cancelled one because the contract was busy', async () => {
+    const payment = await mint({ network: SUI, asset: 'SUI', amount: 50_000_000n });
+    const sent: Transaction[] = [];
+    const send = async (input: unknown) => {
+      sent.push(Transaction.from(await (input as { readonly transaction: Transaction }).transaction.toJSON()));
+      return { digest: `SuiPaymentDigest${String(sent.length)}` };
+    };
+    const fetchFn: typeof fetch = (_url, init) =>
+      Promise.resolve(Response.json({ data: suiGraphqlData(init?.body as string, { isContractBusy: sent.length === 1 }) }));
+    installStandardWallet(suiWallet('Slush', send));
+    openCheckout(payment, createSuiFixtureReader(), { options: { fetchFn } });
+
+    await pressPay('Pay 0.05 SUI with Slush');
+    expect(await screen.findByRole('heading', { name: 'Transaction failed on Sui' })).toBeDefined();
+    expect(screen.getByText(/this time with a plain transfer to the payment address\.$/)).toBeDefined();
+    await pressPay('Pay 0.05 SUI with Slush');
+
+    expect(await screen.findByRole('heading', { name: 'Sent from Slush' })).toBeDefined();
+    const calls = sent.map((transaction) => transaction.getData().commands.map(({ $kind }) => $kind));
+    expect(calls).toEqual([expect.arrayContaining(['MoveCall']), ['SplitCoins', 'TransferObjects']]);
+    expect(JSON.stringify(sent[1]?.getData().inputs)).toContain(toBase64(hexToBytes(payment.deposit.address.slice(2))));
   });
 });

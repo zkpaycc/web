@@ -79,6 +79,7 @@ interface WalletPayProps {
   readonly payment: VerifiedPayment | undefined;
   readonly amount: bigint | undefined;
   readonly obstacle: string | undefined;
+  readonly isContractBusy: boolean;
   readonly onSent: (transfer: SentTransfer) => void;
   readonly quickAmounts?: readonly string[] | undefined;
   readonly onPickQuickAmount?: ((value: string) => void) | undefined;
@@ -91,6 +92,7 @@ export function WalletPay({
   payment,
   amount,
   obstacle,
+  isContractBusy,
   onSent,
   quickAmounts,
   onPickQuickAmount,
@@ -151,13 +153,13 @@ export function WalletPay({
     const isDirect = payment.display.caip2.startsWith('eip155:')
       ? payment.decoded.terms.asset === undefined && sumOf(payment.balances) === 0n && amount > 1n
       : payment.display.caip2.startsWith('sui:')
-        ? amount > 1n
+        ? amount > 1n && !isContractBusy
         : true;
     setNotice({ kind: 'confirm', wallet, isDirect });
     try {
       const outcome = await sendPayment(
         wallet,
-        { payment, amount, options },
+        { payment, amount, isContractBusy, options },
         {
           onExecutionMode: (mode) => {
             setNotice({ kind: 'confirm', wallet, isDirect: mode === 'direct-settle' });

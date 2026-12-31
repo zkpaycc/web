@@ -84,13 +84,13 @@ export async function installSolanaWallet(
         {
           address,
           publicKey: new Uint8Array(pubkey),
-          chains: ['solana:mainnet'],
+          chains: ['solana:mainnet', 'solana:devnet'],
           features: ['solana:signTransaction'],
         },
       ];
       const wallet = {
         name: walletName,
-        chains: ['solana:mainnet'],
+        chains: ['solana:mainnet', 'solana:devnet'],
         accounts,
         features: {
           'standard:connect': { connect: () => Promise.resolve({ accounts }) },

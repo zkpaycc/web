@@ -80,6 +80,8 @@ export const payAr: PayMessages = {
     txIncludedNext: 'في انتظار أن ترصد zkpay المعاملة. يتم تحديث هذه الصفحة تلقائيا.',
     txFailed: (network) => `فشلت المعاملة على ${network}`,
     txFailedNext: 'رفضت الشبكة هذه المعاملة، لذلك لم يتم دفع أي مبلغ. يمكنك المحاولة مرة أخرى أدناه.',
+    txContractBusyNext:
+      'أجريت مدفوعات كثيرة في الوقت نفسه، فألغت الشبكة هذه المعاملة ولم يتم دفع أي مبلغ. يمكنك الدفع مرة أخرى أدناه، وهذه المرة بتحويل عادي إلى عنوان الدفع.',
     watchingElapsed: (network, time) => `جار فحص ${network} (${isolate(time)})`,
     payAgain: 'الدفع مرة أخرى',
     payAgainHint: 'فقط إذا أفادت محفظتك بأن التحويل الأول فشل.',
@@ -593,6 +595,7 @@ export const payAr: PayMessages = {
     contractProblems: {
       'anchor-mismatch': 'يشير هذا السجل إلى عقد ليس من zkpay.',
       'code-mismatch': 'العقد الذي يشير إليه هذا السجل ليس من zkpay.',
+      'not-listed': 'العقد الذي يشير إليه هذا السجل ليس في قائمة zkpay. إذا كان الرابط جديدا، فجرب أحدث إصدار من هذه الصفحة.',
       'network-mismatch': 'يجيب مصدر الشبكة عن شبكة أخرى. اختر مصدرا آخر.',
       upgradeable: CHANGEABLE_CONTRACT,
       'not-immutable': CHANGEABLE_CONTRACT,

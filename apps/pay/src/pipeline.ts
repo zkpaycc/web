@@ -13,6 +13,7 @@ import {
   type PaymentRequest,
   type VerifiedAnchor,
 } from '@zkpay/core';
+import type { RegistryClient } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
 import {
   decodeAbiParameters,
@@ -33,7 +34,7 @@ import {
 } from '@zkpay/sdk/solana';
 import { normalizeSuiAddress } from '@zkpay/sdk/sui';
 import type { Coin } from './money.ts';
-import { PAY_ADAPTERS, resolvePaymentDisplay, type PaymentDisplay } from './registry.ts';
+import { PAY_ADAPTERS, isUnlistedContract, resolvePaymentDisplay, type PaymentDisplay } from './registry.ts';
 import { createReaderForFamily, getRpcUrlsForNetwork, type RpcOverrides } from './rpc.ts';
 import { readPayment } from './zkpay-api.ts';
 
@@ -114,6 +115,7 @@ export interface PipelineOptions {
   /** The explorer also opens a payment with terms that this page must understand and doesn't (`SPEC.md` 3.1). */
   readonly mode?: 'checkout' | 'explorer';
   readonly apiBaseUrl?: string | null;
+  readonly registry?: RegistryClient;
   readonly rpcOverrideUrls?: RpcOverrides;
   readonly fetchFn?: typeof fetch;
   readonly openReader?: typeof createReaderForFamily;
@@ -216,14 +218,20 @@ function openSources(
 async function verifyAnchor(
   terms: PaymentTerms,
   { reader, witnesses: [second, first] }: NetworkSources,
+  registry?: RegistryClient,
 ): Promise<{ readonly ok: true; readonly anchor: VerifiedAnchor } | Stopped<VerificationStop>> {
-  const { decoded } = terms;
+  const { decoded, display } = terms;
+  const { anchor, networkRef } = decoded.fields;
   const adapter = adapterOf(terms);
+  const isReadFromNetwork = decoded.familyName !== 'eip155';
+  if (isReadFromNetwork && isUnlistedContract(display.caip2, adapter.formatAddress(anchor, networkRef), registry)) {
+    return stopWith({ kind: 'anchor_failed', decoded, reason: 'not-listed' });
+  }
+
   const check = await adapter.checkAnchor(decoded, reader === undefined ? undefined : { reader });
   if (check.status === 'unsupported') return stopWith({ kind: 'anchor_failed', decoded, reason: check.reason });
   if (check.status === 'unchecked') return stopWith({ kind: 'rpc_unreachable', decoded, reason: check.reason });
 
-  const isReadFromNetwork = decoded.familyName !== 'eip155';
   if (isReadFromNetwork && first !== undefined && second !== undefined) {
     const secondCheck = await adapter.checkAnchor(decoded, { reader: second.reader });
     if (secondCheck.status === 'unsupported') {
@@ -612,7 +620,7 @@ export async function verifyPayment(
   const { decoded } = terms;
   const adapter = adapterOf(terms);
   const sources = openSources(terms, options);
-  const anchored = await verifyAnchor(terms, sources);
+  const anchored = await verifyAnchor(terms, sources, options.registry);
   if (!anchored.ok) return anchored;
 
   const { anchor } = anchored;

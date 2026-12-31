@@ -113,6 +113,8 @@ export const payEn = {
     txIncludedNext: 'Waiting for zkpay to see it. This page updates by itself.',
     txFailed: (network: string) => `Transaction failed on ${network}`,
     txFailedNext: 'The network rejected this transaction, so nothing was paid. You can try again below.',
+    txContractBusyNext:
+      'Too many payments were made at once, so the network cancelled this one and nothing was paid. You can pay again below, this time with a plain transfer to the payment address.',
     watchingElapsed: (network: string, time: string) => `Checking ${network} (${time})`,
     payAgain: 'Pay again',
     payAgainHint: 'Only if your wallet says that the first transfer failed.',
@@ -628,6 +630,8 @@ export const payEn = {
     contractProblems: {
       'anchor-mismatch': "This record names a contract that isn't zkpay's.",
       'code-mismatch': "The contract that this record names isn't zkpay's.",
+      'not-listed':
+        "The contract that this record names isn't on zkpay's list. If the link is new, try the latest version of this page.",
       'network-mismatch': 'The network source answers for another network. Choose another one.',
       upgradeable: CHANGEABLE_CONTRACT,
       'not-immutable': CHANGEABLE_CONTRACT,

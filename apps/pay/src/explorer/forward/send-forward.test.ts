@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSolanaFixtureReader, createSuiFixtureReader } from '../../../test/chain-fixtures.ts';
 import { SOLANA, SUI, evmNetworkOf, mint } from '../../../test/payments.ts';
+import { everythingOpen } from '../../../test/registries.ts';
 import { evmWallet } from '../../../test/wallets.ts';
 import { runPaymentPipeline, type VerifiedPayment } from '../../pipeline.ts';
 import { createTokenAccount, forwardMoney } from './send-forward.ts';
 
 async function verify(id: string, reader: unknown): Promise<VerifiedPayment> {
-  const res = await runPaymentPipeline(id, { openReader: () => reader });
+  const res = await runPaymentPipeline(id, { registry: everythingOpen(), openReader: () => reader });
   if (!res.ok) throw new Error(`unexpected stop: ${res.stop.kind}`);
   return res;
 }

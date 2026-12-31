@@ -4,9 +4,10 @@ import { ZkpayInstruction } from '@zkpay/sdk/solana/sweep';
 import { test } from '@zkpay/ui/browser-checks';
 import { decodeBase58, decodeSolanaTransaction } from '@zkpay/wallets';
 import { encodeAbiParameters, pad, toEventSelector, zeroAddress, type Address } from 'viem';
-import { SOL_DEST, SOL_PROGRAM_ID, SUI_DEST, SUI_PACKAGE_ID } from '../test/chain-fixtures.ts';
+import { SOL_DEST, SUI_DEST, SUI_PACKAGE_ID } from '../test/chain-fixtures.ts';
 import { paymentAnswer, settlementAnswer, transferAnswer } from '../test/payment-answer.ts';
-import { mockNetworks, type NetworkOptions } from './network.ts';
+import { SOLANA_DEVNET } from '../test/payments.ts';
+import { contractOn, mockNetworks, type NetworkOptions } from './network.ts';
 import { PAYMENTS, WITH_ZKPAY, button } from './screens.ts';
 import { SENT_HASH, installSolanaWallet, installSuiWallet, installWallet, registerLateSuiWallet } from './wallet.ts';
 
@@ -149,11 +150,12 @@ test('a Solana wallet pays USDC through the zkpay program', async ({ page }) => 
 
   await button(page, 'Pay 25.00 USDC with Phantom').click();
 
-  await expect(page.getByRole('heading', { name: 'Included on Solana' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Included on Solana Devnet' })).toBeVisible();
   const [raw] = await signedTxs();
   expect(raw).toBeDefined();
   const { instructions } = decodeSolanaTransaction(Uint8Array.from(raw ?? []));
-  expect(instructions.some(({ programId, data }) => programId === SOL_PROGRAM_ID && data[0] === ZkpayInstruction.PayToken)).toBe(true);
+  const toZkpay = instructions.filter(({ programId }) => programId === contractOn(SOLANA_DEVNET));
+  expect(toZkpay.some(({ data }) => data[0] === ZkpayInstruction.PayToken)).toBe(true);
 });
 
 test('Sui wallet discovery skips unsupported wallets, accepts late registration, and pays through deposit::pay', async ({
@@ -162,7 +164,7 @@ test('Sui wallet discovery skips unsupported wallets, accepts late registration,
   await page.addInitScript(() => {
     const signOnlyWallet = {
       name: 'SignOnlySui',
-      chains: ['sui:mainnet'],
+      chains: ['sui:testnet'],
       accounts: [],
       features: {
         'standard:connect': { connect: () => Promise.resolve({ accounts: [] }) },
@@ -170,8 +172,8 @@ test('Sui wallet discovery skips unsupported wallets, accepts late registration,
       },
     };
     const wrongNetWallet = {
-      name: 'TestnetOnlySui',
-      chains: ['sui:testnet'],
+      name: 'MainnetOnlySui',
+      chains: ['sui:mainnet'],
       accounts: [],
       features: {
         'standard:connect': { connect: () => Promise.resolve({ accounts: [] }) },
@@ -189,19 +191,19 @@ test('Sui wallet discovery skips unsupported wallets, accepts late registration,
     await openCheckout(page, sui.id);
     await expect(page.getByRole('region', { name: 'Pay with your wallet' })).toHaveCount(0);
     await expect(page.getByText('SignOnlySui')).toHaveCount(0);
-    await expect(page.getByText('TestnetOnlySui')).toHaveCount(0);
+    await expect(page.getByText('MainnetOnlySui')).toHaveCount(0);
 
     const lateSentTxs = await registerLateSuiWallet(page, 'LateSuiWallet', SUI_DEST);
     await expect(button(page, 'Pay 25.00 USDC with LateSuiWallet')).toBeVisible();
     await expect(page.getByText('SignOnlySui')).toHaveCount(0);
-    await expect(page.getByText('TestnetOnlySui')).toHaveCount(0);
+    await expect(page.getByText('MainnetOnlySui')).toHaveCount(0);
 
     await button(page, 'Pay 25.00 USDC with LateSuiWallet').click();
     await expect(page.getByRole('heading', { name: 'Sent from LateSuiWallet' })).toBeVisible();
     const sentList = await lateSentTxs();
     expect(sentList).toHaveLength(1);
     const [sent] = sentList;
-    expect(sent?.chain).toBe('sui:mainnet');
+    expect(sent?.chain).toBe('sui:testnet');
     const parsed = JSON.parse(sent?.json ?? '{}') as {
       readonly commands?: readonly { readonly MoveCall?: { readonly package?: string; readonly module?: string; readonly function?: string } }[];
     };
@@ -220,14 +222,14 @@ test('Sui wallet discovery skips unsupported wallets, accepts late registration,
 
     await expect(button(page, 'Pay 25.00 USDC with Slush')).toBeVisible();
     await expect(page.getByText('SignOnlySui')).toHaveCount(0);
-    await expect(page.getByText('TestnetOnlySui')).toHaveCount(0);
+    await expect(page.getByText('MainnetOnlySui')).toHaveCount(0);
 
     await button(page, 'Pay 25.00 USDC with Slush').click();
     await expect(page.getByRole('heading', { name: 'Sent from Slush' })).toBeVisible();
     const sentList = await slushSentTxs();
     expect(sentList).toHaveLength(1);
     const [sent] = sentList;
-    expect(sent?.chain).toBe('sui:mainnet');
+    expect(sent?.chain).toBe('sui:testnet');
     const parsed = JSON.parse(sent?.json ?? '{}') as {
       readonly commands?: readonly { readonly MoveCall?: { readonly package?: string; readonly module?: string; readonly function?: string } }[];
     };
