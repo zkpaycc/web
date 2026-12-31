@@ -402,14 +402,6 @@ export const payEn = {
     openRecord: 'Read-only record',
   },
 
-  order: {
-    heading: 'Order links are no longer supported',
-    next: 'Ask the seller for a new payment link. Opening this page did not send anything.',
-    alreadyPaid:
-      'Already paid? If the link contains ids that start with zkpay1, paste one of them into the explorer to see that payment.',
-    openExplorer: 'Open the explorer',
-  },
-
   details: {
     title: 'Payment details',
     contractChecking: 'Checking the zkpay contract',
@@ -538,7 +530,6 @@ export const payEn = {
     walletRequest:
       "This is a wallet's payment request, not a zkpay payment id. It asks for money to this address:",
     refused: {
-      orderLink: 'Order links are no longer supported. Paste one payment id at a time. It starts with zkpay1.',
       refOnly:
         "A payment ref can't be turned back into a payment. Paste the full payment id, which starts with zkpay1.",
       mixedCase: 'This payment id mixes upper and lower case letters. Copy it again from where you got it.',

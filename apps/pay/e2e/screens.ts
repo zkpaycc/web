@@ -171,7 +171,6 @@ export const SCREENS: readonly Screen[] = [
       await expectOpen(page, ui.displaySettings.title);
     },
   }),
-  screen('the page of an old order link', { path: '/o/01H9X3Y5Z7K2' }),
 
   registered('a payment that the network has seen', usdc, {
     status: 'seen',

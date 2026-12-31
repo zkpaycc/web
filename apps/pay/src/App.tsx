@@ -13,7 +13,6 @@ import { getRpcUrlsForNetwork, saveCustomRpcUrl, type RpcOverrides } from './rpc
 import { Header } from './shell/Header.tsx';
 import { LoadBoundary } from './shell/LoadBoundary.tsx';
 import { usePayLocation } from './shell/use-pay-location.ts';
-import { UnsupportedOrderScreen } from './shell/UnsupportedOrderScreen.tsx';
 
 const ExplorerScreen = lazy(() => import('./explorer/ExplorerScreen.tsx'));
 const CreateScreen = lazy(() => import('./create/CreateScreen.tsx'));
@@ -28,8 +27,6 @@ function Screen({ route, opened, onNavigate }: ScreenProps & { readonly onNaviga
   switch (route.kind) {
     case 'pay':
       return <CheckoutScreen idText={route.id} state={route.state} onNavigate={onNavigate} />;
-    case 'unsupported_order':
-      return <UnsupportedOrderScreen />;
     case 'create':
       return <CreateScreen key={opened} />;
     default:
@@ -92,7 +89,7 @@ export function PayApp({
     setSourceOf(undefined);
   };
 
-  const isCheckout = route.kind === 'pay' || route.kind === 'unsupported_order';
+  const isCheckout = route.kind === 'pay';
 
   return (
     <LanguageProvider initial={language} navigate={navigate}>

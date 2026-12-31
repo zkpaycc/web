@@ -17,8 +17,6 @@ describe('parsePayLocation', () => {
     ['/x/zkpay1abc', { kind: 'explorer_record', id: 'zkpay1abc', state: NO_STATE }],
     ['/x/addr/sui/0xab', { kind: 'explorer_address', family: 'sui', address: '0xab', state: NO_STATE }],
     ['/x/addr/near/a%2Fb/', { kind: 'explorer_address', family: 'near', address: 'a/b', state: NO_STATE }],
-    ['/o', { kind: 'unsupported_order', state: NO_STATE }],
-    ['/o/01H9X3Y5Z7K2', { kind: 'unsupported_order', state: NO_STATE }],
   ])('reads %s the same way from the path and from the fragment of a mirror', (path, route) => {
     expect(parsePayLocation(path, '')).toEqual({ route, isFragmentRoute: false });
     expect(parsePayLocation('/ipfs/bafy/', `#${path}`)).toEqual({ route, isFragmentRoute: true });

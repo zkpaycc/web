@@ -94,24 +94,6 @@ describe('the language', () => {
   });
 });
 
-it.each([
-  '/o#zkpay1one,zkpay1two&opt=1',
-  '/o',
-  '/o/',
-  '/o/01H9X3Y5Z7K2',
-  '/o/zkpay1one,zkpay1two',
-  '/#/o/zkpay1one',
-])('answers the old order link %s without asking anybody, and leads to the explorer', async (href) => {
-  const fetchFn = vi.fn<typeof fetch>();
-  openPage(href, { apiBaseUrl: API, options: { fetchFn } });
-  expect(screen.getByRole('heading', { level: 1, name: 'Order links are no longer supported' })).toBeDefined();
-
-  fireEvent.click(link('Open the explorer'));
-
-  expect(await screen.findByRole('heading', { level: 1, name: 'Look up a payment' })).toBeDefined();
-  expect(fetchFn).not.toHaveBeenCalled();
-});
-
 it('puts the usual address in the place of the one in a printed QR code', async () => {
   const { id } = await mint();
   openPage(`/P/${id.toUpperCase()}`);

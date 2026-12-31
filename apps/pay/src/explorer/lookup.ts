@@ -1,8 +1,7 @@
 import { encodeId, parse, type Candidate, type IdErrorCode } from '@zkpay/core';
-import { parsePayLocation } from '../router.ts';
 import { classifyTxHash } from '../tx-lookup.ts';
 
-type RefusalReason = 'orderLink' | 'refOnly' | 'mixedCase' | 'tooLong' | 'damaged' | 'notRecognised';
+type RefusalReason = 'refOnly' | 'mixedCase' | 'tooLong' | 'damaged' | 'notRecognised';
 
 export type LookupTarget =
   | { readonly kind: 'open'; readonly path: string }
@@ -19,12 +18,6 @@ const PARSE_REFUSALS: Readonly<Partial<Record<IdErrorCode, RefusalReason>>> = {
   ID_TEXT_CASE: 'mixedCase',
   PARSE_INPUT_TOO_LONG: 'tooLong',
 };
-
-function isOrderLink(text: string): boolean {
-  if (!URL.canParse(text)) return false;
-  const { pathname, hash } = new URL(text);
-  return parsePayLocation(pathname, hash).route.kind === 'unsupported_order';
-}
 
 function refuse(reason: RefusalReason): LookupTarget {
   return { kind: 'refused', reason };
@@ -50,7 +43,6 @@ function chooseCandidate(candidates: readonly Candidate[]): LookupTarget {
 export function readLookup(input: string): LookupTarget | undefined {
   const text = input.trim();
   if (text === '') return undefined;
-  if (isOrderLink(text)) return refuse('orderLink');
 
   const parsed = parse(text);
   switch (parsed.kind) {

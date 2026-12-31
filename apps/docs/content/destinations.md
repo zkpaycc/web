@@ -29,7 +29,7 @@ Without an account, leave out `apiKey` and pass `destination` on each payment.
 
 Update your address under [Destinations](https://app.zkpay.cc/settings/destinations) with one signature from your owner wallet. You do not need to change your code or keep a list of old wallets.
 
-New payments on that network go to the new wallet right away. Older orders and [payment channels](/payment-channels) keep paying their original wallet, and `getPayment`, `listPayments` and `verifyWebhook` keep working for them as before.
+New payments on that network go to the new wallet right away. Older payments and [payment channels](/payment-channels) keep paying their original wallet, and `getPayment`, `listPayments` and `verifyWebhook` keep working for them as before.
 
 If you ever need to stop sharing an older address because it is no longer safe, retire it on the same screen. Anyone who opens an older link on that network to a retired address sees a warning, while a normal replacement shows no warning. Retiring a testnet destination never warns on mainnet payments, even with the same address.
 
