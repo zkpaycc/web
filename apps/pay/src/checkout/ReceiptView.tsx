@@ -4,7 +4,7 @@ import { Button } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { Fact, FactList } from '@zkpay/ui/components/fact-list';
-import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
+import { RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import { ArrowLeftIcon, DownloadIcon, PrinterIcon } from 'lucide-react';
 import { Money } from '../components/Money.tsx';
 import { shortenAddress, TransactionLink } from '../components/TransactionLink.tsx';

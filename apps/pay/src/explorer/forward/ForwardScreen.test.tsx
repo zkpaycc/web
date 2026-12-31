@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import type { SuiReader } from '@zkpay/core';
 import { schemeConstants } from '@zkpay/sdk/evm';
 import type { MintedId } from '@zkpay/sdk/mint';
-import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
+import { RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,

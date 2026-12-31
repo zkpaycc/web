@@ -8,9 +8,9 @@
     "node": ">=26"
   },
   "dependencies": {
-    "@zkpay/checkout": "2.10.0",
+    "@zkpay/checkout": "catalog:",
     "@zkpay/i18n": "workspace:*",
-    "@zkpay/sdk": "2.10.0",
+    "@zkpay/sdk": "catalog:",
     "@zkpay/site": "workspace:*",
     "@zkpay/ui": "workspace:*",
     "cn": "0.5.2",
@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@types/express": "5.0.6",
-    "@zkpay/registry": "2.10.0"
+    "@zkpay/registry": "catalog:"
   },
   "scripts": {
     "dev": "vite --port 5175",

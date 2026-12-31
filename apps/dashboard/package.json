@@ -8,10 +8,10 @@
     "node": ">=26"
   },
   "dependencies": {
-    "@zkpay/core": "2.10.0",
+    "@zkpay/core": "catalog:",
     "@zkpay/i18n": "workspace:*",
-    "@zkpay/registry": "2.10.0",
-    "@zkpay/sdk": "2.10.0",
+    "@zkpay/registry": "catalog:",
+    "@zkpay/sdk": "catalog:",
     "@zkpay/ui": "workspace:*",
     "@zkpay/wallets": "workspace:*",
     "cn": "0.5.2",

@@ -2,6 +2,7 @@ import { Button } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { CopyButton } from '@zkpay/ui/components/copy-button';
 import { ExternalLink } from '@zkpay/ui/components/link';
+import { CHECKOUT_BROWSER_SCRIPT } from '@zkpay/ui/lib/sdk-release';
 import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { addressOf } from '../accounts.ts';
@@ -22,9 +23,6 @@ const FRAMEWORKS: readonly { readonly id: Framework; readonly label: string }[] 
   { id: 'php', label: 'PHP' },
 ];
 
-const CHECKOUT_SCRIPT =
-  '<script type="module" src="https://unpkg.com/@zkpay/checkout@2.10.0/dist/browser.js"></script>';
-
 function snippetFor(
   framework: Framework,
   mode: Mode,
@@ -35,7 +33,7 @@ function snippetFor(
   if (mode === 'channel') {
     switch (framework) {
       case 'html':
-        return `${CHECKOUT_SCRIPT}\n<zkpay-channel\n  payment-id="zkpay1_YOUR_CHANNEL_ID"\n  expected-destination="${destHint}"\n></zkpay-channel>`;
+        return `${CHECKOUT_BROWSER_SCRIPT}\n<zkpay-channel\n  payment-id="zkpay1_YOUR_CHANNEL_ID"\n  expected-destination="${destHint}"\n></zkpay-channel>`;
       case 'nextjs':
         return `// app/api/deposit-channel/route.ts\nimport { createZkpay } from '@zkpay/sdk';\n\nconst zkpay = createZkpay({\n  apiKey: process.env.ZKPAY_API_KEY!,\n});\n\nexport async function POST(req: Request) {\n  const { customerId } = await req.json();\n  const channel = await zkpay.getOrCreateChannel({\n    network: '${network}',\n    asset: 'USDC',\n    referenceId: \`customer:\${customerId}\`,\n  });\n  return Response.json({ paymentId: channel.payment.id, address: channel.depositAddress });\n}`;
       case 'express':
@@ -51,7 +49,7 @@ function snippetFor(
 
   switch (framework) {
     case 'html':
-      return `${CHECKOUT_SCRIPT}\n<zkpay-pay-button\n  payment-id="zkpay1_YOUR_PAYMENT_ID"\n  display-amount="25.00"\n  asset="USDC"\n></zkpay-pay-button>`;
+      return `${CHECKOUT_BROWSER_SCRIPT}\n<zkpay-pay-button\n  payment-id="zkpay1_YOUR_PAYMENT_ID"\n  display-amount="25.00"\n  asset="USDC"\n></zkpay-pay-button>`;
     case 'nextjs':
       return `// Server route: app/api/checkout/route.ts\nimport { createZkpay, parseAssetAmount } from '@zkpay/sdk';\n\nconst zkpay = createZkpay({\n  apiKey: process.env.ZKPAY_API_KEY!,\n});\n\nexport async function POST() {\n  const amount = parseAssetAmount('25.00', '${network}', 'USDC');\n  const { payment, checkoutUrl } = await zkpay.createPayment({\n    network: '${network}',\n    asset: 'USDC',\n    amount,\n    returnOn: 'detected',\n    autoRedirectSeconds: 5,\n    redirectUrl: 'https://shop.example/thanks',\n    cancelUrl: 'https://shop.example/cart',\n  });\n  await db.orders.savePaymentId(payment.id);\n  return Response.json({ paymentId: payment.id, checkoutUrl });\n}`;
     case 'express':

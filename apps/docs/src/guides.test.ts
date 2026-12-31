@@ -5,11 +5,10 @@ import { formatAssetAmount } from '@zkpay/sdk';
 import { resolveNetwork } from '@zkpay/sdk/mint';
 import { AGENT_PROMPT } from '@zkpay/site';
 import { compileErrors } from '@zkpay/site/samples';
-import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
+import { CHECKOUT_VERSION, RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import { describe, expect, it } from 'vitest';
 import { knownValues } from './generated-api.ts';
-import { CONTENT_DIR, readGuides } from './guides.ts';
-import packageJson from '../package.json' with { type: 'json' };
+import { CONTENT_DIR, expandGuideTokens, readGuides } from './guides.ts';
 
 function firstCells(markdown: string): string[] {
   return [...markdown.matchAll(/^\| `([\w.]+)` \|/gm)].map(([, cell = '']) => cell);
@@ -47,13 +46,27 @@ describe('guides', () => {
     );
 
     expect(versions.length).toBeGreaterThan(0);
-    expect(new Set(versions)).toEqual(new Set([packageJson.dependencies['@zkpay/checkout']]));
+    expect(new Set(versions)).toEqual(new Set([CHECKOUT_VERSION]));
   });
 
   it('gives the same recovery command as the other pages', () => {
     const commands = guides.flatMap(({ markdown }) => markdown.match(/npx zkpay-recover@[\d.]+/g) ?? []);
 
+    expect(commands.length).toBeGreaterThan(0);
     expect(new Set(commands)).toEqual(new Set([RECOVER_CLI]));
+  });
+
+  it('expands every template token and keeps raw guide files free of hardcoded versions', () => {
+    for (const { slug, markdown } of guides) {
+      expect(markdown, slug).not.toMatch(/\{\{[A-Z0-9_]+\}\}/);
+    }
+    expect(() => expandGuideTokens('{{UNKNOWN_TOKEN}}', 'test')).toThrow(/UNKNOWN_TOKEN/);
+
+    for (const file of fs.readdirSync(CONTENT_DIR)) {
+      const raw = fs.readFileSync(path.join(CONTENT_DIR, file), 'utf8');
+      expect(raw, file).not.toMatch(/unpkg\.com\/@zkpay\/checkout@/);
+      expect(raw, file).not.toMatch(/npx zkpay-recover@/);
+    }
   });
 
   it('gives coding agents the prompt that every zkpay site gives them', () => {

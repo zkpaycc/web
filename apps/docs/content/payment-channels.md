@@ -57,7 +57,7 @@ A channel is for one coin on one network. To accept more, create one channel for
 Send your customer to `checkoutUrl`, or show the channel on your own page:
 
 ```html
-<script type="module" src="https://unpkg.com/@zkpay/checkout@2.10.0/dist/browser.js"></script>
+{{CHECKOUT_BROWSER_SCRIPT}}
 
 <zkpay-channel
   payment-id="zkpay1..."

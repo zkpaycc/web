@@ -7,7 +7,7 @@ import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { Link } from '@zkpay/ui/components/link';
 import { Skeleton } from '@zkpay/ui/components/skeleton';
 import { focusTarget } from '@zkpay/ui/lib/focus-target';
-import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
+import { RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import { AddressBlock } from '@zkpay/ui/payment/address-block';
 import { NetworkBadge } from '@zkpay/ui/payment/network-badge';
 import { CircleCheckIcon, ShieldAlertIcon } from 'lucide-react';

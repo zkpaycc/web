@@ -1,4 +1,4 @@
-import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
+import { RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import type { KitRow } from './load-payments.ts';
 
 export interface KitFile {

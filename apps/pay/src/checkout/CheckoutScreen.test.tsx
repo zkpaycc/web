@@ -4,7 +4,7 @@ import { CORE_TERM_TAGS, type Eip155Reader } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { encodeSolanaAssetTerm } from '@zkpay/sdk/solana';
-import { RECOVER_CLI } from '@zkpay/ui/lib/recover-cli';
+import { RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
