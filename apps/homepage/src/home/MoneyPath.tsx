@@ -90,7 +90,7 @@ export function MoneyPath() {
             </li>
             <li className={STEP_CLASSES}>
               <strong className="font-semibold text-foreground">The contract pays you {received} USDC</strong> and
-              takes our 0.5% fee of {fee} USDC in the same transaction. That is all the contract can do.
+              takes our 0.5% fee of {fee} USDC in the same transaction. It can&apos;t do anything else with your money.
             </li>
           </ol>
         </div>
