@@ -46,6 +46,14 @@ test('phone camera reads QR codes across Base, Solana, Sui and dark-theme second
     await expect(qrCode(page)).toHaveAttribute('data-qr-ecc', 'M');
     expect(await scanQrCode(qrCode(page))).toBe(REQUEST);
 
+    await button(page, 'On phone').click();
+    await expect(qrCode(page)).toHaveAttribute('data-qr-ecc', 'M');
+    const expectedPhoneUrl = `${new URL(page.url()).origin.toUpperCase()}/P/${usdc.id.toUpperCase()}`;
+    expect(await scanQrCode(qrCode(page))).toBe(expectedPhoneUrl);
+
+    await button(page, 'Wallet QR').click();
+    expect(await scanQrCode(qrCode(page))).toBe(REQUEST);
+
     await button(page, 'Show address-only QR').click();
     await expect(qrCode(page)).toHaveAttribute('data-qr-ecc', 'H');
     expect(await scanQrCode(qrCode(page))).toBe(usdc.deposit.address);
