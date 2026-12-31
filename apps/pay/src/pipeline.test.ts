@@ -552,4 +552,24 @@ describe('a payment that was forwarded, read without zkpay', () => {
     expect(sumOf(verifiedSui.balances)).toBe(1_000_000_000n);
     expect(await readReceivedBalance(verifiedSui, fetchFn)).toBe(1_000_000_000n);
   });
+
+  it('reports zero balance for a Sui deposit that holds only a party coin', async () => {
+    const { createSuiFixtureReader } = await import('../test/chain-fixtures.ts');
+    const { SUI } = await import('../test/payments.ts');
+    const paymentId = await mint({ network: SUI, asset: 'SUI', amount: 7_000n });
+    const partyOnlyReader = {
+      ...createSuiFixtureReader(),
+      getBalance: () =>
+        Promise.resolve({ totalBalance: 7_000n, coinObjectsBalance: 7_000n, addressBalance: 0n }),
+      listCoins: () => Promise.resolve([]),
+    };
+
+    const verifiedSui = verified(
+      await runPaymentPipeline(paymentId.id, {
+        apiBaseUrl: null,
+        openReader: () => partyOnlyReader,
+      }),
+    );
+    expect(sumOf(verifiedSui.balances)).toBe(0n);
+  });
 });

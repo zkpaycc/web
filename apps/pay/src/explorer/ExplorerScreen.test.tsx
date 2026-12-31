@@ -23,7 +23,14 @@ const knownOnEvm: Nodes = (_url, init) => {
   return Promise.resolve(Response.json({ result: method === 'eth_getBlockByNumber' ? { number: '0x10' } : transfer }));
 };
 const knownOnSui: Nodes = () => {
-  const transaction = { effects: { status: 'SUCCESS', checkpoint: { sequenceNumber: 1 }, balanceChangesJson: [] } };
+  const transaction = {
+    effects: {
+      status: 'SUCCESS',
+      checkpoint: { sequenceNumber: 1 },
+      balanceChangesJson: [],
+      objectChanges: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+    },
+  };
   return Promise.resolve(Response.json({ data: { transaction } }));
 };
 

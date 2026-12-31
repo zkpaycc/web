@@ -29,14 +29,28 @@ export function suiTestNodes(answer: (question: Question) => unknown): SuiTestNo
 const COINS_PER_PAGE = 2;
 const LARGEST_PAGE = 50;
 
-export function payerHolds(coins: readonly bigint[], addressBalance = 0n) {
-  const coinBalance = coins.reduce((sum, balance) => sum + balance, 0n);
-  const nodes = coins.map((balance, index) => ({
+export function payerHolds(coins: readonly bigint[], addressBalance = 0n, partyCoins: readonly bigint[] = []) {
+  const coinBalance =
+    coins.reduce((sum, balance) => sum + balance, 0n) +
+    partyCoins.reduce((sum, balance) => sum + balance, 0n);
+  const normalNodes = coins.map((balance, index) => ({
     address: coinId(index),
     version: 7,
     digest: keyOf(index + 1),
+    owner: { __typename: 'AddressOwner' },
     contents: { json: { id: coinId(index), balance: String(balance) } },
   }));
+  const partyNodes = partyCoins.map((balance, offset) => {
+    const index = coins.length + offset;
+    return {
+      address: coinId(index),
+      version: 7,
+      digest: keyOf(index + 1),
+      owner: { __typename: 'ConsensusAddressOwner' },
+      contents: { json: { id: coinId(index), balance: String(balance) } },
+    };
+  });
+  const nodes = [...partyNodes, ...normalNodes];
   return ({ query, variables }: Question): object => {
     const pageSize = /first: (\d+)/.exec(query)?.[1];
     if (pageSize === undefined) {
