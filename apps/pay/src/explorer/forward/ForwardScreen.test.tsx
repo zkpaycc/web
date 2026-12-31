@@ -243,7 +243,7 @@ describe('forwarding a payment on Sui', () => {
     expect(screen.getByRole('link', { name: /SuiFor\.\.\.st42/ })).toBeDefined();
   });
 
-  it('shows the split of each form', async () => {
+  it('shows the balance of each form', async () => {
     openForward(payment.id, reader);
 
     await screen.findByRole('heading', { name: 'Coin objects' });

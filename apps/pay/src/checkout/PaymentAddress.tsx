@@ -17,7 +17,6 @@ interface PaymentAddressProps {
   readonly isChannel: boolean;
   readonly isMainWay: boolean;
   readonly costs: SolanaCosts;
-  readonly hideDisclosures?: boolean;
 }
 
 export function PaymentAddress({
@@ -28,7 +27,6 @@ export function PaymentAddress({
   isChannel,
   isMainWay,
   costs,
-  hideDisclosures = false,
 }: PaymentAddressProps) {
   const language = useLanguage();
   const { address: text } = language.text;
@@ -53,10 +51,10 @@ export function PaymentAddress({
       {isComputedHere(terms, payment, apiBaseUrl) ? <Note>{text.computedHere}</Note> : null}
       {isChannel ? <Note>{text.channelNote}</Note> : null}
       <AddressNotes terms={terms} costs={costs} />
-      {hideDisclosures ? null : (
+      {isChannel ? null : (
         <div className="mt-1 divide-y border-t">
           <Disclosure title={text.walletWarning}>
-            {isChannel ? null : <p>{text.firstSend}</p>}
+            <p>{text.firstSend}</p>
             <p>{text.lookalike}</p>
           </Disclosure>
           <Disclosure title={text.fromExchange}>

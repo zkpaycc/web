@@ -12,14 +12,12 @@ export interface PopupBridgeOptions {
 
 export interface PopupBridge {
   readonly active: boolean;
-  readonly targetOrigin: string | undefined;
   readonly host: string | undefined;
   readonly send: (type: PopupEventType, payment?: Payment | null) => void;
 }
 
 const INACTIVE_BRIDGE: PopupBridge = {
   active: false,
-  targetOrigin: undefined,
   host: undefined,
   send: () => undefined,
 };
@@ -41,14 +39,11 @@ export function createPopupBridge({
   });
   if (!validated.ok) return INACTIVE_BRIDGE;
 
-  const parsed = new URL(validated.url);
-  const targetOrigin = parsed.origin;
-  const host = parsed.hostname;
+  const { origin, hostname } = new URL(validated.url);
 
   return {
     active: true,
-    targetOrigin,
-    host,
+    host: hostname,
     send: (type, payment) => {
       try {
         openerWindow.postMessage(
@@ -59,7 +54,7 @@ export function createPopupBridge({
             amountStatus: payment?.amount_status,
             sequence: payment?.sequence,
           },
-          targetOrigin,
+          origin,
         );
       } catch {
         return;

@@ -284,7 +284,7 @@ describe('the watch list', () => {
 
   it('leads to the record of each payment, with what it asks for', async () => {
     const [fixed, open] = await Promise.all([mint(), mint({ network: SOLANA, asset: 'SOL', amount: null })]);
-    await watchPayment(fixed.id, { label: 'Order 1042', source: 'record' });
+    await watchPayment(fixed.id, 'Order 1042');
     await openExplorer();
 
     const [first] = await screen.findAllByRole('listitem');
@@ -300,7 +300,7 @@ describe('the watch list', () => {
 
   it('offers to forward a payment only in merchant mode', async () => {
     const { id } = await mint();
-    await watchPayment(id, { label: 'Order 1042', source: 'record' });
+    await watchPayment(id, 'Order 1042');
     await openExplorer();
     await screen.findByRole('link', { name: 'Order 1042' });
     expect(screen.queryByRole('link', { name: 'Forward' })).toBeNull();
@@ -316,7 +316,7 @@ describe('the watch list', () => {
 
   it('hands the focus on when a payment is removed', async () => {
     for (const label of ['Third', 'Second', 'First']) {
-      await watchPayment((await mint()).id, { label, source: 'record' });
+      await watchPayment((await mint()).id, label);
       await new Promise((resolve) => setTimeout(resolve, 2));
     }
     await openExplorer();

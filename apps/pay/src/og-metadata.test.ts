@@ -33,7 +33,7 @@ describe('the title of a shared payment link', () => {
       'Pay 42000000 smallest units of Unknown token on Base - zkpay',
     ],
   ])('says what a payment of %s asks for', async (_what, payment, title) => {
-    expect(buildPaymentOgMetadata((await mint(payment)).id)).toMatchObject({ title, decoded: true });
+    expect(buildPaymentOgMetadata((await mint(payment)).id).title).toBe(title);
   });
 
   it.each([

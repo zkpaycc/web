@@ -20,7 +20,7 @@ export function WatchPayment({ terms: { id, digestHex: key } }: { readonly terms
   const label = typed ?? entry?.label ?? '';
 
   const save = async (): Promise<void> => {
-    if ((await change(() => watchPayment(id, { label, source: 'record' }))) === undefined) return;
+    if ((await change(() => watchPayment(id, label))) === undefined) return;
     setTyped(undefined);
     announce(text.watched);
   };

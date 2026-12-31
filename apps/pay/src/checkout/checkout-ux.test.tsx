@@ -34,7 +34,6 @@ describe('createPopupBridge', () => {
       paymentId: 'zkpay1abc',
     });
     expect(valid.active).toBe(true);
-    expect(valid.targetOrigin).toBe('https://shop.example');
     valid.send('seen', null);
     expect(postMessage).toHaveBeenCalledWith(
       {

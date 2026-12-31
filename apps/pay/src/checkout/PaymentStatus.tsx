@@ -150,8 +150,7 @@ function Facts({ payment, live, received, status }: FactsProps) {
       network === live.network &&
       asset === live.asset &&
       match !== 'wrong_asset' &&
-      match !== 'wrong_network' &&
-      match !== 'unknown_asset',
+      match !== 'wrong_network',
   );
   const paidAt = Math.max(...countingTransfers.map(({ block_time: time }) => Date.parse(time)));
   const swept = live.settlements.filter(({ kind }) => kind === 'swept');
@@ -219,8 +218,8 @@ function Facts({ payment, live, received, status }: FactsProps) {
 interface NextStepsProps {
   readonly live: Payment;
   readonly fastReturn: boolean;
-  readonly popupBridge?: PopupBridge | undefined;
-  readonly onOpenReceipt?: (() => void) | undefined;
+  readonly popupBridge: PopupBridge;
+  readonly onOpenReceipt: () => void;
   readonly autoPaused: boolean;
   readonly onPauseAuto: () => void;
 }
@@ -240,7 +239,7 @@ function NextSteps({
   const checkedBack = returnUrl === null ? undefined : validateReturnUrl(returnUrl, { allowLocalhost });
   const returnBack = checkedBack?.ok === true ? checkedBack : undefined;
   const returnTargetUrl = returnBack?.url ?? '';
-  const isPopup = popupBridge?.active === true;
+  const isPopup = popupBridge.active;
   const canAutoRedirect = !isPopup && returnBack !== undefined && autoSeconds > 0 && !autoPaused;
   const canAutoClose = isPopup && autoSeconds > 0 && !autoPaused;
   const shouldCountdown = canAutoRedirect || canAutoClose;
@@ -276,9 +275,7 @@ function NextSteps({
     };
   }, [shouldCountdown, canAutoRedirect, isPopup, popupBridge, live, autoSeconds, returnTargetUrl]);
 
-  const receiptUrl = isPaid(live) || fastReturn ? new URL(href(`/p/${id}`), window.location.href).href : undefined;
-  const hasActions = isPopup || returnBack !== undefined || onOpenReceipt !== undefined || receiptUrl !== undefined;
-  if (!hasActions) return null;
+  const receiptUrl = new URL(href(`/p/${id}`), window.location.href).href;
 
   return (
     <div className="flex flex-col gap-3">
@@ -320,18 +317,16 @@ function NextSteps({
             ) : null}
           </>
         ) : null}
-        {onOpenReceipt !== undefined && isPaid(live) ? (
+        {isPaid(live) ? (
           <Button variant="outline" size="lg" onClick={onOpenReceipt}>
             {text.viewReceipt}
           </Button>
         ) : null}
-        {receiptUrl === undefined ? null : (
-          <CopyButton
-            size="lg"
-            value={receiptUrl}
-            label={fastReturn && !isPaid(live) ? fastText.copyStatusLink : text.copyLink}
-          />
-        )}
+        <CopyButton
+          size="lg"
+          value={receiptUrl}
+          label={fastReturn && !isPaid(live) ? fastText.copyStatusLink : text.copyLink}
+        />
       </div>
     </div>
   );
@@ -345,10 +340,10 @@ interface PaymentStatusProps {
   readonly header?: ReactNode;
   readonly grounded?: boolean | undefined;
   readonly animate?: boolean | undefined;
-  readonly popupBridge?: PopupBridge | undefined;
-  readonly onOpenReceipt?: (() => void) | undefined;
-  readonly autoPaused?: boolean | undefined;
-  readonly onPauseAuto?: (() => void) | undefined;
+  readonly popupBridge: PopupBridge;
+  readonly onOpenReceipt: () => void;
+  readonly autoPaused: boolean;
+  readonly onPauseAuto: () => void;
 }
 
 export function PaymentStatus({
@@ -361,20 +356,11 @@ export function PaymentStatus({
   animate = false,
   popupBridge,
   onOpenReceipt,
-  autoPaused: controlledAutoPaused,
+  autoPaused,
   onPauseAuto,
 }: PaymentStatusProps) {
   const { fastReturn: fastText } = useText();
   const { href } = usePayEnvironment();
-  const [localAutoPaused, setLocalAutoPaused] = useState(false);
-  const autoPaused = controlledAutoPaused ?? localAutoPaused;
-  const pauseAuto = (): void => {
-    if (onPauseAuto !== undefined) {
-      onPauseAuto();
-    } else {
-      setLocalAutoPaused(true);
-    }
-  };
   const { status, received } = progress;
   const asked = payment.decoded.terms.amount;
   const done = live === null ? undefined : stepsDone(status, live);
@@ -382,12 +368,12 @@ export function PaymentStatus({
   const allowLocalhost = live === null ? import.meta.env.DEV : import.meta.env.DEV || !live.livemode;
   const returnCheck =
     live?.redirect_url == null ? undefined : validateReturnUrl(live.redirect_url, { allowLocalhost });
-  const returnHost = popupBridge?.active ? popupBridge.host : returnCheck?.ok ? returnCheck.domain.hostname : undefined;
+  const returnHost = popupBridge.active ? popupBridge.host : returnCheck?.ok ? returnCheck.domain.hostname : undefined;
 
   const heading = fastReturn ? fastText.heading : answers.happened;
   const lines = fastReturn
     ? [
-        popupBridge?.active
+        popupBridge.active
           ? fastText.subtextPopup(payment.display.networkName)
           : returnHost !== undefined
             ? fastText.subtext(payment.display.networkName, returnHost)
@@ -422,14 +408,14 @@ export function PaymentStatus({
           statusLink={statusLink}
         />
       ) : null}
-      {live !== null && (isPaid(live) || fastReturn || status === 'arrivals') ? (
+      {live !== null && (isPaid(live) || fastReturn) ? (
         <NextSteps
           live={live}
           fastReturn={fastReturn}
           popupBridge={popupBridge}
           onOpenReceipt={onOpenReceipt}
           autoPaused={autoPaused}
-          onPauseAuto={pauseAuto}
+          onPauseAuto={onPauseAuto}
         />
       ) : null}
       {live === null ? null : <Facts payment={payment} live={live} received={received} status={status} />}

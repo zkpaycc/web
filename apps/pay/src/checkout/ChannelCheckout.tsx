@@ -63,7 +63,7 @@ export function ChannelCheckout({
     wallet: walletText,
   } = language.text;
   const { coin, display } = terms;
-  const { received, status } = progress;
+  const { received } = progress;
   const [dismissedKey, setDismissedKey] = useState<string>();
 
   const orderedTransfers = live === null ? [] : sortTransfersNewestFirst(live.transfers);
@@ -81,7 +81,7 @@ export function ChannelCheckout({
     (receivedAtOpen !== undefined && received > receivedAtOpen) || newKeys.size > 0;
 
   const hasPending = orderedTransfers.some((transfer) => transfer.status === 'detected');
-  const hasBelowMin = status === 'below_minimum' || live?.exceptions.includes('below_minimum') === true;
+  const hasBelowMin = live?.exceptions.includes('below_minimum') === true;
   const latest = orderedTransfers[0];
   const latestKey = latest === undefined ? undefined : transferKey(latest);
   const latestCoin = latest === undefined ? coin : (listedCoin(latest.asset) ?? UNKNOWN_COIN);

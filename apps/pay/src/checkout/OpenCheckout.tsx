@@ -171,8 +171,7 @@ export function OpenCheckout({
     window.dispatchEvent(new PopStateEvent('popstate'));
   };
 
-  const hasOnlyOldArrivals = status === 'arrivals' && received === receivedAtOpen;
-  const isWaiting = status === 'waiting' || hasOnlyOldArrivals;
+  const isWaiting = status === 'waiting';
   const isOnItsWay = sent?.receivedBefore === received;
   const isChannel = asked === undefined || (live !== null && live.kind === 'per_customer');
   const isAskingToPay = (isChannel || isWaiting) && !isOnItsWay;
@@ -201,16 +200,7 @@ export function OpenCheckout({
   const answers: StatusAnswers =
     known === undefined
       ? { happened: statusText.checking, next: statusText.checkingNext }
-      : describeStatus(
-          isChannel && hasOnlyOldArrivals
-            ? { ...progress, status: 'arrivals' }
-            : isWaiting
-              ? { ...progress, status: 'waiting' }
-              : progress,
-          live,
-          known,
-          language,
-        );
+      : describeStatus(progress, live, known, language);
   useStatusNews(known === undefined ? undefined : `${status} ${String(received)}`, answers);
   usePageTitle(isWaiting || isChannel ? describeRequest(due, coin, display.networkName, language) : answers.happened);
 

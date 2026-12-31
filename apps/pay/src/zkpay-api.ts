@@ -31,11 +31,11 @@ interface ReadPaymentOptions {
 
 export async function readPayment(
   apiBaseUrl: string,
-  idOrDigest: string,
+  id: string,
   { fetchFn, etag = null }: ReadPaymentOptions,
 ): Promise<PaymentAnswer> {
   try {
-    const response = await fetchFn(`${paymentsUrl(apiBaseUrl)}/${encodeURIComponent(idOrDigest)}`, {
+    const response = await fetchFn(`${paymentsUrl(apiBaseUrl)}/${encodeURIComponent(id)}`, {
       headers: { accept: 'application/json', ...(etag === null ? {} : { 'if-none-match': etag }) },
     });
     if (response.status === 304) return { kind: 'unchanged' };

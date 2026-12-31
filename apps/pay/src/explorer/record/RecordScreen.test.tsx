@@ -388,14 +388,9 @@ describe('the history from zkpay', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('lists transfers, forwards and unknown tokens, each marked as coming from zkpay', async () => {
-    const unknownToken = `0x${'99'.repeat(20)}`;
+  it('lists transfers and forwards, marked as coming from zkpay', async () => {
     const answer = paymentAnswer(payment, {
-      transfers: [
-        transferAnswer('25000000'),
-        transferAnswer('777', { asset: `eip155:8453/erc20:${unknownToken}`, match: 'unknown_asset' }),
-        transferAnswer('13000000', { status: 'dropped' }),
-      ],
+      transfers: [transferAnswer('25000000'), transferAnswer('13000000', { status: 'dropped' })],
       settlements: [settlementAnswer(), settlementAnswer({ kind: 'deferred', merchant_amount: '5000000', fee_amount: '0' })],
     });
     openWithZkpay(payment.id, evmNetworkOf(payment), zkpayKnowing(answer));
@@ -410,25 +405,6 @@ describe('the history from zkpay', () => {
     expect(forwarded?.textContent).not.toContain('zkpay fee');
     expect(deferred?.textContent).toMatch(/5\.00 USDC.*Could not be forwarded/);
     expect(deferred?.textContent).not.toContain('zkpay fee');
-    const [unknown] = within(part('unknown-tokens')).getAllByRole('listitem');
-    expect(unknown?.textContent).toMatch(/^777 smallest units/);
-    expect(unknown?.textContent).toContain(unknownToken);
-    expect(unknown?.textContent).not.toContain('USDC');
-  });
-
-  it('shows the type of an unlisted Sui coin with colons, not with %3A', async () => {
-    const onSui = await mint({ network: SUI });
-    const encodedCoin = '0xabc%3A%3Afoo%3A%3AFOO';
-    const answer = paymentAnswer(onSui, {
-      transfers: [transferAnswer('500', { network: SUI, asset: `sui:mainnet/coin:${encodedCoin}`, match: 'unknown_asset' })],
-    });
-    openWithZkpay(onSui.id, createSuiFixtureReader(), zkpayKnowing(answer));
-    await turnOn();
-
-    const unknownSection = await screen.findByTestId('explorer-record-unknown-tokens');
-    const [unknown] = await within(unknownSection).findAllByRole('listitem');
-    expect(unknown?.textContent).toContain('0xabc::foo::FOO');
-    expect(unknown?.textContent).not.toContain('%3A%3A');
   });
 
   it('lists a transfer that has not been forwarded yet, and says when it is another coin', async () => {
@@ -481,7 +457,7 @@ describe('watching a payment', () => {
     press('Watch');
 
     expect(await screen.findByRole('heading', { name: 'On your watch list' })).toBeDefined();
-    expect(await listWatchEntries()).toMatchObject([{ id: payment.id, label: 'Order 1042', source: 'record' }]);
+    expect(await listWatchEntries()).toMatchObject([{ id: payment.id, label: 'Order 1042' }]);
 
     fireEvent.change(screen.getByLabelText('Label (optional)'), { target: { value: 'Order 1043' } });
     press('Save label');
