@@ -53,7 +53,8 @@ testSite(
     {
       name: 'the demo payment channel',
       show: async (page) => {
-        await page.goto('/demo#channel');
+        await page.goto('/demo');
+        await page.getByRole('radio', { name: 'Payment channel' }).check();
         await expect(page.getByRole('button', { name: 'Show the address' })).toBeVisible();
       },
     },

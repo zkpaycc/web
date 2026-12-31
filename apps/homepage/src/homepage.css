@@ -3,13 +3,6 @@
 @source '.';
 @source not './**/*.test.*';
 
-/* Keep focused controls and anchor targets clear of the sticky header. */
-@layer base {
-  html {
-    scroll-padding-top: 5.5rem;
-  }
-}
-
 @keyframes draw {
   from {
     stroke-dashoffset: 1;
