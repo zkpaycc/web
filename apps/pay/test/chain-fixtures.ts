@@ -322,6 +322,7 @@ export function suiGraphqlData(
                 address: `0x${'c'.repeat(64)}`,
                 version: 1,
                 digest: '22222222222222222222222222222222',
+                owner: { __typename: 'AddressOwner' },
                 contents: { json: { balance: '100000000' } },
               },
             ]

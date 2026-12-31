@@ -23,7 +23,7 @@ const FRAMEWORKS: readonly { readonly id: Framework; readonly label: string }[] 
 ];
 
 const CHECKOUT_SCRIPT =
-  '<script type="module" src="https://unpkg.com/@zkpay/checkout@2.9.0/dist/browser.js"></script>';
+  '<script type="module" src="https://unpkg.com/@zkpay/checkout@2.10.0/dist/browser.js"></script>';
 
 function snippetFor(
   framework: Framework,
