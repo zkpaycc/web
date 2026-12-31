@@ -23,11 +23,7 @@ export const SUI_TESTNET_PAYMENT = {
   network: 'Sui Testnet',
   id: 'zkpay1qgzszpzv0zk6cgx9j979jrwxyt540s0c83hg3ryph6yz92j3zycj6l2xp6c8lrsh3qsg7lzvfnu00myzsjahy2qzcu9dcaxmel57mudalv3vhg8aldnuyej34ljuwwmnzq6de3wz984hlm2wqgpzwygqgtkr5',
   deposit: '0x0acd39a1ce4f697a42a9e382d9cd851216637c0563b52a117a4f58a04776d36d',
-  reader: createSuiFixtureReader({
-    chainIdentifier: SUI_TESTNET_CHAIN_ID,
-    registryId: '0xc5917c590dc622e957c1f83c6e888c81be8822aa5111312d7d460eb07f8e1788',
-    packageId: '0x7722b724eea283751a6d47cb99ad8f03b28a880cf44d6e85f5e9e40be31cd856',
-  }),
+  reader: createSuiFixtureReader({ chainIdentifier: SUI_TESTNET_CHAIN_ID }),
 };
 
 const NOT_LISTED =

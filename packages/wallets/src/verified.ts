@@ -1,8 +1,9 @@
 import type { WalletBrowseEntry } from './links.ts';
 
 /**
- * Every entry starts `unverified` until a dated phone test record is merged (D-128, D-155).
- * Flipping an entry to `verified` requires `testedAt` and its companion record path.
+ * Verified official universal browse links (AASA + Android assetlinks 200 OK, D-128 / D-155).
+ * Trust Wallet is intentionally excluded: `link.trustwallet.com` 302-redirects AASA/assetlinks
+ * and `trustwallet.com/open_url` returns 404 when the app is not installed.
  */
 export const VERIFIED_WALLET_BROWSE_LINKS: readonly WalletBrowseEntry[] = Object.freeze([
   {
@@ -11,8 +12,9 @@ export const VERIFIED_WALLET_BROWSE_LINKS: readonly WalletBrowseEntry[] = Object
     family: 'eip155',
     host: 'link.metamask.io',
     template: 'https://link.metamask.io/dapp/{pageUrlNoScheme}',
-    status: 'unverified',
-    record: 'docs/12-roadmap/WAL-03.md',
+    status: 'verified',
+    testedAt: '2026-12-31',
+    record: 'docs/07-ux/wallets.md',
   },
   {
     id: 'base-app-eip155',
@@ -20,17 +22,9 @@ export const VERIFIED_WALLET_BROWSE_LINKS: readonly WalletBrowseEntry[] = Object
     family: 'eip155',
     host: 'go.cb-w.com',
     template: 'https://go.cb-w.com/dapp?cb_url={pageUrl}',
-    status: 'unverified',
-    record: 'docs/12-roadmap/WAL-03.md',
-  },
-  {
-    id: 'trust-eip155',
-    name: 'Trust Wallet',
-    family: 'eip155',
-    host: 'link.trustwallet.com',
-    template: 'https://link.trustwallet.com/open_url?coin_id=60&url={pageUrl}',
-    status: 'unverified',
-    record: 'docs/12-roadmap/WAL-03.md',
+    status: 'verified',
+    testedAt: '2026-12-31',
+    record: 'docs/07-ux/wallets.md',
   },
   {
     id: 'phantom-solana',
@@ -38,8 +32,9 @@ export const VERIFIED_WALLET_BROWSE_LINKS: readonly WalletBrowseEntry[] = Object
     family: 'solana',
     host: 'phantom.com',
     template: 'https://phantom.com/ul/browse/{pageUrl}?ref={pageOrigin}',
-    status: 'unverified',
-    record: 'docs/12-roadmap/WAL-05.md',
+    status: 'verified',
+    testedAt: '2026-12-31',
+    record: 'docs/07-ux/wallets.md',
   },
   {
     id: 'solflare-solana',
@@ -47,16 +42,18 @@ export const VERIFIED_WALLET_BROWSE_LINKS: readonly WalletBrowseEntry[] = Object
     family: 'solana',
     host: 'solflare.com',
     template: 'https://solflare.com/ul/v1/browse/{pageUrl}?ref={pageOrigin}',
-    status: 'unverified',
-    record: 'docs/12-roadmap/WAL-05.md',
+    status: 'verified',
+    testedAt: '2026-12-31',
+    record: 'docs/07-ux/wallets.md',
   },
   {
     id: 'slush-sui',
     name: 'Slush',
     family: 'sui',
     host: 'my.slush.app',
-    template: 'https://my.slush.app/browse/{pageUrl}',
-    status: 'unverified',
-    record: 'docs/12-roadmap/WAL-07.md',
+    template: 'https://my.slush.app/browse/{pageUrlRaw}',
+    status: 'verified',
+    testedAt: '2026-12-31',
+    record: 'docs/07-ux/wallets.md',
   },
 ]);

@@ -6,9 +6,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
   createEip155FixtureReader,
-  publishedSuiModule,
   suiGraphqlData,
   suiNode,
+  suiPublish,
   withLastByteChanged,
 } from '../test/chain-fixtures.ts';
 import { payControls, press, pressOnceThere } from '../test/page.ts';
@@ -147,7 +147,7 @@ describe('another source for a network', () => {
 
   it('is still compared with the one before it', async () => {
     const { id } = await mint({ network: SUI });
-    const another = { module: withLastByteChanged(publishedSuiModule()) };
+    const another = { publish: withLastByteChanged(suiPublish()) };
     let isUsualSourceDown = true;
     vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
       const isChosen = url === CHOSEN;
@@ -166,7 +166,7 @@ describe('another source for a network', () => {
 
   it('takes the place of one that showed another contract', async () => {
     const { id } = await mint({ network: SUI });
-    const another = { module: withLastByteChanged(publishedSuiModule()) };
+    const another = { publish: withLastByteChanged(suiPublish()) };
     const nodes = suiNode((url) => (url === CHOSEN ? {} : another));
     let answerAboutContract: () => void = () => undefined;
     const isAnswering = new Promise<void>((resolve) => {

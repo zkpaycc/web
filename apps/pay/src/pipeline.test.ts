@@ -12,8 +12,8 @@ import {
   createEip155FixtureReader,
   createSolanaFixtureReader,
   createSuiFixtureReader,
-  publishedSuiModule,
   suiNode,
+  suiPublish,
   withLastByteChanged,
 } from '../test/chain-fixtures.ts';
 import { paymentAnswer } from '../test/payment-answer.ts';
@@ -207,7 +207,7 @@ describe('the payment address', () => {
 
   it.each([
     ['a Solana program that somebody can still change', () => onSolana, createSolanaFixtureReader({ upgradeable: true })],
-    ['a Sui package that somebody can still change', () => onSui, createSuiFixtureReader({ immutable: false })],
+    ['a Sui package from another transaction', () => onSui, createSuiFixtureReader({ publish: withLastByteChanged(suiPublish()) })],
     ["somebody else's Sui package with our code", () => onSui, createSuiFixtureReader({ packageId: `0x${'9'.repeat(64)}` })],
   ])('is not computed when the network shows %s', async (_contract, payment, reader) => {
     expect(await runPaymentPipeline(payment().id, { registry, openReader: () => reader })).toMatchObject({
@@ -371,7 +371,7 @@ describe('a Sui payment read over GraphQL', () => {
   });
 
   it.each([
-    ['other code', { module: withLastByteChanged(publishedSuiModule()) }],
+    ['another transaction', { publish: withLastByteChanged(suiPublish()) }],
     ['another package with our code', { packageId: `0x${'9'.repeat(64)}` }],
   ])('stops the payer when one of two sources returns %s', async (_answer, another) => {
     vi.stubGlobal('fetch', suiNode((url) => (url === SECOND ? another : {})));

@@ -10,7 +10,6 @@ export const ALLOWED_BROWSE_HOSTS: ReadonlySet<string> = new Set([
   'phantom.com',
   'solflare.com',
   'my.slush.app',
-  'link.trustwallet.com',
 ]);
 
 // eslint-disable-next-line no-control-regex -- intentionally rejects ASCII control characters in URLs

@@ -40,7 +40,6 @@ export function LinkReady({ link, onAnother }: LinkReadyProps) {
   const { display } = terms;
   const checkoutHref = href(`/p/${minted.id}`);
   const url = payerLink(minted, checkoutHref);
-  const isHosted = url === minted.checkoutUrl;
   usePageTitle(text.ready);
 
   const forwardLink = (
@@ -53,7 +52,7 @@ export function LinkReady({ link, onAnother }: LinkReadyProps) {
       <SplitCard
         side={
           <div className="flex flex-col items-center gap-3">
-            <QrCode payload={isHosted ? url.toUpperCase() : url} ecc="M" caption={text.qrCaption} />
+            <QrCode payload={url} ecc="M" caption={text.qrCaption} />
           </div>
         }
       >

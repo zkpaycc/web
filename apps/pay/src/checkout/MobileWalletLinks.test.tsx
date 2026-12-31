@@ -35,12 +35,34 @@ const VERIFIED_ENTRIES: readonly WalletBrowseEntry[] = [
 
 describe('RequestCode phone QR toggle', () => {
   const originalLocation = window.location;
+  const originalMatchMediaDescriptor = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+
+  const stubMatchMedia = (matchesDesktop: boolean) => {
+    Object.defineProperty(window, 'matchMedia', {
+      value: (query: string) => ({
+        matches: query === '(min-width: 768px)' ? matchesDesktop : false,
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }),
+      configurable: true,
+    });
+  };
 
   afterEach(() => {
     Object.defineProperty(window, 'location', { value: originalLocation, configurable: true });
+    if (originalMatchMediaDescriptor === undefined) {
+      Reflect.deleteProperty(window, 'matchMedia');
+    } else {
+      Object.defineProperty(window, 'matchMedia', originalMatchMediaDescriptor);
+    }
   });
 
-  it('defaults to the wallet QR, switches to the uppercase phone checkout link, and switches back', async () => {
+  it('defaults to lowercase On phone on desktop, switches to Wallet QR, and switches back', async () => {
     const minted = await mint();
     const result = await runPaymentPipeline(minted.id, {
       openReader: () => evmNetworkOf(minted),
@@ -49,6 +71,44 @@ describe('RequestCode phone QR toggle', () => {
     expect(result.ok).toBe(true);
     const verified = result as VerifiedPayment;
 
+    stubMatchMedia(true);
+    Object.defineProperty(window, 'location', {
+      value: {
+        protocol: 'https:',
+        origin: 'https://pay.zkpay.cc',
+        pathname: `/p/${minted.id}`,
+        href: `https://pay.zkpay.cc/p/${minted.id}`,
+        hash: '',
+      },
+      configurable: true,
+    });
+
+    renderScreen(<RequestCode terms={verified} payment={verified} amount={25_000_000n} />);
+
+    const buttons = screen.getAllByRole('button').filter((el) => el.hasAttribute('aria-pressed'));
+    expect(buttons.map((el) => el.textContent)).toEqual(['On phone', 'Wallet QR']);
+    expect(screen.getByRole('button', { name: 'On phone' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Wallet QR' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText(`https://pay.zkpay.cc/p/${minted.id}`)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wallet QR' }));
+    expect(screen.getByRole('button', { name: 'Wallet QR' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText(/^ethereum:/)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'On phone' }));
+    expect(screen.getByText(`https://pay.zkpay.cc/p/${minted.id}`)).toBeDefined();
+  });
+
+  it('defaults to Wallet QR on narrow viewports', async () => {
+    const minted = await mint();
+    const result = await runPaymentPipeline(minted.id, {
+      openReader: () => evmNetworkOf(minted),
+      fetchFn: vi.fn<typeof fetch>(),
+    });
+    expect(result.ok).toBe(true);
+    const verified = result as VerifiedPayment;
+
+    stubMatchMedia(false);
     Object.defineProperty(window, 'location', {
       value: {
         protocol: 'https:',
@@ -63,18 +123,10 @@ describe('RequestCode phone QR toggle', () => {
     renderScreen(<RequestCode terms={verified} payment={verified} amount={25_000_000n} />);
 
     expect(screen.getByRole('button', { name: 'Wallet QR' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'On phone' }).getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByText(/^ethereum:/)).toBeDefined();
-
-    fireEvent.click(screen.getByRole('button', { name: 'On phone' }));
-    expect(screen.getByRole('button', { name: 'On phone' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText(`HTTPS://PAY.ZKPAY.CC/P/${minted.id.toUpperCase()}`)).toBeDefined();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Wallet QR' }));
     expect(screen.getByText(/^ethereum:/)).toBeDefined();
   });
 
-  it('hides the phone toggle on file: mirrors', async () => {
+  it('hides the phone toggle and defaults to Wallet QR on file: mirrors', async () => {
     const minted = await mint();
     const result = await runPaymentPipeline(minted.id, {
       openReader: () => evmNetworkOf(minted),
@@ -83,6 +135,7 @@ describe('RequestCode phone QR toggle', () => {
     expect(result.ok).toBe(true);
     const verified = result as VerifiedPayment;
 
+    stubMatchMedia(true);
     Object.defineProperty(window, 'location', {
       value: {
         protocol: 'file:',
@@ -96,6 +149,7 @@ describe('RequestCode phone QR toggle', () => {
 
     renderScreen(<RequestCode terms={verified} payment={verified} amount={25_000_000n} />);
     expect(screen.queryByRole('group', { name: 'QR code type' })).toBeNull();
+    expect(screen.getByText(/^ethereum:/)).toBeDefined();
   });
 });
 
@@ -174,33 +228,44 @@ describe('MobileWalletLinks and PayCard gating', () => {
       />,
     );
 
-  it('hides browse links by default, on desktop, on http:, before verification, and when a wallet is injected', () => {
+  it('shows default live-verified EVM browse links on HTTPS mobile without custom entries', () => {
     setEnv(`https://pay.zkpay.cc/p/${verified.id}`, MOBILE_UA);
+    renderCard();
+
+    const metamask = screen.getByRole('link', { name: 'MetaMask' });
+    const baseApp = screen.getByRole('link', { name: 'Base App' });
+    expect(metamask.getAttribute('href')).toBe(`https://link.metamask.io/dapp/pay.zkpay.cc/p/${verified.id}`);
+    expect(baseApp.getAttribute('href')).toBe(
+      `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(`https://pay.zkpay.cc/p/${verified.id}`)}`,
+    );
+    expect(screen.getByRole('button', { name: 'Copy Base address' })).toBeDefined();
+  });
+
+  it('hides browse links on desktop, on http:, before verification (reserving skeleton space), and when a wallet is injected', () => {
+    setEnv(`https://pay.zkpay.cc/p/${verified.id}`, DESKTOP_UA);
     const r1 = renderCard();
     expect(screen.queryByRole('region', { name: 'Open in a wallet app' })).toBeNull();
     r1.unmount();
 
-    setEnv(`https://pay.zkpay.cc/p/${verified.id}`, DESKTOP_UA);
-    const r2 = renderCard({ browseLinkEntries: VERIFIED_ENTRIES });
+    setEnv(`http://pay.zkpay.cc/p/${verified.id}`, MOBILE_UA);
+    const r2 = renderCard();
     expect(screen.queryByRole('region', { name: 'Open in a wallet app' })).toBeNull();
     r2.unmount();
 
-    setEnv(`http://pay.zkpay.cc/p/${verified.id}`, MOBILE_UA);
-    const r3 = renderCard({ browseLinkEntries: VERIFIED_ENTRIES });
+    setEnv(`https://pay.zkpay.cc/p/${verified.id}`, MOBILE_UA);
+    const r3 = renderCard({ payment: undefined });
     expect(screen.queryByRole('region', { name: 'Open in a wallet app' })).toBeNull();
+    expect(screen.queryAllByRole('link')).toEqual([]);
+    expect(r3.container.querySelectorAll('[data-pay-control]')).toHaveLength(1);
+    expect(r3.container.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(2);
     r3.unmount();
 
     setEnv(`https://pay.zkpay.cc/p/${verified.id}`, MOBILE_UA);
-    const r4 = renderCard({ payment: undefined, browseLinkEntries: VERIFIED_ENTRIES });
-    expect(screen.queryByRole('region', { name: 'Open in a wallet app' })).toBeNull();
-    r4.unmount();
-
-    setEnv(`https://pay.zkpay.cc/p/${verified.id}`, MOBILE_UA);
-    renderCard({ hasWallet: true, browseLinkEntries: VERIFIED_ENTRIES });
+    renderCard({ hasWallet: true });
     expect(screen.queryByRole('region', { name: 'Open in a wallet app' })).toBeNull();
   });
 
-  it('shows verified family-matching browse links on HTTPS mobile without hiding the address rail', () => {
+  it('shows verified family-matching browse links when custom entries are supplied without hiding the address rail', () => {
     setEnv(`https://pay.zkpay.cc/p/${verified.id}`, MOBILE_UA);
     renderCard({ browseLinkEntries: VERIFIED_ENTRIES });
 

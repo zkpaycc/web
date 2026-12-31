@@ -11,9 +11,9 @@ import {
   SOL_DEVNET_GENESIS,
   SUI_TESTNET_CHAIN_ID,
   publishedSolanaElf,
-  publishedSuiModule,
   solanaProgramAccounts,
   suiGraphqlData,
+  suiPublish,
   withLastByteChanged,
 } from '../test/chain-fixtures.ts';
 import { SOLANA_DEVNET, SUI_TESTNET } from '../test/payments.ts';
@@ -184,12 +184,12 @@ function solanaAnswer(call: RpcCall, { mode, balance = 0n, tokenAccount }: Netwo
 function suiAnswer(query: string, { mode, balance = 0n, isContractBusy = false }: NetworkOptions): unknown {
   const { anchor: registryId, packageId } = contractOn(SUI_TESTNET);
   if (packageId === undefined) throw new Error('The registry lists no package on Sui Testnet');
-  const module = publishedSuiModule(packageId);
+  const publish = suiPublish();
   return suiGraphqlData(query, {
     chainIdentifier: SUI_TESTNET_CHAIN_ID,
     registryId,
     packageId,
-    module: mode === 'other-code' ? withLastByteChanged(module) : module,
+    publish: mode === 'other-code' ? withLastByteChanged(publish) : publish,
     isContractBusy,
     balance,
   });
