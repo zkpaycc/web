@@ -1,4 +1,20 @@
+export {
+  ALLOWED_BROWSE_HOSTS,
+  ALLOWED_LINK_SCHEMES,
+  assertAllowedBrowseUrl,
+  isAllowedPaymentScheme,
+} from './allowlist.ts';
 export { NotSentError, type NotSentReason } from './errors.ts';
+export {
+  fillBrowseTemplate,
+  walletLinks,
+  type PageLinkContext,
+  type ResolvedWalletLink,
+  type WalletBrowseEntry,
+  type WalletLinkFamily,
+  type WalletLinkStatus,
+} from './links.ts';
+export { VERIFIED_WALLET_BROWSE_LINKS } from './verified.ts';
 export { describeEvmNetwork, switchOrAddEvmChain, type EvmAddChainParams } from './evm/network.ts';
 export { buildEvmSiweMessage, signEvmPersonalMessage } from './evm/sign-in.ts';
 export {

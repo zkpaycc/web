@@ -135,6 +135,8 @@ export const payEn = {
     noGas: (coin: string) =>
       `Your wallet holds no ${coin} for the network fee.`,
     quickAmounts: 'Quick amount',
+    openInAppHeading: 'Open in a wallet app',
+    openInAppHint: 'Opens this page inside your wallet to pay in one step.',
   },
 
   address: {
@@ -175,6 +177,10 @@ export const payEn = {
     exactly: (amount: string, network: string) => `Scan with your wallet. Send exactly ${amount} on ${network}.`,
     any: (coin: string, network: string) => `Scan with your wallet. Send only ${coin} on ${network}.`,
     otherDevice: 'QR code for another device',
+    modeLabel: 'QR code type',
+    walletTab: 'Wallet QR',
+    phoneTab: 'On phone',
+    phoneCaption: 'Scan with your phone camera to open this page and pay from a mobile wallet.',
   },
 
   status: {

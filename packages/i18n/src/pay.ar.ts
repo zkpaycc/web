@@ -100,6 +100,8 @@ export const payAr: PayMessages = {
       `رصيد محفظتك ${isolate(have)}، وتطلب هذه الدفعة ${isolate(need)}.`,
     noGas: (coin) => `لا يوجد ${coin} في محفظتك لتغطية رسوم الشبكة.`,
     quickAmounts: 'مبلغ سريع',
+    openInAppHeading: 'افتح في تطبيق محفظة',
+    openInAppHint: 'يفتح هذه الصفحة داخل محفظتك للدفع في خطوة واحدة.',
   },
 
   address: {
@@ -137,6 +139,10 @@ export const payAr: PayMessages = {
     exactly: (amount, network) => `امسح الرمز بمحفظتك. أرسل ${isolate(amount)} بالضبط على ${network}.`,
     any: (coin, network) => `امسح الرمز بمحفظتك. أرسل ${coin} فقط على ${network}.`,
     otherDevice: 'رمز QR لجهاز آخر',
+    modeLabel: 'نوع رمز QR',
+    walletTab: 'المحفظة',
+    phoneTab: 'الهاتف',
+    phoneCaption: 'امسح الرمز بكاميرا هاتفك لفتح هذه الصفحة والدفع من محفظة الجوال.',
   },
 
   status: {

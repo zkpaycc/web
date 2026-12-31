@@ -2,6 +2,7 @@ import { Button } from '@zkpay/ui/components/button';
 import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { TextField } from '@zkpay/ui/components/text-field';
 import { cn } from 'cn';
+import { walletLinks, type WalletBrowseEntry } from '@zkpay/wallets';
 import { AlertTriangleIcon } from 'lucide-react';
 import { useCallback, useState, type ReactNode, type Ref } from 'react';
 import { AmountToPay } from '../components/AmountToPay.tsx';
@@ -14,6 +15,8 @@ import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import { useSolanaCosts, usualSolanaCosts } from '../solana-costs.ts';
 import { readTypedAmount } from '../typed-amount.ts';
 import type { BrowserWallet } from '../wallets/browser-wallets.ts';
+import { MobileWalletLinks } from '../wallets/MobileWalletLinks.tsx';
+import { isMobileBrowser } from './phone-link.ts';
 import { PaymentAddress } from './PaymentAddress.tsx';
 import { PaymentCode } from './PaymentCode.tsx';
 import { WalletPay, type SentTransfer } from './WalletPay.tsx';
@@ -32,6 +35,7 @@ interface PayCardProps {
   readonly isPageHeading: boolean;
   readonly header?: ReactNode;
   readonly footer: ReactNode;
+  readonly browseLinkEntries?: readonly WalletBrowseEntry[] | undefined;
 }
 
 const STABLECOIN_QUICK_AMOUNTS = ['10', '50', '100'] as const;
@@ -50,6 +54,7 @@ export function PayCard({
   isPageHeading,
   header,
   footer,
+  browseLinkEntries,
 }: PayCardProps) {
   const language = useLanguage();
   const { text } = language;
@@ -68,6 +73,21 @@ export function PayCard({
     !isRemainder && due !== undefined && costs.minimum !== undefined && due < costs.minimum;
   const isTooSmallForWallet = isTooSmallForManual && costs.isRecipientEmpty === true;
   const hasWallet = wallets.length > 0 && !isAmountUnknowable;
+  const browseLinks =
+    !hasWallet &&
+    payment !== undefined &&
+    !isAmountUnknowable &&
+    terms.decoded.familyName !== undefined &&
+    isMobileBrowser() &&
+    typeof window !== 'undefined'
+      ? walletLinks({
+          family: terms.decoded.familyName,
+          pageUrl: window.location.href,
+          pageOrigin: window.location.origin,
+          ...(browseLinkEntries === undefined ? {} : { entries: browseLinkEntries }),
+        })
+      : [];
+  const hasWalletRail = hasWallet || browseLinks.length > 0;
   const collapseAmount = isChannel && due === undefined && !hasWallet && !showAmountInput;
   const isUsdStablecoin = coin.symbol === 'USDC' || coin.symbol === 'USDT';
   const quickAmounts = isChannel && isUsdStablecoin ? STABLECOIN_QUICK_AMOUNTS : undefined;
@@ -138,7 +158,7 @@ export function PayCard({
   );
 
   const addressSection = (
-    <div className={cn('flex flex-col gap-4', hasWallet && !isChannel && 'border-t pt-5')}>
+    <div className={cn('flex flex-col gap-4', hasWalletRail && !isChannel && 'border-t pt-5')}>
       {payment === undefined ? null : <UncheckedAddress payment={payment} />}
       <PaymentAddress
         ref={addressRef}
@@ -146,7 +166,7 @@ export function PayCard({
         payment={payment}
         due={due}
         isChannel={isChannel}
-        isMainWay={isChannel || !hasWallet}
+        isMainWay={isChannel || !hasWalletRail}
         costs={costs}
         hideDisclosures={isChannel}
       />
@@ -167,6 +187,8 @@ export function PayCard({
       onPickQuickAmount={setTyped}
       onBalanceWarnings={handleBalanceWarnings}
     />
+  ) : browseLinks.length > 0 ? (
+    <MobileWalletLinks links={browseLinks} />
   ) : null;
 
   if (gate !== undefined) {
