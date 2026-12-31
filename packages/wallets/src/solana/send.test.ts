@@ -21,7 +21,7 @@ import {
   type Rewrite,
 } from '../../test/solana-wallet.ts';
 import { encodeBase58 } from './base58.ts';
-import { decodeBase64, encodeBase64 } from './base64.ts';
+import { encodeBase64 } from './base64.ts';
 import type { SignedSolanaTransaction } from './delivery.ts';
 import {
   COMPUTE_BUDGET_PROGRAM_ID,
@@ -72,7 +72,7 @@ const HEALTHY_NODE = chainAt(200, CONFIRMED);
 
 function firstSent({ callsTo }: SolanaTestNode): SignedTransaction {
   const [bytes] = callsTo('sendTransaction')[0]?.params ?? [];
-  return decodeSolanaTransaction(decodeBase64(bytes as string));
+  return decodeSolanaTransaction(Buffer.from(bytes as string, 'base64'));
 }
 
 describe('sending from a Solana wallet', () => {
