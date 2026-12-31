@@ -12,7 +12,8 @@ export interface DashboardScreen {
 const PAID_PAYMENT = await paymentWith({ amount: '25000000' });
 const OVERPAID_PAYMENT = {
   ...PAID_PAYMENT,
-  status: 'paid' as const,
+  status: 'overpaid',
+  amount_status: 'overpaid',
   exceptions: ['overpaid'],
   received: { confirmed: '30000000', pending: '0' },
   transfers: [transferOf(PAID_PAYMENT, '30000000')],
