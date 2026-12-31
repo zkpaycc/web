@@ -10,7 +10,7 @@ import {
   saveCustomRpcUrl,
 } from './rpc.ts';
 
-const SAVED = 'zkpay.customRpcs.v2';
+const SAVED = 'zkpay.sources';
 const BASE = 'eip155:8453';
 const SUI_TESTNET = 'sui:testnet';
 const OWN = 'https://rpc.example.test';

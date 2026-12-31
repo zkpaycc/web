@@ -105,7 +105,7 @@ it('puts the usual address in the place of the one in a printed QR code', async 
 
 describe('another source for a network', () => {
   const CHOSEN = 'https://chosen.example.test';
-  const SAVED = 'zkpay.customRpcs.v2';
+  const SAVED = 'zkpay.sources';
   const BASE_SEPOLIA_CHAIN = 84_532;
   let onBaseSepolia: MintedId;
   beforeAll(async () => {

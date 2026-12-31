@@ -8,7 +8,7 @@ import { PAY_ADAPTERS, PAY_REGISTRY } from './registry.ts';
 
 export type RpcOverrides = Readonly<Record<string, readonly string[]>>;
 
-const SAVED_SOURCES_KEY = 'zkpay.customRpcs.v2';
+const SAVED_SOURCES_KEY = 'zkpay.sources';
 
 /** The `@zkpay` readers throw for any URL that this refuses. */
 export function isRpcUrl(text: string): boolean {
