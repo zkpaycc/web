@@ -118,11 +118,20 @@ export function offerWallet(wallet: EvmTestWallet, info = WALLET): void {
   onTestFinished(announceEvmWallet(wallet, info));
 }
 
+function matchMedia(query: string): Partial<MediaQueryList> {
+  const [, minWidth] = /\(min-width: (\d+)px\)/.exec(query) ?? [];
+  return {
+    matches: minWidth !== undefined && window.innerWidth >= Number(minWidth),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  };
+}
+
 export function openApp(api: FakeApi, path: string, registry = REGISTRY): RenderResult {
   cleanup();
   window.history.replaceState(null, '', path);
   vi.stubGlobal('fetch', api.fetch);
-  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  vi.stubGlobal('matchMedia', matchMedia);
   Element.prototype.scrollIntoView = () => undefined;
   return render(
     <DashboardApp config={{ apiUrl: API_URL, payHost: PAY_HOST, registry }} />,

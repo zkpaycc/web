@@ -27,7 +27,7 @@ import { forwardLink, recordLink } from '../payments/links.ts';
 import { checked, type CheckedPayment } from '../payments/load-payments.ts';
 import { AskedAmount, DestinationFlag, Network, StatusBadge } from '../payments/parts.tsx';
 import { ResolutionActions } from '../payments/ResolutionActions.tsx';
-import { forwardLabel, kindLabel, wordsForPayment } from '../payments/wording.ts';
+import { forwardLabel, kindLabel, transferLabel, wordsForPayment } from '../payments/wording.ts';
 import { useLocation } from '../router.ts';
 
 const AUTO_REFRESH_MS = 5_000;
@@ -392,9 +392,7 @@ function Transfers({ payment }: { readonly payment: Payment }): ReactElement {
                     <Amount asset={transfer.asset} amount={transfer.amount} />
                     {matchBadge(transfer.match)}
                   </span>
-                  <span className="text-muted-foreground">
-                    {transfer.status === 'confirmed' ? 'Confirmed' : 'Not confirmed yet'}
-                  </span>
+                  <span className="text-muted-foreground">{transferLabel(transfer.status)}</span>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Network id={transfer.network} />
@@ -436,9 +434,7 @@ function Transfers({ payment }: { readonly payment: Payment }): ReactElement {
                   </span>
                 )}
               </TableCell>
-              <TableCell className="whitespace-nowrap">
-                {transfer.status === 'confirmed' ? 'Confirmed' : 'Not confirmed yet'}
-              </TableCell>
+              <TableCell className="whitespace-nowrap">{transferLabel(transfer.status)}</TableCell>
               <TableCell className="whitespace-nowrap">
                 <TransactionLink network={transfer.network} hash={transfer.tx_hash} />
               </TableCell>

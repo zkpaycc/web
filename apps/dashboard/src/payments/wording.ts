@@ -45,6 +45,12 @@ const FORWARD_STATES: Readonly<Record<string, string>> = {
   held: 'Held',
 };
 
+const TRANSFER_STATES: Readonly<Record<string, string>> = {
+  detected: 'Not confirmed yet',
+  confirmed: 'Confirmed',
+  dropped: 'Undone by the network',
+};
+
 const EXCEPTIONS = {
   partial: {
     label: 'Paid in part',
@@ -115,6 +121,10 @@ export function wordsForException(name: string): Words {
 
 export function forwardLabel(status: string): string {
   return FORWARD_STATES[status] ?? asItIs(status);
+}
+
+export function transferLabel(status: string): string {
+  return TRANSFER_STATES[status] ?? asItIs(status);
 }
 
 export function resolutionLabel(resolution: string): string {

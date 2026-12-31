@@ -7,6 +7,7 @@ import {
   kindLabel,
   PAYMENT_STATUS_OPTIONS,
   resolutionLabel,
+  transferLabel,
   wordsForException,
   wordsForPayment,
 } from './wording.ts';
@@ -44,6 +45,7 @@ describe('labels', () => {
   it('show a name that is new in the API as it is', () => {
     expect(forwardLabel('in_review')).toBe('in review');
     expect(resolutionLabel('written_off')).toBe('written off');
+    expect(transferLabel('under_review')).toBe('under review');
     expect(kindLabel('per_till')).toBe('per till');
     expect(wordsForException('too_new')).toEqual({ label: 'too new', meaning: '' });
   });

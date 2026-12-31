@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   closeBrowser,
   openApp,
@@ -88,6 +88,20 @@ describe('PaymentScreen', () => {
       ['5 smallest units of unknown token 0x90F7...b906', 'Unknown', 'Not confirmed yet'],
       ['10.00 USDC', shortAddress(OTHER_ADDRESS), 'Confirmed'],
     ]);
+  });
+
+  it('says that the network undid a transfer', async () => {
+    await open({ transfers: [transferOf(payment, '25000000', { status: 'dropped' })] });
+
+    expect(rowsOf(ARRIVED).map((cells) => cells[4])).toEqual(['Undone by the network']);
+  });
+
+  it('says the same about a transfer on a small screen', async () => {
+    vi.stubGlobal('innerWidth', 375);
+    await open({ transfers: [transferOf(payment, '25000000', { status: 'dropped' })] });
+
+    const cards = within(screen.getByRole('list', { name: ARRIVED }));
+    expect(cards.getByText('Undone by the network')).toBeDefined();
   });
 
   it('tells money that reached the merchant from money that did not', async () => {
