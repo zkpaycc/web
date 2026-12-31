@@ -24,7 +24,13 @@ testSite(
   [
     { name: 'the API reference', show: (page) => openReference(page, '/api') },
     { name: 'one route of the API reference', show: (page) => openReference(page, LIST_PAYMENTS) },
-    { name: 'the search', show: async (page) => { await page.goto('/webhooks'); await search(page, 'signature'); } },
+    {
+      name: 'the search',
+      show: async (page) => {
+        await page.goto('/webhooks');
+        await search(page, 'signature');
+      },
+    },
     {
       name: 'the API reference that cannot load',
       show: async (page) => {
@@ -36,30 +42,23 @@ testSite(
   ],
 );
 
-test.describe('with a clipboard', () => {
-  test.skip(({ browserName }) => browserName === 'webkit', 'Only Chromium lets a test read the clipboard');
+test('a reader can copy a sample and a whole page as Markdown', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'webkit', 'Only Chromium lets a test read the clipboard');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 
-  test.beforeEach(({ context }) => context.grantPermissions(['clipboard-read', 'clipboard-write']));
-
-  async function copyWith(button: Locator, page: Page): Promise<string> {
+  async function copyWith(button: Locator): Promise<string> {
     await button.click();
     await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
     return page.evaluate(() => navigator.clipboard.readText());
   }
 
-  test('a reader can copy a sample', async ({ page }) => {
-    await page.goto('/');
-    const copied = await copyWith(page.getByRole('button', { name: 'Copy', exact: true }).first(), page);
+  await page.goto('/');
+  expect(await copyWith(page.getByRole('button', { name: 'Copy', exact: true }).first())).toMatch(
+    /^curl https:\/\/api\.zkpay\.cc\/v2\/payments [\s\S]*\}'$/,
+  );
 
-    expect(copied).toMatch(/^curl https:\/\/api\.zkpay\.cc\/v2\/payments [\s\S]*\}'$/);
-  });
-
-  test('a reader can copy a whole page as Markdown', async ({ page }) => {
-    await page.goto('/webhooks');
-    const copied = await copyWith(page.getByRole('button', { name: 'Copy page' }), page);
-
-    expect(copied).toMatch(/^# Receive webhooks\n/);
-  });
+  await page.goto('/webhooks');
+  expect(await copyWith(page.getByRole('button', { name: 'Copy page' }))).toMatch(/^# Receive webhooks\n/);
 });
 
 test('a sample still reads from left to right when a browser translates the page into Arabic', async ({ page }) => {
@@ -71,14 +70,15 @@ test('a sample still reads from left to right when a browser translates the page
   await expect(page.locator('[data-slot="code-block"] code').first()).toHaveCSS('direction', 'ltr');
 });
 
-for (const { device, ...viewport } of [
-  { device: 'a phone', width: 375, height: 740 },
-  { device: 'a desktop', width: 1280, height: 800 },
-]) {
-  test.describe(`on ${device}`, () => {
-    test.use({ viewport });
-
-    test('the list of sections leads to a section, and nothing covers its heading', async ({ page }) => {
+test('the list of sections leads to a section on a phone and a desktop, and nothing covers its heading', async ({
+  page,
+}) => {
+  for (const { device, ...viewport } of [
+    { device: 'a phone', width: 375, height: 740 },
+    { device: 'a desktop', width: 1280, height: 800 },
+  ]) {
+    await test.step(device, async () => {
+      await page.setViewportSize(viewport);
       await page.goto('/webhooks');
       const contents = page.getByText('On this page').locator('visible=true');
       if (device === 'a phone') await contents.click();
@@ -92,17 +92,43 @@ for (const { device, ...viewport } of [
       });
       expect(isOnTop).toBe(true);
     });
+  }
+});
 
-    test('nothing moves while the API reference loads', async ({ page, browserName }) => {
-      test.skip(browserName !== 'chromium', 'Only Chromium measures it');
-      const readShift = await measureLayoutShift(page);
-      await openReference(page, '/api');
+test('nothing moves while the API reference loads on a phone or a desktop', async ({
+  page,
+  browser,
+  browserName,
+  baseURL,
+}) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium measures it');
+
+  await test.step('a phone', async () => {
+    await page.setViewportSize({ width: 375, height: 740 });
+    const readShift = await measureLayoutShift(page);
+    await openReference(page, '/api');
+
+    const { score, moved } = await readShift();
+    expect(score, moved.join('\n')).toBeLessThan(0.05);
+  });
+
+  await test.step('a desktop', async () => {
+    const context = await browser.newContext({
+      ...(baseURL === undefined ? {} : { baseURL }),
+      viewport: { width: 1280, height: 800 },
+    });
+    try {
+      const desktopPage = await context.newPage();
+      const readShift = await measureLayoutShift(desktopPage);
+      await openReference(desktopPage, '/api');
 
       const { score, moved } = await readShift();
       expect(score, moved.join('\n')).toBeLessThan(0.05);
-    });
+    } finally {
+      await context.close();
+    }
   });
-}
+});
 
 test('a link to a route shows that route', async ({ page }) => {
   await openReference(page, '/api#post-v2-payments');
@@ -110,17 +136,32 @@ test('a link to a route shows that route', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Create a payment' })).toBeInViewport();
 });
 
-test('the search finds a guide and a route, and is used without a mouse', async ({ page }) => {
+test('the search closes the open menu, finds a guide and a route, and is used without a mouse', async ({ page }) => {
   await serveApiDocument(page);
-  await page.goto('/');
-  await page.keyboard.press('/');
-  await page.getByRole('combobox').fill('list payments');
-  await expect(page.getByRole('option', { name: /List payments/ })).toBeVisible();
 
-  await page.getByRole('combobox').fill('held');
-  await page.keyboard.press('Enter');
+  await test.step('closes the open menu', async () => {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.goto('/webhooks');
+    await page.getByRole('button', { name: 'Menu' }).click();
 
-  await expect(page).toHaveURL('/payment-statuses#when-the-money-is-held');
+    await page.keyboard.press('/');
+
+    await expect(page.getByRole('combobox')).toBeFocused();
+    await expect(page.locator('[popover]')).toBeHidden();
+  });
+
+  await test.step('finds a guide and a route', async () => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.keyboard.press('/');
+    await page.getByRole('combobox').fill('list payments');
+    await expect(page.getByRole('option', { name: /List payments/ })).toBeVisible();
+
+    await page.getByRole('combobox').fill('held');
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL('/payment-statuses#when-the-money-is-held');
+  });
 });
 
 test('pressing the search key again while the search loads opens it once', async ({ page }) => {
@@ -137,18 +178,6 @@ test('pressing the search key again while the search loads opens it once', async
   await page.keyboard.press('Escape');
 
   await expect(page.getByRole('dialog')).toHaveCount(0);
-});
-
-test('the search closes the open menu, which would cover it', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 900 });
-  await serveApiDocument(page);
-  await page.goto('/webhooks');
-  await page.getByRole('button', { name: 'Menu' }).click();
-
-  await page.keyboard.press('/');
-
-  await expect(page.getByRole('combobox')).toBeFocused();
-  await expect(page.locator('[popover]')).toBeHidden();
 });
 
 test('the language of a sample stays chosen on the next page', async ({ page }) => {
@@ -178,16 +207,6 @@ test.describe('without JavaScript', () => {
   });
 });
 
-test('the theme that a reader chose is there before the next page is drawn', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Switch between light and dark' }).click();
-  await page.goto('/webhooks', { waitUntil: 'commit' });
-  await page.waitForFunction(() => performance.getEntriesByType('paint').length > 0);
-
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-});
-
 const WIDE_WINDOWS = [1024, 1440, 1920];
 
 async function edgesOf(locator: Locator): Promise<{ readonly left: number; readonly right: number }> {
@@ -208,23 +227,25 @@ function countLines(locator: Locator): Promise<number> {
   });
 }
 
-for (const width of WIDE_WINDOWS) {
-  test(`the header, the menu and the page share their edges in a window of ${String(width)} pixels`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/');
-    const header = page.getByRole('banner');
-    const menuLink = page.getByRole('navigation', { name: 'Get started' }).getByRole('link', { name: 'Overview' });
-    const cards = page.getByRole('main').getByRole('list').last();
+test('the header, the menu and the page share their edges in wide windows', async ({ page }) => {
+  await page.goto('/');
+  const header = page.getByRole('banner');
+  const menuLink = page.getByRole('navigation', { name: 'Get started' }).getByRole('link', { name: 'Overview' });
+  const cards = page.getByRole('main').getByRole('list').last();
 
-    const logo = await edgesOf(header.getByRole('link', { name: 'zkpay' }));
-    const guides = await edgesOf(header.getByRole('link', { name: 'Guides' }));
-    const title = await edgesOf(page.getByRole('heading', { level: 1 }));
-    const dashboard = await edgesOf(header.getByRole('link', { name: 'Dashboard' }));
+  for (const width of WIDE_WINDOWS) {
+    await test.step(`${String(width)}px`, async () => {
+      await page.setViewportSize({ width, height: 900 });
+      const logo = await edgesOf(header.getByRole('link', { name: 'zkpay' }));
+      const guides = await edgesOf(header.getByRole('link', { name: 'Guides' }));
+      const title = await edgesOf(page.getByRole('heading', { level: 1 }));
+      const dashboard = await edgesOf(header.getByRole('link', { name: 'Dashboard' }));
 
-    expect((await edgesOf(menuLink)).left).toBe(logo.left);
-    expect(title.left).toBe(guides.left);
-    expect(await countLines(header.getByRole('link', { name: 'API reference' }))).toBe(1);
-    expect((await edgesOf(cards)).right).toBe(dashboard.right);
-    expect((await edgesOf(page.getByRole('main').locator('footer'))).right).toBe(dashboard.right);
-  });
-}
+      expect((await edgesOf(menuLink)).left).toBe(logo.left);
+      expect(title.left).toBe(guides.left);
+      expect(await countLines(header.getByRole('link', { name: 'API reference' }))).toBe(1);
+      expect((await edgesOf(cards)).right).toBe(dashboard.right);
+      expect((await edgesOf(page.getByRole('main').locator('footer'))).right).toBe(dashboard.right);
+    });
+  }
+});

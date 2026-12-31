@@ -180,50 +180,7 @@ describe('the check of the GitHub workflows', () => {
       expect(artifact).toMatch(/^[a-z0-9-]+$/);
     }
 
-    const coveredDirs = new Set<string>();
-    const coveredProjects = new Set<string>();
-    const grepPairs = new Map<string, Set<string>>();
-    const shardsByGroup = new Map<string, { total: number; indices: number[] }>();
-    const invocationRe = /\(cd (\S+) && pnpm exec playwright test ([^)]+)\)/g;
-
-    for (const entry of entries) {
-      const matches = [...entry.command.matchAll(invocationRe)];
-      expect(matches.length, entry.label).toBeGreaterThan(0);
-      for (const match of matches) {
-        const dir = match[1] ?? '';
-        const args = match[2] ?? '';
-        coveredDirs.add(dir);
-
-        const project = /--project=(\S+)/.exec(args)?.[1] ?? 'all';
-        coveredProjects.add(`${dir}:${project}`);
-        const grepMatch = /--(grep-invert|grep) "([^"]+)"/.exec(args);
-        const mode = grepMatch ? `${grepMatch[1] ?? ''}:${grepMatch[2] ?? ''}` : 'all';
-
-        if (grepMatch) {
-          const pairKey = `${dir}:${project}:${grepMatch[2] ?? ''}`;
-          const seenModes = grepPairs.get(pairKey) ?? new Set<string>();
-          seenModes.add(grepMatch[1] ?? '');
-          grepPairs.set(pairKey, seenModes);
-        }
-
-        const shardMatch = /--shard=(\d+)\/(\d+)/.exec(args);
-        if (shardMatch !== null) {
-          const index = Number(shardMatch[1]);
-          const total = Number(shardMatch[2]);
-          const groupKey = `${dir}:${project}:${mode}`;
-          const existing = shardsByGroup.get(groupKey);
-          if (existing === undefined) {
-            shardsByGroup.set(groupKey, { total, indices: [index] });
-          } else {
-            expect(existing.total).toBe(total);
-            existing.indices.push(index);
-          }
-        }
-      }
-    }
-
-    expect([...coveredDirs].sort()).toEqual(e2ePackages);
-
+    const e2eProjectsByDir = new Map<string, readonly string[]>();
     const expectedProjects = new Set<string>();
     for (const dir of e2ePackages) {
       const configUrl = pathToFileURL(path.join(THIS_REPO, dir, 'playwright.config.ts')).href;
@@ -232,10 +189,63 @@ describe('the check of the GitHub workflows', () => {
       };
       const projects = mod.default?.projects ?? [];
       expect(projects.length, dir).toBeGreaterThan(0);
-      for (const project of projects) {
-        expectedProjects.add(`${dir}:${project.name}`);
+      const names = projects.map((project) => project.name);
+      e2eProjectsByDir.set(dir, names);
+      for (const name of names) {
+        expectedProjects.add(`${dir}:${name}`);
       }
     }
+
+    const coveredDirs = new Set<string>();
+    const coveredProjects = new Set<string>();
+    const grepPairs = new Map<string, Set<string>>();
+    const shardsByGroup = new Map<string, { total: number; indices: number[] }>();
+    const invocationRe = /\(cd (\S+) && pnpm exec playwright test([^)]*)\)/g;
+
+    for (const entry of entries) {
+      const matches = [...entry.command.matchAll(invocationRe)];
+      expect(matches.length, entry.label).toBeGreaterThan(0);
+      for (const match of matches) {
+        const dir = match[1] ?? '';
+        const args = (match[2] ?? '').trim();
+        coveredDirs.add(dir);
+
+        const explicitProjects = [...args.matchAll(/--project=(\S+)/g)].map((m) => m[1] ?? '');
+        const projectsForRun = explicitProjects.length > 0 ? explicitProjects : (e2eProjectsByDir.get(dir) ?? []);
+        for (const project of projectsForRun) {
+          coveredProjects.add(`${dir}:${project}`);
+        }
+        const grepMatch = /--(grep-invert|grep) "([^"]+)"/.exec(args);
+        const mode = grepMatch ? `${grepMatch[1] ?? ''}:${grepMatch[2] ?? ''}` : 'all';
+
+        if (grepMatch) {
+          for (const project of projectsForRun) {
+            const pairKey = `${dir}:${project}:${grepMatch[2] ?? ''}`;
+            const seenModes = grepPairs.get(pairKey) ?? new Set<string>();
+            seenModes.add(grepMatch[1] ?? '');
+            grepPairs.set(pairKey, seenModes);
+          }
+        }
+
+        const shardMatch = /--shard=(\d+)\/(\d+)/.exec(args);
+        if (shardMatch !== null) {
+          const index = Number(shardMatch[1]);
+          const total = Number(shardMatch[2]);
+          for (const project of projectsForRun) {
+            const groupKey = `${dir}:${project}:${mode}`;
+            const existing = shardsByGroup.get(groupKey);
+            if (existing === undefined) {
+              shardsByGroup.set(groupKey, { total, indices: [index] });
+            } else {
+              expect(existing.total).toBe(total);
+              existing.indices.push(index);
+            }
+          }
+        }
+      }
+    }
+
+    expect([...coveredDirs].sort()).toEqual(e2ePackages);
     expect([...coveredProjects].sort()).toEqual([...expectedProjects].sort());
 
     for (const [pairKey, modes] of grepPairs) {

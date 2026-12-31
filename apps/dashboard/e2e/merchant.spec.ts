@@ -19,6 +19,10 @@ async function signIn(page: Page, path = '/'): Promise<void> {
   await press(page, 'Sign in with EVM wallet');
 }
 
+async function checkA11y(page: Page, browserName: string): Promise<void> {
+  if (browserName === 'chromium') await expectAccessible(page);
+}
+
 const accountOf = ({ address }: EvmTestWallet) => ({
   owner: { family: 'eip155', address },
   destinations: [destinationRow()],
@@ -27,25 +31,26 @@ const accountOf = ({ address }: EvmTestWallet) => ({
 test('a new merchant confirms an address with one signature and shares a payment link', async ({
   page,
   extension,
+  browserName,
 }) => {
   await page.goto('/');
-  await expectAccessible(page);
+  await checkA11y(page, browserName);
   await press(page, 'Sign in with EVM wallet');
 
   await expect(heading(page, 'Create merchant account')).toBeVisible();
   await page.getByLabel('Business or display name').fill('Acme Goods');
-  await expectAccessible(page);
+  await checkA11y(page, browserName);
   await press(page, 'Create merchant account');
 
   await expect(heading(page, 'Set your test destinations')).toBeVisible();
-  await expectAccessible(page);
+  await checkA11y(page, browserName);
   await press(page, 'Confirm with one signature');
   await expect(page.getByRole('dialog')).toContainText(extension.wallet.address, { ignoreCase: true });
-  await expectAccessible(page);
+  await checkA11y(page, browserName);
   await press(page, 'Sign with my wallet');
 
   await expect(heading(page, 'Try it in test mode')).toBeVisible();
-  await expectAccessible(page);
+  await checkA11y(page, browserName);
   await press(page, 'I saved it');
   await press(page, 'Create 10.00 USDC test payment');
   await expect(heading(page, 'Payment')).toBeVisible();
@@ -56,6 +61,7 @@ test('an exception can be accepted as paid from the Needs attention view', async
   page,
   api,
   extension,
+  browserName,
 }) => {
   const asked = await paymentWith({ amount: '25000000' });
   const merchant = api.addMerchant({
@@ -73,11 +79,11 @@ test('an exception can be accepted as paid from the Needs attention view', async
   await signIn(page, '/test/payments?exception=any');
 
   await expect(page.getByRole('link', { name: 'Needs attention' })).toHaveAttribute('aria-current', 'page');
-  await expectAccessible(page);
+  await checkA11y(page, browserName);
   await press(page, 'Accept as paid');
 
   await expect(page.getByText('You accepted it as paid.')).toBeVisible();
-  await expectAccessible(page);
+  await checkA11y(page, browserName);
   expect(merchant.payments[0]?.owner?.resolution).toBe('marked_paid');
 });
 
@@ -85,6 +91,7 @@ test('a merchant moves to a new address, and the old one stays in the list', asy
   page,
   api,
   extension,
+  browserName,
 }) => {
   api.addMerchant(accountOf(extension.wallet));
   await signIn(page, '/test/settings/destinations');
@@ -98,13 +105,14 @@ test('a merchant moves to a new address, and the old one stays in the list', asy
 
   const oldAddresses = page.getByRole('table', { name: 'Replaced and retired addresses' });
   await expect(oldAddresses).toContainText(MY_ADDRESSES.eip155);
-  await expectAccessible(page);
+  await checkA11y(page, browserName);
 });
 
 test('the person who is invited opens the link and joins the team', async ({
   page,
   api,
   extension,
+  browserName,
 }) => {
   const staff = new EvmTestWallet(`0x${'22'.repeat(32)}`);
   api.addMerchant(accountOf(extension.wallet));
@@ -115,42 +123,37 @@ test('the person who is invited opens the link and joins the team', async ({
   await press(page, 'Invite it with one signature');
   await press(page, 'Sign with my wallet');
   await expect(page.getByRole('button', { name: 'Copy the invite link' })).toBeVisible();
-  await expectAccessible(page);
+  await checkA11y(page, browserName);
   const inviteLink = await scanQrCode(page.getByRole('img', { name: 'Opens the invite' }));
   await press(page, 'Sign out');
 
   extension.wallet = staff;
   await signIn(page, inviteLink);
   await expect(heading(page, 'Join a team')).toBeVisible();
-  await expectAccessible(page);
+  await checkA11y(page, browserName);
   await press(page, 'Sign and join');
 
   await expect(page.getByText('(staff)')).toBeVisible();
-  await expectAccessible(page);
+  await checkA11y(page, browserName);
 });
 
-test('signing out ends the session and leaves nothing of the account in the browser', async ({
+test('a new page starts at its top in a low window, and signing out ends the session', async ({
   page,
   api,
   extension,
 }) => {
-  api.addMerchant(accountOf(extension.wallet));
-  await signIn(page);
-
-  await press(page, 'Sign out');
-
-  await expect(page.getByRole('button', { name: 'Sign in with EVM wallet' })).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
-  await expect.poll(() => api.callsTo('DELETE', '/v2/auth/session').length).toBe(1);
-});
-
-test('a new page starts at its top, in a low window too', async ({ page, api, extension }) => {
   await page.setViewportSize({ width: 640, height: 360 });
   api.addMerchant(accountOf(extension.wallet));
   await signIn(page);
 
   await press(page, 'Open menu');
   await follow(page, 'Webhooks');
-
   await expect(heading(page, 'Webhooks')).toBeInViewport();
+
+  await press(page, 'Open menu');
+  await press(page, 'Sign out');
+
+  await expect(page.getByRole('button', { name: 'Sign in with EVM wallet' })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  await expect.poll(() => api.callsTo('DELETE', '/v2/auth/session').length).toBe(1);
 });

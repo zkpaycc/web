@@ -1,6 +1,6 @@
 # Browser tests of the pay app
 
-`pnpm test:e2e` builds the app three times and opens the builds in Chromium and in WebKit, the engine of Safari:
+`pnpm test:e2e` builds the app three times and opens the builds in Chromium, WebKit (the engine of Safari), and Firefox (for copying checks):
 
 | Port | Build | What it stands for |
 | --- | --- | --- |
@@ -8,14 +8,14 @@
 | 4273 | hosted, with an API at `api.zkpay.invalid` | pay.zkpay.cc |
 | 4373 | the single HTML file | a mirror |
 
-No test reaches a real host. `mockNetworks` in `network.ts` answers for every blockchain and for zkpay, and records each request to a host in `zkpay-hosts.ts`.
+No test reaches a real host. `mockNetworks` in `network.ts` answers for each blockchain and for zkpay, and records each request to a host in `zkpay-hosts.ts`.
 
-`screens.ts` lists every screen of the app in the states that change what is on it. A new screen or state gets a row there. It then has to pass the accessibility rules in every theme, answer to a finger and to the Tab key, and fit a narrow phone with letters twice as large in every language, without a word of English in the Arabic page.
+`screens.ts` lists each screen of the app in the states that change what is on it. A new screen or state gets a row there. `screens.spec.ts` then runs `checkScreen` from `@zkpay/ui/browser-checks` (single primary action and 4-theme accessibility checks in Chromium, Tab/focus-ring sweep, 8 widths, touch targets, and 200% zoom in English), layout-shift checks on initial views in Chromium, and Arabic RTL checks on a narrow phone with letters twice as large and zero English strings.
 
 ## The local-first gate
 
-`local-first.spec.ts` proves that a payment can be checked, paid and forwarded without zkpay. It opens the checkout, the record, the forward page and the create tool of all three artifacts, and fails when a part that works without zkpay is missing, or when the page asks a zkpay host for anything.
+`local-first.spec.ts` runs one test per artifact (hosted, hosted while zkpay is down, and single-file mirror). It checks checkout, record, forward, and create flows across Base, Solana, and Sui, failing if any `data-source="local"` part is missing or if the page asks a zkpay host for anything. The hosted test also checks HTTP security headers, uppercase QR routes, and fragment links; the single-file mirror test checks hash-based CSP meta rules.
 
 - A new part of the record or the forward page carries `data-source="local"` and a test id such as `explorer-record-balances`. Add its name to `LOCAL_PARTS`.
-- A new page gets its own step in the test, for every artifact.
+- A new page gets its own step in the test for each artifact.
 - A new family of networks gets a payment in `PAYMENTS` in `screens.ts`, an answer in `network.ts`, and a place in the list of networks that the gate walks through.

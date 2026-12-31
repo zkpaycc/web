@@ -45,50 +45,56 @@ function tooFaint(
   );
 }
 
-for (const { name, colorScheme, contrast } of THEMES) {
-  test(`every text and every line can be told from what is behind it: ${name}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme, contrast });
-    await page.goto('/');
+test('every theme meets contrast ratios and display settings match system media', async ({ page }) => {
+  await page.goto('/');
 
-    const colours = await readColours(page);
+  for (const { name, colorScheme, contrast } of THEMES) {
+    await test.step(name, async () => {
+      await page.locator('html').evaluate((html) => {
+        delete html.dataset['theme'];
+        delete html.dataset['contrast'];
+      });
+      await page.emulateMedia({ colorScheme, contrast });
+      const bySystem = await readColours(page);
 
-    const [textRatio, lineRatio] = contrast === 'more' ? [7, 4.5] : [4.5, 3];
-    expect([...tooFaint(colours, TEXT_PAIRS, textRatio), ...tooFaint(colours, LINE_PAIRS, lineRatio)]).toEqual([]);
-  });
+      const [textRatio, lineRatio] = contrast === 'more' ? [7, 4.5] : [4.5, 3];
+      expect([...tooFaint(bySystem, TEXT_PAIRS, textRatio), ...tooFaint(bySystem, LINE_PAIRS, lineRatio)]).toEqual([]);
 
-  test(`the display settings give the same colours as the system does: ${name}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme, contrast });
-    await page.goto('/');
-    const bySystem = await readColours(page);
+      await page.emulateMedia({ colorScheme: colorScheme === 'dark' ? 'light' : 'dark', contrast: 'no-preference' });
+      await page.locator('html').evaluate(
+        (html, settings) => {
+          html.dataset['theme'] = settings.colorScheme;
+          if (settings.contrast === 'more') html.dataset['contrast'] = 'more';
+        },
+        { colorScheme, contrast },
+      );
 
-    await page.emulateMedia({ colorScheme: colorScheme === 'dark' ? 'light' : 'dark', contrast: 'no-preference' });
-    await page.locator('html').evaluate(
-      (html, settings) => {
-        html.dataset['theme'] = settings.colorScheme;
-        if (settings.contrast === 'more') html.dataset['contrast'] = 'more';
-      },
-      { colorScheme, contrast },
-    );
+      expect(await readColours(page)).toEqual(bySystem);
+    });
+  }
+});
 
-    expect(await readColours(page)).toEqual(bySystem);
-  });
-}
+test('nested light and dark sections keep their own colours', async ({ page }) => {
+  await page.goto('/');
 
-for (const [outer, inner] of [
-  ['light', 'dark'],
-  ['dark', 'light'],
-] as const) {
-  test(`a ${inner} section on a ${outer} page keeps its own colours`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: inner });
-    await page.goto('/');
-    const alone = await readColours(page);
+  for (const [outer, inner] of [
+    ['light', 'dark'],
+    ['dark', 'light'],
+  ] as const) {
+    await test.step(`${inner} on ${outer}`, async () => {
+      await page.locator('main').evaluate((main) => {
+        delete main.dataset['theme'];
+      });
+      await page.emulateMedia({ colorScheme: inner });
+      const alone = await readColours(page);
 
-    await page.emulateMedia({ colorScheme: outer });
-    await page.locator('main').evaluate((main, theme) => {
-      main.dataset['theme'] = theme;
-    }, inner);
+      await page.emulateMedia({ colorScheme: outer });
+      await page.locator('main').evaluate((main, theme) => {
+        main.dataset['theme'] = theme;
+      }, inner);
 
-    expect(await readColours(page, 'main')).toEqual(alone);
-    expect(await readColours(page)).not.toEqual(alone);
-  });
-}
+      expect(await readColours(page, 'main')).toEqual(alone);
+      expect(await readColours(page)).not.toEqual(alone);
+    });
+  }
+});

@@ -22,18 +22,31 @@ const LOCAL_PARTS = {
 };
 
 for (const { artifact, root, isMirror, isZkpayDown } of ARTIFACTS) {
-  test.describe(artifact, () => {
+  test(`${artifact} works without zkpay across Base, Solana, Sui and link creation`, async ({ page }) => {
     const hrefOf = (route: string, state?: Partial<PayStateParams>): string =>
       root + formatPayHref(route, state, isMirror);
+    const address = shownAddress(page).first();
 
     for (const [network, { id, deposit }] of Object.entries({ Base: usdc, Solana: solana, Sui: sui })) {
-      test(`works without zkpay for a payment on ${network}`, async ({ page }) => {
+      await test.step(network, async () => {
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
         const tokenAccount = String(deposit.extras['depositAta']);
         const { zkpayRequests } = await mockNetworks(page, { isZkpayDown, balance: 20_000_000n, tokenAccount });
-        const address = shownAddress(page).first();
 
-        await page.goto(hrefOf(`/p/${id}`));
+        const response = await page.goto(hrefOf(`/p/${id}`));
         await expect(address).toHaveText(deposit.address);
+
+        if (root === '' && network === 'Base') {
+          const headers = response?.headers() ?? {};
+          expect(headers['content-security-policy']).toContain("script-src 'self';");
+          expect(headers['content-security-policy']).toContain("style-src 'self';");
+          expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+          expect(headers).toMatchObject({
+            'x-content-type-options': 'nosniff',
+            'x-frame-options': 'DENY',
+            'referrer-policy': 'no-referrer',
+          });
+        }
 
         await page.goto(hrefOf(`/x/${id}`));
         await expect(address).toHaveText(deposit.address);
@@ -50,7 +63,8 @@ for (const { artifact, root, isMirror, isZkpayDown } of ARTIFACTS) {
       });
     }
 
-    test('creates a payment link without zkpay', async ({ page }) => {
+    await test.step('create a payment link', async () => {
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
       const { zkpayRequests } = await mockNetworks(page, { isZkpayDown });
 
       await page.goto(hrefOf('/new'));
@@ -60,46 +74,27 @@ for (const { artifact, root, isMirror, isZkpayDown } of ARTIFACTS) {
       await expect(page.getByRole('heading', { name: 'Your payment link is ready' })).toBeVisible();
       expect(zkpayRequests).toEqual([]);
     });
+
+    if (root === '') {
+      await test.step('uppercase QR links and fragment links open on the hosted page', async () => {
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+        await mockNetworks(page);
+        await page.goto(`/P/${usdc.id.toUpperCase()}`);
+        await expect(page.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeVisible();
+        await expect(page).toHaveURL(`/p/${usdc.id}`);
+
+        await page.goto(`/#/p/${usdc.id}`);
+        await expect(page.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeVisible();
+      });
+    }
+
+    if (isMirror) {
+      await test.step('single file enforces hash-based CSP', async () => {
+        await page.goto(`${SINGLE_FILE}#/x`);
+        const policy = page.locator('meta[http-equiv="Content-Security-Policy"]');
+        await expect(policy).toHaveAttribute('content', /script-src 'sha256-[^']+'; style-src 'sha256-[^']+';/);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      });
+    }
   });
 }
-
-test('the page runs under a policy that allows only its own code, and no other page may frame it', async ({ page }) => {
-  await mockNetworks(page);
-  const response = await page.goto(`/p/${usdc.id}`);
-  const headers = response?.headers() ?? {};
-
-  expect(headers['content-security-policy']).toContain("script-src 'self';");
-  expect(headers['content-security-policy']).toContain("style-src 'self';");
-  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
-  expect(headers).toMatchObject({
-    'x-content-type-options': 'nosniff',
-    'x-frame-options': 'DENY',
-    'referrer-policy': 'no-referrer',
-  });
-});
-
-test('the single file runs only the script and the styles that its policy names', async ({ page }) => {
-  await mockNetworks(page);
-  await page.goto(`${SINGLE_FILE}#/x`);
-
-  const policy = page.locator('meta[http-equiv="Content-Security-Policy"]');
-  await expect(policy).toHaveAttribute('content', /script-src 'sha256-[^']+'; style-src 'sha256-[^']+';/);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-});
-
-test.describe('the link of a payment', () => {
-  test('opens from a printed QR code, which holds it in capitals', async ({ page }) => {
-    await mockNetworks(page);
-    await page.goto(`/P/${usdc.id.toUpperCase()}`);
-
-    await expect(page.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeVisible();
-    await expect(page).toHaveURL(`/p/${usdc.id}`);
-  });
-
-  test('opens as a fragment on the hosted page too', async ({ page }) => {
-    await mockNetworks(page);
-    await page.goto(`/#/p/${usdc.id}`);
-
-    await expect(page.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeVisible();
-  });
-});

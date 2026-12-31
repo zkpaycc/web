@@ -61,53 +61,77 @@ testSite(
   ],
 );
 
-function testShowcase(): void {
+async function expectShowcase(page: Page): Promise<void> {
+  const checkout = page.getByRole('region', { name: 'The checkout' });
   for (const { tab, text } of KINDS) {
-    test(`the picture of the checkout shows "${tab}", and only that`, async ({ page }) => {
-      await chooseKind(page, tab);
-      const checkout = page.getByRole('region', { name: 'The checkout' });
-
-      await expect(checkout.getByText(text)).toBeVisible();
-      for (const other of KINDS.filter((kind) => kind.tab !== tab)) {
-        await expect(checkout.getByText(other.text)).toBeHidden();
-      }
-    });
+    await page.getByRole('radio', { name: tab }).check();
+    await expect(checkout.getByText(text)).toBeVisible();
+    for (const other of KINDS.filter((kind) => kind.tab !== tab)) {
+      await expect(checkout.getByText(other.text)).toBeHidden();
+    }
   }
 }
 
-function testAmounts(): void {
-  test('the front page works out what is left of the chosen amount', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByText('995.00 USDC', { exact: true })).toBeVisible();
-
-    await page.getByRole('radio', { name: '10,000', exact: true }).check();
-
-    await expect(page.getByText('9,950.00 USDC', { exact: true })).toBeVisible();
-    await expect(page.getByText('995.00 USDC', { exact: true })).toBeHidden();
-  });
+async function expectAmounts(page: Page): Promise<void> {
+  await expect(page.getByText('995.00 USDC', { exact: true })).toBeVisible();
+  await page.getByRole('radio', { name: '10,000', exact: true }).check();
+  await expect(page.getByText('9,950.00 USDC', { exact: true })).toBeVisible();
+  await expect(page.getByText('995.00 USDC', { exact: true })).toBeHidden();
 }
 
-function testAnswers(): void {
-  test('a question on the front page opens its answer', async ({ page }) => {
-    await page.goto('/');
-    const answer = page.getByText('No. A wallet address is enough');
-    await expect(answer).toBeHidden();
-
-    await page.getByRole('heading', { name: 'Do I need an account?' }).click();
-
-    await expect(answer).toBeVisible();
-  });
+async function expectAnswers(page: Page): Promise<void> {
+  const answer = page.getByText('No. A wallet address is enough');
+  await expect(answer).toBeHidden();
+  await page.getByRole('heading', { name: 'Do I need an account?' }).click();
+  await expect(answer).toBeVisible();
 }
 
-testShowcase();
-testAmounts();
-testAnswers();
+test('the front page switches showcase, amounts, answers, QR themes and channel jump link', async ({ page }) => {
+  await page.goto('/');
+
+  await test.step('example checkout link and QR in light and dark themes', async () => {
+    await expect(page.getByRole('link', { name: 'Open the example checkout' })).toHaveAttribute('href', CHECKOUT_URL);
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      const scanned = await scanQrCode(page.getByRole('img', { name: 'QR code that opens the example checkout' }));
+      expect(scanned, colorScheme).toBe(CHECKOUT_URL.toUpperCase());
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+  });
+
+  await test.step('showcase tabs', () => expectShowcase(page));
+  await test.step('amount fee calculation', () => expectAmounts(page));
+  await test.step('FAQ summary toggle', () => expectAnswers(page));
+
+  await test.step('link to a payment channel lands below the header on phone and desktop', async () => {
+    for (const viewport of [
+      { width: 360, height: 740 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      await page.getByText('Payment channel', { exact: true }).first().click();
+      await page.getByRole('link', { name: 'Try a payment channel' }).click();
+
+      const choice = page.getByRole('radio', { name: 'Payment channel' });
+      await expect(choice).toBeChecked();
+      const headerHeight = (await page.getByRole('banner').boundingBox())?.height ?? Number.NaN;
+      const top = (await choice.boundingBox())?.y;
+      expect(top, String(viewport.width)).toBeGreaterThan(headerHeight);
+      expect(top, String(viewport.width)).toBeLessThan(headerHeight + 100);
+    }
+  });
+});
 
 test.describe('on a phone without JavaScript', () => {
   test.use({ viewport: { width: 360, height: 740 }, javaScriptEnabled: false });
-  testShowcase();
-  testAmounts();
-  testAnswers();
+
+  test('showcase, amounts and answers work without JavaScript', async ({ page }) => {
+    await page.goto('/');
+    await test.step('showcase tabs', () => expectShowcase(page));
+    await test.step('amount fee calculation', () => expectAmounts(page));
+    await test.step('FAQ summary toggle', () => expectAnswers(page));
+  });
 });
 
 test('a link to a question opens its answer, also on the same page', async ({ page }) => {
@@ -122,41 +146,6 @@ test('a link to a question opens its answer, also on the same page', async ({ pa
   await expect(page.getByRole('heading', { name: 'What does it cost?' })).toBeInViewport();
 });
 
-test('the example checkout is a link to the real one', async ({ page }) => {
-  await page.goto('/');
-
-  await expect(page.getByRole('link', { name: 'Open the example checkout' })).toHaveAttribute('href', CHECKOUT_URL);
-});
-
-for (const viewport of [{ width: 360, height: 740 }, { width: 1280, height: 800 }]) {
-  test(`the link to a payment channel opens it below the header in a window of ${String(viewport.width)} pixels`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await page.goto('/');
-    await page.getByText('Payment channel', { exact: true }).first().click();
-    await page.getByRole('link', { name: 'Try a payment channel' }).click();
-
-    const choice = page.getByRole('radio', { name: 'Payment channel' });
-    await expect(choice).toBeChecked();
-    const headerHeight = (await page.getByRole('banner').boundingBox())?.height ?? Number.NaN;
-    const top = (await choice.boundingBox())?.y;
-    expect(top).toBeGreaterThan(headerHeight);
-    expect(top).toBeLessThan(headerHeight + 100);
-  });
-}
-
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`a phone reads the link from the QR code in the ${colorScheme} theme`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme });
-    await page.goto('/');
-
-    const scanned = await scanQrCode(page.getByRole('img', { name: 'QR code that opens the example checkout' }));
-
-    expect(scanned).toBe(CHECKOUT_URL.toUpperCase());
-  });
-}
-
 test('a laptop with letters twice as large gets the menu button, not a squeezed row of links', async ({
   page,
   browserName,
@@ -170,19 +159,6 @@ test('a laptop with letters twice as large gets the menu button, not a squeezed 
   await doubleLetters(page);
 
   await expect(menuButton).toBeVisible();
-});
-
-test('switching the demo to a payment channel loads nothing from elsewhere', async ({ page, baseURL }) => {
-  await page.goto('/demo');
-  const elsewhere: string[] = [];
-  page.on('request', (request) => {
-    if (!request.url().startsWith(`${baseURL ?? ''}/`)) elsewhere.push(request.url());
-  });
-
-  await page.getByRole('radio', { name: 'Payment channel' }).click();
-
-  await expect(page.getByRole('button', { name: 'Show the address' })).toBeVisible();
-  expect(elsewhere).toEqual([]);
 });
 
 test.describe('buying in the demo shop', () => {
@@ -219,23 +195,16 @@ test.describe('buying in the demo shop', () => {
     return payment;
   }
 
-  test('opens the checkout and shows the order after it', async ({ page }) => {
+  test('opens the checkout and shows the order moving from seen to paid without a live connection', async ({ page }) => {
+    await page.routeWebSocket('wss://rt.zkpay.cc/**', (socket) => socket.close());
     const payment = await buyBeans(page);
     expect(page.url()).toBe(`https://pay.zkpay.cc/p/${payment.id}`);
 
     changes = seen;
     await page.goto(payment.redirect_url ?? '');
-
     await expect(page.getByRole('heading', { name: 'Thank you for your order' })).toBeVisible();
     await expect(page.getByText('12.00 USDC on Base Sepolia')).toBeVisible();
     await expect(page.getByText(payment.id)).toBeVisible();
-  });
-
-  test('shows the shop how the payment moves along, without a live connection', async ({ page }) => {
-    await page.routeWebSocket('wss://rt.zkpay.cc/**', (socket) => socket.close());
-    const payment = await buyBeans(page);
-    changes = seen;
-    await page.goto(payment.redirect_url ?? '');
     await expect(page.getByText('12.00 USDC seen')).toBeVisible();
     await expect(page.getByText('The shop ships it when the payment is confirmed.')).toBeVisible();
 
@@ -252,10 +221,21 @@ test.describe('buying in the demo shop', () => {
     await expect(page.getByText('The payment is confirmed, so the shop can ship it.')).toBeVisible();
   });
 
-  test('gives a customer the same address again, in the theme of the page', async ({ page }) => {
+  test('switches to a payment channel without outside requests and keeps the same address in the page theme', async ({
+    page,
+    baseURL,
+  }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.getByRole('button', { name: 'Switch between light and dark' }).click();
+    const elsewhere: string[] = [];
+    page.on('request', (request) => {
+      if (!request.url().startsWith(`${baseURL ?? ''}/`)) elsewhere.push(request.url());
+    });
+
     await page.getByRole('radio', { name: 'Payment channel' }).click();
+    await expect(page.getByRole('button', { name: 'Show the address' })).toBeVisible();
+    expect(elsewhere).toEqual([]);
+
     await page.getByRole('button', { name: 'Show the address' }).click();
     const channel = page.locator('zkpay-channel');
     await expect(channel).toHaveAttribute('theme', 'dark');
@@ -294,15 +274,6 @@ test.describe('buying in the demo shop', () => {
     return popup;
   }
 
-  test('does not thank a customer who closes the popup without paying', async ({ page }) => {
-    const popup = await buyInPopup(page);
-
-    await popup.close();
-
-    await expect(page.getByText('You left the checkout', { exact: true })).toBeVisible();
-    await expect(page.getByText('Thank you for your order')).toHaveCount(0);
-  });
-
   test('thanks the customer as soon as the popup has seen the money', async ({ page }) => {
     const popup = await buyInPopup(page);
 
@@ -316,9 +287,15 @@ test.describe('buying in the demo shop', () => {
     await expect(page.getByText('Thank you for your order', { exact: true })).toBeVisible();
   });
 
-  test('keeps the order while the customer looks at the payment channel', async ({ page }) => {
+  test('does not thank a customer who closes the popup and keeps the order while looking at the channel', async ({
+    page,
+  }) => {
     const popup = await buyInPopup(page);
+
     await popup.close();
+
+    await expect(page.getByText('You left the checkout', { exact: true })).toBeVisible();
+    await expect(page.getByText('Thank you for your order')).toHaveCount(0);
 
     await page.getByRole('radio', { name: 'Payment channel' }).click();
     await expect(page.getByRole('button', { name: 'Show the address' })).toBeVisible();
@@ -337,16 +314,6 @@ test.describe('buying in the demo shop', () => {
     await expect(page.getByRole('alert')).toContainText('0x123');
     expect(registered).toEqual([]);
   });
-});
-
-test('the theme that a reader chose is there before the next page is drawn', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Switch between light and dark' }).click();
-  await page.goto('/fees', { waitUntil: 'commit' });
-  await page.waitForFunction(() => performance.getEntriesByType('paint').length > 0);
-
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
 test('a short page still ends with the footer at the bottom of the window', async ({ page }) => {

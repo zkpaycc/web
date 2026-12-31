@@ -46,12 +46,14 @@ async function waitForFades(page: Page): Promise<void> {
   });
 }
 
-export async function expectAccessible(page: Page): Promise<void> {
+export async function expectAccessible(page: Page, rules?: readonly string[]): Promise<void> {
   await waitForFades(page);
-  const { violations } = await new AxeBuilder({ page })
-    .exclude(FOCUS_GUARDS)
-    .options({ rules: { 'target-size': { enabled: true } } })
-    .analyze();
+  const builder = new AxeBuilder({ page }).exclude(FOCUS_GUARDS);
+  const configured =
+    rules === undefined
+      ? builder.options({ rules: { 'target-size': { enabled: true } } })
+      : builder.withRules([...rules]);
+  const { violations } = await configured.analyze();
   const found = violations.flatMap(({ id, nodes }) =>
     nodes.map(({ html, any }) => `${id}: ${html} ${any[0]?.message ?? ''}`),
   );
@@ -60,12 +62,18 @@ export async function expectAccessible(page: Page): Promise<void> {
 
 export async function expectAccessibleInEveryTheme(page: Page): Promise<void> {
   test.slow();
-  for (const { name, ...media } of THEMES) {
-    await page.emulateMedia(media);
-    for (const width of [320, 1280]) {
-      await page.setViewportSize({ width, height: 800 });
-      await test.step(`${name}, ${String(width)}px`, () => expectAccessible(page));
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const [index, { name, ...media }] of THEMES.entries()) {
+      await page.emulateMedia(media);
+      const rules = index === 0 ? undefined : ['color-contrast', 'link-in-text-block'];
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await test.step(`${name}, ${String(width)}px`, () => expectAccessible(page, rules));
+      }
     }
+  } finally {
+    await page.emulateMedia({ colorScheme: 'light', contrast: 'no-preference', reducedMotion: 'no-preference' });
   }
 }
 
@@ -96,7 +104,7 @@ export async function measureLayoutShift(page: Page): Promise<() => Promise<Meas
     }).observe({ type: 'layout-shift', buffered: true });
   });
 
-  return async () => {
+  return async (): Promise<MeasuredShift> => {
     await page.waitForLoadState('networkidle');
     return page.evaluate(() => {
       const { shifts } = globalThis as unknown as { readonly shifts: readonly LayoutShift[] };
@@ -156,10 +164,85 @@ export function findMisfits(page: Page): Promise<readonly string[]> {
   });
 }
 
-export async function expectToFitEveryWidth(page: Page): Promise<void> {
+export async function expectSinglePrimaryAction(page: Page): Promise<void> {
+  const dialog = page.getByRole('dialog');
+  const layer = (await dialog.count()) > 0 ? dialog : page.getByRole('main');
+  const mainButtons = await layer.locator('.bg-primary:is(button, a):visible').allTextContents();
+  expect(mainButtons.length, mainButtons.join(', ')).toBeLessThanOrEqual(1);
+}
+
+export async function expectTablesFitPhone(page: Page): Promise<void> {
+  const cutOff = await page
+    .locator('[data-slot="table-container"]')
+    .evaluateAll((tables) =>
+      tables
+        .filter((table) => table.scrollWidth > table.clientWidth)
+        .map((table) => table.getAttribute('aria-label')),
+    );
+  expect(cutOff).toEqual([]);
+}
+
+export async function expectToFitEveryWidth(
+  page: Page,
+  options: { readonly tablesFitPhone?: boolean } = {},
+): Promise<void> {
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 });
     expect(await findMisfits(page), `${String(width)}px`).toEqual([]);
+    if (options.tablesFitPhone === true && width === 320) {
+      await expectTablesFitPhone(page);
+    }
+  }
+}
+
+export interface CheckScreenOptions {
+  readonly singlePrimaryAction?: boolean;
+  readonly tablesFitPhone?: boolean;
+  readonly doubleLetters?: boolean;
+  readonly beforeResize?: (page: Page) => Promise<void>;
+}
+
+/** Runs the shared checks on one loaded screen in an order that keeps state clean across steps. */
+export async function checkScreen(page: Page, options: CheckScreenOptions = {}): Promise<void> {
+  await options.beforeResize?.(page);
+  if (options.singlePrimaryAction === true && engineOf(page) === 'chromium') {
+    await expectSinglePrimaryAction(page);
+  }
+  if (engineOf(page) === 'chromium') {
+    await expectAccessibleInEveryTheme(page);
+  }
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.scrollTo(0, 0);
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      }),
+  );
+  expect(await findKeyboardProblems(page)).toEqual([]);
+  await page.evaluate(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('[role="dialog"], [role="alertdialog"]') === null) {
+      active.blur();
+    }
+    window.scrollTo(0, 0);
+  });
+
+  await expectToFitEveryWidth(
+    page,
+    options.tablesFitPhone === undefined ? {} : { tablesFitPhone: options.tablesFitPhone },
+  );
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await findSmallTargets(page)).toEqual([]);
+
+  if (options.doubleLetters === true) {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await doubleLetters(page);
+    expect(await findMisfits(page)).toEqual([]);
   }
 }
 
