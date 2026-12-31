@@ -41,22 +41,23 @@ test('a wallet is asked for one plain transfer to the payment address, and never
 test('phone camera reads QR codes across Base, Solana, Sui and dark-theme second device mode', async ({ page }) => {
   const REQUEST = `ethereum:${USDC_ON_BASE}@8453/transfer?address=${usdc.deposit.address}&uint256=25000000`;
 
-  await test.step('Base full request and address-only fallback', async () => {
+  await test.step('Base defaults to lowercase On phone URL, switches to Wallet QR and address-only fallback', async () => {
     await openCheckout(page, usdc);
+    const expectedPhoneUrl = `${new URL(page.url()).origin.toLowerCase()}/p/${usdc.id.toLowerCase()}`;
     await expect(qrCode(page)).toHaveAttribute('data-qr-ecc', 'M');
-    expect(await scanQrCode(qrCode(page))).toBe(REQUEST);
-
-    await button(page, 'On phone').click();
-    await expect(qrCode(page)).toHaveAttribute('data-qr-ecc', 'M');
-    const expectedPhoneUrl = `${new URL(page.url()).origin.toUpperCase()}/P/${usdc.id.toUpperCase()}`;
     expect(await scanQrCode(qrCode(page))).toBe(expectedPhoneUrl);
 
     await button(page, 'Wallet QR').click();
+    await expect(qrCode(page)).toHaveAttribute('data-qr-ecc', 'M');
     expect(await scanQrCode(qrCode(page))).toBe(REQUEST);
 
     await button(page, 'Show address-only QR').click();
     await expect(qrCode(page)).toHaveAttribute('data-qr-ecc', 'H');
     expect(await scanQrCode(qrCode(page))).toBe(usdc.deposit.address);
+
+    await button(page, 'On phone').click();
+    await expect(qrCode(page)).toHaveAttribute('data-qr-ecc', 'M');
+    expect(await scanQrCode(qrCode(page))).toBe(expectedPhoneUrl);
   });
 
   for (const [network, payment] of [
@@ -65,6 +66,9 @@ test('phone camera reads QR codes across Base, Solana, Sui and dark-theme second
   ] as const) {
     await test.step(`address on ${network}`, async () => {
       await openCheckout(page, payment);
+      const expectedPhoneUrl = `${new URL(page.url()).origin.toLowerCase()}/p/${payment.id.toLowerCase()}`;
+      expect(await scanQrCode(qrCode(page))).toBe(expectedPhoneUrl);
+      await button(page, 'Wallet QR').click();
       expect(await scanQrCode(qrCode(page))).toBe(payment.deposit.address);
     });
   }

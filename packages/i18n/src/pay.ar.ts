@@ -143,7 +143,7 @@ export const payAr: PayMessages = {
     modeLabel: 'نوع رمز QR',
     walletTab: 'المحفظة',
     phoneTab: 'الهاتف',
-    phoneCaption: 'امسح الرمز بكاميرا هاتفك لفتح هذه الصفحة والدفع من محفظة الجوال.',
+    phoneCaption: 'امسح بكاميرا هاتفك أو ماسح المحفظة لفتح هذه الصفحة والدفع بخطوة واحدة.',
   },
 
   status: {

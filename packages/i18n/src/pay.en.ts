@@ -181,7 +181,7 @@ export const payEn = {
     modeLabel: 'QR code type',
     walletTab: 'Wallet QR',
     phoneTab: 'On phone',
-    phoneCaption: 'Scan with your phone camera to open this page and pay from a mobile wallet.',
+    phoneCaption: 'Scan with your phone camera or wallet scanner to open this page and pay in one step.',
   },
 
   status: {

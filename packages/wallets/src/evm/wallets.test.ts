@@ -95,12 +95,42 @@ describe('the EVM wallets of a browser', () => {
   });
 
   it.each([
-    ['MetaMask', { isMetaMask: true }],
-    ['Browser Wallet', {}],
-  ])('include %s when it only sets window.ethereum', (name, facts) => {
+    ['Rabby', 'io.rabby', { isRabby: true, isMetaMask: true }],
+    ['Base App', 'com.coinbase.wallet', { isCoinbaseWallet: true, isMetaMask: true }],
+    ['Trust Wallet', 'com.trustwallet.app', { isTrust: true, isMetaMask: true }],
+    ['Trust Wallet', 'com.trustwallet.app', { isTrustWallet: true, isMetaMask: true }],
+    ['Phantom', 'app.phantom', { isPhantom: true, isMetaMask: true }],
+    ['MetaMask', 'io.metamask', { isMetaMask: true }],
+    ['Browser Wallet', 'injected.ethereum', {}],
+  ])('include %s (%s) when it only sets window.ethereum', (name, rdns, facts) => {
     vi.stubGlobal('ethereum', { ...evmTestWallet(), ...facts });
 
-    expect(namesOf(getEip6963WalletStore().read())).toEqual([name]);
+    expect(getEip6963WalletStore().read()).toMatchObject([{ name, rdns }]);
+  });
+
+  it('re-requests EIP-6963 providers and reads injected wallets on ethereum#initialized', () => {
+    const onWallets = vi.fn<(wallets: readonly DetectedEvmWallet[]) => void>();
+    const onRequest = vi.fn();
+    window.addEventListener('eip6963:requestProvider', onRequest);
+    const stop = subscribeEip6963Wallets(onWallets);
+    onTestFinished(() => {
+      stop();
+      window.removeEventListener('eip6963:requestProvider', onRequest);
+    });
+    onRequest.mockClear();
+
+    vi.stubGlobal('ethereum', { ...evmTestWallet(), isCoinbaseWallet: true, isMetaMask: true });
+    window.dispatchEvent(new Event('ethereum#initialized'));
+
+    expect(onRequest).toHaveBeenCalledOnce();
+    expect(onWallets.mock.calls.at(-1)?.[0]).toMatchObject([
+      { name: 'Base App', rdns: 'com.coinbase.wallet' },
+    ]);
+
+    stop();
+    onRequest.mockClear();
+    window.dispatchEvent(new Event('ethereum#initialized'));
+    expect(onRequest).not.toHaveBeenCalled();
   });
 
   it('leave out window.ethereum when a wallet has announced itself', () => {

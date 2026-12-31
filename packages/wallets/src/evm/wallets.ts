@@ -23,13 +23,20 @@ export function subscribeEip6963Wallets(
     tell();
   };
 
+  const onInitialized = (): void => {
+    win.dispatchEvent(new Event('eip6963:requestProvider'));
+    tell();
+  };
+
   win.addEventListener('eip6963:announceProvider', onAnnounce);
+  win.addEventListener('ethereum#initialized', onInitialized);
   win.dispatchEvent(new Event('eip6963:requestProvider'));
   isListening = true;
   tell();
 
   return () => {
     win.removeEventListener('eip6963:announceProvider', onAnnounce);
+    win.removeEventListener('ethereum#initialized', onInitialized);
   };
 }
 
@@ -63,15 +70,35 @@ function announcedWallet(detail: unknown): DetectedEvmWallet | undefined {
   return { family: 'eip155', id: uuid, name, rdns, ...iconOf(icon), provider };
 }
 
+interface InjectedEthereumProvider extends Eip1193Provider {
+  readonly isRabby?: boolean;
+  readonly isCoinbaseWallet?: boolean;
+  readonly isTrust?: boolean;
+  readonly isTrustWallet?: boolean;
+  readonly isPhantom?: boolean;
+  readonly isMetaMask?: boolean;
+}
+
+function injectedWalletIdentity(provider: InjectedEthereumProvider): {
+  readonly name: string;
+  readonly rdns: string;
+} {
+  if (provider.isRabby === true) return { name: 'Rabby', rdns: 'io.rabby' };
+  if (provider.isCoinbaseWallet === true) return { name: 'Base App', rdns: 'com.coinbase.wallet' };
+  if (provider.isTrust === true || provider.isTrustWallet === true) {
+    return { name: 'Trust Wallet', rdns: 'com.trustwallet.app' };
+  }
+  if (provider.isPhantom === true) return { name: 'Phantom', rdns: 'app.phantom' };
+  if (provider.isMetaMask === true) return { name: 'MetaMask', rdns: 'io.metamask' };
+  return { name: 'Browser Wallet', rdns: 'injected.ethereum' };
+}
+
 function injectedWallets(win: Window): readonly DetectedEvmWallet[] {
   const { ethereum: provider } = win as {
-    readonly ethereum?: Eip1193Provider & { readonly isMetaMask?: boolean };
+    readonly ethereum?: InjectedEthereumProvider;
   };
   if (provider === undefined || typeof provider.request !== 'function') return [];
-  const facts =
-    provider.isMetaMask === true
-      ? { name: 'MetaMask', rdns: 'io.metamask' }
-      : { name: 'Browser Wallet', rdns: 'injected.ethereum' };
+  const facts = injectedWalletIdentity(provider);
   return [{ family: 'eip155', id: 'injected-ethereum', ...facts, provider }];
 }
 
