@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import type { Page, Request, WebSocketRoute } from '@playwright/test';
-import type { SchemeDeployment } from '@zkpay/registry';
+import type { Network, SchemeDeployment } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
 import { schemeConstants } from '@zkpay/sdk/evm';
 import { concatHex, decodeFunctionData, getCreate2Address, hexToBigInt, parseAbi, type Address, type Hex } from 'viem';
@@ -35,7 +35,8 @@ export interface MockedTransaction {
 
 export interface NetworkOptions {
   readonly mode?: 'healthy' | 'silent' | 'disagreeing' | 'other-code';
-  readonly healthyHost?: string;
+  /** A source that the payer enters. It answers even when the network is silent. */
+  readonly ownSource?: { readonly url: string; readonly caip2: string };
   readonly balance?: bigint;
   readonly sweptLogs?: readonly { readonly data: string }[];
   readonly tokenAccount?: string;
@@ -83,16 +84,18 @@ interface RpcCall {
 }
 
 function isNetworkUrl(url: string, caip2: string): boolean {
-  return getRpcUrlsForNetwork(caip2).includes(url);
+  return getRpcUrlsForNetwork(caip2).some((listed) => new URL(listed).href === url);
 }
 
-function depthForUrl(url: string): number {
-  for (const network of PAY_REGISTRY.getSnapshot().networks) {
-    if (network.finality.kind === 'depth' && typeof network.finality.value === 'number' && isNetworkUrl(url, network.caip2)) {
-      return network.finality.value;
-    }
-  }
-  return 0;
+function networkAt(url: string, { ownSource }: NetworkOptions): Network | undefined {
+  const { networks } = PAY_REGISTRY.getSnapshot();
+  if (url === ownSource?.url) return networks.find(({ caip2 }) => caip2 === ownSource.caip2);
+  return networks.find(({ caip2 }) => isNetworkUrl(url, caip2));
+}
+
+function finalityDepth(network: Network | undefined): number {
+  const finality = network?.finality;
+  return finality?.kind === 'depth' && typeof finality.value === 'number' ? finality.value : 0;
 }
 
 function evmAnswer({ method, params }: RpcCall, url: string, host: string, options: NetworkOptions): unknown {
@@ -102,6 +105,8 @@ function evmAnswer({ method, params }: RpcCall, url: string, host: string, optio
   const transaction = known !== undefined && isNetworkUrl(url, known.network) ? known : undefined;
 
   switch (method) {
+    case 'eth_chainId':
+      return quantity(BigInt(networkAt(url, options)?.networkRef ?? 0));
     case 'eth_getCode':
       return isFactory(params[0]) ? '0x6080' : '0x';
     case 'eth_getBalance':
@@ -128,7 +133,7 @@ function evmAnswer({ method, params }: RpcCall, url: string, host: string, optio
     case 'eth_getLogs':
       return options.sweptLogs ?? [];
     case 'eth_blockNumber':
-      return quantity(NEWEST_BLOCK + depthForUrl(url));
+      return quantity(NEWEST_BLOCK + finalityDepth(networkAt(url, options)));
     case 'eth_getBlockByNumber':
       return { number: quantity(NEWEST_BLOCK) };
     default:
@@ -225,7 +230,7 @@ export async function mockNetworks(page: Page, options: NetworkOptions = {}): Pr
           ? route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'No such payment' } } })
           : route.fulfill({ json: options.registered });
       }
-      if (options.mode === 'silent' && url.hostname !== options.healthyHost) {
+      if (options.mode === 'silent' && request.url() !== options.ownSource?.url) {
         return route.fulfill({ status: 503, json: { error: 'down' } });
       }
       return route.fulfill({ json: networkAnswer(request, options) });

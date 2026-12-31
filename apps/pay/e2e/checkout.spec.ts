@@ -106,7 +106,7 @@ test('stops the payer when a source names another address on Base, or shows othe
 
 test('a payer whose network source is down can choose another one', async ({ page }) => {
   const OWN_SOURCE = 'https://rpc.example.test/base';
-  await openCheckout(page, usdc, { mode: 'silent', healthyHost: 'rpc.example.test' });
+  await openCheckout(page, usdc, { mode: 'silent', ownSource: { url: OWN_SOURCE, caip2: NETWORKS.BASE } });
   await expect(page.getByRole('alert')).toContainText('Not cross-checked yet');
   await expect(page.getByRole('heading', { level: 1, name: 'Send 25.00 USDC' })).toBeVisible();
 
