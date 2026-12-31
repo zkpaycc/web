@@ -2,8 +2,6 @@
 export interface PayStateParams {
   readonly area?: 'forward' | undefined;
   readonly view?: 'export' | 'receipt' | undefined;
-  /** The CAIP-2 name of a network. */
-  readonly row?: string | undefined;
   readonly open: readonly string[];
   readonly mode?: 'merchant' | 'popup' | undefined;
   readonly opener?: string | undefined;
@@ -27,20 +25,18 @@ function readState(query: string): PayStateParams {
   const mode = MODES.find((known) => known === params.get('mode'));
   const opener = mode === 'popup' ? (params.get('opener') ?? undefined) : undefined;
   return {
-    area: params.get('area') === 'forward' || params.has('forward') ? 'forward' : undefined,
+    area: params.get('area') === 'forward' ? 'forward' : undefined,
     view: VIEWS.find((known) => known === params.get('view')),
-    row: params.get('row') ?? undefined,
     open: open.split(',').flatMap((part) => part.trim() || []),
     mode,
     opener,
   };
 }
 
-function writeState({ area, view, row, open = [], mode, opener }: Partial<PayStateParams>): string {
+function writeState({ area, view, open = [], mode, opener }: Partial<PayStateParams>): string {
   const params = Object.entries({
     area,
     view,
-    row,
     open: open.join(','),
     mode,
     opener: mode === 'popup' ? opener : undefined,
@@ -65,9 +61,9 @@ function readId(text: string): string {
 type RouteReader = (state: PayStateParams, first: string, second: string) => PayRoute;
 
 const ROUTES: readonly (readonly [RegExp, RouteReader])[] = [
-  [/^\/(?:new|create)$/, (state) => ({ kind: 'create', state })],
+  [/^\/new$/, (state) => ({ kind: 'create', state })],
   [/^\/[pP]\/(.*?)\/*$/, (state, id) => ({ kind: 'pay', id: readId(id), state })],
-  [/^\/[xX]\/?$/, (state) => ({ kind: 'explorer_home', state })],
+  [/^\/x\/?$/, (state) => ({ kind: 'explorer_home', state })],
   [
     /^\/x\/addr\/([^/]*)\/?(.*?)\/*$/,
     (state, family, address) => ({
@@ -77,7 +73,7 @@ const ROUTES: readonly (readonly [RegExp, RouteReader])[] = [
       state,
     }),
   ],
-  [/^\/[xX]\/(.*?)\/*$/, (state, id) => ({ kind: 'explorer_record', id: readId(id), state })],
+  [/^\/x\/(.*?)\/*$/, (state, id) => ({ kind: 'explorer_record', id: readId(id), state })],
 ];
 
 function readRoute(path: string, state: PayStateParams): PayRoute {
@@ -120,8 +116,6 @@ export interface ParsedLocation {
 export function parsePayLocation(pathname: string, hash: string): ParsedLocation {
   const { path, query, isFragmentRoute } = readAddress(pathname, hash);
   const route = readRoute(path, readState(query));
-  const isShortForm = /^\/[PX]\//.test(path) || query === 'forward';
-  if (!isShortForm || !('id' in route)) return { route, isFragmentRoute };
-  const page = route.kind === 'pay' ? '/p' : '/x';
-  return { route, isFragmentRoute, canonicalHref: formatPayHref(`${page}/${route.id}`, route.state, isFragmentRoute) };
+  if (route.kind !== 'pay' || !path.startsWith('/P/')) return { route, isFragmentRoute };
+  return { route, isFragmentRoute, canonicalHref: formatPayHref(`/p/${route.id}`, route.state, isFragmentRoute) };
 }

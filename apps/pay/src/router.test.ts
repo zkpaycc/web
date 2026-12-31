@@ -10,10 +10,8 @@ describe('parsePayLocation', () => {
     ['/p/zkpay1abc', { kind: 'pay', id: 'zkpay1abc', state: NO_STATE }],
     ['/p/zkpay1abc/', { kind: 'pay', id: 'zkpay1abc', state: NO_STATE }],
     ['/new', { kind: 'create', state: NO_STATE }],
-    ['/create', { kind: 'create', state: NO_STATE }],
     ['/x', { kind: 'explorer_home', state: NO_STATE }],
     ['/x/', { kind: 'explorer_home', state: NO_STATE }],
-    ['/X', { kind: 'explorer_home', state: NO_STATE }],
     ['/x/zkpay1abc', { kind: 'explorer_record', id: 'zkpay1abc', state: NO_STATE }],
     ['/x/addr/sui/0xab', { kind: 'explorer_address', family: 'sui', address: '0xab', state: NO_STATE }],
     ['/x/addr/near/a%2Fb/', { kind: 'explorer_address', family: 'near', address: 'a/b', state: NO_STATE }],
@@ -23,7 +21,7 @@ describe('parsePayLocation', () => {
   });
 
   it.each([
-    ['area=forward&row=eip155:137', { area: 'forward', row: 'eip155:137', open: [] }],
+    ['area=forward', { area: 'forward', open: [] }],
     ['view=export', { view: 'export', open: [] }],
     ['view=receipt', { view: 'receipt', open: [] }],
     ['open=anatomy,%20history,', { open: ['anatomy', 'history'] }],
@@ -40,10 +38,9 @@ describe('parsePayLocation', () => {
 
   it.each([
     ['/P/ZKPAY1ABC', '', '/p/zkpay1abc'],
-    ['/X/ZKPAY1ABC/', '#area=forward', '/x/zkpay1abc#area=forward'],
-    ['/x/zkpay1abc', '#forward', '/x/zkpay1abc#area=forward'],
+    ['/P/ZKPAY1ABC/', '#view=receipt', '/p/zkpay1abc#view=receipt'],
     ['/', '#/P/ZKPAY1ABC', '#/p/zkpay1abc'],
-  ])('puts the usual address in the place of %s%s, as a QR code or an old link has it', (pathname, hash, href) => {
+  ])('puts the usual address in the place of %s%s, as a QR code has it', (pathname, hash, href) => {
     const { route, canonicalHref } = parsePayLocation(pathname, hash);
 
     expect(canonicalHref).toBe(href);
@@ -70,7 +67,7 @@ describe('formatPayHref', () => {
   });
 
   it.each([false, true])('writes what parsePayLocation reads (on a mirror: %s)', (isMirror) => {
-    const state = { area: 'forward', view: 'export', row: 'eip155:1', open: ['anatomy', 'history'], mode: 'merchant' } as const;
+    const state = { area: 'forward', view: 'export', open: ['anatomy', 'history'], mode: 'merchant' } as const;
     const { pathname, hash } = new URL(formatPayHref('/x/zkpay1abc', state, isMirror), 'https://pay.example.test/');
 
     expect(parsePayLocation(pathname, hash).route).toEqual({ kind: 'explorer_record', id: 'zkpay1abc', state });
