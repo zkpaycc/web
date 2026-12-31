@@ -23,7 +23,7 @@ export interface Transfer {
 }
 
 export type TransferOutcome =
-  | { readonly kind: 'sent'; readonly hash: string | undefined; readonly executionMode: PaymentExecutionMode }
+  | { readonly kind: 'sent'; readonly hash: string | undefined }
   | { readonly kind: 'switched' };
 
 export interface SendOptions {
@@ -46,7 +46,7 @@ async function payFromEvmWallet(
   }
 
   const priorDepositBalance = sumOf(balances);
-  const { hash, executionMode } = await sendEvmAtomicOrPlainPayment(
+  const hash = await sendEvmAtomicOrPlainPayment(
     provider,
     {
       id: decoded,
@@ -60,7 +60,7 @@ async function payFromEvmWallet(
     },
     addChainParams,
   );
-  return { kind: 'sent', hash, executionMode };
+  return { kind: 'sent', hash };
 }
 
 async function payFromSolanaWallet(
@@ -69,7 +69,7 @@ async function payFromSolanaWallet(
   sendOptions?: SendOptions,
 ): Promise<TransferOutcome> {
   const { decoded, anchor, display } = payment;
-  const { signature, executionMode } = await sendSolanaAtomicOrPlainPayment({
+  const hash = await sendSolanaAtomicOrPlainPayment({
     wallet,
     rpcUrl: networkUrlOf(payment),
     fallbackRpcUrls: getRpcUrlsForNetwork(display.caip2, rpcOverrideUrls),
@@ -80,7 +80,7 @@ async function payFromSolanaWallet(
     fetchFn,
     ...(sendOptions?.onExecutionMode === undefined ? {} : { onExecutionMode: sendOptions.onExecutionMode }),
   });
-  return { kind: 'sent', hash: signature, executionMode };
+  return { kind: 'sent', hash };
 }
 
 async function payFromSuiWallet(
@@ -104,10 +104,9 @@ async function payFromSuiWallet(
       depositAddress: deposit.address,
       ...(coinType === undefined ? {} : { coinType }),
     });
-    return { kind: 'sent', hash, executionMode: 'plain-transfer' };
+    return { kind: 'sent', hash };
   }
-  const { digest, executionMode } = await sendSuiAtomicOrPlainPayment({ ...request, id: decoded, anchor });
-  return { kind: 'sent', hash: digest, executionMode };
+  return { kind: 'sent', hash: await sendSuiAtomicOrPlainPayment({ ...request, id: decoded, anchor }) };
 }
 
 export function sendPayment(

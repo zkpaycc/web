@@ -192,9 +192,11 @@ describe('sending from an EVM wallet', () => {
     it('sends a plain transfer when the wallet can not batch calls', async () => {
       const sent = await payFrom({ wallet_getCapabilities: () => ({}) });
 
-      expect(sent).toEqual({ hash: HASH, executionMode: 'plain-transfer' });
+      expect(sent).toBe(HASH);
       expect(onExecutionMode).toHaveBeenCalledWith('plain-transfer');
-      expect(sendTransaction.mock.calls[0]?.[0]).toMatchObject([{ from: PAYER, to: minted.deposit.address }]);
+      expect(sendTransaction.mock.calls[0]?.[0]).toMatchObject([
+        { from: PAYER, to: minted.deposit.address, chainId: '0x14a34' },
+      ]);
     });
 
     it('sends the transfer and the forward in one batch', async () => {
@@ -205,7 +207,7 @@ describe('sending from an EVM wallet', () => {
         wallet_getCallsStatus: () => ({ status: 200, receipts: [{ transactionHash: HASH }] }),
       });
 
-      expect(sent).toEqual({ hash: HASH, executionMode: 'direct-settle' });
+      expect(sent).toBe(HASH);
       expect(onExecutionMode).toHaveBeenCalledWith('direct-settle');
       expect(sendCalls).toHaveBeenCalledOnce();
       const [{ calls }] = sendCalls.mock.calls[0]?.[0] as [{ readonly calls: readonly { readonly to: string }[] }];
@@ -223,7 +225,7 @@ describe('sending from an EVM wallet', () => {
         },
       });
 
-      expect(sent).toEqual({ hash: undefined, executionMode: 'direct-settle' });
+      expect(sent).toBeUndefined();
       expect(sendTransaction).not.toHaveBeenCalled();
     });
   });

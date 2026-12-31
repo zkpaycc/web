@@ -87,7 +87,7 @@ describe('sendPayment', () => {
       options: {},
     });
 
-    expect(outcome).toEqual({ kind: 'sent', hash: 'SuiNativeDigest1', executionMode: 'direct-settle' });
+    expect(outcome).toEqual({ kind: 'sent', hash: 'SuiNativeDigest1' });
     expect(signAndExecuteTransaction).toHaveBeenCalledOnce();
     expect(refresh).toHaveBeenCalledOnce();
     expect(readLastWallet('sui')).toBe('slush');
@@ -118,7 +118,7 @@ describe('sendPayment', () => {
     it('pays through the contract, which takes nothing but the coin, its Registry and the terms', async () => {
       const { outcome, fetchFn, commands, inputs } = await payUsdc(false);
 
-      expect(outcome).toEqual({ kind: 'sent', hash: 'SuiTokenDigest1', executionMode: 'direct-settle' });
+      expect(outcome).toEqual({ kind: 'sent', hash: 'SuiTokenDigest1' });
       expect(fetchFn.mock.calls[0]?.[0]).toBe(NODE);
       const [call] = commands.flatMap(({ MoveCall }) => MoveCall ?? []);
       expect(call).toMatchObject({ package: SUI_PACKAGE_ID, module: 'deposit', function: 'pay' });
@@ -130,7 +130,7 @@ describe('sendPayment', () => {
     it('sends the coin itself to the payment address while the contract is busy', async () => {
       const { payment, outcome, commands, inputs } = await payUsdc(true);
 
-      expect(outcome).toEqual({ kind: 'sent', hash: 'SuiTokenDigest1', executionMode: 'plain-transfer' });
+      expect(outcome).toEqual({ kind: 'sent', hash: 'SuiTokenDigest1' });
       expect(commands.map(({ $kind }) => $kind)).toEqual(['SplitCoins', 'TransferObjects']);
       expect(inputs).toContain(SUI_COIN_ID);
       expect(inputs).toContain(toBase64(payment.deposit.raw));
@@ -146,6 +146,8 @@ describe('sendPayment', () => {
     );
     const fetchFn = solanaNode('SolanaListedSig1');
     const refresh = vi.fn();
+
+    const onExecutionMode = vi.fn();
 
     const outcome = await sendPayment(
       {
@@ -167,9 +169,11 @@ describe('sendPayment', () => {
         },
       },
       { payment, amount: 25_000_000n, options: { fetchFn } },
+      { onExecutionMode },
     );
 
-    expect(outcome).toMatchObject({ kind: 'sent', executionMode: 'direct-settle' });
+    expect(outcome.kind).toBe('sent');
+    expect(onExecutionMode).toHaveBeenCalledExactlyOnceWith('direct-settle');
     expect(refresh).toHaveBeenCalledOnce();
     expect(readLastWallet('solana')).toBe('phantom');
   });

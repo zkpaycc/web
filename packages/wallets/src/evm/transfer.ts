@@ -68,12 +68,7 @@ export function sendEvmPayerTransfer(
   return send(provider, request.chainId, () => buildEvmPayerTransferTx(request), addChainParams);
 }
 
-export interface SentEvmTransfer {
-  /** Missing when the wallet took a batch but doesn't say in which transaction it went out. */
-  readonly hash: Hex | undefined;
-  readonly executionMode: EvmExecutionMode;
-}
-
+/** `undefined` when the wallet took a batch but doesn't say in which transaction it went out. */
 export async function sendEvmAtomicOrPlainPayment(
   provider: Eip1193Provider,
   request: {
@@ -87,7 +82,7 @@ export async function sendEvmAtomicOrPlainPayment(
     readonly onSubmitted?: () => void;
   },
   addChainParams?: EvmAddChainParams,
-): Promise<SentEvmTransfer> {
+): Promise<Hex | undefined> {
   const { detectEvmAtomicCapability, planEvmPayment, sendEvmPayment } = await import(
     '@zkpay/sdk/evm/pay'
   );
@@ -111,7 +106,7 @@ export async function sendEvmAtomicOrPlainPayment(
   });
   request.onExecutionMode?.(plan.kind === 'plain-transfer' ? 'plain-transfer' : 'direct-settle');
   try {
-    const sent = await whileSending(() =>
+    const { hash } = await whileSending(() =>
       sendEvmPayment({
         plan,
         from: getAddress(request.from),
@@ -119,13 +114,10 @@ export async function sendEvmAtomicOrPlainPayment(
         ...(request.onSubmitted === undefined ? {} : { onSubmitted: request.onSubmitted }),
       }),
     );
-    return {
-      hash: sent.hash,
-      executionMode: sent.kind === 'plain-transfer' ? 'plain-transfer' : 'direct-settle',
-    };
+    return hash;
   } catch (error: unknown) {
     if (fieldOf(error, 'code') !== 'PAYMENT_UNCONFIRMED') throw error;
-    return { hash: undefined, executionMode: 'direct-settle' };
+    return undefined;
   }
 }
 

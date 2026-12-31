@@ -453,10 +453,7 @@ describe('a payment that is tried on a node before the wallet opens', () => {
       simulateTransaction: simulated(null),
     }));
 
-    expect(await payment).toEqual({
-      signature: encodeBase58(SIGNATURE),
-      executionMode: 'plain-transfer',
-    });
+    expect(await payment).toBe(encodeBase58(SIGNATURE));
     expect(onExecutionMode).toHaveBeenCalledExactlyOnceWith('plain-transfer');
     expect(firstSent(node).instructions.at(-1)).toMatchObject({
       programId: SYSTEM_PROGRAM_ID,
