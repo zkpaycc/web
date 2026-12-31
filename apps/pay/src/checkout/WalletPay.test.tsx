@@ -16,7 +16,7 @@ import {
   suiNode,
 } from '../../test/chain-fixtures.ts';
 import { focusMovesTo } from '../../test/page.ts';
-import { SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../test/payments.ts';
+import { BSC, SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../test/payments.ts';
 import { openCheckout } from '../../test/render.tsx';
 import { toBase64 } from '../../test/solana-logs.ts';
 import { firstNodeRefuses, solanaNode } from '../../test/solana-rpc.ts';
@@ -158,6 +158,39 @@ describe('paying from an EVM wallet', () => {
     expect(await screen.findByRole('heading', { name: 'Payment failed on Base' })).toBeDefined();
     expect(screen.getByText(/^The network rejected this transaction, so nothing was paid\./)).toBeDefined();
     expect(await payButton()).toBeDefined();
+  });
+
+  it('waits for a payment that the wallet took as a batch without naming the transaction', async () => {
+    const send = vi.fn(() => HASH);
+    const wallet = evmWallet(BASE_CHAIN, send, {
+      wallet_getCapabilities: () => ({ '0x2105': { atomic: { status: 'supported' } } }),
+      wallet_sendCalls: () => ({ id: 'batch-1' }),
+      wallet_getCallsStatus: () => {
+        throw Object.assign(new Error('Method not found'), { code: -32_601 });
+      },
+    });
+    installEvmWallet('MetaMask', wallet);
+    open();
+
+    await pressPay('Pay 25.00 USDC with MetaMask');
+
+    expect(await screen.findByRole('heading', { name: 'Sent from MetaMask' })).toBeDefined();
+    expect(screen.getByText('Waiting for the network to show it. This page updates by itself.')).toBeDefined();
+    expect(screen.queryByText('Your transaction')).toBeNull();
+    expect(screen.getByText('Only if your wallet says that the first transfer failed.')).toBeDefined();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('names the coin of the network that the wallet has run out of', async () => {
+    const onBsc = await mint({ network: BSC, asset: 'USDT' });
+    installEvmWallet('MetaMask', evmWallet(56, () => HASH));
+    const fetchFn = vi.fn<typeof fetch>((_url, init) => {
+      const { method } = JSON.parse(init?.body as string) as { readonly method: string };
+      return Promise.resolve(Response.json({ result: method === 'eth_getBalance' ? '0x0' : '0xffffffff' }));
+    });
+    openCheckout(onBsc, evmNetworkOf(onBsc), { options: { fetchFn } });
+
+    expect(await screen.findByText('Your wallet holds no BNB for the network fee.')).toBeDefined();
   });
 
   it('says beforehand that a wallet asks to connect first', async () => {

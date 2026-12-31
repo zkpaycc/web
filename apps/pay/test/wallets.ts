@@ -108,10 +108,16 @@ export interface EvmWalletStub extends Eip1193Provider {
   readonly asked: readonly string[];
 }
 
-export function evmWallet(startsOn: number, sendTransaction: (transaction: unknown) => string): EvmWalletStub {
+type WalletAnswers = Readonly<Record<string, (params: readonly unknown[]) => unknown>>;
+
+export function evmWallet(
+  startsOn: number,
+  sendTransaction: (transaction: unknown) => string,
+  more: WalletAnswers = {},
+): EvmWalletStub {
   let chainId = startsOn;
   const asked: string[] = [];
-  const answers: Readonly<Record<string, (params: readonly unknown[]) => unknown>> = {
+  const answers: WalletAnswers = {
     eth_accounts: () => [EVM_ACCOUNT],
     eth_requestAccounts: () => [EVM_ACCOUNT],
     eth_chainId: () => `0x${chainId.toString(16)}`,
@@ -120,6 +126,7 @@ export function evmWallet(startsOn: number, sendTransaction: (transaction: unkno
       chainId = Number((wanted as { readonly chainId: string }).chainId);
       return null;
     },
+    ...more,
   };
   return {
     asked,

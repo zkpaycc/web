@@ -1,7 +1,7 @@
 import type { DecodedId, VerifiedAnchor } from '@zkpay/core';
 import type { EvmExecutionMode } from '@zkpay/sdk/evm/pay';
 import { encodeFunctionData, getAddress, toHex, type Address, type Hex } from 'viem';
-import { NotSentError, beforeSending, whileSending } from '../errors.ts';
+import { NotSentError, beforeSending, fieldOf, whileSending } from '../errors.ts';
 import {
   EvmNetworkMismatchError,
   readVerifiedEvmChainId,
@@ -68,6 +68,12 @@ export function sendEvmPayerTransfer(
   return send(provider, request.chainId, () => buildEvmPayerTransferTx(request), addChainParams);
 }
 
+export interface SentEvmTransfer {
+  /** Missing when the wallet took a batch but doesn't say in which transaction it went out. */
+  readonly hash: Hex | undefined;
+  readonly executionMode: EvmExecutionMode;
+}
+
 export async function sendEvmAtomicOrPlainPayment(
   provider: Eip1193Provider,
   request: {
@@ -81,7 +87,7 @@ export async function sendEvmAtomicOrPlainPayment(
     readonly onSubmitted?: () => void;
   },
   addChainParams?: EvmAddChainParams,
-): Promise<{ readonly hash: Hex; readonly executionMode: EvmExecutionMode }> {
+): Promise<SentEvmTransfer> {
   const { detectEvmAtomicCapability, planEvmPayment, sendEvmPayment } = await import(
     '@zkpay/sdk/evm/pay'
   );
@@ -104,19 +110,23 @@ export async function sendEvmAtomicOrPlainPayment(
     });
   });
   request.onExecutionMode?.(plan.kind === 'plain-transfer' ? 'plain-transfer' : 'direct-settle');
-  const sent = await whileSending(() =>
-    sendEvmPayment({
-      plan,
-      from: getAddress(request.from),
-      chainId: request.chainId,
-      provider,
-      ...(request.onSubmitted === undefined ? {} : { onSubmitted: request.onSubmitted }),
-    }),
-  );
-  return {
-    hash: sent.hash,
-    executionMode: sent.kind === 'plain-transfer' ? 'plain-transfer' : 'direct-settle',
-  };
+  try {
+    const sent = await whileSending(() =>
+      sendEvmPayment({
+        plan,
+        from: getAddress(request.from),
+        provider,
+        ...(request.onSubmitted === undefined ? {} : { onSubmitted: request.onSubmitted }),
+      }),
+    );
+    return {
+      hash: sent.hash,
+      executionMode: sent.kind === 'plain-transfer' ? 'plain-transfer' : 'direct-settle',
+    };
+  } catch (error: unknown) {
+    if (fieldOf(error, 'code') !== 'PAYMENT_UNCONFIRMED') throw error;
+    return { hash: undefined, executionMode: 'direct-settle' };
+  }
 }
 
 export function sendEvmSweepTx(

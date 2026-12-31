@@ -8,7 +8,7 @@ import { SpokenNote } from '../components/SpokenNote.tsx';
 import { shorten } from '../components/TransactionLink.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useLanguage, type Language } from '../language.tsx';
-import { describeAmount, formatMoney } from '../money.ts';
+import { coinName, describeAmount, formatMoney, nativeCoinOf } from '../money.ts';
 import { sumOf, type PaymentTerms, type VerifiedPayment } from '../pipeline.ts';
 import type { BrowserWallet } from '../wallets/browser-wallets.ts';
 import { explainWalletError, type WalletProblem } from '../wallets/wallet-problem.ts';
@@ -70,7 +70,8 @@ function WalletNotice({ notice, payment }: WalletNoticeProps) {
 
 export interface SentTransfer {
   readonly wallet: string;
-  readonly hash: string;
+  /** Missing when the wallet doesn't name the transaction. */
+  readonly hash: string | undefined;
 }
 
 interface WalletPayProps {
@@ -128,17 +129,12 @@ export function WalletPay({
     amount !== undefined && balances?.token !== undefined && balances.token < amount ? balances.token : undefined;
   const lowGas =
     tokenContract !== undefined && balances?.native !== undefined && balances.native === 0n;
-  const nativeSymbol = terms.display.caip2.startsWith('solana:')
-    ? 'SOL'
-    : terms.display.caip2.startsWith('sui:')
-      ? 'SUI'
-      : 'ETH';
 
   const balanceWarnings = [
     ...(lowToken !== undefined && amount !== undefined
       ? [text.balanceShort(formatMoney(lowToken, terms.coin, language), formatMoney(amount, terms.coin, language))]
       : []),
-    ...(lowGas ? [text.noGas(nativeSymbol)] : []),
+    ...(lowGas ? [text.noGas(coinName(nativeCoinOf(terms.display.caip2), language))] : []),
   ];
   const warningsKey = balanceWarnings.join('\n');
 

@@ -3,7 +3,7 @@ import { NETWORKS } from '@zkpay/registry';
 import { mintId, type MintParams, type MintedId } from '@zkpay/sdk/mint';
 import { SOL_DEST, SUI_DEST, buildActiveSnapshot, createEip155FixtureReader } from './chain-fixtures.ts';
 
-export const { BASE, SOLANA_MAINNET: SOLANA, SOLANA_DEVNET, SUI_MAINNET: SUI, SUI_TESTNET } = NETWORKS;
+export const { BASE, BSC, SOLANA_MAINNET: SOLANA, SOLANA_DEVNET, SUI_MAINNET: SUI, SUI_TESTNET } = NETWORKS;
 export const MERCHANT = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
 
 const RECIPIENTS: Readonly<Record<string, string>> = {

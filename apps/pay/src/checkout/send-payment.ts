@@ -23,7 +23,7 @@ export interface Transfer {
 }
 
 export type TransferOutcome =
-  | { readonly kind: 'sent'; readonly hash: string; readonly executionMode: PaymentExecutionMode }
+  | { readonly kind: 'sent'; readonly hash: string | undefined; readonly executionMode: PaymentExecutionMode }
   | { readonly kind: 'switched' };
 
 export interface SendOptions {

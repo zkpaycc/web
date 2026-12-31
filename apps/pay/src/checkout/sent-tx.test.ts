@@ -1,167 +1,99 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { probeSentTransaction } from './sent-tx.ts';
+import { probeSentTransaction, type SentTxState } from './sent-tx.ts';
 
-describe('probeSentTransaction', () => {
-  it('tells an included EVM transaction from one that failed and one that waits', async () => {
-    const okFetch = vi.fn(() =>
-      Promise.resolve(
-        Response.json({ jsonrpc: '2.0', id: 1, result: { status: '0x1', blockNumber: '0x10' } }),
-      ),
-    );
-    expect(
-      await probeSentTransaction({
-        caip2: 'eip155:84532',
-        hash: '0xabc',
-        rpcUrls: ['https://rpc.example'],
-        fetchFn: okFetch,
-        signal: new AbortController().signal,
-      }),
-    ).toEqual({ kind: 'included', blockNumber: '16' });
+const PENDING = { kind: 'pending' };
+const INCLUDED = { kind: 'included' };
+const FAILED = { kind: 'failed', isContractBusy: false };
 
-    const failFetch = vi.fn(() =>
-      Promise.resolve(Response.json({ jsonrpc: '2.0', id: 1, result: { status: '0x0' } })),
-    );
-    expect(
-      await probeSentTransaction({
-        caip2: 'eip155:84532',
-        hash: '0xdef',
-        rpcUrls: ['https://rpc.example'],
-        fetchFn: failFetch,
-        signal: new AbortController().signal,
-      }),
-    ).toEqual({ kind: 'failed', isContractBusy: false });
+type Answer = object | ((question: string) => object) | undefined;
 
-    const pendingFetch = vi.fn(() =>
-      Promise.resolve(Response.json({ jsonrpc: '2.0', id: 1, result: null })),
-    );
-    expect(
-      await probeSentTransaction({
-        caip2: 'eip155:84532',
-        hash: '0x123',
-        rpcUrls: ['https://rpc.example'],
-        fetchFn: pendingFetch,
-        signal: new AbortController().signal,
-      }),
-    ).toEqual({ kind: 'pending' });
+const isWritten = (answer: Answer): answer is (question: string) => object => typeof answer === 'function';
+
+/** One source for each answer. A source without one is down. */
+function askAbout(caip2: string, ...answers: readonly Answer[]) {
+  const rpcUrls = answers.map((_, index) => `https://${String(index)}.example.test`);
+  const fetchFn = vi.fn<typeof fetch>((url, init) => {
+    const answer = answers[rpcUrls.indexOf(url as string)];
+    if (answer === undefined) return Promise.reject(new TypeError('Failed to fetch'));
+    return Promise.resolve(Response.json(isWritten(answer) ? answer(init?.body as string) : answer));
   });
+  return { fetchFn, state: probeSentTransaction({ caip2, hash: 'sent-hash', rpcUrls, fetchFn }) };
+}
 
-  it('tells a confirmed Solana transaction from one that failed', async () => {
-    const okFetch = vi.fn(() =>
-      Promise.resolve(
-        Response.json({
-          jsonrpc: '2.0',
-          id: 1,
-          result: { value: [{ err: null, confirmationStatus: 'confirmed' }] },
-        }),
-      ),
-    );
-    expect(
-      await probeSentTransaction({
-        caip2: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1',
-        hash: 'sig1',
-        rpcUrls: ['https://sol.example'],
-        fetchFn: okFetch,
-        signal: new AbortController().signal,
-      }),
-    ).toEqual({ kind: 'included' });
+const probe = (caip2: string, ...answers: readonly Answer[]): Promise<SentTxState> => askAbout(caip2, ...answers).state;
 
-    const errFetch = vi.fn(() =>
-      Promise.resolve(
-        Response.json({
-          jsonrpc: '2.0',
-          id: 1,
-          result: { value: [{ err: { InstructionError: [0, 'Custom'] }, confirmationStatus: 'confirmed' }] },
-        }),
-      ),
-    );
-    expect(
-      await probeSentTransaction({
-        caip2: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1',
-        hash: 'sig2',
-        rpcUrls: ['https://sol.example'],
-        fetchFn: errFetch,
-        signal: new AbortController().signal,
-      }),
-    ).toEqual({ kind: 'failed', isContractBusy: false });
+const evmReceipt = (status: string): object => ({ result: { status } });
+const solanaStatus = (confirmationStatus: string, err: unknown = null): object => ({
+  result: { value: [{ err, confirmationStatus }] },
+});
+const suiEffects = (effects: object): object => ({ data: { transaction: { effects } } });
+
+const SOLANA = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
+const SUI = 'sui:testnet';
+const SOLANA_ERROR = { InstructionError: [0, 'Custom'] };
+
+describe.each([
+  {
+    network: 'an EVM network',
+    caip2: 'eip155:84532',
+    included: evmReceipt('0x1'),
+    failed: evmReceipt('0x0'),
+    unknown: { result: null },
+  },
+  {
+    network: 'Solana',
+    caip2: SOLANA,
+    included: solanaStatus('confirmed'),
+    failed: solanaStatus('confirmed', SOLANA_ERROR),
+    unknown: { result: { value: [null] } },
+  },
+  {
+    network: 'Sui',
+    caip2: SUI,
+    included: suiEffects({ status: 'SUCCESS' }),
+    failed: suiEffects({ status: 'FAILURE' }),
+    unknown: { data: { transaction: null } },
+  },
+])('a transaction that was sent on $network', ({ caip2, included, failed, unknown }) => {
+  const refusal = { error: { message: 'busy' }, errors: [{ message: 'busy' }] };
+
+  it.each([
+    ['is included once a source has seen it go through', [included], INCLUDED],
+    ['is waited for while no source knows it', [unknown], PENDING],
+    ['is waited for while no source answers', [undefined, refusal], PENDING],
+    ['is looked up in the next source when one gives no answer', [undefined, refusal, included], INCLUDED],
+    ['has failed when the only source says so', [failed], FAILED],
+    ['has failed when two sources say so', [failed, undefined, failed], FAILED],
+    ['is still waited for when the second source does not know it', [failed, unknown], PENDING],
+    ['is still waited for when nobody confirms the failure', [failed, undefined], PENDING],
+    ['is included when the second source has seen it go through', [failed, included], INCLUDED],
+  ])('%s', async (_case, answers, state) => {
+    expect(await probe(caip2, ...answers)).toEqual(state);
   });
+});
+
+it.each([null, SOLANA_ERROR])('waits while Solana could still drop the block of a transaction, with the error %o', async (error) => {
+  expect(await probe(SOLANA, solanaStatus('processed', error))).toEqual(PENDING);
+});
+
+describe('why Sui did not run a payment', () => {
+  const failedBecause = (kind: string): object =>
+    suiEffects({ status: 'FAILURE', effectsJson: { status: { success: false, error: { description: 'Not run', kind } } } });
 
   it.each([
     ['too many payments wanted the contract at once', 'EXECUTION_CANCELED_DUE_TO_CONSENSUS_OBJECT_CONGESTION', true],
     ['the contract refused it', 'MOVE_ABORT', false],
-  ])('knows that Sui did not run a payment because %s', async (_reason, kind, isContractBusy) => {
-    const status = { success: false, error: { description: 'Not run', kind } };
-    const fetchFn = vi.fn<typeof fetch>(() =>
-      Promise.resolve(
-        Response.json({ data: { transaction: { effects: { status: 'FAILURE', effectsJson: { status } } } } }),
-      ),
-    );
-
-    expect(
-      await probeSentTransaction({
-        caip2: 'sui:testnet',
-        hash: 'digest-busy',
-        rpcUrls: ['https://sui.example/graphql'],
-        fetchFn,
-        signal: new AbortController().signal,
-      }),
-    ).toEqual({ kind: 'failed', isContractBusy });
-    expect(fetchFn.mock.calls[0]?.[1]?.body).toContain('effectsJson');
+  ])('is known when %s', async (_reason, kind, isContractBusy) => {
+    expect(await probe(SUI, failedBecause(kind))).toEqual({ kind: 'failed', isContractBusy });
   });
 
-  it('knows an included or failed Sui transaction via GraphQL v2, and ignores GraphQL errors', async () => {
-    const okFetch = vi.fn<typeof fetch>(() =>
-      Promise.resolve(Response.json({ data: { transaction: { effects: { status: 'SUCCESS' } } } })),
-    );
-    expect(
-      await probeSentTransaction({
-        caip2: 'sui:testnet',
-        hash: 'digest1',
-        rpcUrls: ['https://sui.example/graphql'],
-        fetchFn: okFetch,
-        signal: new AbortController().signal,
-      }),
-    ).toEqual({ kind: 'included' });
-    const sentBody = JSON.parse((okFetch.mock.calls[0]?.[1]?.body as string | undefined) ?? '{}') as {
-      readonly query: string;
-    };
-    expect(sentBody.query).toContain('transaction(digest: $digest)');
+  it('is only asked after a failure, and not needed to know about it', async () => {
+    const withoutReasons = (question: string): object =>
+      question.includes('effectsJson') ? { errors: [{ message: 'Unknown field' }] } : suiEffects({ status: 'FAILURE' });
+    const { fetchFn, state } = askAbout(SUI, suiEffects({ status: 'SUCCESS' }));
 
-    const failedFetch = vi.fn(() =>
-      Promise.resolve(Response.json({ data: { transaction: { effects: { status: 'FAILURE' } } } })),
-    );
-    expect(
-      await probeSentTransaction({
-        caip2: 'sui:testnet',
-        hash: 'digest-fail',
-        rpcUrls: ['https://sui.example/graphql'],
-        fetchFn: failedFetch,
-        signal: new AbortController().signal,
-      }),
-    ).toEqual({ kind: 'failed', isContractBusy: false });
-
-    const errorFetch = vi.fn(() =>
-      Promise.resolve(Response.json({ errors: [{ message: 'schema error' }], data: null })),
-    );
-    expect(
-      await probeSentTransaction({
-        caip2: 'sui:testnet',
-        hash: 'digest-err',
-        rpcUrls: ['https://sui.example/graphql'],
-        fetchFn: errorFetch,
-        signal: new AbortController().signal,
-      }),
-    ).toEqual({ kind: 'pending' });
-
-    const offlineFetch = vi.fn(() => Promise.reject(new TypeError('offline')));
-    expect(
-      await probeSentTransaction({
-        caip2: 'sui:testnet',
-        hash: 'digest2',
-        rpcUrls: ['https://sui.example/graphql'],
-        fetchFn: offlineFetch,
-        signal: new AbortController().signal,
-      }),
-    ).toEqual({ kind: 'pending' });
+    expect(await probe(SUI, withoutReasons)).toEqual(FAILED);
+    expect(await state).toEqual(INCLUDED);
+    expect(fetchFn).toHaveBeenCalledOnce();
   });
 });
