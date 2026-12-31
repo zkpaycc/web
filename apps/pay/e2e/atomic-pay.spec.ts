@@ -4,9 +4,10 @@ import { ZkpayInstruction } from '@zkpay/sdk/solana/sweep';
 import { test } from '@zkpay/ui/browser-checks';
 import { decodeBase58, decodeSolanaTransaction } from '@zkpay/wallets';
 import { encodeAbiParameters, pad, toEventSelector, zeroAddress, type Address } from 'viem';
-import { SOL_DEST, SUI_DEST, SUI_PACKAGE_ID } from '../test/chain-fixtures.ts';
+import { SOL_DEST, SUI_DEST } from '../test/chain-fixtures.ts';
 import { paymentAnswer, settlementAnswer, transferAnswer } from '../test/payment-answer.ts';
-import { mockNetworks, type NetworkOptions } from './network.ts';
+import { SUI_TESTNET } from '../test/payments.ts';
+import { contractOn, mockNetworks, type NetworkOptions } from './network.ts';
 import { PAYMENTS, WITH_ZKPAY, button } from './screens.ts';
 import { SENT_HASH, installSolanaWallet, installSuiWallet, installWallet, registerLateSuiWallet } from './wallet.ts';
 
@@ -31,7 +32,7 @@ async function expectOnePayCall(sentTxs: Awaited<ReturnType<typeof installSuiWal
   expect(
     parsed.commands?.some(
       ({ MoveCall }) =>
-        MoveCall?.package === SUI_PACKAGE_ID && MoveCall.module === 'deposit' && MoveCall.function === 'pay',
+        MoveCall?.package === contractOn(SUI_TESTNET).packageId && MoveCall?.module === 'deposit' && MoveCall.function === 'pay',
     ),
   ).toBe(true);
 }

@@ -3,7 +3,6 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { CORE_TERM_TAGS, decodeId, encodeId } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
-import { formatSolanaAddress } from '@zkpay/sdk/solana';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
@@ -37,9 +36,8 @@ import {
   withTerm,
 } from '../../../test/payments.ts';
 import { openPage } from '../../../test/render.tsx';
-import { REPLACED_PAYMENTS } from '../../../test/testnet-payments.ts';
+import { OTHER_CONTRACTS } from '../../../test/testnet-payments.ts';
 import { evmWallet, installEvmWallet } from '../../../test/wallets.ts';
-import { saveCustomRpcUrl } from '../../rpc.ts';
 import { listWatchEntries, removeWatchEntry } from '../watch/watch-store.ts';
 
 const API = 'https://api.example.test';
@@ -259,19 +257,28 @@ describe('the address in the record', () => {
     expect(addressesInView()).toContain(deposit.address);
   });
 
-  it.each(REPLACED_PAYMENTS)(
+  it.each(OTHER_CONTRACTS)(
     'never appears when the contract on $network is not the one of zkpay',
-    async ({ id, deposit, reason, reader }) => {
+    async ({ id, reason, reader }) => {
       openRecord(id, reader);
 
       const alert = await screen.findByRole('alert');
       expect(alert.textContent).toMatch(/^Don't send anything to an address from this record/);
       expect(alert.textContent).toMatch(/contract that (isn't zkpay's|this record names isn't on zkpay's list)\./);
       expect(fact('Contract check failed with')).toBe(reason);
-      expect(pageText()).not.toContain(deposit);
+      expect(addressesInView()).toEqual([]);
       expect(payControls()).toHaveLength(0);
     },
   );
+
+  it('never appears when a source shows another contract, and says which one', async () => {
+    const { id, deposit } = await mint({ network: SOLANA });
+    openRecord(id, createSolanaFixtureReader({ upgradeable: true }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: "Don't pay" })).toBeDefined();
+    expect(pageText()).toContain('api.mainnet-beta.solana.com');
+    expect(pageText()).not.toContain(deposit.address);
+  });
 
   it('never appears when the network names another one', async () => {
     openRecord(payment.id, createEip155FixtureReader({ deposit: SOMEBODY_ELSE }));
@@ -324,17 +331,6 @@ describe('the record of a payment that this page reads only in part', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'This payment link is damaged' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Back to the explorer' })).toBeDefined();
   });
-});
-
-it('says how small a payment may be on a Solana network that only the visitor has a node for', async () => {
-  const { fields } = decodeId((await mint({ network: SOLANA, asset: 'SOL', amount: null })).id);
-  const networkRef = new Uint8Array(32).fill(5);
-  const genesisHash = formatSolanaAddress(networkRef);
-  saveCustomRpcUrl(`solana:${genesisHash.slice(0, 32)}`, 'https://node.example.test');
-
-  openRecord(encodeId({ ...fields, networkRef }), createSolanaFixtureReader({ genesisHash }));
-
-  expect(await screen.findByText(/^This payment must be at least 0\.0003313 Native coin /)).toBeDefined();
 });
 
 describe('the technical details', () => {

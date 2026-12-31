@@ -21,7 +21,6 @@ export interface StatusText {
 const CONFIRMED_AND_BOUND = 'Confirmed at the payment address, which can only pay the recipient.';
 const WITH_RECIPIENT = "It's with the recipient.";
 const RECEIPT = 'Nothing else to do. The link to this page stays your receipt.';
-const CHANGEABLE_CONTRACT = 'The contract that this record names can still be changed.';
 
 export const statusNames = {
   waiting: 'Waiting',
@@ -386,6 +385,10 @@ export const payEn = {
     mixedCaseNext: 'Copy it again from where you got it. Nothing was sent.',
     dontPay: "Don't pay",
     notZkpay: "This link doesn't use the zkpay contract.",
+    notListed:
+      "The contract that this link uses isn't on zkpay's list. If the link is new, try the latest version of this page. Otherwise ask the seller for a new one.",
+    otherContract: (network: string) =>
+      `A source for the ${network} network doesn't confirm the zkpay contract that this link uses. Choose another source, or try again later.`,
     zkpayDisagrees: "The address from zkpay doesn't match the one computed from this link.",
     networkDisagrees: (network: string) =>
       `The address from the ${network} network doesn't match the one computed from this link.`,
@@ -635,15 +638,9 @@ export const payEn = {
     notZkpay: "Don't send anything to an address from this record",
     contractProblems: {
       'anchor-mismatch': "This record names a contract that isn't zkpay's.",
-      'code-mismatch': "The contract that this record names isn't zkpay's.",
       'not-listed':
         "The contract that this record names isn't on zkpay's list. If the link is new, try the latest version of this page.",
-      'network-mismatch': 'The network source answers for another network. Choose another one.',
-      upgradeable: CHANGEABLE_CONTRACT,
-      'not-immutable': CHANGEABLE_CONTRACT,
-      'not-deployed': "The contract that this record names isn't on this network.",
-    } as Readonly<Record<string, string>>,
-    contractUnknown: "This page can't check the contract that this record names. Try its latest version.",
+    },
 
     technical: 'Technical details',
     scheme: 'Scheme',

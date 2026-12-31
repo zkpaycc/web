@@ -13,7 +13,7 @@ import {
   type PaymentRequest,
   type VerifiedAnchor,
 } from '@zkpay/core';
-import type { RegistryClient } from '@zkpay/registry';
+import type { RegistryClient, SchemeDeployment } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
 import {
   decodeAbiParameters,
@@ -34,7 +34,7 @@ import {
 } from '@zkpay/sdk/solana';
 import { normalizeSuiAddress } from '@zkpay/sdk/sui';
 import type { Coin } from './money.ts';
-import { PAY_ADAPTERS, isUnlistedContract, resolvePaymentDisplay, type PaymentDisplay } from './registry.ts';
+import { PAY_ADAPTERS, listedContract, resolvePaymentDisplay, type PaymentDisplay } from './registry.ts';
 import { createReaderForFamily, getRpcUrlsForNetwork, type RpcOverrides } from './rpc.ts';
 import { readPayment } from './zkpay-api.ts';
 
@@ -73,8 +73,9 @@ export type TermsStop =
 
 export type VerificationStop =
   | TermsStop
-  | { readonly kind: 'anchor_failed'; readonly decoded: DecodedId; readonly reason: string }
-  | { readonly kind: 'rpc_unreachable'; readonly decoded: DecodedId; readonly reason: string }
+  | { readonly kind: 'anchor_failed'; readonly decoded: DecodedId; readonly reason: 'anchor-mismatch' | 'not-listed' }
+  | { readonly kind: 'other_contract'; readonly decoded: DecodedId; readonly hosts: readonly string[] }
+  | { readonly kind: 'rpc_unreachable'; readonly decoded: DecodedId }
   | {
       readonly kind: 'mismatch';
       readonly decoded: DecodedId;
@@ -215,30 +216,62 @@ function openSources(
   };
 }
 
+const canLookUpAddress = ({ decoded }: PaymentTerms): boolean => decoded.familyName === 'eip155';
+
+interface ContractAnswer {
+  readonly host: string;
+  /** Missing when the source shows something else in the place of the listed contract. */
+  readonly anchor?: VerifiedAnchor;
+}
+
+/** On Sui the id doesn't name the package, so a source could answer with somebody else's. */
+async function askAboutContract(
+  terms: PaymentTerms,
+  { packageId }: SchemeDeployment,
+  { host, reader }: Witness,
+): Promise<ContractAnswer | undefined> {
+  const check = await adapterOf(terms).checkAnchor(terms.decoded, { reader });
+  if (check.status === 'unchecked') return undefined;
+  if (check.status === 'unsupported') return check.reason === 'network-mismatch' ? undefined : { host };
+  return check.anchor.constants['packageId'] === packageId ? { host, anchor: check.anchor } : { host };
+}
+
+/** Asks two at a time, and the next ones only while nobody has answered. */
+async function compareAnswers(
+  terms: PaymentTerms,
+  listed: SchemeDeployment,
+  witnesses: readonly Witness[],
+): Promise<readonly ContractAnswer[]> {
+  const asked = await Promise.all(witnesses.slice(0, 2).map((witness) => askAboutContract(terms, listed, witness)));
+  const answers = asked.filter((answer) => answer !== undefined);
+  const others = witnesses.slice(2);
+  return answers.length > 0 || others.length === 0 ? answers : compareAnswers(terms, listed, others);
+}
+
+type AnchorResult = { readonly ok: true; readonly anchor: VerifiedAnchor } | Stopped<VerificationStop>;
+
 async function verifyAnchor(
   terms: PaymentTerms,
-  { reader, witnesses: [second, first] }: NetworkSources,
+  witnesses: readonly Witness[],
   registry?: RegistryClient,
-): Promise<{ readonly ok: true; readonly anchor: VerifiedAnchor } | Stopped<VerificationStop>> {
+): Promise<AnchorResult> {
   const { decoded, display } = terms;
   const { anchor, networkRef } = decoded.fields;
   const adapter = adapterOf(terms);
-  const isReadFromNetwork = decoded.familyName !== 'eip155';
-  if (isReadFromNetwork && isUnlistedContract(display.caip2, adapter.formatAddress(anchor, networkRef), registry)) {
-    return stopWith({ kind: 'anchor_failed', decoded, reason: 'not-listed' });
+  if (canLookUpAddress(terms)) {
+    const check = await adapter.checkAnchor(decoded);
+    if (check.status === 'verified') return { ok: true, anchor: check.anchor };
+    return stopWith({ kind: 'anchor_failed', decoded, reason: 'anchor-mismatch' });
   }
 
-  const check = await adapter.checkAnchor(decoded, reader === undefined ? undefined : { reader });
-  if (check.status === 'unsupported') return stopWith({ kind: 'anchor_failed', decoded, reason: check.reason });
-  if (check.status === 'unchecked') return stopWith({ kind: 'rpc_unreachable', decoded, reason: check.reason });
+  const listed = listedContract(display.caip2, adapter.formatAddress(anchor, networkRef), registry);
+  if (listed === undefined) return stopWith({ kind: 'anchor_failed', decoded, reason: 'not-listed' });
 
-  if (isReadFromNetwork && first !== undefined && second !== undefined) {
-    const secondCheck = await adapter.checkAnchor(decoded, { reader: second.reader });
-    if (secondCheck.status === 'unsupported') {
-      return stopWith({ kind: 'mismatch', decoded, source: 'network', hosts: [first.host, second.host] });
-    }
-  }
-  return { ok: true, anchor: check.anchor };
+  const answers = await compareAnswers(terms, listed, witnesses);
+  const hosts = answers.filter((answer) => answer.anchor === undefined).map(({ host }) => host);
+  if (hosts.length > 0) return stopWith({ kind: 'other_contract', decoded, hosts });
+  const confirmed = answers[0]?.anchor;
+  return confirmed === undefined ? stopWith({ kind: 'rpc_unreachable', decoded }) : { ok: true, anchor: confirmed };
 }
 
 type SecondOpinion = 'agrees' | 'disagrees' | 'unreachable' | 'not_deployed' | 'none';
@@ -266,8 +299,6 @@ interface NetworkOpinion {
   readonly opinion: SecondOpinion;
   readonly hosts: readonly string[];
 }
-
-const canLookUpAddress = ({ decoded }: PaymentTerms): boolean => decoded.familyName === 'eip155';
 
 async function askNetwork(
   terms: PaymentTerms,
@@ -620,7 +651,7 @@ export async function verifyPayment(
   const { decoded } = terms;
   const adapter = adapterOf(terms);
   const sources = openSources(terms, options);
-  const anchored = await verifyAnchor(terms, sources, options.registry);
+  const anchored = await verifyAnchor(terms, sources.witnesses, options.registry);
   if (!anchored.ok) return anchored;
 
   const { anchor } = anchored;

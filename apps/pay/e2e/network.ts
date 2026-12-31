@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import type { Page, Request, WebSocketRoute } from '@playwright/test';
+import type { SchemeDeployment } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
 import { schemeConstants } from '@zkpay/sdk/evm';
 import { concatHex, decodeFunctionData, getCreate2Address, hexToBigInt, parseAbi, type Address, type Hex } from 'viem';
@@ -33,7 +34,7 @@ export interface MockedTransaction {
 }
 
 export interface NetworkOptions {
-  readonly mode?: 'healthy' | 'silent' | 'disagreeing' | 'replaced-contracts';
+  readonly mode?: 'healthy' | 'silent' | 'disagreeing' | 'other-code';
   readonly healthyHost?: string;
   readonly balance?: bigint;
   readonly sweptLogs?: readonly { readonly data: string }[];
@@ -49,10 +50,10 @@ export interface MockedNetworks {
   readonly announce: (payment: Payment) => Promise<void>;
 }
 
-function contractOn(caip2: string): string {
+export function contractOn(caip2: string): SchemeDeployment {
   const deployment = PAY_REGISTRY.getSnapshot().schemeDeployments.find((candidate) => candidate.caip2 === caip2);
   if (deployment === undefined) throw new Error(`The registry lists no contract on ${caip2}`);
-  return deployment.anchor;
+  return deployment;
 }
 
 const word = (value: bigint): string => `0x${value.toString(16).padStart(64, '0')}`;
@@ -154,8 +155,8 @@ function solanaAnswer(call: RpcCall, { mode, balance = 0n, tokenAccount }: Netwo
       if (params[0] === tokenAccount) return { value: tokenAccountWith(balance) };
       const elf = publishedSolanaElf();
       const accounts = solanaProgramAccounts({
-        programId: contractOn(SOLANA_DEVNET),
-        elf: mode === 'replaced-contracts' ? withLastByteChanged(elf) : elf,
+        programId: contractOn(SOLANA_DEVNET).anchor,
+        elf: mode === 'other-code' ? withLastByteChanged(elf) : elf,
       });
       const account = accounts.get(String(params[0]));
       if (account === undefined) return { value: null };
@@ -176,11 +177,14 @@ function solanaAnswer(call: RpcCall, { mode, balance = 0n, tokenAccount }: Netwo
 }
 
 function suiAnswer(query: string, { mode, balance = 0n, isContractBusy = false }: NetworkOptions): unknown {
-  const module = publishedSuiModule();
+  const { anchor: registryId, packageId } = contractOn(SUI_TESTNET);
+  if (packageId === undefined) throw new Error('The registry lists no package on Sui Testnet');
+  const module = publishedSuiModule(packageId);
   return suiGraphqlData(query, {
     chainIdentifier: SUI_TESTNET_CHAIN_ID,
-    registryId: contractOn(SUI_TESTNET),
-    module: mode === 'replaced-contracts' ? withLastByteChanged(module) : module,
+    registryId,
+    packageId,
+    module: mode === 'other-code' ? withLastByteChanged(module) : module,
     isContractBusy,
     balance,
   });

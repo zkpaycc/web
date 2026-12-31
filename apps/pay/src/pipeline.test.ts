@@ -1,9 +1,11 @@
 import { CORE_TERM_TAGS, FAMILY_CODES, decodeId, encodeId, type IdFields } from '@zkpay/core';
 import type { MintedId } from '@zkpay/sdk/mint';
+import { formatSolanaAddress } from '@zkpay/sdk/solana';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
   SOL_DEST,
+  SOL_DEVNET_GENESIS,
   SUI_DEST,
   createEip155FixtureReader,
   createSolanaFixtureReader,
@@ -16,7 +18,7 @@ import { paymentAnswer } from '../test/payment-answer.ts';
 import { BASE, MERCHANT, SOLANA, SUI, SUI_TESTNET, mint } from '../test/payments.ts';
 import { everythingOpen, withStatus } from '../test/registries.ts';
 import { sweptLogs } from '../test/solana-logs.ts';
-import { REPLACED_PAYMENTS, SOLANA_DEVNET_PAYMENT, SUI_TESTNET_PAYMENT } from '../test/testnet-payments.ts';
+import { OTHER_CONTRACTS, SOLANA_DEVNET_PAYMENT, SUI_TESTNET_PAYMENT } from '../test/testnet-payments.ts';
 import {
   paymentRequestFor,
   readPaymentTerms,
@@ -31,6 +33,7 @@ import {
 const API = 'https://api.example.test';
 const SOMEBODY_ELSE = '0x000000000000000000000000000000000000dEaD';
 const FAR_AWAY = new Uint8Array(8).fill(0xff);
+const UNLISTED_GENESIS = formatSolanaAddress(new Uint8Array(32).fill(5));
 const registry = everythingOpen();
 
 const changed = ({ id }: MintedId, changes: Partial<IdFields>): string =>
@@ -171,7 +174,7 @@ describe('the payment address', () => {
     },
   );
 
-  it.each(REPLACED_PAYMENTS)(
+  it.each(OTHER_CONTRACTS)(
     'of a payment to another contract on $network is not computed, even if it runs our code',
     async ({ id, reason, reader }) => {
       expect(await runPaymentPipeline(id, { openReader: () => reader })).toMatchObject({
@@ -181,6 +184,18 @@ describe('the payment address', () => {
     },
   );
 
+  it.each([
+    ['Solana', () => onSolana, 32, createSolanaFixtureReader({ genesisHash: UNLISTED_GENESIS })],
+    ['Sui', () => onSui, 4, createSuiFixtureReader({ chainIdentifier: UNLISTED_GENESIS })],
+  ])('is not computed for a copy of our contract on a %s network that we do not list', async (_family, payment, bytes, reader) => {
+    const id = changed(payment(), { networkRef: new Uint8Array(bytes).fill(5) });
+
+    expect(await runPaymentPipeline(id, { registry, openReader: () => reader })).toMatchObject({
+      ok: false,
+      stop: { kind: 'anchor_failed', reason: 'not-listed' },
+    });
+  });
+
   it('is still computed for our contract when that takes no new payments', async () => {
     const { id, deposit, reader } = SUI_TESTNET_PAYMENT;
     const options = { registry: withStatus(SUI_TESTNET, 'issuance-closed'), openReader: () => reader };
@@ -189,12 +204,13 @@ describe('the payment address', () => {
   });
 
   it.each([
-    ['a Solana program that somebody can still change', () => onSolana, createSolanaFixtureReader({ upgradeable: true }), 'upgradeable'],
-    ['a Sui package that somebody can still change', () => onSui, createSuiFixtureReader({ immutable: false }), 'not-immutable'],
-  ])('is not computed for %s', async (_contract, payment, reader, reason) => {
+    ['a Solana program that somebody can still change', () => onSolana, createSolanaFixtureReader({ upgradeable: true })],
+    ['a Sui package that somebody can still change', () => onSui, createSuiFixtureReader({ immutable: false })],
+    ["somebody else's Sui package with our code", () => onSui, createSuiFixtureReader({ packageId: `0x${'9'.repeat(64)}` })],
+  ])('is not computed when the network shows %s', async (_contract, payment, reader) => {
     expect(await runPaymentPipeline(payment().id, { registry, openReader: () => reader })).toMatchObject({
       ok: false,
-      stop: { kind: 'anchor_failed', reason },
+      stop: { kind: 'other_contract' },
     });
   });
 
@@ -286,12 +302,31 @@ describe('the payment address', () => {
       });
     });
 
-    it('stops the payer on Solana, where two of them are compared through the contract', async () => {
-      const readers = { [FIRST]: createSolanaFixtureReader(), [SECOND]: createSolanaFixtureReader({ upgradeable: true }) };
+    describe('on Solana, where each of them is asked about the contract', () => {
+      const confirming = createSolanaFixtureReader();
+      const upgradeable = createSolanaFixtureReader({ upgradeable: true });
+      const onDevnet = createSolanaFixtureReader({ genesisHash: SOL_DEVNET_GENESIS });
+      const pay = (first: unknown, second: unknown, third: unknown): Promise<PaymentPipelineResult> =>
+        runPaymentPipeline(onSolana.id, {
+          registry,
+          ...answering(SOLANA, { [FIRST]: first, [SECOND]: second, [THIRD]: third }),
+        });
 
-      expect(await runPaymentPipeline(onSolana.id, { registry, ...answering(SOLANA, readers) })).toMatchObject({
-        ok: false,
-        stop: { kind: 'mismatch', source: 'network', hosts: ['first.example.test', 'second.example.test'] },
+      it.each([
+        ['the first one shows', upgradeable, confirming, ['first.example.test']],
+        ['the second one shows', confirming, upgradeable, ['second.example.test']],
+        ['both show', upgradeable, upgradeable, ['second.example.test', 'first.example.test']],
+      ])('stops the payer when %s another contract, and names the source', async (_which, first, second, hosts) => {
+        expect(await pay(first, second, confirming)).toMatchObject({ ok: false, stop: { kind: 'other_contract', hosts } });
+      });
+
+      it.each([
+        ['gives no answer', SILENT_READER],
+        ['answers for another network', onDevnet],
+      ])('goes on with the others when one %s', async (_problem, useless) => {
+        expect((await pay(useless, confirming, SILENT_READER)).ok).toBe(true);
+        expect((await pay(useless, useless, confirming)).ok).toBe(true);
+        expect(await pay(useless, useless, useless)).toMatchObject({ ok: false, stop: { kind: 'rpc_unreachable' } });
       });
     });
   });
@@ -315,13 +350,15 @@ describe('a Sui payment read over GraphQL', () => {
     ]);
   });
 
-  it('stops the payer when the second source returns another package', async () => {
-    const another = { module: withLastByteChanged(publishedSuiModule()) };
+  it.each([
+    ['other code', { module: withLastByteChanged(publishedSuiModule()) }],
+    ['another package with our code', { packageId: `0x${'9'.repeat(64)}` }],
+  ])('stops the payer when one of two sources returns %s', async (_answer, another) => {
     vi.stubGlobal('fetch', suiNode((url) => (url === SECOND ? another : {})));
 
     expect(await runPaymentPipeline(onSui.id, { registry, rpcOverrideUrls: { [SUI]: [FIRST, SECOND] } })).toMatchObject({
       ok: false,
-      stop: { kind: 'mismatch', hosts: ['first.example.test', 'second.example.test'] },
+      stop: { kind: 'other_contract', hosts: ['second.example.test'] },
     });
   });
 

@@ -5,7 +5,6 @@ const isolate = (text: string): string => `\u2068${text}\u2069`;
 const CONFIRMED_AND_BOUND = 'تم التأكيد على عنوان الدفع الذي لا يرسل إلا إلى المستلم.';
 const WITH_RECIPIENT = 'الأموال لدى المستلم.';
 const RECEIPT = 'لا يلزم أي إجراء آخر. يبقى رابط هذه الصفحة إيصالا لك.';
-const CHANGEABLE_CONTRACT = 'ما زال من الممكن تغيير العقد الذي يشير إليه هذا السجل.';
 
 export const payAr: PayMessages = {
   pages: {
@@ -361,6 +360,10 @@ export const payAr: PayMessages = {
     mixedCaseNext: 'انسخه مرة أخرى من مصدره. لم يرسل أي شيء.',
     dontPay: 'لا تدفع',
     notZkpay: 'لا يستخدم هذا الرابط عقد zkpay.',
+    notListed:
+      'العقد الذي يستخدمه هذا الرابط ليس في قائمة zkpay. إذا كان الرابط جديدا، فجرب أحدث إصدار من هذه الصفحة. وإلا فاطلب من البائع رابطا جديدا.',
+    otherContract: (network) =>
+      `أحد مصادر شبكة ${network} لا يؤكد عقد zkpay الذي يستخدمه هذا الرابط. اختر مصدرا آخر، أو حاول مرة أخرى لاحقا.`,
     zkpayDisagrees: 'العنوان الوارد من zkpay لا يطابق العنوان المحسوب من هذا الرابط.',
     networkDisagrees: (network) => `العنوان الوارد من شبكة ${network} لا يطابق العنوان المحسوب من هذا الرابط.`,
     sources: 'الإجابة من',
@@ -600,14 +603,8 @@ export const payAr: PayMessages = {
     notZkpay: 'لا ترسل أي شيء إلى عنوان من هذا السجل',
     contractProblems: {
       'anchor-mismatch': 'يشير هذا السجل إلى عقد ليس من zkpay.',
-      'code-mismatch': 'العقد الذي يشير إليه هذا السجل ليس من zkpay.',
       'not-listed': 'العقد الذي يشير إليه هذا السجل ليس في قائمة zkpay. إذا كان الرابط جديدا، فجرب أحدث إصدار من هذه الصفحة.',
-      'network-mismatch': 'يجيب مصدر الشبكة عن شبكة أخرى. اختر مصدرا آخر.',
-      upgradeable: CHANGEABLE_CONTRACT,
-      'not-immutable': CHANGEABLE_CONTRACT,
-      'not-deployed': 'العقد الذي يشير إليه هذا السجل غير موجود على هذه الشبكة.',
     },
-    contractUnknown: 'لا تستطيع هذه الصفحة التحقق من العقد الذي يشير إليه هذا السجل. جرب أحدث إصدار منها.',
 
     technical: 'التفاصيل التقنية',
     scheme: 'المخطط',

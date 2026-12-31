@@ -78,8 +78,8 @@ test('phone camera reads QR codes across Base, Solana, Sui and dark-theme second
   });
 });
 
-test('stops the payer on disagreeing Base RPC or replaced Solana and Sui contracts', async ({ page }) => {
-  await test.step('Base disagreeing source', async () => {
+test('stops the payer when a source names another address on Base, or shows other code on Solana and Sui', async ({ page }) => {
+  await test.step('another address on Base', async () => {
     await openCheckout(page, usdc, { mode: 'disagreeing' });
     const stop = page.getByRole('alert');
     await expect(stop).toContainText("Don't pay");
@@ -88,13 +88,16 @@ test('stops the payer on disagreeing Base RPC or replaced Solana and Sui contrac
     await expect(page.locator('[data-pay-control], [data-slot="address-block"]')).toHaveCount(0);
   });
 
-  for (const [network, payment] of [
-    ['Solana', solana],
-    ['Sui', sui],
+  for (const [network, payment, host] of [
+    ['Solana Devnet', solana, 'api.devnet.solana.com'],
+    ['Sui Testnet', sui, 'graphql.testnet.sui.io'],
   ] as const) {
-    await test.step(`${network} replaced contract`, async () => {
-      await openCheckout(page, payment, { mode: 'replaced-contracts' });
-      await expect(page.getByRole('alert')).toContainText("This link doesn't use the zkpay contract.");
+    await test.step(`other code on ${network}`, async () => {
+      await openCheckout(page, payment, { mode: 'other-code' });
+      const stop = page.getByRole('alert');
+      await expect(stop).toContainText(`A source for the ${network} network doesn't confirm the zkpay contract`);
+      await expect(stop).toContainText(host);
+      await expect(button(page, 'Change network source')).toBeVisible();
       await expect(page.getByText(payment.deposit.address)).toHaveCount(0);
       await expect(page.locator('[data-pay-control], [data-slot="address-block"]')).toHaveCount(0);
     });
