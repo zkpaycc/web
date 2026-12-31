@@ -33,6 +33,7 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const PLACEHOLDER_TOKEN = /\{([^}]+)\}/g;
 const ALLOWED_PLACEHOLDERS: ReadonlySet<string> = new Set([
   'pageUrl',
+  'pageUrlRaw',
   'pageOrigin',
   'pageUrlNoScheme',
 ]);
@@ -84,6 +85,7 @@ export function fillBrowseTemplate(entry: WalletBrowseEntry, context: PageLinkCo
   }
   const filled = entry.template
     .replaceAll('{pageUrl}', encodeURIComponent(target.url))
+    .replaceAll('{pageUrlRaw}', target.url)
     .replaceAll('{pageOrigin}', encodeURIComponent(target.origin))
     .replaceAll('{pageUrlNoScheme}', target.urlWithoutScheme);
   try {

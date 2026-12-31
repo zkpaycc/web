@@ -15,7 +15,7 @@ import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import { useSolanaCosts, usualSolanaCosts } from '../solana-costs.ts';
 import { readTypedAmount } from '../typed-amount.ts';
 import type { BrowserWallet } from '../wallets/browser-wallets.ts';
-import { MobileWalletLinks } from '../wallets/MobileWalletLinks.tsx';
+import { MobileWalletLinks, MobileWalletLinksPlaceholder } from '../wallets/MobileWalletLinks.tsx';
 import { isMobileBrowser } from './phone-link.ts';
 import { PaymentAddress } from './PaymentAddress.tsx';
 import { PaymentCode } from './PaymentCode.tsx';
@@ -71,9 +71,8 @@ export function PayCard({
     !isRemainder && due !== undefined && costs.minimum !== undefined && due < costs.minimum;
   const isTooSmallForWallet = isTooSmallForManual && costs.isRecipientEmpty === true;
   const hasWallet = wallets.length > 0 && !isAmountUnknowable;
-  const browseLinks =
+  const candidateBrowseLinks =
     !hasWallet &&
-    payment !== undefined &&
     !isAmountUnknowable &&
     terms.decoded.familyName !== undefined &&
     isMobileBrowser() &&
@@ -85,7 +84,8 @@ export function PayCard({
           ...(browseLinkEntries === undefined ? {} : { entries: browseLinkEntries }),
         })
       : [];
-  const hasWalletRail = hasWallet || browseLinks.length > 0;
+  const browseLinks = payment !== undefined ? candidateBrowseLinks : [];
+  const hasWalletRail = hasWallet || candidateBrowseLinks.length > 0;
   const collapseAmount = isChannel && due === undefined && !hasWallet && !showAmountInput;
   const isUsdStablecoin = coin.symbol === 'USDC' || coin.symbol === 'USDT';
   const quickAmounts = isChannel && isUsdStablecoin ? STABLECOIN_QUICK_AMOUNTS : undefined;
@@ -186,6 +186,8 @@ export function PayCard({
     />
   ) : browseLinks.length > 0 ? (
     <MobileWalletLinks links={browseLinks} />
+  ) : payment === undefined && candidateBrowseLinks.length > 0 ? (
+    <MobileWalletLinksPlaceholder count={candidateBrowseLinks.length} />
   ) : null;
 
   if (gate !== undefined) {
