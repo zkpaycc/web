@@ -3,6 +3,16 @@
 @source '.';
 @source not './**/*.test.tsx';
 
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@utility animate-fill {
+  animation: fill 480ms var(--ease-out-expo) 120ms both;
+}
+
 @media print {
   header,
   footer,

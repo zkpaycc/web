@@ -265,6 +265,10 @@ export default defineConfig(
     settings: { 'better-tailwindcss': { entryPoint: 'apps/homepage/src/homepage.css' } },
   },
   {
+    files: ['apps/pay/src/**/*.{ts,tsx}'],
+    settings: { 'better-tailwindcss': { entryPoint: 'apps/pay/src/pay.css' } },
+  },
+  {
     files: ['packages/i18n/src/{pay,ui}.*.ts'],
     plugins: { zkpay: zkpayPlugin },
     rules: { 'zkpay/no-bare-exact-values-in-messages': 'error' },

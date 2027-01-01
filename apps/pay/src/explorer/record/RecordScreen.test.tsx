@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { CORE_TERM_TAGS, decodeId, encodeId } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
+import { RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
@@ -18,6 +19,7 @@ import {
 } from '../../../test/chain-fixtures.ts';
 import {
   addressesInView,
+  catchJsonDownload,
   focusMovesTo,
   hears,
   pageText,
@@ -358,6 +360,13 @@ describe('the technical details', () => {
     expect(screen.getAllByRole('code').map(({ textContent }) => textContent)).toContain(command);
   });
 
+  it('name the command that reads the payment id without this page', async () => {
+    openRecord(payment.id, evmNetworkOf(payment), '#open=anatomy');
+    await screen.findByText('zkpay contract verified');
+
+    expect(fact('Read the payment id yourself')).toBe(`${RECOVER_CLI} show ${payment.id}`);
+  });
+
   it('are open for a link that points at them', async () => {
     openRecord(payment.id, evmNetworkOf(payment), '#open=anatomy');
     await screen.findByText('zkpay contract verified');
@@ -475,11 +484,10 @@ describe('watching a payment', () => {
 
 describe('exporting a record', () => {
   const exported = async (reader: unknown): Promise<unknown> => {
-    const files: Blob[] = [];
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (file: Blob) => `blob:${String(files.push(file))}` }));
+    const downloaded = catchJsonDownload();
     openRecord(payment.id, reader, '#view=export');
     await pressOnceThere('Download the record');
-    return JSON.parse((await files[0]?.text()) ?? '');
+    return downloaded();
   };
 
   it('draws the id as a code, and downloads what a later import needs', async () => {
@@ -502,8 +510,7 @@ describe('exporting a record', () => {
   });
 
   it('waits for the check to finish before offering the download so the file includes the address', async () => {
-    const files: Blob[] = [];
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (file: Blob) => `blob:${String(files.push(file))}` }));
+    const downloaded = catchJsonDownload();
     const { reader, answer } = slowNetwork(evmNetworkOf(payment));
     openRecord(payment.id, reader, '#view=export');
 
@@ -511,7 +518,7 @@ describe('exporting a record', () => {
     answer();
 
     await pressOnceThere('Download the record');
-    expect(JSON.parse((await files[0]?.text()) ?? '')).toMatchObject({
+    expect(await downloaded()).toMatchObject({
       id: payment.id,
       address: payment.deposit.address,
     });

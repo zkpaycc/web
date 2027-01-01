@@ -120,7 +120,7 @@ describe('an address that takes many payments', () => {
     });
 
     expect(screen.getByRole('link', { name: RETURN_LINK })).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Copy receipt link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'View receipt' })).toBeNull();
     expect(screen.queryByText('Your transaction')).toBeNull();
   });
 

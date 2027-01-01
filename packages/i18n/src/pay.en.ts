@@ -279,9 +279,6 @@ export const payEn = {
     seen: 'Payment seen',
     confirmed: 'Confirmed',
     done: 'done',
-    deliveryPending: 'Forwarding to the recipient shortly.',
-    deliveryDone: 'Forwarded to the recipient.',
-    deliverySameTx: 'Forwarded in the same transaction.',
   },
 
   arrivals: {
@@ -318,7 +315,7 @@ export const payEn = {
       `Confirming on ${network}. You can close this window or stay for the receipt.`,
     returningIn: (host: string, seconds: number) =>
       `Returning to ${host} in ${String(seconds)}s`,
-    stayForReceipt: 'Stay for receipt',
+    stay: 'Stay here',
     backTo: (host: string) => `Back to ${host}`,
     copyStatusLink: 'Copy status link',
     elapsed: (time: string) => `Waiting: ${time}`,
@@ -336,7 +333,6 @@ export const payEn = {
     requested: 'Requested',
     totalReceived: 'Total received',
     extraSent: 'Extra sent',
-    network: 'Network',
     time: 'Paid at',
     timeUtc: 'Confirmed (UTC)',
     payment: 'Your transaction',
@@ -346,7 +342,6 @@ export const payEn = {
     depositAddress: 'Payment address',
     recipientAddress: "Recipient's address",
     recordId: 'Payment id',
-    verifyYourself: 'Read the payment id yourself',
     ref: 'Payment ref',
     refHint: "Use this when you contact the seller. It finds the payment but can't move money.",
     copyLink: 'Copy receipt link',
@@ -647,6 +642,7 @@ export const payEn = {
     unknownTerm: 'Unknown terms',
     registryCommit: 'Registry commit',
     id: 'Payment id',
+    readIdYourself: 'Read the payment id yourself',
     schemeRecord: 'Scheme record on GitHub',
     contractFailure: 'Contract check failed with',
     contractHeading: 'Contract check',

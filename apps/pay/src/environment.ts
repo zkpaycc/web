@@ -20,3 +20,8 @@ export function usePayEnvironment(): PayEnvironment {
   if (environment === null) throw new Error('This component needs a <PayEnvironmentContext> around it');
   return environment;
 }
+
+export function useCheckoutLink(id: string, state?: Partial<PayStateParams>): string {
+  const { href } = usePayEnvironment();
+  return new URL(href(`/p/${id}`, state), window.location.href).href;
+}

@@ -188,6 +188,11 @@ export const SCREENS: readonly Screen[] = [
 
   registered('a payment that the network has seen', usdc, SEEN),
   registered('a payment that is paid', usdc, PAID),
+  screen('the receipt', {
+    path: `${WITH_ZKPAY}/p/${usdc.id}#view=receipt`,
+    registered: paymentAnswer(usdc, PAID),
+    ready: (page) => page.locator('[data-receipt-view]'),
+  }),
   registered('a payment that is partly paid', usdc, { status: 'partial', ...confirmed('20000000') }),
   registered(
     'the arrivals at a channel address',

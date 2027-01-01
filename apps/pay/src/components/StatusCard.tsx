@@ -46,14 +46,13 @@ export function StatusCard({
       className={cn(
         'gap-0 overflow-hidden rounded-3xl py-0 shadow-stage transition-colors duration-300 ease-out',
         grounded && 'md:min-h-104',
-        animate && 'motion-safe:animate-stage-enter',
         variant === 'success' && 'border-success/35 contrast-more:border-success',
       )}
     >
       {header}
       <CardContent
         className={cn(
-          'flex-1 gap-6 py-6 transition-colors duration-300 ease-out sm:py-8',
+          'flex-1 gap-6 py-6 transition-colors duration-300 ease-out sm:p-8',
           variant === 'success' && 'bg-linear-to-b from-success-subtle/65 to-card to-45% contrast-more:bg-none',
         )}
       >

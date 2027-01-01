@@ -3,6 +3,7 @@ import { SPEC_REF } from '@zkpay/registry';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { Fact, FactList } from '@zkpay/ui/components/fact-list';
 import { ExternalLink } from '@zkpay/ui/components/link';
+import { RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import { IdText } from '@zkpay/ui/payment/id-text';
 import { bytesToHex } from 'viem';
 import { Command } from '../../components/Command.tsx';
@@ -111,6 +112,8 @@ interface TechnicalDetailsProps {
 export function TechnicalDetails({ decoded, anchor, failure, isOpen }: TechnicalDetailsProps) {
   const { record: text } = useText();
   const { fields, terms, familyName, format } = decoded;
+  const id = encodeId(fields);
+  const readCommand = `${RECOVER_CLI} show ${id}`;
   const scheme = `${familyName ?? toHexTag(fields.family)}/${String(fields.scheme)}`;
   return (
     <DisclosureCard
@@ -138,7 +141,10 @@ export function TechnicalDetails({ decoded, anchor, failure, isOpen }: Technical
           ]}
         />
         <Fact name={text.id}>
-          <IdText id={encodeId(fields)} className="text-foreground" />
+          <IdText id={id} className="text-foreground" />
+        </Fact>
+        <Fact name={text.readIdYourself}>
+          <Command>{readCommand}</Command>
         </Fact>
       </FactList>
       {anchor === undefined ? null : <ContractCheck decoded={decoded} anchor={anchor} />}
