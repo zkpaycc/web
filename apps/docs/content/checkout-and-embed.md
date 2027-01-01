@@ -74,16 +74,15 @@ Choose in the [payment settings](https://app.zkpay.cc/settings/payments) when it
 
 ## Open a popup
 
-On a desktop the checkout can open in a window of its own, so your shop stays open behind it. Call `openZkpayCheckout` in the click handler and pass it the promise of the link. The window opens at once, and goes on to the checkout when your server has created the payment:
+On a desktop the checkout can open in a window of its own, so your shop stays open behind it. Call `openZkpayCheckout` in the click handler and pass it the promise of your server's answer. The window opens at once, and goes on to the checkout when your server has created the payment:
 
 ```ts
 import { openZkpayCheckout } from '@zkpay/checkout';
 
-async function createPayment(): Promise<string> {
+async function createPayment(): Promise<{ checkoutUrl: string }> {
   const response = await fetch('/api/orders', { method: 'POST' });
   if (!response.ok) throw new Error('The order failed');
-  const { checkoutUrl } = (await response.json()) as { checkoutUrl: string };
-  return checkoutUrl;
+  return response.json();
 }
 
 export async function buy(): Promise<void> {
