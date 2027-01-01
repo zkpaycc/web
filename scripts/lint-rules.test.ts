@@ -37,7 +37,11 @@ describe('the lint rules', { timeout: 30_000 }, () => {
     expect(await listBrokenRules("export const feature = 'solana:signMessage';")).toEqual([]);
   });
 
-  it.each(['packages/ui/src/lib/suggested-networks.ts', 'apps/pay/src/sanctions-check.ts'])(
+  it.each([
+    'packages/ui/src/lib/suggested-networks.ts',
+    'apps/pay/src/sanctions-check.ts',
+    'packages/wallets/src/verified.ts',
+  ])(
     'let %s choose networks, but only by their names',
     async (file) => {
       const byName = "import { NETWORKS } from '@zkpay/registry'; export const chosen = [NETWORKS.BASE];";

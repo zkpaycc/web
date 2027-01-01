@@ -169,6 +169,7 @@ describe('MobileWalletLinks and PayCard gating', () => {
   });
 
   afterEach(() => {
+    localStorage.clear();
     Object.defineProperty(window, 'location', { value: originalLocation, configurable: true });
     Object.defineProperty(navigator, 'userAgent', { value: originalUa, configurable: true });
   });
@@ -232,13 +233,60 @@ describe('MobileWalletLinks and PayCard gating', () => {
     setEnv(`https://pay.zkpay.cc/p/${verified.id}`, MOBILE_UA);
     renderCard();
 
-    const metamask = screen.getByRole('link', { name: 'MetaMask' });
-    const baseApp = screen.getByRole('link', { name: 'Base App' });
-    expect(metamask.getAttribute('href')).toBe(`https://link.metamask.io/dapp/pay.zkpay.cc/p/${verified.id}`);
-    expect(baseApp.getAttribute('href')).toBe(
+    const links = screen.getAllByRole('link');
+    expect(links.map((el) => el.textContent)).toEqual(['MetaMask', 'Base App', 'Phantom']);
+    expect(links[0]?.getAttribute('href')).toBe(`https://link.metamask.io/dapp/pay.zkpay.cc/p/${verified.id}`);
+    expect(links[1]?.getAttribute('href')).toBe(
       `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(`https://pay.zkpay.cc/p/${verified.id}`)}`,
     );
+    expect(links[2]?.getAttribute('href')).toBe(
+      `https://phantom.com/ul/browse/${encodeURIComponent(`https://pay.zkpay.cc/p/${verified.id}`)}?ref=${encodeURIComponent('https://pay.zkpay.cc')}`,
+    );
     expect(screen.getByRole('button', { name: 'Copy Base address' })).toBeDefined();
+  });
+
+  it('remembers the tapped browse wallet locally and moves it first on future checkouts', () => {
+    setEnv(`https://pay.zkpay.cc/p/${verified.id}`, MOBILE_UA);
+    const first = renderCard();
+    const phantomLink = screen.getByRole('link', { name: 'Phantom' });
+    phantomLink.addEventListener('click', (event) => {
+      event.preventDefault();
+    });
+    fireEvent.click(phantomLink);
+
+    expect(localStorage.getItem('zkpay.lastBrowseWallet.eip155')).toBe('phantom-eip155');
+    expect(screen.getAllByRole('link').map((el) => el.textContent)).toEqual([
+      'Phantom',
+      'MetaMask',
+      'Base App',
+    ]);
+    first.unmount();
+
+    renderCard();
+    expect(screen.getAllByRole('link').map((el) => el.textContent)).toEqual([
+      'Phantom',
+      'MetaMask',
+      'Base App',
+    ]);
+  });
+
+  it('filters browse links by CAIP-2 chain when chains are specified', () => {
+    setEnv(`https://pay.zkpay.cc/p/${verified.id}`, MOBILE_UA);
+    const scoped: readonly WalletBrowseEntry[] = [
+      ...VERIFIED_ENTRIES,
+      {
+        id: 'other-chain-evm',
+        name: 'OtherChain',
+        family: 'eip155',
+        chains: ['eip155:97'],
+        host: 'link.metamask.io',
+        template: 'https://link.metamask.io/dapp/{pageUrlNoScheme}',
+        status: 'verified',
+        testedAt: '2026-12-31',
+      },
+    ];
+    renderCard({ browseLinkEntries: scoped });
+    expect(screen.getAllByRole('link').map((el) => el.textContent)).toEqual(['MetaMask']);
   });
 
   it('hides browse links on desktop, on http:, before verification (reserving skeleton space), and when a wallet is injected', () => {

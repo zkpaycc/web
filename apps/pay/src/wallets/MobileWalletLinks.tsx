@@ -21,9 +21,10 @@ export function MobileWalletLinksPlaceholder({ count }: { readonly count: number
 
 interface MobileWalletLinksProps {
   readonly links: readonly ResolvedWalletLink[];
+  readonly onSelect?: (link: ResolvedWalletLink) => void;
 }
 
-export function MobileWalletLinks({ links }: MobileWalletLinksProps) {
+export function MobileWalletLinks({ links, onSelect }: MobileWalletLinksProps) {
   const { wallet: text } = useText();
   if (links.length === 0) return null;
 
@@ -40,6 +41,9 @@ export function MobileWalletLinks({ links }: MobileWalletLinksProps) {
             key={link.id}
             href={link.href}
             rel="noopener noreferrer"
+            onClick={() => {
+              onSelect?.(link);
+            }}
             className={cn(
               buttonVariants({ variant: 'outline', size: 'lg' }),
               'w-full justify-between bg-card shadow-surface hover:bg-accent/70',
