@@ -327,6 +327,16 @@ test.describe('buying in the demo shop', () => {
     await expect(page.getByText('You left the checkout', { exact: true })).toBeVisible();
   });
 
+  test('brings the order into view when it takes the place of the longer form', async ({ page }) => {
+    await buyInPopup(page);
+
+    const order = page.getByRole('heading', { name: 'The checkout is open' });
+    await expect(order).toBeInViewport({ ratio: 1 });
+    await expect(order).toBeFocused();
+    const [header, title] = await Promise.all([page.getByRole('banner').boundingBox(), order.boundingBox()]);
+    expect(title?.y).toBeGreaterThan((header?.y ?? 0) + (header?.height ?? 0));
+  });
+
   test('thanks the customer as soon as the popup has seen the money', async ({ page }) => {
     const popup = await buyInPopup(page);
 

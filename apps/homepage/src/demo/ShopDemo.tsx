@@ -5,7 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpa
 import { CheckboxField } from '@zkpay/ui/components/checkbox-field';
 import { ChoiceField } from '@zkpay/ui/components/choice-field';
 import { Disclosure } from '@zkpay/ui/components/disclosure';
-import { useState } from 'react';
+import { focusTarget } from '@zkpay/ui/lib/focus-target';
+import { useEffect, useRef, useState } from 'react';
 import { ActionButton } from './ActionButton.tsx';
 import { ShopView } from './ShopView.tsx';
 import {
@@ -38,10 +39,20 @@ interface OrderCardProps extends Visit {
 function OrderCard({ order, stage, payment, checkoutUrl, onReset }: OrderCardProps) {
   const { item, price, network, reference } = order;
   const { title, text, needsPayment } = describeOrder(stage, payment);
+  const card = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    focusTarget(heading.current);
+    card.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
+
   return (
-    <Card>
+    <Card ref={card} className="scroll-my-24">
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle ref={heading} className="outline-none">
+          {title}
+        </CardTitle>
         <CardDescription>{text}</CardDescription>
       </CardHeader>
       <CardContent className="gap-6">
