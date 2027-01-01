@@ -2,7 +2,7 @@ packages:
   - 'apps/*'
   - 'packages/*'
 catalog:
-  '@zkpay/checkout': 2.12.0
+  '@zkpay/checkout': 2.12.1
   '@zkpay/core': 2.12.0
   '@zkpay/registry': 2.12.0
   '@zkpay/sdk': 2.12.0
