@@ -58,6 +58,15 @@ async function openPopup(shop: Page): Promise<Page> {
   return popup;
 }
 
+async function leaveBy(popup: Page, name: string): Promise<void> {
+  const button = popup.getByRole('button', { name });
+  await expect(button).toBeVisible();
+  const closed = popup.waitForEvent('close');
+  // The window can close before the click has ended, which only the browser driver takes for a failure.
+  void button.click().catch(() => undefined);
+  await closed;
+}
+
 const heardAt = (shop: Page): Promise<readonly string[]> =>
   shop.evaluate(() => (window as unknown as { heard: readonly string[] }).heard);
 
@@ -105,7 +114,7 @@ test('a popup closes as cancelled while nothing has arrived', async ({ context }
   const { shop } = await visitShop(context, waiting);
 
   const popup = await openPopup(shop);
-  await Promise.all([popup.waitForEvent('close'), popup.getByRole('button', { name: 'Back to shop.example' }).click()]);
+  await leaveBy(popup, 'Back to shop.example');
   await expect.poll(() => heardAt(shop)).toEqual(['ready undefined', 'status waiting', 'cancelled waiting']);
 });
 
@@ -123,7 +132,7 @@ test('a popup of a channel closes as done once money has arrived, also after a j
 
   await popup.setViewportSize({ width: 480, height: 760 });
   await popup.getByRole('link', { name: /^Latest: 3\.00 USDC/ }).click();
-  await Promise.all([popup.waitForEvent('close'), popup.getByRole('button', { name: 'Return to shop.example' }).click()]);
+  await leaveBy(popup, 'Return to shop.example');
 
   await expect.poll(async () => (await heardAt(shop)).at(-1)).toBe('done arrivals');
 });
