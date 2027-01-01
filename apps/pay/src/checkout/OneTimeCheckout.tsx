@@ -22,8 +22,8 @@ interface OneTimeCheckoutProps {
   readonly isOnItsWay: boolean;
   readonly hasTransitioned?: boolean | undefined;
   readonly popupBridge: PopupBridge;
-  readonly autoPaused?: boolean | undefined;
-  readonly onPauseAuto?: (() => void) | undefined;
+  readonly autoPaused: boolean;
+  readonly onPauseAuto: () => void;
   readonly onOpenReceipt: () => void;
   readonly payCard: ReactNode;
   readonly payAgain: ReactNode;
@@ -50,12 +50,7 @@ export function OneTimeCheckout({
   const { wallet: walletText } = useText();
   const { display } = terms;
   const { controls } = progress;
-  const contextBar = (
-    <PaymentContextBar
-      terms={terms}
-      amount={terms.decoded.terms.amount ?? (progress.received > 0n ? progress.received : undefined)}
-    />
-  );
+  const contextBar = <PaymentContextBar terms={terms} amount={terms.decoded.terms.amount} />;
 
   if (isOnItsWay && sent !== undefined) {
     return (

@@ -279,7 +279,6 @@ export const payEn = {
     label: 'Progress of your payment',
     seen: 'Payment seen',
     confirmed: 'Confirmed',
-    sent: 'Sent to the recipient',
     done: 'done',
     deliveryPending: 'Forwarding to the recipient shortly.',
     deliveryDone: 'Forwarded to the recipient.',
@@ -610,7 +609,6 @@ export const payEn = {
     historyEmpty: 'No transfers recorded yet.',
     transfers: 'Transfers, from zkpay',
     forwards: 'Forwards, from zkpay',
-    unknownTokens: 'Unknown tokens, from zkpay',
     forwarded: 'Sent to the recipient',
     notForwarded: 'Could not be forwarded',
 

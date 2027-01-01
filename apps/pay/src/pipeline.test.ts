@@ -136,7 +136,7 @@ describe('readPaymentTerms, from the link alone', () => {
     const { terms } = decodeId(onBase.id).fields;
     const id = changed(onBase, { terms: [...terms, { tag: 0x80, value: Uint8Array.of(1) }] });
 
-    expect(readPaymentTerms(id)).toMatchObject({ ok: false, stop: { kind: 'unknown_term', tags: [0x80] } });
+    expect(readPaymentTerms(id)).toMatchObject({ ok: false, stop: { kind: 'unknown_term' } });
     expect(readPaymentTerms(id, 'explorer').ok).toBe(true);
   });
 
@@ -224,8 +224,8 @@ describe('the payment address', () => {
       ...zkpayAnswers(() => Response.json(paymentAnswer(onBase))),
     });
 
-    expect(alone).toMatchObject({ deposit: { address: onBase.deposit.address }, crossCheck: { kind: 'checked', sources: ['network'] } });
-    expect(withZkpay).toMatchObject({ crossCheck: { kind: 'checked', sources: ['network', 'zkpay'] }, apiDegraded: false });
+    expect(alone).toMatchObject({ deposit: { address: onBase.deposit.address }, crossCheck: { kind: 'checked' } });
+    expect(withZkpay).toMatchObject({ crossCheck: { kind: 'checked' }, apiDegraded: false });
   });
 
   it.each([
@@ -260,7 +260,7 @@ describe('the payment address', () => {
     const zkpay = zkpayAnswers(() => Response.json(paymentAnswer(onBase)));
 
     expect(await runPaymentPipeline(onBase.id, { openReader: () => SILENT_READER, ...zkpay })).toMatchObject({
-      crossCheck: { kind: 'checked', sources: ['zkpay'] },
+      crossCheck: { kind: 'checked' },
       rpcDegraded: true,
     });
   });
@@ -285,7 +285,7 @@ describe('the payment address', () => {
   ])('does not depend on zkpay, which here %s', async (_case, answer, apiDegraded) => {
     expect(
       await runPaymentPipeline(onBase.id, { openReader: () => onNetwork(onBase), ...zkpayAnswers(answer) }),
-    ).toMatchObject({ ok: true, apiPayment: null, apiDegraded, crossCheck: { sources: ['network'] } });
+    ).toMatchObject({ ok: true, apiPayment: null, apiDegraded, crossCheck: { kind: 'checked' } });
   });
 
   describe('when the sources of the network differ', () => {
@@ -309,7 +309,7 @@ describe('the payment address', () => {
 
       expect(await runPaymentPipeline(onBase.id, answering(BASE, readers))).toMatchObject({
         ok: true,
-        crossCheck: { kind: 'checked', sources: ['network'] },
+        crossCheck: { kind: 'checked' },
       });
     });
 
@@ -403,11 +403,10 @@ describe('a Sui payment read over GraphQL', () => {
 });
 
 describe('what a wallet is asked for', () => {
-  const requestOf = async (payment: MintedId, reader: unknown, suiPayUriVerified = false): Promise<string> => {
-    const { paymentRequest } = verified(
-      await runPaymentPipeline(payment.id, { registry, openReader: () => reader, suiPayUriVerified }),
-    );
-    return paymentRequest.kind === 'uri' ? paymentRequest.uri : paymentRequest.address;
+  const requestOf = async ({ id }: MintedId, reader: unknown, isSuiPayVerified?: boolean): Promise<string> => {
+    const payment = verified(await runPaymentPipeline(id, { registry, openReader: () => reader }));
+    const request = paymentRequestFor(payment, payment.decoded.terms.amount, isSuiPayVerified);
+    return request.kind === 'uri' ? request.uri : request.address;
   };
 
   it('is the token, the address and the amount on an EVM network', async () => {

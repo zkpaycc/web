@@ -143,7 +143,6 @@ export function PayCard({
   const disclosures = (
     <div className="divide-y border-t">
       <Disclosure title={text.address.walletWarning}>
-        {isChannel ? null : <p>{text.address.firstSend}</p>}
         <p>{text.address.lookalike}</p>
       </Disclosure>
       <Disclosure title={text.address.fromExchange}>
@@ -168,7 +167,6 @@ export function PayCard({
         isChannel={isChannel}
         isMainWay={isChannel || !hasWalletRail}
         costs={costs}
-        hideDisclosures={isChannel}
       />
       {isChannel ? <div className="md:hidden">{disclosures}</div> : null}
     </div>

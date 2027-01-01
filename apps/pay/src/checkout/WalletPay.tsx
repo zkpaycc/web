@@ -1,7 +1,7 @@
 import { markedGroup } from '@zkpay/core';
 import { Button } from '@zkpay/ui/components/button';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
-import { AlertTriangleIcon, CircleCheckIcon, LoaderCircleIcon, WalletIcon } from 'lucide-react';
+import { CircleCheckIcon, LoaderCircleIcon, WalletIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Note } from '../components/Note.tsx';
 import { SpokenNote } from '../components/SpokenNote.tsx';
@@ -84,7 +84,7 @@ interface WalletPayProps {
   readonly onSent: (transfer: SentTransfer) => void;
   readonly quickAmounts?: readonly string[] | undefined;
   readonly onPickQuickAmount?: ((value: string) => void) | undefined;
-  readonly onBalanceWarnings?: ((warnings: readonly string[]) => void) | undefined;
+  readonly onBalanceWarnings: (warnings: readonly string[]) => void;
 }
 
 export function WalletPay({
@@ -139,7 +139,7 @@ export function WalletPay({
   const warningsKey = balanceWarnings.join('\n');
 
   useEffect(() => {
-    onBalanceWarnings?.(warningsKey === '' ? [] : warningsKey.split('\n'));
+    onBalanceWarnings(warningsKey === '' ? [] : warningsKey.split('\n'));
   }, [warningsKey, onBalanceWarnings]);
 
   if (main === undefined) return null;
@@ -203,9 +203,6 @@ export function WalletPay({
         busy={notice?.kind === 'confirm' || notice?.kind === 'submitted' ? notice.wallet : undefined}
         onChoose={(wallet) => void pay(wallet)}
       />
-      {onBalanceWarnings === undefined && balanceWarnings.length > 0 ? (
-        <SpokenNote variant="warning" Icon={AlertTriangleIcon} lines={balanceWarnings} />
-      ) : null}
       {hint === undefined ? null : <Note>{hint}</Note>}
       {notice === undefined || payment === undefined ? null : (
         <div key={notice.kind} className="min-h-14 motion-safe:animate-stage-enter">

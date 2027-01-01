@@ -6,7 +6,6 @@ export interface WatchEntry {
   readonly id: string;
   readonly label?: string;
   readonly addedAt: number;
-  readonly source: 'record' | 'import' | 'kit';
 }
 
 const DATABASE = 'zkpay-explorer';
@@ -74,33 +73,20 @@ export async function removeWatchEntry(key: string): Promise<void> {
   await inStore('readwrite', (store) => store.delete(key));
 }
 
-type WatchDetails = Pick<WatchEntry, 'label' | 'source'>;
-
-export function toWatchEntry({ fields, payload }: DecodedId, { label = '', source }: WatchDetails): WatchEntry {
+export function toWatchEntry({ fields, payload }: DecodedId, label: string): WatchEntry {
   const shownLabel = label.trim().slice(0, MAX_LABEL_LENGTH);
   return {
     key: digestHex(payload),
     id: encodeId(fields),
     ...(shownLabel === '' ? {} : { label: shownLabel }),
     addedAt: Date.now(),
-    source,
   };
 }
 
-export async function watchPayment(id: string, details: WatchDetails): Promise<WatchEntry> {
-  const entry = toWatchEntry(decodeId(id), details);
+export async function watchPayment(id: string, label: string): Promise<WatchEntry> {
+  const entry = toWatchEntry(decodeId(id), label);
   const known = (await listWatchEntries()).find(({ key }) => key === entry.key);
-  const base = known ?? entry;
-  const saved: WatchEntry =
-    details.label !== undefined
-      ? {
-          key: base.key,
-          id: base.id,
-          addedAt: base.addedAt,
-          source: base.source,
-          ...(entry.label === undefined ? {} : { label: entry.label }),
-        }
-      : base;
+  const saved: WatchEntry = known === undefined ? entry : { ...entry, addedAt: known.addedAt };
   await saveWatchEntries([saved]);
   return saved;
 }

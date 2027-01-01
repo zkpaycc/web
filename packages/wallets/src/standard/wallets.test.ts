@@ -2,25 +2,23 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { installStandardWallets, registerStandardWallets } from '../../test/browser.ts';
 import { standardTestWallet, type StandardTestWallet } from '../../test/standard-wallet.ts';
-import type { WalletStandardWallet } from './types.ts';
-import { createStandardWalletStore, subscribeStandardWallets } from './wallets.ts';
+import { createStandardWalletStore } from './wallets.ts';
 
 function solanaWallet(name: string): StandardTestWallet {
   return standardTestWallet({ name, chains: ['solana:mainnet'] });
 }
 
-function listsOf(onWallets: {
-  readonly mock: { readonly calls: readonly (readonly [readonly WalletStandardWallet[]])[] };
-}) {
-  return onWallets.mock.calls.map(([wallets]) => wallets.map(({ name }) => name));
-}
-
 describe('the Wallet Standard wallets of one family', () => {
-  const onWallets = vi.fn<(wallets: readonly WalletStandardWallet[]) => void>();
+  const store = createStandardWalletStore('solana', (wallet) => wallet)();
+  let lists: (readonly string[])[];
 
   function subscribe(): () => void {
-    onWallets.mockClear();
-    const stop = subscribeStandardWallets('solana', (wallet) => wallet, onWallets);
+    lists = [];
+    const noteList = (): void => {
+      lists.push(store.getSnapshot().map(({ name }) => name));
+    };
+    const stop = store.subscribe(noteList);
+    noteList();
     onTestFinished(stop);
     return stop;
   }
@@ -31,13 +29,13 @@ describe('the Wallet Standard wallets of one family', () => {
 
     subscribe();
 
-    expect(listsOf(onWallets)).toEqual([['Phantom', 'Solflare']]);
+    expect(lists).toEqual([['Phantom', 'Solflare']]);
   });
 
   it('are an empty list when there are none', () => {
     subscribe();
 
-    expect(listsOf(onWallets)).toEqual([[]]);
+    expect(lists).toEqual([[]]);
   });
 
   it('come one by one when they start after the page, and can leave again', () => {
@@ -47,19 +45,21 @@ describe('the Wallet Standard wallets of one family', () => {
     const removeSolflare = registerStandardWallets(solanaWallet('Solflare'));
     removeSolflare();
 
-    expect(listsOf(onWallets)).toEqual([[], ['Phantom'], ['Phantom', 'Solflare'], ['Phantom']]);
+    expect(lists).toEqual([[], ['Phantom'], ['Phantom', 'Solflare'], ['Phantom']]);
   });
 
   it('are not told any more after the end, not even by a wallet that kept its way in', () => {
     const stop = subscribe();
     const remove = registerStandardWallets(solanaWallet('Phantom'));
-    onWallets.mockClear();
+    registerStandardWallets(solanaWallet('Solflare'));
+    lists = [];
 
     stop();
     remove();
-    registerStandardWallets(solanaWallet('Solflare'));
+    registerStandardWallets(solanaWallet('Backpack'));
 
-    expect(onWallets).not.toHaveBeenCalled();
+    expect(lists).toEqual([]);
+    expect(store.getSnapshot()).toEqual([]);
   });
 
   it('can not come in any more after the end', () => {
@@ -78,7 +78,7 @@ describe('the Wallet Standard wallets of one family', () => {
     subscribe();
     registerStandardWallets(standardTestWallet({ name: 'Suiet', chains: ['sui:mainnet'] }));
 
-    expect(listsOf(onWallets)).toEqual([[]]);
+    expect(lists).toEqual([[]]);
   });
 
   it('are found when the same extension registers another family under the same name', () => {
@@ -89,7 +89,7 @@ describe('the Wallet Standard wallets of one family', () => {
 
     subscribe();
 
-    expect(listsOf(onWallets).at(-1)).toEqual(['Phantom']);
+    expect(lists.at(-1)).toEqual(['Phantom']);
   });
 
   it('have one entry per name, the last that registered', () => {
@@ -98,7 +98,7 @@ describe('the Wallet Standard wallets of one family', () => {
 
     subscribe();
 
-    expect(onWallets.mock.lastCall).toEqual([[last]]);
+    expect(store.getSnapshot()).toEqual([last]);
   });
 
   it.each([
@@ -113,7 +113,7 @@ describe('the Wallet Standard wallets of one family', () => {
 
     registerStandardWallets(wallet, solanaWallet('Solflare'));
 
-    expect(listsOf(onWallets).at(-1)).toEqual(['Solflare']);
+    expect(lists.at(-1)).toEqual(['Solflare']);
   });
 
   it('hands extensions a frozen register API and isolates malformed or throwing callbacks', () => {
@@ -139,7 +139,7 @@ describe('the Wallet Standard wallets of one family', () => {
     );
     registerStandardWallets(solanaWallet('Solflare'));
 
-    expect(listsOf(onWallets).at(-1)).toEqual(['Solflare']);
+    expect(lists.at(-1)).toEqual(['Solflare']);
   });
 
   it('drains legacy navigator.wallets callback queues safely', () => {
@@ -162,7 +162,6 @@ describe('the Wallet Standard wallets of one family', () => {
       else Object.defineProperty(window.navigator, 'wallets', original);
     });
 
-    const getStore = createStandardWalletStore('solana', (wallet) => wallet);
-    expect(getStore().read().map(({ name }) => name)).toEqual(['Legacy Wallet']);
+    expect(store.read().map(({ name }) => name)).toEqual(['Legacy Wallet']);
   });
 });

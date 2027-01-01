@@ -1,7 +1,6 @@
 import type { Payment } from '@zkpay/sdk';
 import { Badge } from '@zkpay/ui/components/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@zkpay/ui/components/card';
-import { CopyValue } from '@zkpay/ui/components/copy-value';
 import { Spinner } from '@zkpay/ui/components/spinner';
 import { useSpoken } from '@zkpay/ui/components/ui-provider';
 import { useId, type ReactNode } from 'react';
@@ -36,25 +35,6 @@ function ForwardEvent({ settlement }: { readonly settlement: Settlement }) {
   );
 }
 
-function UnknownTokenEvent({ transfer }: { readonly transfer: Transfer }) {
-  const { coins: text } = useText();
-  const { asset, amount, block_time: time, network, status, tx_hash: hash } = transfer;
-  const tokenAddress = (asset.split(':').at(-1) ?? '').replaceAll(/%3a/gi, ':');
-  return (
-    <ChainEvent
-      title={<Money amount={BigInt(amount)} coin={UNKNOWN_COIN} />}
-      details={
-        <>
-          {text.unknownToken} <CopyValue long>{tokenAddress}</CopyValue>
-        </>
-      }
-      time={status === 'confirmed' ? time : undefined}
-      caip2={network}
-      hash={hash}
-    />
-  );
-}
-
 interface EventsProps {
   readonly heading: string;
   readonly children: readonly ReactNode[];
@@ -78,8 +58,7 @@ function Events({ heading, children }: EventsProps) {
 const keyOf = ({ tx_hash: hash }: { readonly tx_hash: string }, index: number): string => `${hash} ${String(index)}`;
 
 interface RecordedEvents {
-  readonly known: readonly Transfer[];
-  readonly unknown: readonly Transfer[];
+  readonly transfers: readonly Transfer[];
   readonly settlements: readonly Settlement[];
 }
 
@@ -94,19 +73,15 @@ function eventsOf({ transfers, settlements }: Payment): RecordedEvents | undefin
   const arrived = newestFirst(transfers.filter(({ status }) => status !== 'dropped'));
   const orderedSettlements = newestFirst(settlements);
   if (arrived.length === 0 && orderedSettlements.length === 0) return undefined;
-  return {
-    known: arrived.filter(({ match }) => match !== 'unknown_asset'),
-    unknown: arrived.filter(({ match }) => match === 'unknown_asset'),
-    settlements: orderedSettlements,
-  };
+  return { transfers: arrived, settlements: orderedSettlements };
 }
 
-function RecordedHistory({ events: { known, unknown, settlements } }: { readonly events: RecordedEvents }) {
+function RecordedHistory({ events: { transfers, settlements } }: { readonly events: RecordedEvents }) {
   const { record: text } = useText();
   return (
     <>
       <Events heading={text.transfers}>
-        {known.map((transfer, index) => (
+        {transfers.map((transfer, index) => (
           <TransferEvent key={keyOf(transfer, index)} transfer={transfer} />
         ))}
       </Events>
@@ -115,13 +90,6 @@ function RecordedHistory({ events: { known, unknown, settlements } }: { readonly
           <ForwardEvent key={keyOf(settlement, index)} settlement={settlement} />
         ))}
       </Events>
-      <div data-testid="explorer-record-unknown-tokens" data-source="api" className="contents">
-        <Events heading={text.unknownTokens}>
-          {unknown.map((transfer, index) => (
-            <UnknownTokenEvent key={keyOf(transfer, index)} transfer={transfer} />
-          ))}
-        </Events>
-      </div>
     </>
   );
 }

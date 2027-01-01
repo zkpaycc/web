@@ -3,13 +3,6 @@ import { createRegistryClient, getSnapshot, isOpen, type Snapshot } from '@zkpay
 export const DESCRIPTION =
   'zkpay is software for taking crypto payments. Your customer pays a contract that can only pay you, and zkpay never holds or controls the money.';
 
-export const AGENT_PROMPT = `Add crypto payments to this project with zkpay.
-
-First read https://docs.zkpay.cc/llms.txt and the pages it lists that you need.
-Use @zkpay/sdk and a test network. Do not write your own signing or address code.
-Ask me for the wallet address that should get the money, and show it to me again when you are done.
-Never ask me for a private key or a seed phrase. zkpay does not need one.`;
-
 export function openNetworkNames(snapshot: Snapshot = getSnapshot()): string {
   const open = createRegistryClient(snapshot).listNetworks({ deployment: isOpen });
   return new Intl.ListFormat('en-GB').format(open.map(({ name }) => name));

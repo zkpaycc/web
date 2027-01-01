@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   closeBrowser,
   openApp,
@@ -90,6 +90,20 @@ describe('PaymentScreen', () => {
     ]);
   });
 
+  it('says that the network undid a transfer', async () => {
+    await open({ transfers: [transferOf(payment, '25000000', { status: 'dropped' })] });
+
+    expect(rowsOf(ARRIVED).map((cells) => cells[4])).toEqual(['Undone by the network']);
+  });
+
+  it('says the same about a transfer on a small screen', async () => {
+    vi.stubGlobal('innerWidth', 375);
+    await open({ transfers: [transferOf(payment, '25000000', { status: 'dropped' })] });
+
+    const cards = within(screen.getByRole('list', { name: ARRIVED }));
+    expect(cards.getByText('Undone by the network')).toBeDefined();
+  });
+
   it('tells money that reached the merchant from money that did not', async () => {
     const forward = {
       asset: payment.asset,
@@ -115,12 +129,10 @@ describe('PaymentScreen', () => {
       ['24.875 USDC', destination, 'Sent'],
     ]);
     expect(table.textContent).not.toContain('0.125 USDC');
-    expect(table.textContent).not.toContain('Forwarded by');
-    expect(table.textContent).not.toMatch(/\bYou\b/);
   });
 
   it('records a decision, and takes it back', async () => {
-    await open({ status: 'partial', exceptions: ['partial'] });
+    await open({ status: 'partial', amount_status: 'partial' });
 
     click('Accept as paid');
     await screen.findByText('You accepted it as paid.');

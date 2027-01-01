@@ -4,7 +4,6 @@ const ENDPOINT_STATES: Readonly<Record<string, string>> = {
   verifying: 'Waiting for its first answer',
   active: 'Active',
   failing: 'Failing',
-  disabled: 'Disabled',
 };
 
 export function endpointState({ status }: Pick<WebhookEndpoint, 'status'>): string {

@@ -622,8 +622,7 @@ export class FakeApi {
         payment.owner?.reference_id === query['reference_id']) &&
       (query['created_from'] === undefined || payment.created_at >= query['created_from']) &&
       (query['created_to'] === undefined || payment.created_at < query['created_to']) &&
-      (query['exception'] === undefined ||
-        (payment.exceptions.length > 0 && !payment.owner?.resolution));
+      (query['exception'] === undefined || needsDecision(payment));
     return ok(pageOf(this.#merchantOf(call).payments.filter(isWanted), query));
   }
 
@@ -706,7 +705,7 @@ export class FakeApi {
   #payment(call: Call, id: string): Payment {
     const payment = this.#merchantOf(call).payments.find((known) => known.id === id);
     if (payment === undefined) {
-      throw new Refusal(404, 'payment_not_found', 'There is no payment with this id.');
+      throw new Refusal(404, 'not_found', 'There is no payment with this id.');
     }
     return payment;
   }
@@ -776,7 +775,7 @@ export class FakeApi {
   #inviteFor(call: Call, id: string): Invite {
     const invite = this.#invites.get(id);
     if (invite === undefined || !isSame(invite.wallet, this.#caller(call).wallet)) {
-      throw new Refusal(404, 'invite_not_found', 'There is no open invite for this wallet.');
+      throw new Refusal(404, 'not_found', 'There is no open invite for this wallet.');
     }
     return invite;
   }
@@ -785,7 +784,7 @@ export class FakeApi {
     const { merchant, wallet, text } = this.#inviteFor(call, id);
     const signer = await signerOf(text, call.body['signature']);
     if (signer?.toLowerCase() !== wallet.address.toLowerCase()) {
-      throw new Refusal(403, 'signature_invalid', 'The invited wallet did not sign this.');
+      throw new Refusal(403, 'action_signature_invalid', 'The invited wallet did not sign this.');
     }
     const member: TeamWallet = {
       id: this.#newId('wallet'),
@@ -841,6 +840,10 @@ function isSame(one: WalletId, other: WalletId): boolean {
   );
 }
 
+function needsDecision({ amount_status: amountStatus, exceptions, owner }: Payment): boolean {
+  return (amountStatus === 'partial' || exceptions.length > 0) && !owner?.resolution;
+}
+
 function named({ id, displayName }: FakeMerchant): Pick<Merchant, 'id' | 'display_name'> {
   return { id, display_name: displayName };
 }
@@ -848,12 +851,7 @@ function named({ id, displayName }: FakeMerchant): Pick<Merchant, 'id' | 'displa
 function foundIn({ destinations, staff }: FakeMerchant): Found {
   return {
     destination: (reference) => {
-      const row = destinations.find(
-        ({ id, network, status, destination }) =>
-          id === reference ||
-          addressOf(destination) === reference ||
-          (network === reference && status === 'active'),
-      );
+      const row = destinations.find(({ id }) => id === reference);
       if (row === undefined) throw new Refusal(404, 'not_found', 'There is no such destination.');
       return {
         family: row.family,
@@ -879,7 +877,7 @@ async function signerOf(message: string, signature: unknown): Promise<string | u
 function textIn({ body }: Call, name: string): string {
   const value = body[name];
   if (typeof value !== 'string' || value === '') {
-    throw new Refusal(400, 'validation_error', `${name} must not be empty.`, name);
+    throw new Refusal(400, 'invalid_request', `${name} must not be empty.`, name);
   }
   return value;
 }

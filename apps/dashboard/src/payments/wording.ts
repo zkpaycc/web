@@ -43,7 +43,12 @@ const FORWARD_STATES: Readonly<Record<string, string>> = {
   pending: 'Waiting to forward',
   forwarded: 'Sent to you',
   held: 'Held',
-  forward_failed: 'Could not be forwarded',
+};
+
+const TRANSFER_STATES: Readonly<Record<string, string>> = {
+  detected: 'Not confirmed yet',
+  confirmed: 'Confirmed',
+  dropped: 'Undone by the network',
 };
 
 const EXCEPTIONS = {
@@ -118,6 +123,10 @@ export function forwardLabel(status: string): string {
   return FORWARD_STATES[status] ?? asItIs(status);
 }
 
+export function transferLabel(status: string): string {
+  return TRANSFER_STATES[status] ?? asItIs(status);
+}
+
 export function resolutionLabel(resolution: string): string {
   return RESOLUTIONS[resolution] ?? asItIs(resolution);
 }
@@ -138,8 +147,3 @@ function optionsFrom(states: Readonly<Record<string, Words>>): readonly Option[]
 export const PAYMENT_STATUS_OPTIONS = optionsFrom(PAYMENT_STATES);
 
 export const EXCEPTION_OPTIONS = optionsFrom(EXCEPTIONS);
-
-export const KIND_OPTIONS: readonly Option[] = Object.entries(KINDS).map(([value, label]) => ({
-  value,
-  label,
-}));

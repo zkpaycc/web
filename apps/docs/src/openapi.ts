@@ -4,11 +4,9 @@ export interface Schema {
   readonly description?: string;
   readonly example?: unknown;
   readonly enum?: readonly unknown[];
-  readonly nullable?: boolean;
   readonly items?: Schema;
   readonly properties?: Readonly<Record<string, Schema>>;
   readonly required?: readonly string[];
-  readonly additionalProperties?: boolean | Schema;
   readonly anyOf?: readonly Schema[];
   readonly allOf?: readonly Schema[];
   readonly 'x-known-values'?: readonly string[];
@@ -178,14 +176,13 @@ export function describeType(document: OpenApiDocument, schema: Schema): string 
     return resolved.anyOf.map((option) => describeType(document, option)).join(' or ');
   }
   const names = typeof resolved.type === 'string' ? [resolved.type] : (resolved.type ?? ['object']);
-  const base = names
+  return names
     .map((name) =>
       name === 'array' && resolved.items !== undefined
         ? `array of ${describeType(document, resolved.items)}`
         : name,
     )
     .join(' or ');
-  return resolved.nullable === true ? `${base} or null` : base;
 }
 
 /** Builds a sample body out of the `example` values in the document. */

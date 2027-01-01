@@ -1,6 +1,6 @@
 import type { DecodedId, VerifiedAnchor } from '@zkpay/core';
 import type { EvmExecutionMode } from '@zkpay/sdk/evm/pay';
-import { encodeFunctionData, getAddress, toHex, type Address, type Hex } from 'viem';
+import { getAddress, toHex, type Address, type Hex } from 'viem';
 import { NotSentError, beforeSending, fieldOf, whileSending } from '../errors.ts';
 import {
   EvmNetworkMismatchError,
@@ -10,63 +10,6 @@ import {
 } from './network.ts';
 import type { Eip1193Provider } from './types.ts';
 import { readAccounts } from './wallets.ts';
-
-const ERC20_TRANSFER_ONLY_ABI = [
-  {
-    type: 'function',
-    name: 'transfer',
-    stateMutability: 'nonpayable',
-    inputs: [
-      { name: 'to', type: 'address' },
-      { name: 'amount', type: 'uint256' },
-    ],
-    outputs: [{ name: '', type: 'bool' }],
-  },
-] as const;
-
-export interface EvmPayerTransferRequest {
-  readonly chainId: number;
-  readonly from: Address;
-  readonly depositAddress: Address;
-  readonly amountAtomic: bigint;
-  readonly tokenAddress: Address | null;
-}
-
-export interface BuiltEvmTransferTx {
-  readonly from: Address;
-  readonly to: Address;
-  readonly value: Hex;
-  readonly data: Hex;
-}
-
-export function buildEvmPayerTransferTx({
-  from,
-  depositAddress,
-  amountAtomic,
-  tokenAddress,
-}: EvmPayerTransferRequest): BuiltEvmTransferTx {
-  if (amountAtomic <= 0n) {
-    throw new RangeError('Transfer amount must be positive');
-  }
-  const deposit = getAddress(depositAddress);
-  if (tokenAddress === null) {
-    return { from: getAddress(from), to: deposit, value: toHex(amountAtomic), data: '0x' };
-  }
-  const data = encodeFunctionData({
-    abi: ERC20_TRANSFER_ONLY_ABI,
-    functionName: 'transfer',
-    args: [deposit, amountAtomic],
-  });
-  return { from: getAddress(from), to: getAddress(tokenAddress), value: '0x0', data };
-}
-
-export function sendEvmPayerTransfer(
-  provider: Eip1193Provider,
-  request: EvmPayerTransferRequest,
-  addChainParams?: EvmAddChainParams,
-): Promise<Hex> {
-  return send(provider, request.chainId, () => buildEvmPayerTransferTx(request), addChainParams);
-}
 
 /** `undefined` when the wallet took a batch but doesn't say in which transaction it went out. */
 export async function sendEvmAtomicOrPlainPayment(
@@ -121,7 +64,7 @@ export async function sendEvmAtomicOrPlainPayment(
   }
 }
 
-export function sendEvmSweepTx(
+export async function sendEvmSweepTx(
   provider: Eip1193Provider,
   {
     chainId,
@@ -136,23 +79,8 @@ export function sendEvmSweepTx(
   },
   addChainParams?: EvmAddChainParams,
 ): Promise<Hex> {
-  const build = (): BuiltEvmTransferTx => ({
-    from: getAddress(from),
-    to: getAddress(to),
-    value: '0x0',
-    data,
-  });
-  return send(provider, chainId, build, addChainParams);
-}
-
-async function send(
-  provider: Eip1193Provider,
-  chainId: number,
-  build: () => BuiltEvmTransferTx,
-  addChainParams: EvmAddChainParams | undefined,
-): Promise<Hex> {
   const transaction = await beforeSending(async () => {
-    const built = build();
+    const built = { chainId: toHex(chainId), from: getAddress(from), to: getAddress(to), value: '0x0', data };
     await switchOrAddEvmChain(provider, chainId, addChainParams);
     await requireAccount(provider, built.from);
     const actual = await readVerifiedEvmChainId(provider);
@@ -160,10 +88,7 @@ async function send(
     return built;
   });
   const hash = await whileSending(() =>
-    provider.request({
-      method: 'eth_sendTransaction',
-      params: [{ chainId: toHex(chainId), ...transaction }],
-    }),
+    provider.request({ method: 'eth_sendTransaction', params: [transaction] }),
   );
   return hash as Hex;
 }

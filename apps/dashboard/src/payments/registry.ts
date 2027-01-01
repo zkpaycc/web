@@ -8,7 +8,7 @@ import {
   type Snapshot,
 } from '@zkpay/registry';
 import { suggestedFirst } from '@zkpay/ui/lib/suggested-networks';
-import { isFamily, type Family } from '../families.ts';
+import { isFamily } from '../families.ts';
 
 const SUGGESTED_SYMBOL = 'USDC';
 
@@ -38,11 +38,6 @@ function networksWith(
   return suggestedFirst(networks.filter(({ family }) => isFamily(family)));
 }
 
-export function mainnetNames({ networks }: Snapshot, family: Family): string {
-  const mainnets = networks.filter((network) => network.family === family && !network.testnet);
-  return new Intl.ListFormat('en-GB').format(mainnets.map(({ name }) => name));
-}
-
 export function assetsOn({ assets }: Snapshot, network: string): readonly Asset[] {
   const isSuggested = ({ symbol }: Asset): boolean => symbol === SUGGESTED_SYMBOL;
   const listed = assets.filter((asset) => asset.network === network);
@@ -67,12 +62,7 @@ export function isSameAsset(one: string, other: string): boolean {
   );
 }
 
-export function explorerHref(
-  registry: Snapshot,
-  network: string,
-  kind: 'tx' | 'address',
-  value: string,
-): string | undefined {
+export function explorerHref(registry: Snapshot, network: string, hash: string): string | undefined {
   const explorer = findNetwork(registry, network)?.explorers[0];
-  return explorer && `${explorer.base}${explorer[kind].replace(/\{\w+\}/, value)}`;
+  return explorer && `${explorer.base}${explorer.tx.replace(/\{\w+\}/, hash)}`;
 }

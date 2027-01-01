@@ -69,7 +69,7 @@ export type TermsStop =
   | { readonly kind: 'damaged' }
   | { readonly kind: 'mixed_case' }
   | { readonly kind: 'unsupported'; readonly decoded: DecodedId; readonly reason: string }
-  | { readonly kind: 'unknown_term'; readonly decoded: DecodedId; readonly tags: readonly number[] };
+  | { readonly kind: 'unknown_term'; readonly decoded: DecodedId };
 
 export type VerificationStop =
   | TermsStop
@@ -84,7 +84,7 @@ export type VerificationStop =
     };
 
 export type CrossCheckState =
-  | { readonly kind: 'checked'; readonly sources: readonly ('network' | 'zkpay')[] }
+  | { readonly kind: 'checked' }
   | { readonly kind: 'unchecked'; readonly reason: 'unreachable' | 'not_deployed' }
   /** Solana and Sui have no contract that could be asked for the address. */
   | { readonly kind: 'computed_here' };
@@ -93,7 +93,6 @@ export interface VerifiedPayment extends PaymentTerms {
   readonly ok: true;
   readonly anchor: VerifiedAnchor;
   readonly deposit: Deposit;
-  readonly paymentRequest: PaymentRequest;
   readonly crossCheck: CrossCheckState;
   readonly destinationCheck: DestinationCheck;
   readonly apiPayment: Payment | null;
@@ -120,7 +119,6 @@ export interface PipelineOptions {
   readonly rpcOverrideUrls?: RpcOverrides;
   readonly fetchFn?: typeof fetch;
   readonly openReader?: typeof createReaderForFamily;
-  readonly suiPayUriVerified?: boolean;
   readonly readSweptHistory?: boolean;
 }
 
@@ -156,9 +154,9 @@ export function readPaymentTerms(text: string, mode: PipelineOptions['mode'] = '
   const decoded = decodeOrStop(text.trim());
   if ('ok' in decoded) return decoded;
 
-  const notUnderstood = decoded.unknownTerms.filter(({ mustUnderstand }) => mustUnderstand);
-  if (mode === 'checkout' && (!decoded.payable || notUnderstood.length > 0)) {
-    return stopWith({ kind: 'unknown_term', decoded, tags: notUnderstood.map(({ tag }) => tag) });
+  const hasUnknownTerm = decoded.unknownTerms.some(({ mustUnderstand }) => mustUnderstand);
+  if (mode === 'checkout' && (!decoded.payable || hasUnknownTerm)) {
+    return stopWith({ kind: 'unknown_term', decoded });
   }
 
   const adapter = supportingAdapter(decoded);
@@ -363,11 +361,7 @@ export function isComputedHere(
 }
 
 function crossCheckFrom(network: SecondOpinion, zkpay: SecondOpinion): CrossCheckState {
-  const sources = [
-    ...(network === 'agrees' ? (['network'] as const) : []),
-    ...(zkpay === 'agrees' ? (['zkpay'] as const) : []),
-  ];
-  if (sources.length > 0) return { kind: 'checked', sources };
+  if (network === 'agrees' || zkpay === 'agrees') return { kind: 'checked' };
   if (network === 'none') return { kind: 'computed_here' };
   return { kind: 'unchecked', reason: network === 'not_deployed' ? 'not_deployed' : 'unreachable' };
 }
@@ -672,7 +666,6 @@ export async function verifyPayment(
     ok: true,
     anchor,
     deposit,
-    paymentRequest: paymentRequestFor({ decoded, deposit }, decoded.terms.amount, options.suiPayUriVerified),
     crossCheck: crossCheckFrom(network.opinion, zkpay.opinion),
     destinationCheck,
     apiPayment: zkpay.payment,

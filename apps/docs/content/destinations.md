@@ -27,7 +27,7 @@ Without an account, leave out `apiKey` and pass `destination` on each payment.
 
 ## Change it
 
-Update your address under [Destinations](https://app.zkpay.cc/settings/destinations) with one signature from your owner wallet. You do not need to change your code or keep a list of old wallets.
+Update your address under [Destinations](https://app.zkpay.cc/settings/destinations) with one signature from your owner wallet. You do not need to change your code.
 
 New payments on that network go to the new wallet right away. Older payments and [payment channels](/payment-channels) keep paying their original wallet, and `getPayment`, `listPayments` and `verifyWebhook` keep working for them as before.
 

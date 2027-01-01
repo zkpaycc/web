@@ -8,7 +8,7 @@ import {
   REGISTRY,
 } from '../../test/payments.ts';
 import type { Payment } from '../api/types.ts';
-import { checkPayment, isSameOpenPayment, readPaymentId } from './payment-id.ts';
+import { checkPayment, readPaymentId } from './payment-id.ts';
 
 function withOtherContract(id: string): string {
   const { payload, fields }: DecodedId = decodeId(id);
@@ -105,33 +105,5 @@ describe('checkPayment', () => {
     };
 
     expect(await checkPayment(lowerCase, mine, REGISTRY)).toMatchObject({ status: 'mine' });
-  });
-});
-
-describe('isSameOpenPayment', () => {
-  it('finds two ids that take any amount of one asset to one address', async () => {
-    const [one, other] = await Promise.all([paymentWith(), paymentWith()]);
-
-    expect(
-      isSameOpenPayment(
-        await readPaymentId(one.id, REGISTRY),
-        await readPaymentId(other.id, REGISTRY),
-      ),
-    ).toBe(true);
-  });
-
-  it.each([
-    ['asset', { symbol: 'ETH' }],
-    ['address', { destination: CUSTOMER }],
-    ['amount', { amount: '5' }],
-  ])('tells ids with another %s apart', async (_, change) => {
-    const [one, other] = await Promise.all([paymentWith(), paymentWith(change)]);
-
-    expect(
-      isSameOpenPayment(
-        await readPaymentId(one.id, REGISTRY),
-        await readPaymentId(other.id, REGISTRY),
-      ),
-    ).toBe(false);
   });
 });

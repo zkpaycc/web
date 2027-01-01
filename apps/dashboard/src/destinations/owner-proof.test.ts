@@ -18,14 +18,14 @@ function ownerWith(family: (typeof FAMILIES)[number]): Reader & { destinations: 
 }
 
 function addedOnItsOwn({ destinations }: { destinations: Destination[] }): Destination {
-  const added = destinations.find(({ signed_text: text }) => text?.includes('zkpay: add a dest'));
+  const added = destinations.find(({ signed_text: text }) => text.includes('zkpay: add a dest'));
   if (added === undefined) throw new Error('No recorded address was added on its own');
   return added;
 }
 
 const OWNER = ownerWith('eip155');
 const ADDED = addedOnItsOwn(OWNER);
-const TEXT = ADDED.signed_text ?? '';
+const TEXT = ADDED.signed_text;
 
 function withText(text: string): Destination {
   return { ...ADDED, signed_text: text };
@@ -91,7 +91,6 @@ describe('checkOwnerProof', () => {
   it.each([
     ['another address', { ...ADDED, destination: OWNER.merchant.account }],
     ['an empty text', withText('')],
-    ['a text from before texts were kept', { ...ADDED, signed_text: null }],
     ['another merchant', withText(TEXT.replace(OWNER.merchant.id, 'another-merchant'))],
     ['another site', withText(TEXT.replace(ORIGIN, 'https://app.example'))],
     ['another mode', withText(TEXT.replace('Mode: test', 'Mode: live'))],
@@ -164,7 +163,7 @@ describe('checkOwnerProof', () => {
     it('refuses what the owner on record did not sign', async () => {
       const row = addedOnItsOwn({ destinations });
       const wallet = privateKeyToAccount(`0x${'42'.repeat(32)}`);
-      const signature = await wallet.signMessage({ message: row.signed_text ?? '' });
+      const signature = await wallet.signMessage({ message: row.signed_text });
 
       expect(await checkOwnerProof({ ...row, owner_signature: signature }, staff)).toMatchObject({
         status: 'refused',
@@ -184,13 +183,17 @@ describe('checkOwnerProof', () => {
       expect(await checkOwnerProof(ADDED, owner)).toMatchObject({ status });
     });
 
-    it.each([
-      ['the wallet that is signed in', { ...owner, session: withoutNetwork(owner.session) }, ADDED],
-      ['the wallet on record', staffOf(OWNER), { ...ADDED, signed_by: null }],
-    ])('says that nothing was checked when nobody knows the network of %s', async (_, reader, row) => {
+    it('asks on the network that the owner signed from, when staff looks at it', async () => {
       answerFromNode('0x01');
 
-      expect(await checkOwnerProof(row, reader)).toMatchObject({ status: 'unchecked' });
+      expect(await checkOwnerProof(ADDED, staffOf(OWNER))).toEqual({ status: 'signed_by_owner' });
+    });
+
+    it('says that nothing was checked when nobody knows the network of the wallet that is signed in', async () => {
+      const reader = { ...owner, session: withoutNetwork(owner.session) };
+      answerFromNode('0x01');
+
+      expect(await checkOwnerProof(ADDED, reader)).toMatchObject({ status: 'unchecked' });
     });
 
     it('says that nothing was checked when no node answers', async () => {

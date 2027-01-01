@@ -31,7 +31,6 @@ describe('the files of the watch list', () => {
 
       expect(report).toEqual({ kind: 'imported', added: 2, known: 0, refused: [] });
       expect(await listed()).toEqual(new Map([[first, 'order-1'], [second, 'Second']]));
-      expect((await listWatchEntries()).map(({ source }) => source)).toEqual(['kit', 'kit']);
     });
 
     it('reads the file of a single exported record', async () => {
@@ -45,14 +44,13 @@ describe('the files of the watch list', () => {
 
       expect(report).toEqual({ kind: 'imported', added: 1, known: 0, refused: [] });
       expect(await listed()).toEqual(new Map([[first, undefined]]));
-      expect((await listWatchEntries()).map(({ source }) => source)).toEqual(['import']);
     });
 
     it('takes a recovery kit with a single payment for a kit, although it is valid JSON', async () => {
-      const report = await importWatchList(JSON.stringify({ id: first }));
+      const report = await importWatchList(JSON.stringify({ id: first, reference_id: 'order-1' }));
 
       expect(report).toMatchObject({ kind: 'imported', added: 1 });
-      expect((await listWatchEntries()).map(({ source }) => source)).toEqual(['kit']);
+      expect(await listed()).toEqual(new Map([[first, 'order-1']]));
     });
 
     it.each([
@@ -85,7 +83,7 @@ describe('the files of the watch list', () => {
     });
 
     it('keeps an entry that is already there, and the first of two in the same file', async () => {
-      await watchPayment(first, { label: 'Mine', source: 'record' });
+      await watchPayment(first, 'Mine');
 
       const report = await importWatchList(`id,label\n${first},Theirs\n${second},One\n${second},Two\n`);
 
@@ -134,8 +132,8 @@ describe('the files of the watch list', () => {
     ['JSON', exportJson],
     ['CSV', exportCsv],
   ])('exports the list as %s that it can read again', async (_format, write) => {
-    await watchPayment(first, { label: 'Sale, "big"', source: 'record' });
-    await watchPayment(second, { source: 'record' });
+    await watchPayment(first, 'Sale, "big"');
+    await watchPayment(second, '');
     const before = await listed();
     const file = write(await listWatchEntries());
     await emptyWatchList();
@@ -145,8 +143,8 @@ describe('the files of the watch list', () => {
   });
 
   it('exports a label that looks like a formula as plain text', async () => {
-    await watchPayment(first, { label: '=HYPERLINK("https://evil.example")', source: 'record' });
-    await watchPayment(second, { label: '+1+2', source: 'record' });
+    await watchPayment(first, '=HYPERLINK("https://evil.example")');
+    await watchPayment(second, '+1+2');
 
     const csv = exportCsv(await listWatchEntries());
 
@@ -158,11 +156,10 @@ describe('the files of the watch list', () => {
 describe('watchPayment', () => {
   it('only changes the label of a payment that is already on the list, and clears it when blank', async () => {
     const { id } = await mint();
-    const first = await watchPayment(id, { label: 'Old', source: 'kit' });
+    const first = await watchPayment(id, 'Old');
 
-    expect(await watchPayment(id, { source: 'record' })).toEqual(first);
-    expect(await watchPayment(id, { label: '  New ', source: 'record' })).toEqual({ ...first, label: 'New' });
-    const cleared = await watchPayment(id, { label: '   ', source: 'record' });
+    expect(await watchPayment(id, '  New ')).toEqual({ ...first, label: 'New' });
+    const cleared = await watchPayment(id, '   ');
     expect(cleared.label).toBeUndefined();
     expect((await listWatchEntries())[0]?.label).toBeUndefined();
     expect(await listWatchEntries()).toHaveLength(1);

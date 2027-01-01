@@ -143,12 +143,6 @@ describe('DestinationsScreen', () => {
     }
   });
 
-  it('has no button to add a second active address for the same network', async () => {
-    await open();
-
-    expect(screen.queryByRole('button', { name: /Add another/ })).toBeNull();
-  });
-
   it('retires after a question, and lists the channels that still pay the address', async () => {
     const channel = await paymentWith();
     world.merchant.payments = [channel, await paymentWith({ amount: '1000000' })];

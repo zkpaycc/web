@@ -52,7 +52,7 @@ describe('HomeScreen', () => {
   });
 
   it('counts what still needs a decision', async () => {
-    const short = { ...payment, exceptions: ['partial'] };
+    const short = { ...payment, amount_status: 'partial' };
     world.merchant.payments = [
       short,
       { ...short, owner: ownerBlock({ resolution: 'ignored' }) },

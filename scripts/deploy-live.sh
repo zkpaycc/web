@@ -140,7 +140,7 @@ deploy_pages_app() {
   echo "=== Building & deploying ${app_name} (${live_url}, ${VERSION}) ==="
   (
     cd "$WEB_ROOT"
-    VITE_ROUTE_MODE=hosted VITE_API_URL="$API_URL" VITE_REALTIME_URL="$REALTIME_URL" VITE_PAY_HOST="${PAY_URL#https://}" \
+    VITE_API_URL="$API_URL" VITE_REALTIME_URL="$REALTIME_URL" VITE_PAY_HOST="${PAY_URL#https://}" \
       pnpm --filter "@zkpay/${app_name}" build
   )
   printf '{"app":"%s","version":"%s","commit":"%s","deployedAt":"%s"}\n' \

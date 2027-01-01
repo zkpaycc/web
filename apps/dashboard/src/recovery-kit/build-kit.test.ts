@@ -99,7 +99,7 @@ describe('buildRecoveryKit', () => {
   it('explains how to get the money without zkpay', async () => {
     const guide = await textOf(await buildRecoveryKit(rows(4_001), FACTS), 'recover.md');
 
-    expect(guide).toContain('https://pay.example.com/x?mode=merchant');
+    expect(guide).toContain('Open https://pay.example.com/x#mode=merchant, or any copy of that page.');
     expect(guide).toContain('Import ids.jsonl, ids-2.jsonl into the watch list.');
     expect(guide).toMatch(/npx zkpay-recover@\d+\.\d+\.\d+ sweep <id> --rpc <RPC_URL>/);
   });

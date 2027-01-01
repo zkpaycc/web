@@ -10,7 +10,7 @@ export interface EvmContractMismatch {
   readonly withoutCode: readonly Network[];
 }
 
-export type CodeReader = (network: Network, address: string) => Promise<Uint8Array>;
+type CodeReader = (network: Network, address: string) => Promise<Uint8Array>;
 
 function isEip7702Designator(code: Uint8Array): boolean {
   return (

@@ -8,7 +8,6 @@ export interface PaymentOgMetadata {
   readonly siteName: 'zkpay';
   readonly type: 'website';
   readonly twitterCard: 'summary';
-  readonly decoded: boolean;
 }
 
 export const DEFAULT_PAY_OG_METADATA: PaymentOgMetadata = {
@@ -18,7 +17,6 @@ export const DEFAULT_PAY_OG_METADATA: PaymentOgMetadata = {
   siteName: 'zkpay',
   type: 'website',
   twitterCard: 'summary',
-  decoded: false,
 };
 
 const OG_REGISTRY = createRegistryClient(getSnapshot());
@@ -88,7 +86,6 @@ export function buildPaymentOgMetadata(rawId: string): PaymentOgMetadata {
     siteName: 'zkpay',
     type: 'website',
     twitterCard: 'summary',
-    decoded: true,
   };
 }
 

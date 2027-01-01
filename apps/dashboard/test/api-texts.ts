@@ -4,8 +4,6 @@ export const MERCHANT = {
   display_name: 'Acme (eip155) Ltd',
 };
 
-export const EVM_DESTINATION_ID = '712f0232-abb7-4b76-9e03-1492d1a630a0';
-
 export const API_TEXTS = {
   setup: [
     'zkpay: add your destinations',

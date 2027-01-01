@@ -1,5 +1,5 @@
 import { FAMILY_CODES, decodeId, encodeId } from '@zkpay/core';
-import { decodeSolanaPubkeyRaw } from '@zkpay/sdk/solana';
+import { decodeSolanaPubkeyRaw, formatSolanaAddress } from '@zkpay/sdk/solana';
 import { parseSuiAddress } from '@zkpay/sdk/sui';
 import {
   SOL_DEVNET_GENESIS,
@@ -28,7 +28,7 @@ export const SUI_TESTNET_PAYMENT = {
 
 const NOT_LISTED =
   "The contract that this link uses isn't on zkpay's list. If the link is new, try the latest version of this page. Otherwise ask the seller for a new one.";
-const OTHER_PROGRAM = 'GtuVLcrGGWugFDejqroiX5ZH7TZrH4ngTRwbJ4jQyy3a';
+const OTHER_PROGRAM = formatSolanaAddress(new Uint8Array(32).fill(5));
 const OTHER_REGISTRY = `0x${'5'.repeat(64)}`;
 
 function withContract({ id }: { readonly id: string }, anchor: Uint8Array): string {

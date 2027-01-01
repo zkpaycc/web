@@ -3,7 +3,6 @@ import path from 'node:path';
 import { createRegistryClient, getSnapshot } from '@zkpay/registry';
 import { formatAssetAmount } from '@zkpay/sdk';
 import { resolveNetwork } from '@zkpay/sdk/mint';
-import { AGENT_PROMPT } from '@zkpay/site';
 import { compileErrors } from '@zkpay/site/samples';
 import { CHECKOUT_VERSION, RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import { describe, expect, it } from 'vitest';
@@ -67,10 +66,6 @@ describe('guides', () => {
       expect(raw, file).not.toMatch(/unpkg\.com\/@zkpay\/checkout@/);
       expect(raw, file).not.toMatch(/npx zkpay-recover@/);
     }
-  });
-
-  it('gives coding agents the prompt that every zkpay site gives them', () => {
-    expect(markdownOf('agents')).toContain(AGENT_PROMPT);
   });
 
   it('lists every coin with the decimals and the minimum that the registry has', () => {

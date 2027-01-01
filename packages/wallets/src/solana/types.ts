@@ -16,7 +16,6 @@ export interface SolanaWalletAdapter extends AccountWatcher {
   readonly supportedTransactionVersions?: readonly ('legacy' | 0)[];
   readonly publicKey?: { toBase58(): string } | null;
   readonly connect: () => Promise<{ readonly publicKey: { toBase58(): string } }>;
-  readonly disconnect?: () => Promise<void>;
   readonly signMessage?: (message: Uint8Array) => Promise<{ readonly signature: Uint8Array }>;
   readonly signTransaction?: (
     input: TransactionToSign,
