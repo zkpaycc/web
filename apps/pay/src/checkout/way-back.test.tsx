@@ -266,16 +266,6 @@ describe('the way back from a checkout in a popup', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it('stays a popup when the payer jumps to the payments of a channel', async () => {
-    Element.prototype.scrollIntoView = () => undefined;
-    openPopup(channel, ARRIVED_ON_CHANNEL);
-    fireEvent.click(await screen.findByRole('link', { name: /^Latest: / }));
-
-    expect(window.location.hash).toBe(`#mode=popup&opener=${encodeURIComponent(SHOP)}`);
-    expect(document.activeElement?.id).toBe('channel-activity');
-    expect(screen.getByRole('button', { name: BACK })).toBeDefined();
-  });
-
   it('tells the shop of every change, also of one that is neither seen nor paid', async () => {
     openPopup(single, NOTHING);
     await screen.findByRole('button', { name: BACK });

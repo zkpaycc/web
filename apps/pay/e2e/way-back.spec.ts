@@ -109,7 +109,7 @@ test('a popup closes as cancelled while nothing has arrived', async ({ context }
   await expect.poll(() => heardAt(shop)).toEqual(['ready undefined', 'status waiting', 'cancelled waiting']);
 });
 
-test('a popup of a channel closes as done once money has arrived', async ({ context }) => {
+test('a popup of a channel closes as done once money has arrived, also after a jump to the payments', async ({ context }) => {
   const { networks, shop } = await visitShop(context, waitingChannel);
   const popup = await openPopup(shop);
   await expect(popup.getByRole('button', { name: 'Back to shop.example' })).toBeVisible();
@@ -121,6 +121,8 @@ test('a popup of a channel closes as done once money has arrived', async ({ cont
     sequence: 2,
   });
 
+  await popup.setViewportSize({ width: 480, height: 760 });
+  await popup.getByRole('link', { name: /^Latest: 3\.00 USDC/ }).click();
   await Promise.all([popup.waitForEvent('close'), popup.getByRole('button', { name: 'Return to shop.example' }).click()]);
 
   await expect.poll(async () => (await heardAt(shop)).at(-1)).toBe('done arrivals');
