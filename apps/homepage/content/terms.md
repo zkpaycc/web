@@ -1,6 +1,6 @@
 # Terms of use
 
-What zkpay does, what it doesn't do, and what is up to you. This version is from 31 December 2026.
+What zkpay does, what it doesn't do, and what is up to you. This version is from 1 January 2027.
 
 ## What zkpay is
 
