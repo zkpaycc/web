@@ -5,10 +5,11 @@ import { cn } from 'cn';
 import { lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { isHosted } from './buildMode.ts';
 import { CheckoutScreen } from './checkout/CheckoutScreen.tsx';
+import { OpeningScreen } from './checkout/OpeningScreen.tsx';
 import { PayEnvironmentContext, type PayEnvironment } from './environment.ts';
 import { ENGLISH, LanguageProvider, type LoadedLanguage } from './language.tsx';
 import type { PipelineOptions } from './pipeline.ts';
-import { formatPayHref, type PayRoute } from './router.ts';
+import { formatPayHref, isCheckoutPage, type PayRoute } from './router.ts';
 import { getRpcUrlsForNetwork, hostOf, saveCustomRpcUrl, type RpcOverrides } from './rpc.ts';
 import { Header } from './shell/Header.tsx';
 import { LoadBoundary } from './shell/LoadBoundary.tsx';
@@ -27,6 +28,8 @@ function Screen({ route, opened, onNavigate }: ScreenProps & { readonly onNaviga
   switch (route.kind) {
     case 'pay':
       return <CheckoutScreen idText={route.id} state={route.state} onNavigate={onNavigate} />;
+    case 'opening':
+      return <OpeningScreen />;
     case 'create':
       return <CreateScreen key={opened} />;
     default:
@@ -68,8 +71,8 @@ export function PayApp({
   const [sourceChange, setSourceChange] = useState<SourceChange>();
   const main = useRef<HTMLElement>(null);
   const hasFragmentLinks = !isHosted() || isFragmentRoute;
-  const isCheckout = route.kind === 'pay';
-  const isPopup = isCheckout && route.state.mode === 'popup';
+  const isCheckout = isCheckoutPage(route.kind);
+  const isPopup = route.kind === 'pay' && route.state.mode === 'popup';
 
   useEffect(() => {
     if (opened === 0) return;

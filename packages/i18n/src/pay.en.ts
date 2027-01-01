@@ -184,6 +184,12 @@ export const payEn = {
     phoneCaption: 'Scan with your phone camera or wallet scanner to open this page and pay in one step.',
   },
 
+  opening: {
+    heading: 'Opening the checkout',
+    next: 'The seller is preparing your payment. This window goes on by itself.',
+    stuck: "If nothing happens, close this window and try again on the seller's page.",
+  },
+
   status: {
     checking: 'Checking the payment address',
     checkingNext: 'Your browser compares it with the network before it shows it here.',
