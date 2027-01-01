@@ -10,7 +10,8 @@ import { Fact, FactList } from '@zkpay/ui/components/fact-list';
 import { RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import { ArrowLeftIcon, DownloadIcon, PrinterIcon } from 'lucide-react';
 import { Money } from '../components/Money.tsx';
-import { shortenAddress, TransactionLink } from '../components/TransactionLink.tsx';
+import { shortenAddress } from '../components/TransactionLink.tsx';
+import { Transactions } from '../components/Transactions.tsx';
 import { useLanguage } from '../language.tsx';
 import { formatMoney } from '../money.ts';
 import type { VerifiedPayment } from '../pipeline.ts';
@@ -150,24 +151,11 @@ export default function ReceiptView({ payment, live, received, onBack }: Receipt
                 {recipientAddress}
               </bdi>
             </Fact>
-            {confirmed.length > 0 ? (
-              <Fact name={confirmed.length > 1 ? receipt.payments : receipt.payment}>
-                <span className="flex flex-wrap gap-x-4 gap-y-1">
-                  {confirmed.map((tx) => (
-                    <TransactionLink key={`${tx.tx_hash}-${tx.source}`} caip2={tx.network} hash={tx.tx_hash} />
-                  ))}
-                </span>
-              </Fact>
-            ) : null}
-            {swept.length > 0 ? (
-              <Fact name={receipt.forward}>
-                <span className="flex flex-wrap gap-x-4 gap-y-1">
-                  {swept.map((s) => (
-                    <TransactionLink key={s.tx_hash} caip2={s.network} hash={s.tx_hash} />
-                  ))}
-                </span>
-              </Fact>
-            ) : null}
+            <Transactions
+              name={confirmed.length > 1 ? receipt.payments : receipt.payment}
+              transactions={confirmed}
+            />
+            <Transactions name={receipt.forward} transactions={swept} />
             <Fact name={receipt.recordId}>
               <CopyValue>{payment.id}</CopyValue>
             </Fact>

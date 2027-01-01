@@ -92,7 +92,7 @@ describe('PaymentsScreen', () => {
   });
 
   it('keeps the filters on the next page, without those nobody searched for', async () => {
-    world.merchant.payments = Array.from({ length: 30 }, () => payment);
+    world.merchant.payments = await Promise.all(Array.from({ length: 30 }, () => paymentWith({ amount: '25000000' })));
     await open('?status=waiting');
     fill('Network', 'eip155:84532');
 

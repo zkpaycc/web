@@ -10,9 +10,12 @@ describe('HomeScreen', () => {
   let world: World;
   let payment: Payment;
 
+  const paymentOfToday = (overrides: Partial<Payment> = {}): Promise<Payment> =>
+    paymentWith({}, { created_at: new Date().toISOString(), ...overrides });
+
   beforeEach(async () => {
     world = await signedInOwner();
-    payment = { ...(await paymentWith()), created_at: new Date().toISOString() };
+    payment = await paymentOfToday();
   });
 
   afterEach(closeBrowser);
@@ -27,7 +30,7 @@ describe('HomeScreen', () => {
   }
 
   it('counts the payments of the mode that is on', async () => {
-    world.merchant.payments = [payment, { ...payment, livemode: true }, payment];
+    world.merchant.payments = [payment, await paymentOfToday({ livemode: true }), await paymentOfToday()];
 
     openApp(world.api, '/test');
 
@@ -44,7 +47,7 @@ describe('HomeScreen', () => {
   });
 
   it('says that there are more than it counted', async () => {
-    world.merchant.payments = Array.from({ length: 101 }, () => payment);
+    world.merchant.payments = await Promise.all(Array.from({ length: 101 }, () => paymentOfToday()));
 
     openApp(world.api, '/test');
 
@@ -52,10 +55,9 @@ describe('HomeScreen', () => {
   });
 
   it('counts what still needs a decision', async () => {
-    const short = { ...payment, amount_status: 'partial' };
     world.merchant.payments = [
-      short,
-      { ...short, owner: ownerBlock({ resolution: 'ignored' }) },
+      await paymentOfToday({ amount_status: 'partial' }),
+      await paymentOfToday({ amount_status: 'partial', owner: ownerBlock({ resolution: 'ignored' }) }),
       payment,
     ];
 

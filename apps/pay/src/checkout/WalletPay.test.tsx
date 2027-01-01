@@ -16,6 +16,7 @@ import {
   suiNode,
 } from '../../test/chain-fixtures.ts';
 import { focusMovesTo } from '../../test/page.ts';
+import { paymentAnswer, transferAnswer, zkpayKnowing } from '../../test/payment-answer.ts';
 import { BSC, SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../test/payments.ts';
 import { openCheckout } from '../../test/render.tsx';
 import { toBase64 } from '../../test/solana-logs.ts';
@@ -31,11 +32,14 @@ import {
   type EvmWalletStub,
 } from '../../test/wallets.ts';
 
+const API = 'https://api.example.test';
 const BASE_CHAIN = 8453;
 const ANOTHER_CHAIN = 1;
 const HASH = `0x${'ab'.repeat(32)}`;
 
 const payButton = () => screen.findByRole<HTMLButtonElement>('button', { name: 'Pay 25.00 USDC with MetaMask' });
+
+const mainHeadings = () => screen.getAllByRole('heading', { level: 1 }).map(({ textContent }) => textContent);
 
 const strangerTo = (wallet: EvmWalletStub): Pick<EvmWalletStub, 'request'> => ({
   request: (asked) => (asked.method === 'eth_accounts' ? Promise.resolve([]) : wallet.request(asked)),
@@ -188,18 +192,51 @@ describe('paying from an EVM wallet', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('folds the way to pay again after each payment', async () => {
+  it.each([
+    ['a payment of one amount', {}],
+    ['a reusable address', { amount: null }],
+  ])('shows only the newest transfer, and folds the way to pay again, after paying twice to %s', async (_what, terms) => {
     let sent = 0;
     installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, () => `0x${String((sent += 1)).repeat(64)}`));
-    open();
-    await pressPay('Pay 25.00 USDC with MetaMask');
+    const minted = await mint(terms);
+    openCheckout(minted, evmNetworkOf(minted));
+    const pay = async (): Promise<void> => {
+      const amount = screen.queryByLabelText('How much are you paying?');
+      if (amount !== null) fireEvent.change(amount, { target: { value: '25' } });
+      await pressPay('Pay 25.00 USDC with MetaMask');
+    };
+    await screen.findByRole('region', { name: 'Pay with your wallet' });
+    await pay();
     fireEvent.click(await screen.findByRole('button', { name: 'Pay again' }));
 
-    await pressPay('Pay 25.00 USDC with MetaMask');
+    await pay();
 
     expect(await screen.findByRole('link', { name: /0x2222/ })).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Pay 25.00 USDC with MetaMask' })).toBeNull();
+    expect(mainHeadings()).toEqual(['Sent from MetaMask']);
+    expect(screen.queryByRole('region', { name: 'Pay with your wallet' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Pay again' }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('shows "Paid in full" in place of the transfer once zkpay has the money', async () => {
+    let answer = paymentAnswer(payment);
+    const send = (): string => {
+      answer = paymentAnswer(payment, {
+        sequence: 2,
+        status: 'paid',
+        received: { confirmed: '25000000', pending: '0' },
+        transfers: [transferAnswer('25000000', { tx_hash: HASH })],
+      });
+      return HASH;
+    };
+    installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, send));
+    const fetchFn: typeof fetch = (url, init) => zkpayKnowing(answer)(url, init);
+    openCheckout(payment, evmNetworkOf(payment), { apiBaseUrl: API, options: { fetchFn } });
+
+    await pressPay('Pay 25.00 USDC with MetaMask');
+
+    await screen.findByRole('heading', { name: 'Sent from MetaMask' });
+    await screen.findByRole('heading', { name: 'Paid in full' });
+    expect(mainHeadings()).toEqual(['Paid in full']);
   });
 
   it('names the coin of the network that the wallet has run out of', async () => {
