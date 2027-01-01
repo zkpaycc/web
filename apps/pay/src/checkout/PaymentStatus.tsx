@@ -280,6 +280,8 @@ export function PaymentStatus({
   const look = fastReturn ? { variant: 'success' as const, Icon: CircleCheckIcon } : statusLook(status);
   const showProgressBar = asked !== undefined && (status === 'partial' || status === 'below_minimum');
   const statusLink = new URL(href(`/p/${payment.id}`), window.location.href).href;
+  const [receivedAtFirst] = useState(received);
+  const isNews = animate || received !== receivedAtFirst;
 
   return (
     <StatusCard
@@ -290,6 +292,7 @@ export function PaymentStatus({
       grounded={grounded}
       animate={animate}
       contentKey={fastReturn ? 'fast-return' : status}
+      news={isNews ? String(received) : undefined}
     >
       {showProgressBar ? <PartialProgressBar received={received} asked={asked} label={heading} /> : null}
       {done === undefined ? null : (

@@ -23,7 +23,7 @@ import type { VerifiedPayment } from '../pipeline.ts';
 import { expectedOf } from '../tx-verdict.ts';
 import { useTxLookup, type TxLookup } from '../use-tx-lookup.ts';
 
-const PROBLEMS = ['missing', 'stuck', 'refund'] as const;
+const PROBLEMS = ['missing', 'warning', 'stuck', 'refund'] as const;
 type Problem = (typeof PROBLEMS)[number];
 
 function Menu({ onChoose }: { readonly onChoose: (problem: Problem) => void }) {
@@ -100,6 +100,16 @@ function MissingPayment({ lookup, onChangeSource }: MissingPaymentProps) {
   );
 }
 
+function WalletWarning({ isChannel }: { readonly isChannel: boolean }) {
+  const { problem: text } = useText();
+  return (
+    <div className="flex flex-col gap-3 text-sm text-pretty">
+      {isChannel ? null : <p>{text.warningFirstSend}</p>}
+      <p>{text.warningLookalike}</p>
+    </div>
+  );
+}
+
 function StuckPayment() {
   const { problem: text } = useText();
   return (
@@ -151,12 +161,16 @@ function Contact({ payment, transaction }: ContactProps) {
   );
 }
 
-interface ConversationProps {
+interface ProblemSolverProps {
   readonly payment: VerifiedPayment;
+  readonly isChannel: boolean;
+}
+
+interface ConversationProps extends ProblemSolverProps {
   readonly onClose: () => void;
 }
 
-function Conversation({ payment, onClose }: ConversationProps) {
+function Conversation({ payment, isChannel, onClose }: ConversationProps) {
   const { problem: text } = useText();
   const { apiBaseUrl, fetchFn, options, changeSource } = usePayEnvironment();
   const [problem, setProblem] = useState<Problem>();
@@ -207,6 +221,7 @@ function Conversation({ payment, onClose }: ConversationProps) {
             }}
           />
         ) : null}
+        {problem === 'warning' ? <WalletWarning isChannel={isChannel} /> : null}
         {problem === 'stuck' ? <StuckPayment /> : null}
         {problem === 'refund' ? <RefundQuestion /> : null}
         <Contact payment={payment} transaction={transaction} />
@@ -215,18 +230,19 @@ function Conversation({ payment, onClose }: ConversationProps) {
   );
 }
 
-export function ProblemSolver({ payment }: { readonly payment: VerifiedPayment }) {
+export function ProblemSolver({ payment, isChannel }: ProblemSolverProps) {
   const { problem: text } = useText();
   const [isOpen, setIsOpen] = useState(false);
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger render={<Button variant="ghost" />}>
+      <DialogTrigger render={<Button variant="ghost" className="-ms-4" />}>
         <LifeBuoyIcon />
         {text.title}
       </DialogTrigger>
       <DialogContent>
         <Conversation
           payment={payment}
+          isChannel={isChannel}
           onClose={() => {
             setIsOpen(false);
           }}

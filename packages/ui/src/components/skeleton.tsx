@@ -1,5 +1,6 @@
 import { cn } from 'cn';
 import type { ComponentProps } from 'react';
+import { buttonVariants, type ButtonProps } from '@zkpay/ui/components/button';
 
 function Skeleton({ className, ...props }: ComponentProps<'div'>) {
   return (
@@ -7,4 +8,18 @@ function Skeleton({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-export { Skeleton };
+interface ButtonSkeletonProps extends ComponentProps<'div'> {
+  readonly size?: ButtonProps['size'];
+}
+
+function ButtonSkeleton({ size, className, ...props }: ButtonSkeletonProps) {
+  return (
+    <Skeleton
+      aria-hidden="true"
+      className={cn(buttonVariants({ variant: 'secondary', size }), 'pointer-events-none *:invisible', className)}
+      {...props}
+    />
+  );
+}
+
+export { ButtonSkeleton, Skeleton };

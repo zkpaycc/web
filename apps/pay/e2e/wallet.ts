@@ -13,6 +13,7 @@ export interface InstallWalletOptions {
   readonly rdns?: string;
   readonly atomicCapability?: 'supported' | 'ready' | 'unsupported';
   readonly sendCallsErrorCode?: number;
+  readonly chainId?: number;
 }
 
 export async function installWallet(
@@ -21,18 +22,18 @@ export async function installWallet(
   options: InstallWalletOptions = {},
 ): Promise<() => Promise<readonly WalletCall[]>> {
   await page.addInitScript(
-    ({ walletName, rdns, account, hash, batchId, atomicCapability, sendCallsErrorCode }) => {
+    ({ walletName, chainId, rdns, account, hash, batchId, atomicCapability, sendCallsErrorCode }) => {
       const calls: WalletCall[] = [];
       Object.assign(window, { walletCalls: calls });
       const answers: Readonly<Record<string, unknown>> = {
         eth_accounts: [account],
         eth_requestAccounts: [account],
-        eth_chainId: '0x2105',
+        eth_chainId: chainId,
         eth_sendTransaction: hash,
         wallet_getCapabilities:
           atomicCapability === undefined || atomicCapability === 'unsupported'
             ? {}
-            : { '0x2105': { atomic: { status: atomicCapability } } },
+            : { [chainId]: { atomic: { status: atomicCapability } } },
         wallet_getCallsStatus: {
           status: 200,
           receipts: [{ transactionHash: hash, status: '0x1', logs: [] }],
@@ -57,6 +58,7 @@ export async function installWallet(
     },
     {
       walletName: name,
+      chainId: `0x${(options.chainId ?? 8453).toString(16)}`,
       rdns: options.rdns ?? `test.${name.toLowerCase().replaceAll(/\s+/g, '-')}`,
       account: WALLET_ACCOUNT,
       hash: SENT_HASH,

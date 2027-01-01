@@ -1,32 +1,40 @@
 import { buttonVariants } from '@zkpay/ui/components/button';
-import { Skeleton } from '@zkpay/ui/components/skeleton';
+import { ButtonSkeleton, Skeleton } from '@zkpay/ui/components/skeleton';
 import type { ResolvedWalletLink } from '@zkpay/wallets';
-import { cn } from 'cn';
-import { ArrowUpRightIcon, WalletIcon } from 'lucide-react';
 import { useText } from '../language.tsx';
 
-export function MobileWalletLinksPlaceholder({ count }: { readonly count: number }) {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-2.5">
-      <Skeleton className="h-5 w-40 rounded-md" />
-      <div className="grid grid-cols-1 gap-2">
-        {Array.from({ length: count }, (_, index) => (
-          <Skeleton key={index} className="h-12 w-full rounded-lg" />
-        ))}
-      </div>
-      <Skeleton className="h-4 w-64 max-w-full rounded-md" />
-    </div>
-  );
-}
+const ROW_CLASSES = 'flex flex-wrap gap-2 *:flex-1 *:px-3';
 
 interface MobileWalletLinksProps {
   readonly links: readonly ResolvedWalletLink[];
   readonly onSelect?: (link: ResolvedWalletLink) => void;
 }
 
+export function MobileWalletLinksPlaceholder({ links }: Pick<MobileWalletLinksProps, 'links'>) {
+  const { wallet: text } = useText();
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-2.5 text-sm">
+      <Skeleton className="w-fit font-medium">
+        <span className="invisible">{text.openInAppHeading}</span>
+      </Skeleton>
+      <div className={ROW_CLASSES}>
+        {links.map(({ id, name }) => (
+          <ButtonSkeleton key={id}>
+            <bdi dir="ltr">{name}</bdi>
+          </ButtonSkeleton>
+        ))}
+      </div>
+      <div>
+        <Skeleton className="inline rounded-sm box-decoration-clone">
+          <span className="invisible">{text.openInAppHint}</span>
+        </Skeleton>
+      </div>
+    </div>
+  );
+}
+
 export function MobileWalletLinks({ links, onSelect }: MobileWalletLinksProps) {
   const { wallet: text } = useText();
-  if (links.length === 0) return null;
 
   return (
     <section
@@ -35,7 +43,7 @@ export function MobileWalletLinks({ links, onSelect }: MobileWalletLinksProps) {
       className="flex flex-col gap-2.5"
     >
       <p className="text-sm font-medium text-foreground">{text.openInAppHeading}</p>
-      <div className="grid grid-cols-1 gap-2">
+      <div className={ROW_CLASSES}>
         {links.map((link) => (
           <a
             key={link.id}
@@ -44,16 +52,9 @@ export function MobileWalletLinks({ links, onSelect }: MobileWalletLinksProps) {
             onClick={() => {
               onSelect?.(link);
             }}
-            className={cn(
-              buttonVariants({ variant: 'outline', size: 'lg' }),
-              'w-full justify-between bg-card shadow-surface hover:bg-accent/70',
-            )}
+            className={buttonVariants({ variant: 'outline' })}
           >
-            <span className="flex min-w-0 items-center gap-2.5">
-              <WalletIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              <bdi dir="ltr" className="truncate font-medium">{link.name}</bdi>
-            </span>
-            <ArrowUpRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
+            <bdi dir="ltr">{link.name}</bdi>
           </a>
         ))}
       </div>

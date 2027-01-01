@@ -119,8 +119,8 @@ export function PayApp({
             ref={main}
             id="main-content"
             className={cn(
-              'mx-auto w-full flex-1 px-4 py-6 outline-none sm:px-6',
-              isCheckout ? 'max-w-4xl sm:py-8' : 'max-w-4xl sm:py-10',
+              'mx-auto w-full max-w-4xl flex-1 px-4 outline-none sm:px-6',
+              isCheckout ? 'pt-1 pb-6 sm:pt-2' : 'py-6 sm:py-10',
               LOADING_CLASSES,
             )}
           >

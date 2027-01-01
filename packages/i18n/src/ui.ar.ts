@@ -35,6 +35,7 @@ export const uiAr: UiMessages = {
   testnet: 'اختبار',
   addressLabel: (network) => `عنوان الدفع على ${network}`,
   copyAddress: (network) => `نسخ عنوان ${network}`,
+  copyThisAddress: 'نسخ العنوان',
   checkMarkedGroup: (group) => `عندما تعرض محفظتك شاشة التأكيد، تحقق من ظهور ${group} في منتصف العنوان.`,
   checkingAddress: 'جار التحقق من عنوان الدفع',
   spellAddress: (groups, markedIndex, caseSensitive) =>

@@ -309,7 +309,7 @@ export function OpenCheckout({
         />
       )}
       <LoadBoundary loading={null}>
-        <CheckoutFooter payment={known} hasRef={live === null || isWaiting || isOnItsWay || isChannel} />
+        <CheckoutFooter payment={known} isChannel={isChannel} />
       </LoadBoundary>
     </div>
   );

@@ -87,7 +87,7 @@ export function ChannelCheckout({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 sm:min-h-0">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="info">{channelText.badge}</Badge>
           {latestAmount !== undefined ? (

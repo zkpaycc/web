@@ -1,15 +1,18 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { devices, expect, type Locator, type Page } from '@playwright/test';
 import type { Messages } from '@zkpay/i18n';
 import { NETWORKS } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { SUI_DEST } from '../test/chain-fixtures.ts';
-import { paymentAnswer, settlementAnswer, transferAnswer } from '../test/payment-answer.ts';
+import { SEEN, paymentAnswer, settlementAnswer, transferAnswer } from '../test/payment-answer.ts';
 import { MERCHANT, SOLANA_DEVNET, SUI_TESTNET, mint } from '../test/payments.ts';
 import { mockNetworks, type NetworkOptions } from './network.ts';
 import { installSuiWallet, installWallet } from './wallet.ts';
 
 export const WITH_ZKPAY = 'http://127.0.0.1:4273';
+
+const { userAgent, viewport, hasTouch } = devices['iPhone 15'];
+export const PHONE = { userAgent, viewport, hasTouch };
 
 export const PAYMENTS = {
   usdc: await mint(),
@@ -46,6 +49,7 @@ const testId = (name: string) => (page: Page): Locator => page.getByTestId(name)
 
 export const button = (page: Page, name: string): Locator => page.getByRole('button', { name, exact: true });
 export const shownAddress = (page: Page): Locator => page.locator('[data-slot="address-groups"]');
+export const qrCode = (page: Page): Locator => page.locator('[data-slot="qr-image"]');
 
 const expectOpen = (page: Page, title: string): Promise<void> =>
   expect(page.getByRole('dialog', { name: title })).toHaveCSS('opacity', '1');
@@ -98,6 +102,14 @@ const confirmed = (amount: string): Partial<Payment> => ({
   transfers: [transferAnswer(amount)],
 });
 
+const PAID: Partial<Payment> = {
+  status: 'paid',
+  settlement_status: 'forwarded',
+  redirect_url: 'https://shop.example/orders/2039',
+  settlements: [settlementAnswer()],
+  ...confirmed('25000000'),
+};
+
 export const SCREENS: readonly Screen[] = [
   screen('the checkout that the shop still prepares', { path: '/p/opening' }),
   checkout('the checkout', usdc),
@@ -106,6 +118,7 @@ export const SCREENS: readonly Screen[] = [
   checkout('the checkout on Solana', solana),
   checkout('the checkout on Sui', sui),
   checkout('the checkout with a wallet', usdc, { hasWallet: true }),
+  checkout('the checkout for any amount with a wallet', open, { hasWallet: true }),
   checkout('the checkout after the wallet has sent', usdc, {
     hasWallet: true,
     then: async (page, { pay }) => {
@@ -173,18 +186,8 @@ export const SCREENS: readonly Screen[] = [
     },
   }),
 
-  registered('a payment that the network has seen', usdc, {
-    status: 'seen',
-    received: { confirmed: '0', pending: '25000000' },
-    transfers: [transferAnswer('25000000', { status: 'detected' })],
-  }),
-  registered('the receipt', usdc, {
-    status: 'paid',
-    settlement_status: 'forwarded',
-    redirect_url: 'https://shop.example/orders/2039',
-    settlements: [settlementAnswer()],
-    ...confirmed('25000000'),
-  }),
+  registered('a payment that the network has seen', usdc, SEEN),
+  registered('a payment that is paid', usdc, PAID),
   registered('a payment that is partly paid', usdc, { status: 'partial', ...confirmed('20000000') }),
   registered(
     'the arrivals at a channel address',

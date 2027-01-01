@@ -4,6 +4,7 @@ import { CORE_TERM_TAGS, type Eip155Reader } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { encodeSolanaAssetTerm } from '@zkpay/sdk/solana';
+import { drawQr } from '@zkpay/ui/lib/draw-qr';
 import { RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -40,6 +41,7 @@ import { asksSanctionsList } from '../../test/sanctions-list.ts';
 import { OTHER_CONTRACTS } from '../../test/testnet-payments.ts';
 
 const API = 'https://api.example.test';
+const USDC_ON_BASE = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 const SOMEBODY_ELSE = '0x000000000000000000000000000000000000dEaD';
 
 const ACCOUNT_COST = /^Your wallet also pays about 0\.00076 SOL to open this address's USDC account/;
@@ -47,6 +49,11 @@ const ACCOUNT_COST = /^Your wallet also pays about 0\.00076 SOL to open this add
 const REUSABLE_NOTE = "Always copy this address from the seller's page, not from your wallet history.";
 
 const qrCode = () => document.querySelector<HTMLElement>('[data-qr-ecc]');
+function expectCodeFor(payload: string, ecc: 'M' | 'H'): void {
+  expect(qrCode()?.querySelector('path')?.getAttribute('d')).toBe(drawQr(payload, ecc).path);
+}
+const requestFor = ({ deposit }: MintedId, amount: number): string =>
+  `ethereum:${USDC_ON_BASE}@8453/transfer?address=${deposit.address}&uint256=${String(amount)}`;
 const addressGroup = () => screen.getByRole('group', { name: /payment address$/ });
 
 describe('the checkout of a payment that asks for 25 USDC on Base', () => {
@@ -65,7 +72,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
     expect(addressesInView()).toEqual([payment.deposit.address]);
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByText(REUSABLE_NOTE)).toBeNull();
-    expect(await screen.findAllByText(payment.ref)).toHaveLength(1);
+    expect(screen.queryByText('What this QR code contains')).toBeNull();
     expect(qrCode()?.dataset['qrEcc']).toBe('M');
     expect(document.title).toBe('Pay 25.00 USDC on Base - zkpay');
     expect(fetchFn).not.toHaveBeenCalled();
@@ -119,11 +126,14 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
     expect(await screen.findByText('Destination not checked, because the network gave no answer.')).toBeDefined();
   });
 
-  it('prepares the payer for the warnings of their wallet', async () => {
+  it('keeps the payment ref and the record for somebody who looks for help or for the details', async () => {
     openCheckout(payment, evmNetworkOf(payment));
+    await pressOnceThere('Payment details');
 
-    expect(await screen.findByText(/every payment gets a fresh address/)).toBeDefined();
-    expect(screen.getByText(/looks similar to one you used before, stop/)).toBeDefined();
+    const details = screen.getByRole('dialog', { name: 'Payment details' });
+    expect(within(details).getByText(payment.ref)).toBeDefined();
+    expect(within(details).getByRole('link', { name: 'Read-only record' })).toBeDefined();
+    expect(pageText().split(payment.ref)).toHaveLength(2);
   });
 
   describe('when only the balance tells what has arrived', () => {
@@ -150,7 +160,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'Received 20.00 USDC of 25.00 USDC' })).toBeDefined();
       expect(screen.getByRole('heading', { level: 2, name: 'Left to pay 5.00 USDC' })).toBeDefined();
       press('Wallet QR');
-      expect(screen.getByText(/uint256=5000000$/)).toBeDefined();
+      expectCodeFor(requestFor(payment, 5_000_000), 'M');
     });
   });
 
@@ -438,9 +448,7 @@ describe('the checkout of a payment on a network that tells whether an address c
     expect(await screen.findByText('Waiting for your payment')).toBeDefined();
     expect(screen.getByText(/^Computed on this device from the payment link/)).toBeDefined();
     press('Wallet QR');
-    expect(qrCode()?.dataset['qrEcc']).toBe('H');
-    expect(screen.getByText(payment.deposit.address, { selector: '[data-slot="payment-qr"] *' })).toBeDefined();
-    expect(pageText()).not.toContain('sui:pay');
+    expectCodeFor(payment.deposit.address, 'H');
   });
 
   it.each(OTHER_CONTRACTS)(
@@ -557,7 +565,7 @@ describe('the checkout of a payment that takes any amount', () => {
     fireEvent.change(screen.getByLabelText('How much are you paying?'), { target: { value: '12.5' } });
     press('Wallet QR');
 
-    expect(screen.getByText(/uint256=12500000$/)).toBeDefined();
+    expectCodeFor(requestFor(payment, 12_500_000), 'M');
     expect(screen.getByRole('img', { name: 'Scan with your wallet. Send exactly 12.50 USDC on Base.' })).toBeDefined();
   });
 

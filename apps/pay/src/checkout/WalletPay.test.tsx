@@ -67,6 +67,21 @@ describe('paying from an EVM wallet', () => {
     expect(screen.queryByRole('region', { name: 'Pay with your wallet' })).toBeNull();
   });
 
+  it.each([
+    ['warns of a wallet that holds too little', 24_999_999n, ['Your wallet holds only 24.999999 USDC.']],
+    ['does not warn of a wallet that holds exactly enough', 25_000_000n, []],
+  ])('%s', async (_, held, warnings) => {
+    installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, () => HASH));
+    const walletHolds: typeof fetch = (_url, init) => {
+      const { method } = JSON.parse(init?.body as string) as { method: string };
+      return Promise.resolve(Response.json({ result: `0x${(method === 'eth_call' ? held : 0n).toString(16)}` }));
+    };
+    openCheckout(payment, evmNetworkOf(payment), { options: { fetchFn: walletHolds } });
+
+    await screen.findByText('Your wallet holds no ETH for the network fee.');
+    expect(screen.queryAllByText(/^Your wallet holds only/).map(({ textContent }) => textContent)).toEqual(warnings);
+  });
+
   it('switches the network with one press and sends with the next', async () => {
     const send = vi.fn(() => HASH);
     const wallet = evmWallet(ANOTHER_CHAIN, send);
@@ -248,7 +263,9 @@ describe('paying from an EVM wallet', () => {
     });
     openCheckout(onBsc, evmNetworkOf(onBsc), { options: { fetchFn } });
 
-    expect(await screen.findByText('Your wallet holds no BNB for the network fee.')).toBeDefined();
+    await screen.findByText('Your wallet holds no BNB for the network fee.');
+    const payment = screen.getByRole('region', { name: 'Pay with your wallet' });
+    expect(within(payment).getByText('Your wallet holds no BNB for the network fee.')).toBeDefined();
   });
 
   it('says beforehand that a wallet asks to connect first', async () => {
