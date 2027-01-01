@@ -8,27 +8,54 @@ const ENCODED_URL = encodeURIComponent(PAGE_URL);
 const ENCODED_ORIGIN = encodeURIComponent(PAGE_ORIGIN);
 
 describe('VERIFIED_WALLET_BROWSE_LINKS', () => {
-  it('marks all five launch browse links verified with dated records', () => {
+  const SOLANA_MAINNET = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+  const SOLANA_DEVNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
+
+  it('marks all seven launch browse links verified with CAIP-2 scoping and dated records', () => {
+    expect(VERIFIED_WALLET_BROWSE_LINKS).toHaveLength(7);
     expect(
       VERIFIED_WALLET_BROWSE_LINKS.every(
         (entry) => entry.status === 'verified' && entry.testedAt !== undefined && entry.testedAt !== '',
       ),
     ).toBe(true);
-    expect(walletLinks({ family: 'eip155', pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN })).toEqual([
-      {
-        id: 'metamask-eip155',
-        name: 'MetaMask',
-        href: 'https://link.metamask.io/dapp/pay.zkpay.cc/p/zkpay1abc',
-        testedAt: '2026-12-31',
-      },
-      {
-        id: 'base-app-eip155',
-        name: 'Base App',
-        href: `https://go.cb-w.com/dapp?cb_url=${ENCODED_URL}`,
-        testedAt: '2026-12-31',
-      },
-    ]);
-    expect(walletLinks({ family: 'solana', pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN })).toEqual([
+
+    for (const caip2 of ['eip155:1', 'eip155:8453', 'eip155:56', 'eip155:11155111', 'eip155:84532']) {
+      expect(walletLinks({ family: 'eip155', caip2, pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN })).toEqual([
+        {
+          id: 'metamask-eip155',
+          name: 'MetaMask',
+          href: 'https://link.metamask.io/dapp/pay.zkpay.cc/p/zkpay1abc',
+          testedAt: '2026-12-31',
+        },
+        {
+          id: 'base-app-eip155',
+          name: 'Base App',
+          href: `https://go.cb-w.com/dapp?cb_url=${ENCODED_URL}`,
+          testedAt: '2026-12-31',
+        },
+        {
+          id: 'phantom-eip155',
+          name: 'Phantom',
+          href: `https://phantom.com/ul/browse/${ENCODED_URL}?ref=${ENCODED_ORIGIN}`,
+          testedAt: '2026-12-31',
+        },
+      ]);
+    }
+
+    expect(
+      walletLinks({ family: 'eip155', caip2: 'eip155:97', pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN }).map(
+        (link) => link.id,
+      ),
+    ).toEqual(['metamask-eip155', 'base-app-eip155']);
+
+    expect(
+      walletLinks({
+        family: 'solana',
+        caip2: SOLANA_MAINNET,
+        pageUrl: PAGE_URL,
+        pageOrigin: PAGE_ORIGIN,
+      }),
+    ).toEqual([
       {
         id: 'phantom-solana',
         name: 'Phantom',
@@ -41,18 +68,55 @@ describe('VERIFIED_WALLET_BROWSE_LINKS', () => {
         href: `https://solflare.com/ul/v1/browse/${ENCODED_URL}?ref=${ENCODED_ORIGIN}`,
         testedAt: '2026-12-31',
       },
-    ]);
-    expect(walletLinks({ family: 'sui', pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN })).toEqual([
       {
-        id: 'slush-sui',
-        name: 'Slush',
-        href: `https://my.slush.app/browse/${PAGE_URL}`,
+        id: 'metamask-solana',
+        name: 'MetaMask',
+        href: 'https://link.metamask.io/dapp/pay.zkpay.cc/p/zkpay1abc',
         testedAt: '2026-12-31',
       },
     ]);
+
+    expect(
+      walletLinks({ family: 'solana', caip2: SOLANA_DEVNET, pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN }).map(
+        (link) => link.id,
+      ),
+    ).toEqual(['phantom-solana', 'solflare-solana']);
+
+    for (const caip2 of ['sui:mainnet', 'sui:testnet']) {
+      expect(walletLinks({ family: 'sui', caip2, pageUrl: PAGE_URL, pageOrigin: PAGE_ORIGIN })).toEqual([
+        {
+          id: 'slush-sui',
+          name: 'Slush',
+          href: `https://my.slush.app/browse/${PAGE_URL}`,
+          testedAt: '2026-12-31',
+        },
+      ]);
+    }
   });
 
-  it('expands all five launch templates to exact allowlisted HTTPS URLs', () => {
+  it('promotes preferredId to index 0 while preserving the order of other links', () => {
+    expect(
+      walletLinks({
+        family: 'eip155',
+        caip2: 'eip155:8453',
+        preferredId: 'phantom-eip155',
+        pageUrl: PAGE_URL,
+        pageOrigin: PAGE_ORIGIN,
+      }).map((link) => link.id),
+    ).toEqual(['phantom-eip155', 'metamask-eip155', 'base-app-eip155']);
+
+    expect(
+      walletLinks({
+        family: 'eip155',
+        caip2: 'eip155:8453',
+        preferredId: 'unknown-wallet',
+        pageUrl: PAGE_URL,
+        pageOrigin: PAGE_ORIGIN,
+      }).map((link) => link.id),
+    ).toEqual(['metamask-eip155', 'base-app-eip155', 'phantom-eip155']);
+  });
+
+  it('expands all seven launch templates to exact allowlisted HTTPS URLs', () => {
     const expanded = Object.fromEntries(
       VERIFIED_WALLET_BROWSE_LINKS.map((entry) => [
         entry.id,
@@ -63,8 +127,10 @@ describe('VERIFIED_WALLET_BROWSE_LINKS', () => {
     expect(expanded).toEqual({
       'metamask-eip155': 'https://link.metamask.io/dapp/pay.zkpay.cc/p/zkpay1abc',
       'base-app-eip155': `https://go.cb-w.com/dapp?cb_url=${ENCODED_URL}`,
+      'phantom-eip155': `https://phantom.com/ul/browse/${ENCODED_URL}?ref=${ENCODED_ORIGIN}`,
       'phantom-solana': `https://phantom.com/ul/browse/${ENCODED_URL}?ref=${ENCODED_ORIGIN}`,
       'solflare-solana': `https://solflare.com/ul/v1/browse/${ENCODED_URL}?ref=${ENCODED_ORIGIN}`,
+      'metamask-solana': 'https://link.metamask.io/dapp/pay.zkpay.cc/p/zkpay1abc',
       'slush-sui': `https://my.slush.app/browse/${PAGE_URL}`,
     });
   });

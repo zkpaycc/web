@@ -14,7 +14,11 @@ import { coinName, formatMoney, isUnlisted } from '../money.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import { useSolanaCosts, usualSolanaCosts } from '../solana-costs.ts';
 import { readTypedAmount } from '../typed-amount.ts';
-import type { BrowserWallet } from '../wallets/browser-wallets.ts';
+import {
+  rememberBrowseWallet,
+  useRecentBrowseWallet,
+  type BrowserWallet,
+} from '../wallets/browser-wallets.ts';
 import { MobileWalletLinks, MobileWalletLinksPlaceholder } from '../wallets/MobileWalletLinks.tsx';
 import { isMobileBrowser } from './phone-link.ts';
 import { PaymentAddress } from './PaymentAddress.tsx';
@@ -73,14 +77,18 @@ export function PayCard({
     !isRemainder && due !== undefined && costs.minimum !== undefined && due < costs.minimum;
   const isTooSmallForWallet = isTooSmallForManual && costs.isRecipientEmpty === true;
   const hasWallet = wallets.length > 0 && !isAmountUnknowable;
+  const browseFamily = terms.decoded.familyName;
+  const preferredBrowseId = useRecentBrowseWallet(browseFamily);
   const candidateBrowseLinks =
     !hasWallet &&
     !isAmountUnknowable &&
-    terms.decoded.familyName !== undefined &&
+    browseFamily !== undefined &&
     isMobileBrowser() &&
     typeof window !== 'undefined'
       ? walletLinks({
-          family: terms.decoded.familyName,
+          family: browseFamily,
+          caip2: display.caip2,
+          preferredId: preferredBrowseId,
           pageUrl: window.location.href,
           pageOrigin: window.location.origin,
           ...(browseLinkEntries === undefined ? {} : { entries: browseLinkEntries }),
@@ -186,7 +194,13 @@ export function PayCard({
       onBalanceWarnings={handleBalanceWarnings}
     />
   ) : browseLinks.length > 0 ? (
-    <MobileWalletLinks links={browseLinks} />
+    <MobileWalletLinks
+      links={browseLinks}
+      onSelect={(link) => {
+        if (browseFamily === undefined) return;
+        rememberBrowseWallet(browseFamily, link.id);
+      }}
+    />
   ) : payment === undefined && candidateBrowseLinks.length > 0 ? (
     <MobileWalletLinksPlaceholder count={candidateBrowseLinks.length} />
   ) : null;

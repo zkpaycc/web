@@ -20,7 +20,11 @@ const NO_NAMED_NETWORK = [
   "ExportNamedDeclaration[source.value='@zkpay/registry'] > ExportSpecifier[local.name='NETWORKS']",
 ].map((selector) => ({ selector, message: FROM_THE_REGISTRY }));
 
-const FILES_THAT_CHOOSE_A_NETWORK = ['packages/ui/src/lib/suggested-networks.ts', 'apps/pay/src/sanctions-check.ts'];
+const FILES_THAT_CHOOSE_A_NETWORK = [
+  'packages/ui/src/lib/suggested-networks.ts',
+  'apps/pay/src/sanctions-check.ts',
+  'packages/wallets/src/verified.ts',
+];
 
 const DESIGN_SYSTEM_FILES = [
   'packages/ui/{src,gallery}/**/*.{ts,tsx}',

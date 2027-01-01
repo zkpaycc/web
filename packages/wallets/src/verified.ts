@@ -1,3 +1,4 @@
+import { NETWORKS } from '@zkpay/registry';
 import type { WalletBrowseEntry } from './links.ts';
 
 /**
@@ -27,6 +28,23 @@ export const VERIFIED_WALLET_BROWSE_LINKS: readonly WalletBrowseEntry[] = Object
     record: 'docs/07-ux/wallets.md',
   },
   {
+    id: 'phantom-eip155',
+    name: 'Phantom',
+    family: 'eip155',
+    chains: Object.freeze([
+      NETWORKS.ETHEREUM,
+      NETWORKS.BASE,
+      NETWORKS.BSC,
+      NETWORKS.SEPOLIA,
+      NETWORKS.BASE_SEPOLIA,
+    ]),
+    host: 'phantom.com',
+    template: 'https://phantom.com/ul/browse/{pageUrl}?ref={pageOrigin}',
+    status: 'verified',
+    testedAt: '2026-12-31',
+    record: 'docs/07-ux/wallets.md',
+  },
+  {
     id: 'phantom-solana',
     name: 'Phantom',
     family: 'solana',
@@ -42,6 +60,17 @@ export const VERIFIED_WALLET_BROWSE_LINKS: readonly WalletBrowseEntry[] = Object
     family: 'solana',
     host: 'solflare.com',
     template: 'https://solflare.com/ul/v1/browse/{pageUrl}?ref={pageOrigin}',
+    status: 'verified',
+    testedAt: '2026-12-31',
+    record: 'docs/07-ux/wallets.md',
+  },
+  {
+    id: 'metamask-solana',
+    name: 'MetaMask',
+    family: 'solana',
+    chains: Object.freeze([NETWORKS.SOLANA_MAINNET]),
+    host: 'link.metamask.io',
+    template: 'https://link.metamask.io/dapp/{pageUrlNoScheme}',
     status: 'verified',
     testedAt: '2026-12-31',
     record: 'docs/07-ux/wallets.md',

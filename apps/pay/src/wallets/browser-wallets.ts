@@ -84,6 +84,35 @@ function useRecentWallet(family: string | undefined): string | null {
   return useSyncExternalStore(subscribe, getSnapshot, () => null);
 }
 
+const browseListeners = new Set<() => void>();
+
+function lastBrowseWalletKey(family: string): string {
+  return `zkpay.lastBrowseWallet.${family}`;
+}
+
+export function readLastBrowseWallet(family: string): string | null {
+  return readSetting(lastBrowseWalletKey(family));
+}
+
+export function rememberBrowseWallet(family: string, id: string): void {
+  saveSetting(lastBrowseWalletKey(family), id);
+  for (const listener of browseListeners) listener();
+}
+
+export function useRecentBrowseWallet(family: string | undefined): string | null {
+  const subscribe = useCallback((listener: () => void) => {
+    browseListeners.add(listener);
+    return () => {
+      browseListeners.delete(listener);
+    };
+  }, []);
+  const getSnapshot = useCallback(
+    () => (family === undefined ? null : readLastBrowseWallet(family)),
+    [family],
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, () => null);
+}
+
 export function evmChainId(caip2: string): number {
   return Number(caip2.slice('eip155:'.length));
 }

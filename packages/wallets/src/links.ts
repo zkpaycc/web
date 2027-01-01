@@ -9,6 +9,7 @@ export interface WalletBrowseEntry {
   readonly id: string;
   readonly name: string;
   readonly family: WalletLinkFamily;
+  readonly chains?: readonly string[];
   readonly host: string;
   readonly template: string;
   readonly status: WalletLinkStatus;
@@ -97,11 +98,15 @@ export function fillBrowseTemplate(entry: WalletBrowseEntry, context: PageLinkCo
 
 export function walletLinks({
   family,
+  caip2,
+  preferredId,
   pageUrl,
   pageOrigin,
   entries = VERIFIED_WALLET_BROWSE_LINKS,
 }: {
   readonly family: WalletLinkFamily;
+  readonly caip2?: string | undefined;
+  readonly preferredId?: string | null | undefined;
   readonly pageUrl: string;
   readonly pageOrigin: string;
   readonly entries?: readonly WalletBrowseEntry[];
@@ -109,6 +114,7 @@ export function walletLinks({
   const resolved: ResolvedWalletLink[] = [];
   for (const entry of entries) {
     if (entry.family !== family) continue;
+    if (entry.chains !== undefined && (caip2 === undefined || !entry.chains.includes(caip2))) continue;
     if (entry.status !== 'verified') continue;
     if (entry.testedAt === undefined || entry.testedAt === '') continue;
     const href = fillBrowseTemplate(entry, { pageUrl, pageOrigin });
@@ -119,6 +125,13 @@ export function walletLinks({
       href,
       testedAt: entry.testedAt,
     });
+  }
+  if (preferredId !== undefined && preferredId !== null && preferredId !== '') {
+    const index = resolved.findIndex((link) => link.id === preferredId);
+    if (index > 0) {
+      const [picked] = resolved.splice(index, 1);
+      if (picked !== undefined) resolved.unshift(picked);
+    }
   }
   return Object.freeze(resolved);
 }
