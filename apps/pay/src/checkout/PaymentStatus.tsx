@@ -10,10 +10,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Money } from '../components/Money.tsx';
 import { StatusCard } from '../components/StatusCard.tsx';
 import { Transactions } from '../components/Transactions.tsx';
-import { usePayEnvironment } from '../environment.ts';
+import { useCheckoutLink } from '../environment.ts';
 import { useLanguage, useText } from '../language.tsx';
 import type { VerifiedPayment } from '../pipeline.ts';
-import { isForwarded, type PaymentProgress } from '../payment-progress.ts';
+import type { PaymentProgress } from '../payment-progress.ts';
 import { confirmationTimeOn, formatStopwatch } from './confirmation-time.ts';
 import { PAY_REGISTRY } from '../registry.ts';
 import { isDoneForPayer, isFastReturn } from './fast-return.ts';
@@ -23,6 +23,7 @@ import { ShopExitButton } from './ShopExitButton.tsx';
 import type { StatusAnswers } from './status-text.ts';
 import { sortTransfersNewestFirst, TransferActivity } from './TransferActivity.tsx';
 import type { AutoReturn } from './use-auto-return.ts';
+import { useFirstKnown } from './use-first-known.ts';
 
 function stepsDone(status: string, live: Payment): number | undefined {
   if (isPaid(live)) return 2;
@@ -63,16 +64,6 @@ function isSameTxSettlement(live: Payment): boolean {
     transferHashes.size === swept.length &&
     swept.every(({ tx_hash: hash }) => transferHashes.has(hash.toLowerCase()))
   );
-}
-
-function DeliveryLine({ live }: { readonly live: Payment }) {
-  const { steps: text } = useText();
-  const message = isSameTxSettlement(live)
-    ? text.deliverySameTx
-    : isForwarded(live)
-      ? text.deliveryDone
-      : text.deliveryPending;
-  return <p className="text-xs text-muted-foreground">{message}</p>;
 }
 
 function ElapsedWaitingMeta({
@@ -163,18 +154,13 @@ function Facts({ payment, live, received, status }: FactsProps) {
               <Money amount={received - asked} coin={payment.coin} />
             </Fact>
           </>
-        ) : isPaid(live) ? (
+        ) : isPaid(live) && received !== asked ? (
           <Fact name={text.amount}>
             <Money amount={received} coin={payment.coin} />
           </Fact>
         ) : null}
-        {isPaid(live) ? (
-          <>
-            <Fact name={text.network}>{payment.display.networkName}</Fact>
-            {Number.isFinite(paidAt) ? (
-              <Fact name={text.time}>{formatLocalTime(new Date(paidAt), locale)}</Fact>
-            ) : null}
-          </>
+        {isPaid(live) && Number.isFinite(paidAt) ? (
+          <Fact name={text.time}>{formatLocalTime(new Date(paidAt), locale)}</Fact>
         ) : null}
         {showActivity ? (
           sameTx ? null : <Transactions name={text.forward} transactions={swept} />
@@ -199,34 +185,33 @@ interface NextStepsProps {
   readonly live: Payment;
   readonly exit: ShopExit | undefined;
   readonly autoReturn: AutoReturn;
+  readonly statusLink: string;
   readonly onOpenReceipt: () => void;
 }
 
-function NextSteps({ live, exit, autoReturn: { secondsLeft, stay }, onOpenReceipt }: NextStepsProps) {
+function NextSteps({ live, exit, autoReturn: { countdown, stay }, statusLink, onOpenReceipt }: NextStepsProps) {
   const { receipt: text, fastReturn: fastText } = useText();
-  const { href } = usePayEnvironment();
-  const receiptUrl = new URL(href(`/p/${live.id}`), window.location.href).href;
-
   return (
     <div className="flex flex-col gap-3">
-      {exit === undefined || secondsLeft === undefined ? null : (
-        <p className="text-sm font-medium text-foreground tabular-nums" role="status">
-          {fastText.returningIn(exit.host, secondsLeft)}
-        </p>
+      {countdown === undefined ? null : (
+        <div className="flex flex-wrap items-center gap-x-1 text-sm">
+          <p role="timer" className="font-medium tabular-nums">
+            {countdown}
+          </p>
+          <Button variant="link" size="sm" onClick={stay}>
+            {fastText.stay}
+          </Button>
+        </div>
       )}
       <div className="flex flex-wrap gap-2 max-sm:*:w-full">
         {exit === undefined ? null : <ShopExitButton exit={exit} look={{ size: 'lg' }} />}
-        {secondsLeft === undefined ? null : (
-          <Button variant="outline" size="lg" onClick={stay}>
-            {fastText.stayForReceipt}
-          </Button>
-        )}
         {isPaid(live) ? (
           <Button variant="outline" size="lg" onClick={onOpenReceipt}>
             {text.viewReceipt}
           </Button>
-        ) : null}
-        <CopyButton size="lg" value={receiptUrl} label={isPaid(live) ? text.copyLink : fastText.copyStatusLink} />
+        ) : (
+          <CopyButton size="lg" value={statusLink} label={fastText.copyStatusLink} />
+        )}
       </div>
     </div>
   );
@@ -267,7 +252,6 @@ export function PaymentStatus({
   onOpenReceipt,
 }: PaymentStatusProps) {
   const { fastReturn: fastText } = useText();
-  const { href } = usePayEnvironment();
   const { status, received } = progress;
   const asked = payment.decoded.terms.amount;
   const done = live === null ? undefined : stepsDone(status, live);
@@ -279,7 +263,8 @@ export function PaymentStatus({
     : [answers.safe, answers.next, answers.blindSpot].filter((line) => line !== undefined);
   const look = fastReturn ? { variant: 'success' as const, Icon: CircleCheckIcon } : statusLook(status);
   const showProgressBar = asked !== undefined && (status === 'partial' || status === 'below_minimum');
-  const statusLink = new URL(href(`/p/${payment.id}`), window.location.href).href;
+  const statusLink = useCheckoutLink(payment.id);
+  const doneAtFirst = useFirstKnown(done) ?? 0;
   const [receivedAtFirst] = useState(received);
   const isNews = animate || received !== receivedAtFirst;
 
@@ -295,12 +280,7 @@ export function PaymentStatus({
       news={isNews ? String(received) : undefined}
     >
       {showProgressBar ? <PartialProgressBar received={received} asked={asked} label={heading} /> : null}
-      {done === undefined ? null : (
-        <div className="flex flex-col gap-2">
-          <ProgressSteps done={done} />
-          {live !== null && isPaid(live) ? <DeliveryLine live={live} /> : null}
-        </div>
-      )}
+      {done === undefined ? null : <ProgressSteps done={done} fillsLast={done > doneAtFirst} />}
       {live !== null && status === 'seen' && !fastReturn ? (
         <ElapsedWaitingMeta
           caip2={payment.display.caip2}
@@ -313,6 +293,7 @@ export function PaymentStatus({
           live={live}
           exit={exit}
           autoReturn={autoReturn}
+          statusLink={statusLink}
           onOpenReceipt={onOpenReceipt}
         />
       ) : null}

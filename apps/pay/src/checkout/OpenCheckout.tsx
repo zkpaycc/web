@@ -1,4 +1,4 @@
-import type { StatusText } from '@zkpay/i18n';
+import { isPaid } from '@zkpay/sdk';
 import { Button } from '@zkpay/ui/components/button';
 import { useAnnounce } from '@zkpay/ui/components/ui-provider';
 import { useFocusAfterAlert } from '@zkpay/ui/lib/use-focus-after-alert';
@@ -40,14 +40,16 @@ const ReceiptView = lazy(() => import('./ReceiptView.tsx'));
 
 const EMPTY_STATE: PayStateParams = { open: [] };
 
-function useStatusNews(state: string | undefined, { happened, next }: StatusText): void {
+function useStatusNews(state: string | undefined, sentences: string, countdown: string | undefined): void {
   const announce = useAnnounce();
-  const lastState = useRef(state);
+  const last = useRef({ state, isCounting: false });
   useEffect(() => {
-    const isNews = lastState.current !== undefined && lastState.current !== state;
-    lastState.current = state;
-    if (isNews) announce(`${happened}. ${next}`);
-  }, [state, happened, next, announce]);
+    const isCounting = countdown !== undefined;
+    const isNewState = last.current.state !== undefined && last.current.state !== state;
+    const startsCounting = isCounting && !last.current.isCounting;
+    last.current = { state, isCounting };
+    if (isNewState || startsCounting) announce(isCounting ? `${sentences} ${countdown}` : sentences);
+  }, [state, sentences, countdown, announce]);
 }
 
 interface PayAgainProps {
@@ -162,7 +164,7 @@ export function OpenCheckout({
   const exit = shopExitOf({ stage, isChannel, live, popupBridge });
   const isStageKnown = live !== null || (known !== undefined && isWaiting);
   const wasDoneAtOpen = useFirstKnown(isStageKnown ? stage === 'done' : undefined);
-  const isReceipt = state.view === 'receipt';
+  const isReceipt = state.view === 'receipt' && live !== null && isPaid(live);
   const autoReturn = useAutoReturn({
     exit,
     seconds: isChannel || isReceipt || isOnItsWay ? 0 : (live?.auto_redirect_seconds ?? 0),
@@ -188,7 +190,11 @@ export function OpenCheckout({
     known === undefined
       ? { happened: statusText.checking, next: statusText.checkingNext }
       : describeStatus(progress, live, known, language);
-  useStatusNews(known === undefined ? undefined : `${status} ${String(received)}`, answers);
+  useStatusNews(
+    known === undefined ? undefined : `${status} ${String(received)}`,
+    `${answers.happened}. ${answers.next}`,
+    autoReturn.countdown,
+  );
   usePageTitle(isWaiting || isChannel ? describeRequest(due, coin, display.networkName, language) : answers.happened);
 
   const isUnchecked = payment?.crossCheck.kind === 'unchecked' && !isRevealed;
@@ -199,12 +205,13 @@ export function OpenCheckout({
 
   if (isReceipt && known !== undefined) {
     return (
-      <LoadBoundary loading={null}>
+      <LoadBoundary loading={<div className="min-h-svh" />}>
         <div className={hasTransitioned ? 'motion-safe:animate-stage-enter' : undefined}>
           <ReceiptView
             payment={known}
             live={live}
             received={received}
+            exit={exit}
             onBack={() => {
               navigateState({ ...state, view: undefined });
             }}

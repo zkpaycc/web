@@ -27,6 +27,12 @@ export function focusMovesTo(find: () => Element): Promise<void> {
   });
 }
 
+export function catchJsonDownload(): () => Promise<unknown> {
+  const files: Blob[] = [];
+  Object.assign(URL, { createObjectURL: (file: Blob) => `blob:${String(files.push(file))}` });
+  return async () => JSON.parse((await files[0]?.text()) ?? '') as unknown;
+}
+
 export function press(name: string | RegExp): void {
   const button = screen.getByRole('button', { name });
   button.focus();

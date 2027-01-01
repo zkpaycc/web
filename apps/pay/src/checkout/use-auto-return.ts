@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
+import { useText } from '../language.tsx';
 import type { ShopExit } from './shop-exit.ts';
 
 const SECOND = 1_000;
@@ -11,11 +12,12 @@ interface AutoReturnOptions {
 }
 
 export interface AutoReturn {
-  readonly secondsLeft: number | undefined;
+  readonly countdown: string | undefined;
   readonly stay: () => void;
 }
 
 export function useAutoReturn({ exit, seconds, wasDoneAtOpen }: AutoReturnOptions): AutoReturn {
+  const { fastReturn: text } = useText();
   const [isOver, setIsOver] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number>();
   const isCounting = exit?.isDone === true && wasDoneAtOpen === false && seconds > 0 && !isOver;
@@ -45,7 +47,7 @@ export function useAutoReturn({ exit, seconds, wasDoneAtOpen }: AutoReturnOption
   }, [isCounting, seconds]);
 
   return {
-    secondsLeft: isCounting ? (secondsLeft ?? seconds) : undefined,
+    countdown: isCounting ? text.returningIn(exit.host, secondsLeft ?? seconds) : undefined,
     stay: () => {
       setIsOver(true);
     },
