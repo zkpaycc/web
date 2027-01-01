@@ -76,6 +76,12 @@ export function settlementAnswer(changes: Partial<Settlement> = {}): Settlement 
   };
 }
 
+export const SEEN: Partial<Payment> = {
+  status: 'seen',
+  received: { confirmed: '0', pending: '25000000' },
+  transfers: [transferAnswer('25000000', { status: 'detected' })],
+};
+
 export function zkpayKnowing(payment: Payment): typeof fetch {
   return (url, init) => {
     if (asksSanctionsList(init)) return Promise.resolve(Response.json({ result: `0x${'0'.repeat(64)}` }));

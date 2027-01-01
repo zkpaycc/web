@@ -1,7 +1,10 @@
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { test } from '@zkpay/ui/browser-checks';
 import type { Payment } from '@zkpay/sdk';
-import { paymentAnswer, transferAnswer } from '../test/payment-answer.ts';
+import { SEEN, paymentAnswer, transferAnswer } from '../test/payment-answer.ts';
 import { mint } from '../test/payments.ts';
 import { mockNetworks, type MockedNetworks } from './network.ts';
 import { WITH_ZKPAY } from './screens.ts';
@@ -9,12 +12,6 @@ import { WITH_ZKPAY } from './screens.ts';
 const SHOP = 'https://shop.example';
 const SECONDS = 2;
 
-const SEEN: Partial<Payment> = {
-  status: 'seen',
-  received: { confirmed: '0', pending: '25000000' },
-  transfers: [transferAnswer('25000000', { status: 'detected' })],
-  sequence: 2,
-};
 const PAID: Partial<Payment> = {
   status: 'paid',
   amount_status: 'paid',
@@ -35,6 +32,7 @@ const waitingChannel = paymentAnswer(channel, { kind: 'per_customer', amount: nu
 const shopPage = (checkoutUrl: string): string => `
   <title>Shop</title>
   <button onclick="window.open('${checkoutUrl}#mode=popup&opener=${encodeURIComponent(SHOP)}', 'zkpay', 'popup,width=800,height=760')">Pay</button>
+  <button onclick="window.open('${WITH_ZKPAY}/p/opening#mode=popup', 'zkpay', 'popup,width=800,height=760')">Order first</button>
   <script>
     window.heard = [];
     addEventListener('message', ({ data }) => heard.push(data.type.split(':').at(-1) + ' ' + data.status));
@@ -92,7 +90,7 @@ test('a popup tells the shop how the payment goes, and closes itself once it is 
   const popup = await openPopup(shop);
   await expect(popup.getByRole('button', { name: 'Back to shop.example' })).toBeVisible();
 
-  await networks.announce({ ...waiting, ...SEEN });
+  await networks.announce({ ...waiting, ...SEEN, sequence: 2 });
   await expect(popup.getByRole('button', { name: 'Back to shop.example' })).toBeVisible();
   const closed = popup.waitForEvent('close');
   await networks.announce({ ...waiting, ...PAID });
@@ -135,4 +133,35 @@ test('a popup of a channel closes as done once money has arrived, also after a j
   await leaveBy(popup, 'Return to shop.example');
 
   await expect.poll(async () => (await heardAt(shop)).at(-1)).toBe('done arrivals');
+});
+
+test('a popup that waits for its payment tells the shop that it is there', async ({ context }) => {
+  const { shop } = await visitShop(context, waiting);
+  const [popup] = await Promise.all([
+    shop.waitForEvent('popup'),
+    shop.getByRole('button', { name: 'Order first' }).click(),
+  ]);
+
+  await expect(popup.getByRole('heading', { name: 'Opening the checkout' })).toBeVisible();
+  await expect.poll(() => heardAt(shop)).toEqual(['opening undefined']);
+});
+
+test('a popup that the browser cut off from the shop closes itself', async ({ context }) => {
+  await mockNetworks(context);
+  // Browsers ignore this header on the answers that a test makes up.
+  const server = createServer((_, response) => {
+    response.writeHead(200, { 'content-type': 'text/html', 'cross-origin-opener-policy': 'same-origin' });
+    response.end(shopPage(''));
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const shop = await context.newPage();
+  await shop.goto(`http://127.0.0.1:${String((server.address() as AddressInfo).port)}/`);
+
+  const opened = context.waitForEvent('page');
+  await shop.getByRole('button', { name: 'Order first' }).click();
+  const popup = await opened;
+
+  await expect.poll(() => popup.isClosed()).toBe(true);
+  expect(await heardAt(shop)).toEqual([]);
+  server.close();
 });

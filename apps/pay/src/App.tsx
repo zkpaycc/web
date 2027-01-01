@@ -29,7 +29,7 @@ function Screen({ route, opened, onNavigate }: ScreenProps & { readonly onNaviga
     case 'pay':
       return <CheckoutScreen idText={route.id} state={route.state} onNavigate={onNavigate} />;
     case 'opening':
-      return <OpeningScreen />;
+      return <OpeningScreen isPopup={route.state.mode === 'popup'} />;
     case 'create':
       return <CreateScreen key={opened} />;
     default:
