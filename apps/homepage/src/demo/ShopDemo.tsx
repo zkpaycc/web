@@ -1,5 +1,5 @@
 import { openZkpayCheckout, type CheckoutMode } from '@zkpay/checkout';
-import type { Payment } from '@zkpay/sdk';
+import type { PayerPayment } from '@zkpay/sdk';
 import { Button, buttonVariants } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { CheckboxField } from '@zkpay/ui/components/checkbox-field';
@@ -22,7 +22,7 @@ const CHECKOUT_MODES = [
 ] as const;
 
 interface OrderCardProps extends Visit {
-  readonly payment: Payment | undefined;
+  readonly payment: PayerPayment | undefined;
   readonly checkoutUrl: string;
   readonly onReset: () => void;
 }
@@ -94,7 +94,9 @@ export function ShopDemo({ endpoints, wallet }: ShopDemoProps) {
       onSeen: hasPaid,
       onPaid: hasPaid,
       onClose: () => {
-        setVisit((now) => (now?.stage === 'paying' ? { order, stage: 'left' } : now));
+        setVisit((now) =>
+          now?.stage === 'paying' && now.order.paymentId === paymentId ? { order, stage: 'left' } : now,
+        );
       },
     });
   };

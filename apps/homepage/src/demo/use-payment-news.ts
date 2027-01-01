@@ -1,5 +1,5 @@
 import { watchZkpayPayment } from '@zkpay/checkout';
-import { formatAssetAmount, type Payment, type PaymentTransfer } from '@zkpay/sdk';
+import { formatAssetAmount, type PayerPayment, type PaymentTransfer } from '@zkpay/sdk';
 import { useEffect, useState } from 'react';
 import { COIN, type Endpoints } from './settings.ts';
 
@@ -9,7 +9,7 @@ interface NewsItem {
 }
 
 export interface PaymentNews {
-  readonly payment: Payment | undefined;
+  readonly payment: PayerPayment | undefined;
   readonly items: readonly NewsItem[];
 }
 
@@ -26,7 +26,7 @@ export function usePaymentNews(
   paymentId: string | undefined,
   { apiUrl, realtimeUrl }: Pick<Endpoints, 'apiUrl' | 'realtimeUrl'>,
 ): PaymentNews {
-  const [payment, setPayment] = useState<Payment>();
+  const [payment, setPayment] = useState<PayerPayment>();
   const [items, setItems] = useState<readonly NewsItem[]>([]);
 
   useEffect(() => {

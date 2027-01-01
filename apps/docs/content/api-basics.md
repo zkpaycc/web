@@ -46,7 +46,7 @@ curl https://api.zkpay.cc/v2/payments \
 
 For 24 hours the same key with the same body returns the same payment, as it is now, with the header `Idempotent-Replayed: true`. The same key with another body is refused with `idempotency_conflict`.
 
-The SDK does this by itself. With a key it sends an `Idempotency-Key` and retries with the same key; without a key it creates the payment id first and retries with the same id. If an anonymous `createPayment` still ends in a `TransportError`, look for the payment with `getPayment(error.paymentId)` before you create another one.
+The SDK does this by itself. With a key it sends an `Idempotency-Key` and retries with the same key; without a key it creates the payment id first and retries with the same id. If `createPayment` still fails because nobody answered (`TransportError`) or the API was busy (`ZkpayApiError`), the payment may exist all the same. With a key, call `createPayment` again with the same options and `idempotencyKey: error.idempotencyKey`. Without one, look for the payment with `getPayment(error.paymentId)` before you create another one.
 
 ## Read the warnings
 

@@ -56,7 +56,7 @@ zkpay runs the same check only on the target network when you create a payment o
 
 | Network | What does not work |
 | --- | --- |
-| Ethereum, Base, BNB Smart Chain | A contract that refuses the network's own coin |
+| Ethereum, Base, BNB Smart Chain | A contract that refuses the network's own coin, or a token contract |
 | Solana | A token account or a program. Use the address of the wallet |
 | Sui | The id of an object. Use the address of the wallet |
 

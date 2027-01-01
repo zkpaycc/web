@@ -730,6 +730,7 @@ export const payEn = {
     failed: 'Something went wrong on this page. No link was created.',
     refused: {
       destination_rejects_native: 'This contract refuses the coin of the network, so it could not receive your money.',
+      destination_is_token: 'This is a token contract, not a wallet. Enter your wallet address.',
       destination_executable: 'This is a Solana program, not a wallet. Enter your wallet address.',
       destination_token_account: 'This is a token account. Enter the address of the wallet that owns it.',
       destination_program_owned: 'This address belongs to a program, not to a wallet. Enter your wallet address.',

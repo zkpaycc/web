@@ -122,7 +122,7 @@ export async function pay(orderId: string): Promise<void> {
 }
 ```
 
-The elements `<zkpay-pay-button>` and `<zkpay-channel>` work in every framework after one call of `registerZkpayElements` from `@zkpay/checkout/elements`. In Vue, set the compiler option `isCustomElement: (tag) => tag.startsWith('zkpay-')`.
+The elements `<zkpay-pay-button>` and `<zkpay-channel>` work in every framework after one call of `registerZkpayElements` from `@zkpay/checkout/elements`. In Vue, set the compiler option `isCustomElement: (tag) => tag.startsWith('zkpay-')`. With a Content Security Policy, `<zkpay-channel>` and `watchZkpayPayment` need `https://api.zkpay.cc` and `wss://rt.zkpay.cc` in `connect-src`.
 
 ## Python
 

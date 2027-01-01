@@ -917,7 +917,7 @@ export type components = {
         };
         readonly ApiErrorBodyDto: {
             /**
-             * @description What went wrong, for your software to act on. Known values: `action_signature_invalid`, `action_signature_required`, `asset_not_supported`, `delivery_in_progress`, `deposit_mismatch`, `destination_already_active`, `destination_already_retired`, `destination_invalid`, `destination_managed_by_account`, `destination_not_pinned`, `destination_rejects_native`, `endpoint_inactive`, `endpoint_unreachable`, `forbidden`, `idempotency_conflict`, `internal_error`, `invalid_id`, `invalid_key`, `invalid_request`, `kind_not_supported`, `network_not_active`, `no_merchant`, `not_found`, `owner_not_removable`, `payment_already_registered`, `quote_expired`, `rate_limited`, `request_too_large`, `role_not_allowed`, `scheme_issuance_closed`, `service_unavailable`, `siwe_chain_unsupported`, `siwe_invalid`, `too_many_endpoints`, `unauthorized`, `unknown_term`, `unsupported_anchor`, `unsupported_family`, `unsupported_scheme`, `wallet_already_linked`, `webhook_url_not_allowed`.
+             * @description What went wrong, for your software to act on. Known values: `action_signature_invalid`, `action_signature_required`, `asset_not_supported`, `delivery_in_progress`, `deposit_mismatch`, `destination_already_active`, `destination_already_retired`, `destination_invalid`, `destination_is_token`, `destination_managed_by_account`, `destination_not_pinned`, `destination_rejects_native`, `endpoint_inactive`, `endpoint_unreachable`, `forbidden`, `idempotency_conflict`, `internal_error`, `invalid_id`, `invalid_key`, `invalid_request`, `kind_not_supported`, `network_not_active`, `no_merchant`, `not_found`, `owner_not_removable`, `payment_already_registered`, `quote_expired`, `rate_limited`, `request_too_large`, `role_not_allowed`, `scheme_issuance_closed`, `service_unavailable`, `siwe_chain_unsupported`, `siwe_invalid`, `too_many_endpoints`, `unauthorized`, `unknown_term`, `unsupported_anchor`, `unsupported_family`, `unsupported_scheme`, `wallet_already_linked`, `webhook_url_not_allowed`.
              * @example invalid_id
              */
             readonly code: string;
@@ -2681,7 +2681,7 @@ export type components = {
              */
             readonly return_on?: "detected" | "confirmed";
             /**
-             * @description Send `true` to get the payment channel you already have for the same `reference_id`, network, asset and destination, or a new one if there is none. You also get a new one after zkpay has moved to a new contract. It needs a token, a `reference_id` and the kind `per_customer`.
+             * @description Send `true` to get the payment channel you already have for the same `reference_id`, network, asset, destination, `amount` and `quote_expiry`, or a new one if there is none. An expiry that moves with every request therefore gives a new channel each time. You also get a new one after zkpay has moved to a new contract. It needs a token, a `reference_id` and the kind `per_customer`.
              * @example false
              */
             readonly reuse_channel?: boolean;

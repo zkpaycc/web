@@ -46,6 +46,7 @@ try {
 | `quote_expired` | 422 | `quote_expiry` is less than a minute away or in the past |
 | `destination_invalid` | 422 | The wallet is not a valid address, or it belongs to another network |
 | `destination_rejects_native` | 422 | The wallet is a contract that refuses the network's own coin. [Use another one](/destinations) |
+| `destination_is_token` | 422 | The wallet is a token contract, and nobody could take the money out of it again. [Use another one](/destinations) |
 | `destination_managed_by_account` | 409 | With a key, leave `destination` out. Your account always uses its active destination from the dashboard |
 | `destination_not_pinned` | 422 | With a key: you have no active destination for this network yet, or a pre-minted `id` does not pay your active destination. Set it in the dashboard |
 | `idempotency_conflict` | 409 | You used the same `Idempotency-Key` for another request |
