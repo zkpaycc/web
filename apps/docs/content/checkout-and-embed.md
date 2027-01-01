@@ -38,7 +38,7 @@ const { payment, checkoutUrl } = await zkpay.createPayment({
   network: 'base-sepolia',
   asset: 'USDC',
   amount: parseAssetAmount('12.50', 'base-sepolia', 'USDC'),
-  redirectUrl: 'https://shop.example/thanks',
+  redirectUrl: 'https://shop.example/thanks?order=1042',
   cancelUrl: 'https://shop.example/cart',
   autoRedirectSeconds: 5,
 });
@@ -49,9 +49,11 @@ console.log(payment.id, checkoutUrl);
 | Field in the API | In the SDK | What it does |
 | --- | --- | --- |
 | `redirect_url` | `redirectUrl` | The page your customer goes to after paying |
-| `cancel_url` | `cancelUrl` | The link back to your shop before paying |
-| `auto_redirect_seconds` | `autoRedirectSeconds` | How long the checkout waits before it goes back by itself: 0 to 60 seconds, where 0 turns it off |
+| `cancel_url` | `cancelUrl` | The link back to your shop while money is still missing |
+| `auto_redirect_seconds` | `autoRedirectSeconds` | How long the checkout waits after the payment before it goes back by itself: 0 to 60 seconds, where 0 turns it off. It does that once. Opened again, the link shows the receipt |
 | `return_on` | `returnOn` | `confirmed` waits for the confirmation, `detected` is Fast Return |
+
+zkpay adds nothing to these links, so put your own order number in them, and you know which order your customer comes back for.
 
 Links have to use `https`. On testnets, `http://localhost` works too. Set defaults for your whole account under [Payment settings](https://app.zkpay.cc/settings/payments), and leave the fields out.
 
@@ -72,14 +74,21 @@ Choose in the [payment settings](https://app.zkpay.cc/settings/payments) when it
 
 ## Open a popup
 
-On a desktop the checkout can open in a window of its own, so your shop stays open behind it:
+On a desktop the checkout can open in a window of its own, so your shop stays open behind it. Call `openZkpayCheckout` in the click handler and pass it the promise of the link. The window opens at once, and goes on to the checkout when your server has created the payment:
 
 ```ts
 import { openZkpayCheckout } from '@zkpay/checkout';
 
-export function startPopupCheckout(checkoutUrl: string): void {
-  openZkpayCheckout({
-    checkoutUrl,
+async function createPayment(): Promise<string> {
+  const response = await fetch('/api/orders', { method: 'POST' });
+  if (!response.ok) throw new Error('The order failed');
+  const { checkoutUrl } = (await response.json()) as { checkoutUrl: string };
+  return checkoutUrl;
+}
+
+export async function buy(): Promise<void> {
+  await openZkpayCheckout({
+    checkoutUrl: createPayment(),
     mode: 'popup',
     onSeen: ({ paymentId }) => {
       console.log('The money is on its way', paymentId);
@@ -87,14 +96,28 @@ export function startPopupCheckout(checkoutUrl: string): void {
     onPaid: ({ paymentId }) => {
       console.log('Confirmed', paymentId);
     },
-    onCancel: () => {
-      console.log('The customer came back without paying');
+    onClose: (lastMessage) => {
+      console.log('The window is closed', lastMessage?.status);
     },
   });
 }
 ```
 
-Call it inside a click handler, or the browser blocks the window. If the window is blocked, or the browser window is narrower than 640 pixels, the checkout opens as a redirect instead.
+Don't wait for your server before you call it. Browsers block a window that opens seconds after the click. If `createPayment` fails, the window closes and `openZkpayCheckout` rejects with the same error. If you have the link already, pass it as a string.
+
+If the window is blocked, or the browser window is narrower than 640 pixels, the checkout opens as a redirect instead.
+
+The window closes by itself, and `onClose` always comes last. `onUpdate` hears of every change on the way:
+
+| How it ends | What you get before `onClose` | `status` in `onClose` |
+| --- | --- | --- |
+| The customer paid, and the window closes | `onSeen`, `onPaid`, `onDone` | `paid` |
+| The same with Fast Return, before the confirmation | `onSeen`, `onDone` | `seen` |
+| The customer goes back without paying | `onCancel` | `waiting` |
+| The customer leaves after paying a part | Neither `onDone` nor `onCancel` | `partial` |
+| The customer closes the window | Whatever had happened by then | The last one that the checkout knew, or nothing if it was still loading |
+
+Money can still arrive after the window is closed. Use these calls for what your page shows, and [webhooks](/webhooks) for what your shop ships.
 
 Your page must not send `Cross-Origin-Opener-Policy: same-origin`, because that cuts the connection between the two windows. Use `same-origin-allow-popups`.
 
