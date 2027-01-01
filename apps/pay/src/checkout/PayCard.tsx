@@ -1,16 +1,12 @@
 import { Button } from '@zkpay/ui/components/button';
-import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { TextField } from '@zkpay/ui/components/text-field';
-import { cn } from 'cn';
 import { walletLinks, type WalletBrowseEntry } from '@zkpay/wallets';
-import { AlertTriangleIcon } from 'lucide-react';
-import { useCallback, useState, type ReactNode, type Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { AmountToPay } from '../components/AmountToPay.tsx';
-import { SpokenNote } from '../components/SpokenNote.tsx';
 import { SplitCard } from '../components/SplitCard.tsx';
 import { UncheckedAddress } from '../components/UncheckedAddress.tsx';
 import { useLanguage } from '../language.tsx';
-import { coinName, formatMoney, isUnlisted } from '../money.ts';
+import { coinName, isUnlisted } from '../money.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import { useSolanaCosts, usualSolanaCosts } from '../solana-costs.ts';
 import { readTypedAmount } from '../typed-amount.ts';
@@ -66,10 +62,6 @@ export function PayCard({
   const costs = useSolanaCosts(payment) ?? usualSolanaCosts(terms);
   const [typed, setTyped] = useState('');
   const [showAmountInput, setShowAmountInput] = useState(false);
-  const [balanceWarnings, setBalanceWarnings] = useState<readonly string[]>([]);
-  const handleBalanceWarnings = useCallback((warnings: readonly string[]) => {
-    setBalanceWarnings(warnings);
-  }, []);
   const isAmountUnknowable = due === undefined && isUnlisted(coin);
   const typedAmount = readTypedAmount(typed, coin, costs, language);
   const amount = due ?? typedAmount.amount;
@@ -79,12 +71,11 @@ export function PayCard({
   const hasWallet = wallets.length > 0 && !isAmountUnknowable;
   const browseFamily = terms.decoded.familyName;
   const preferredBrowseId = useRecentBrowseWallet(browseFamily);
-  const candidateBrowseLinks =
+  const browseLinks =
     !hasWallet &&
     !isAmountUnknowable &&
     browseFamily !== undefined &&
-    isMobileBrowser() &&
-    typeof window !== 'undefined'
+    isMobileBrowser()
       ? walletLinks({
           family: browseFamily,
           caip2: display.caip2,
@@ -94,8 +85,7 @@ export function PayCard({
           ...(browseLinkEntries === undefined ? {} : { entries: browseLinkEntries }),
         })
       : [];
-  const browseLinks = payment !== undefined ? candidateBrowseLinks : [];
-  const hasWalletRail = hasWallet || candidateBrowseLinks.length > 0;
+  const isCopyInTitle = !isChannel && (hasWallet || browseLinks.length > 0);
   const collapseAmount = isChannel && due === undefined && !hasWallet && !showAmountInput;
   const isUsdStablecoin = coin.symbol === 'USDC' || coin.symbol === 'USDT';
   const quickAmounts = isChannel && isUsdStablecoin ? STABLECOIN_QUICK_AMOUNTS : undefined;
@@ -148,24 +138,8 @@ export function PayCard({
     </div>
   );
 
-  const disclosures = (
-    <div className="divide-y border-t">
-      <Disclosure title={text.address.walletWarning}>
-        <p>{text.address.lookalike}</p>
-      </Disclosure>
-      <Disclosure title={text.address.fromExchange}>
-        <ul className="list-disc space-y-1 ps-5">
-          <li>{text.address.exchangeNetwork(display.networkName)}</li>
-          {due === undefined ? null : <li>{text.address.exchangeAmount(formatMoney(due, coin, language))}</li>}
-          <li>{text.address.exchangeMemo}</li>
-          <li>{text.address.exchangeMinimum}</li>
-        </ul>
-      </Disclosure>
-    </div>
-  );
-
   const addressSection = (
-    <div className={cn('flex flex-col gap-4', hasWalletRail && !isChannel && 'border-t pt-5')}>
+    <div className="flex flex-col gap-4">
       {payment === undefined ? null : <UncheckedAddress payment={payment} />}
       <PaymentAddress
         ref={addressRef}
@@ -173,10 +147,10 @@ export function PayCard({
         payment={payment}
         due={due}
         isChannel={isChannel}
-        isMainWay={isChannel || !hasWalletRail}
+        isCopyInTitle={isCopyInTitle}
+        isCopyMainAction={!hasWallet && !isCopyInTitle}
         costs={costs}
       />
-      {isChannel ? <div className="md:hidden">{disclosures}</div> : null}
     </div>
   );
 
@@ -191,9 +165,10 @@ export function PayCard({
       onSent={onSent}
       quickAmounts={quickAmounts}
       onPickQuickAmount={setTyped}
-      onBalanceWarnings={handleBalanceWarnings}
     />
-  ) : browseLinks.length > 0 ? (
+  ) : browseLinks.length === 0 ? null : payment === undefined ? (
+    <MobileWalletLinksPlaceholder links={browseLinks} />
+  ) : (
     <MobileWalletLinks
       links={browseLinks}
       onSelect={(link) => {
@@ -201,9 +176,7 @@ export function PayCard({
         rememberBrowseWallet(browseFamily, link.id);
       }}
     />
-  ) : payment === undefined && candidateBrowseLinks.length > 0 ? (
-    <MobileWalletLinksPlaceholder count={candidateBrowseLinks.length} />
-  ) : null;
+  );
 
   if (gate !== undefined) {
     return (
@@ -216,22 +189,8 @@ export function PayCard({
   return (
     <SplitCard
       header={header}
-      side={
-        <div className="flex flex-col gap-4">
-          <PaymentCode terms={terms} payment={payment} amount={amount} />
-          {isChannel ? <div className="hidden md:block">{disclosures}</div> : null}
-        </div>
-      }
-      footer={
-        balanceWarnings.length > 0 || footer !== null ? (
-          <div className="flex flex-col gap-3">
-            {balanceWarnings.length > 0 ? (
-              <SpokenNote variant="warning" Icon={AlertTriangleIcon} lines={balanceWarnings} />
-            ) : null}
-            {footer}
-          </div>
-        ) : null
-      }
+      side={<PaymentCode terms={terms} payment={payment} amount={amount} />}
+      footer={footer}
     >
       {whatToSend}
       {isChannel ? (

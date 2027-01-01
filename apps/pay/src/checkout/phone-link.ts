@@ -10,9 +10,14 @@ export function phoneCheckoutUrlFor(
   return `${origin}${loc.pathname}#/p/${id}`;
 }
 
+/** A narrow window on a computer is no phone: whoever pays there can scan a code with one. */
+export function isPhone(): boolean {
+  return isMobileBrowser() && !window.matchMedia('(min-width: 768px)').matches;
+}
+
 export function isMobileBrowser(
-  userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent,
-  maxTouchPoints = typeof navigator === 'undefined' ? 0 : navigator.maxTouchPoints,
+  userAgent = navigator.userAgent,
+  maxTouchPoints = navigator.maxTouchPoints,
 ): boolean {
   return /Android|iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1);
 }

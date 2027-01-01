@@ -40,7 +40,7 @@ import { ExternalLink, Link } from '@zkpay/ui/components/link';
 import { PasteButton } from '@zkpay/ui/components/paste-button';
 import { SelectField } from '@zkpay/ui/components/select-field';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@zkpay/ui/components/sheet';
-import { Skeleton } from '@zkpay/ui/components/skeleton';
+import { ButtonSkeleton, Skeleton } from '@zkpay/ui/components/skeleton';
 import { StopScreen } from '@zkpay/ui/components/stop-screen';
 import {
   Table,
@@ -164,6 +164,9 @@ function Cards() {
           <CardContent>
             <p className="text-sm">Body text sits here.</p>
             <Skeleton className="h-4 w-2/3" />
+            <ButtonSkeleton>
+              <span>Save</span>
+            </ButtonSkeleton>
           </CardContent>
           <CardFooter>
             <Button>Save</Button>
@@ -342,6 +345,8 @@ function Payment() {
             <AddressBlock address={EVM_ADDRESS} network="Base" caseSensitive={false} />
             <AddressBlock address={SOLANA_ADDRESS} network="Solana" caseSensitive label="Recipient address" copyable={false} />
             <AddressPlaceholder network="Base" characters={EVM_ADDRESS.length} />
+            <AddressBlock address={EVM_ADDRESS} network="BNB Smart Chain" caseSensitive={false} isCopyInTitle />
+            <AddressPlaceholder network="BNB Smart Chain" characters={EVM_ADDRESS.length} isCopyInTitle />
             <IdText id={PAYMENT_ID} />
           </CardContent>
         </Card>

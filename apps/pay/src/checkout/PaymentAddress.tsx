@@ -15,7 +15,8 @@ interface PaymentAddressProps {
   readonly payment: VerifiedPayment | undefined;
   readonly due: bigint | undefined;
   readonly isChannel: boolean;
-  readonly isMainWay: boolean;
+  readonly isCopyInTitle: boolean;
+  readonly isCopyMainAction: boolean;
   readonly costs: SolanaCosts;
 }
 
@@ -25,7 +26,8 @@ export function PaymentAddress({
   payment,
   due,
   isChannel,
-  isMainWay,
+  isCopyInTitle,
+  isCopyMainAction,
   costs,
 }: PaymentAddressProps) {
   const language = useLanguage();
@@ -37,7 +39,11 @@ export function PaymentAddress({
   return (
     <div className="flex flex-col gap-2">
       {payment === undefined ? (
-        <AddressPlaceholder network={networkName} characters={addressLength(decoded)} />
+        <AddressPlaceholder
+          network={networkName}
+          characters={addressLength(decoded)}
+          isCopyInTitle={isCopyInTitle}
+        />
       ) : (
         <AddressBlock
           ref={ref}
@@ -45,28 +51,21 @@ export function PaymentAddress({
           address={payment.deposit.address}
           network={networkName}
           caseSensitive={caseSensitive}
-          copyVariant={isMainWay ? 'default' : 'outline'}
+          copyVariant={isCopyMainAction ? 'default' : 'outline'}
+          isCopyInTitle={isCopyInTitle}
         />
       )}
       {isComputedHere(terms, payment, apiBaseUrl) ? <Note>{text.computedHere}</Note> : null}
       {isChannel ? <Note>{text.channelNote}</Note> : null}
       <AddressNotes terms={terms} costs={costs} />
-      {isChannel ? null : (
-        <div className="mt-1 divide-y border-t">
-          <Disclosure title={text.walletWarning}>
-            <p>{text.firstSend}</p>
-            <p>{text.lookalike}</p>
-          </Disclosure>
-          <Disclosure title={text.fromExchange}>
-            <ul className="list-disc space-y-1 ps-5">
-              <li>{text.exchangeNetwork(networkName)}</li>
-              {due === undefined ? null : <li>{text.exchangeAmount(formatMoney(due, coin, language))}</li>}
-              <li>{text.exchangeMemo}</li>
-              <li>{text.exchangeMinimum}</li>
-            </ul>
-          </Disclosure>
-        </div>
-      )}
+      <Disclosure title={text.fromExchange} className="border-t">
+        <ul className="list-disc space-y-1 ps-5">
+          <li>{text.exchangeNetwork(networkName)}</li>
+          {due === undefined ? null : <li>{text.exchangeAmount(formatMoney(due, coin, language))}</li>}
+          <li>{text.exchangeMemo}</li>
+          <li>{text.exchangeMinimum}</li>
+        </ul>
+      </Disclosure>
     </div>
   );
 }

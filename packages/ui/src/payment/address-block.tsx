@@ -1,13 +1,15 @@
 import { markedGroup } from '@zkpay/core';
 import { cn } from 'cn';
+import { CopyIcon } from 'lucide-react';
 import { useId, useMemo, type ComponentProps } from 'react';
 import type { ButtonProps } from '@zkpay/ui/components/button';
 import { CopyButton } from '@zkpay/ui/components/copy-button';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
-import { Skeleton } from '@zkpay/ui/components/skeleton';
+import { ButtonSkeleton, Skeleton } from '@zkpay/ui/components/skeleton';
 import { useUiStrings } from '@zkpay/ui/components/ui-provider';
 
 const BLOCK_CLASSES = 'flex min-w-0 flex-col gap-2';
+const TITLE_ROW_CLASSES = 'flex flex-wrap items-center justify-between gap-x-3 gap-y-2';
 const FRAME_CLASSES = 'flex flex-col gap-3 rounded-xl border bg-muted/65 p-3 sm:p-4 dark:bg-muted/80';
 /** Margins instead of spaces, so that a copy by hand gets the address in one piece. */
 const GROUP_CLASSES = 'me-2 inline-block last:me-0';
@@ -39,6 +41,7 @@ interface AddressBlockProps extends ComponentProps<'div'> {
   readonly label?: string;
   readonly copyable?: boolean;
   readonly copyVariant?: ButtonProps['variant'];
+  readonly isCopyInTitle?: boolean;
 }
 
 function AddressBlock({
@@ -48,6 +51,7 @@ function AddressBlock({
   label,
   copyable = true,
   copyVariant = 'outline',
+  isCopyInTitle = false,
   className,
   children,
   ...props
@@ -58,6 +62,15 @@ function AddressBlock({
   const title = label ?? strings.addressLabel(network);
   const check = marked >= 0 ? strings.checkMarkedGroup(groups[marked] ?? '') : undefined;
   const spoken = marked >= 0 ? strings.spellAddress(groups, marked, caseSensitive) : address;
+  const copy = copyable ? (
+    <CopyButton
+      value={address}
+      label={isCopyInTitle ? strings.copyThisAddress : strings.copyAddress(network)}
+      variant={copyVariant}
+      {...(isCopyInTitle ? { size: 'sm' } : { className: 'w-full' })}
+      announcement={check === undefined ? undefined : `${strings.copied}. ${check}`}
+    />
+  ) : null;
 
   return (
     <div
@@ -67,23 +80,18 @@ function AddressBlock({
       className={cn(BLOCK_CLASSES, className)}
       {...props}
     >
-      <span id={titleId} className="text-sm font-medium">
-        {title}
-      </span>
+      <div className={TITLE_ROW_CLASSES}>
+        <span id={titleId} className="text-sm font-medium">
+          {title}
+        </span>
+        {isCopyInTitle ? copy : null}
+      </div>
       <div className={FRAME_CLASSES}>
         <CopyValue data-slot="address-groups" aria-hidden="true" className="text-base/loose">
           <AddressGroups groups={groups} marked={marked} />
         </CopyValue>
         <span className="sr-only select-none">{`${title}: ${spoken}`}</span>
-        {copyable ? (
-          <CopyButton
-            value={address}
-            label={strings.copyAddress(network)}
-            variant={copyVariant}
-            className="w-full"
-            announcement={check === undefined ? undefined : `${strings.copied}. ${check}`}
-          />
-        ) : null}
+        {isCopyInTitle ? null : copy}
       </div>
       {copyable && check !== undefined ? (
         <p className="text-sm text-pretty text-muted-foreground">{check}</p>
@@ -96,15 +104,24 @@ function AddressBlock({
 interface AddressPlaceholderProps {
   readonly network: string;
   readonly characters: number;
+  readonly isCopyInTitle?: boolean;
 }
 
 /** An address that is still being checked must not be in the page yet. */
-function AddressPlaceholder({ network, characters }: AddressPlaceholderProps) {
+function AddressPlaceholder({ network, characters, isCopyInTitle = false }: AddressPlaceholderProps) {
   const strings = useUiStrings();
   const { groups } = markedGroup('0'.repeat(characters));
   return (
     <div data-slot="address-placeholder" aria-busy="true" className={BLOCK_CLASSES}>
-      <span className="text-sm font-medium">{strings.addressLabel(network)}</span>
+      <div className={TITLE_ROW_CLASSES}>
+        <span className="text-sm font-medium">{strings.addressLabel(network)}</span>
+        {isCopyInTitle ? (
+          <ButtonSkeleton size="sm">
+            <CopyIcon />
+            <span>{strings.copyThisAddress}</span>
+          </ButtonSkeleton>
+        ) : null}
+      </div>
       <div className={FRAME_CLASSES}>
         <div dir="ltr" aria-hidden="true" className="font-mono text-base/loose">
           {groups.map((group, index) => (
@@ -114,7 +131,7 @@ function AddressPlaceholder({ network, characters }: AddressPlaceholderProps) {
           ))}
         </div>
         <span className="sr-only">{strings.checkingAddress}</span>
-        <Skeleton className="h-11 rounded-lg bg-border" />
+        {isCopyInTitle ? null : <Skeleton className="h-11 rounded-lg bg-border" />}
       </div>
       <div aria-hidden="true" className="text-sm text-pretty">
         <Skeleton className="inline rounded-sm box-decoration-clone">

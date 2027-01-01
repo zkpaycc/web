@@ -287,8 +287,9 @@ describe('the way back from a checkout in a popup', () => {
 
   it('opens the record in a new tab, so that the checkout stays in the window', async () => {
     openPopup(single, NOTHING);
+    await pressOnceThere('Payment details');
 
-    const record = await screen.findByRole('link', { name: /^Read-only record/ });
+    const record = screen.getByRole('link', { name: /^Read-only record/ });
     expect(record.getAttribute('target')).toBe('_blank');
   });
 });

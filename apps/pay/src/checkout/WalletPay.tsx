@@ -1,7 +1,7 @@
 import { markedGroup } from '@zkpay/core';
 import { Button } from '@zkpay/ui/components/button';
 import { CopyValue } from '@zkpay/ui/components/copy-value';
-import { CircleCheckIcon, LoaderCircleIcon, WalletIcon } from 'lucide-react';
+import { AlertTriangleIcon, CircleCheckIcon, LoaderCircleIcon, WalletIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Note } from '../components/Note.tsx';
 import { SpokenNote } from '../components/SpokenNote.tsx';
@@ -82,9 +82,8 @@ interface WalletPayProps {
   readonly obstacle: string | undefined;
   readonly isContractBusy: boolean;
   readonly onSent: (transfer: SentTransfer) => void;
-  readonly quickAmounts?: readonly string[] | undefined;
-  readonly onPickQuickAmount?: ((value: string) => void) | undefined;
-  readonly onBalanceWarnings: (warnings: readonly string[]) => void;
+  readonly quickAmounts: readonly string[] | undefined;
+  readonly onPickQuickAmount: (value: string) => void;
 }
 
 export function WalletPay({
@@ -97,7 +96,6 @@ export function WalletPay({
   onSent,
   quickAmounts,
   onPickQuickAmount,
-  onBalanceWarnings,
 }: WalletPayProps) {
   const language = useLanguage();
   const { wallet: text } = language.text;
@@ -125,23 +123,12 @@ export function WalletPay({
   }, [terms.display.caip2, connectedAddress, tokenContract, amount, options.rpcOverrideUrls, fetchFn]);
 
   const hint = obstacle ?? (amount === undefined ? text.amountFirst : undefined);
-  const lowToken =
-    amount !== undefined && balances?.token !== undefined && balances.token < amount ? balances.token : undefined;
-  const lowGas =
-    tokenContract !== undefined && balances?.native !== undefined && balances.native === 0n;
-
+  const isShort = amount !== undefined && balances?.token !== undefined && balances.token < amount;
+  const hasNoGas = tokenContract !== undefined && balances?.native === 0n;
   const balanceWarnings = [
-    ...(lowToken !== undefined && amount !== undefined
-      ? [text.balanceShort(formatMoney(lowToken, terms.coin, language), formatMoney(amount, terms.coin, language))]
-      : []),
-    ...(lowGas ? [text.noGas(coinName(nativeCoinOf(terms.display.caip2), language))] : []),
+    ...(isShort ? [text.balanceShort(formatMoney(balances.token, terms.coin, language))] : []),
+    ...(hasNoGas ? [text.noGas(coinName(nativeCoinOf(terms.display.caip2), language))] : []),
   ];
-  const warningsKey = balanceWarnings.join('\n');
-
-  useEffect(() => {
-    onBalanceWarnings(warningsKey === '' ? [] : warningsKey.split('\n'));
-  }, [warningsKey, onBalanceWarnings]);
-
   if (main === undefined) return null;
 
   const pay = async (wallet: BrowserWallet): Promise<void> => {
@@ -178,7 +165,7 @@ export function WalletPay({
 
   return (
     <section aria-label={text.heading} data-pay-control="true" className="flex flex-col gap-3">
-      {quickAmounts !== undefined && quickAmounts.length > 0 && onPickQuickAmount !== undefined ? (
+      {quickAmounts === undefined ? null : (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground">{text.quickAmounts}</span>
           {quickAmounts.map((preset) => (
@@ -195,7 +182,7 @@ export function WalletPay({
             </Button>
           ))}
         </div>
-      ) : null}
+      )}
       <WalletButtons
         wallets={wallets}
         actionOf={(wallet) => actionOf(wallet, terms, amount, language)}
@@ -203,23 +190,27 @@ export function WalletPay({
         busy={notice?.kind === 'confirm' || notice?.kind === 'submitted' ? notice.wallet : undefined}
         onChoose={(wallet) => void pay(wallet)}
       />
+      {balanceWarnings.length === 0 ? (
+        <Note>{text.plainTransfer}</Note>
+      ) : (
+        <SpokenNote variant="warning" Icon={AlertTriangleIcon} lines={balanceWarnings} />
+      )}
       {hint === undefined ? null : <Note>{hint}</Note>}
       {notice === undefined || payment === undefined ? null : (
         <div key={notice.kind} className="min-h-14 motion-safe:animate-stage-enter">
           <WalletNotice notice={notice} payment={payment} />
         </div>
       )}
-      <div className="flex flex-col gap-1 text-sm text-pretty text-muted-foreground">
+      <Note>
         {main.connection === undefined ? (
-          <p>{text.connectFirst}</p>
+          text.connectFirst
         ) : (
-          <p>
+          <>
             {text.payingFrom} <CopyValue className="text-foreground">{shorten(main.connection.address)}</CopyValue>
             {main.connection.isOnNetwork ? null : ` (${text.onAnotherNetwork})`}
-          </p>
+          </>
         )}
-        <p>{text.plainTransfer}</p>
-      </div>
+      </Note>
     </section>
   );
 }

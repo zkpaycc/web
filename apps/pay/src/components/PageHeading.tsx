@@ -3,21 +3,24 @@ import { useEffect, useRef } from 'react';
 
 interface PageHeadingProps {
   readonly takesFocus?: boolean;
+  readonly scrollsIntoViewOn?: string | undefined;
   readonly children: string;
 }
 
-export function PageHeading({ takesFocus = false, children }: PageHeadingProps) {
+function scrollUpTo(heading: HTMLElement): void {
+  if (heading.getBoundingClientRect().top >= 0) return;
+  const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: isReduced ? 'instant' : 'smooth' });
+}
+
+export function PageHeading({ takesFocus = false, scrollsIntoViewOn, children }: PageHeadingProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (!takesFocus) return;
     const node = heading.current;
-    node?.focus({ preventScroll: true });
-    const rect = node?.getBoundingClientRect();
-    if (rect !== undefined && rect.top < 0) {
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
-    }
-  }, [takesFocus]);
+    if (node === null) return;
+    if (takesFocus) node.focus({ preventScroll: true });
+    if (takesFocus || scrollsIntoViewOn !== undefined) scrollUpTo(node);
+  }, [takesFocus, scrollsIntoViewOn]);
 
   return (
     <h1

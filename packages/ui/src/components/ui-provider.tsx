@@ -35,6 +35,7 @@ export interface UiStrings {
   readonly testnet: string;
   readonly addressLabel: (network: string) => string;
   readonly copyAddress: (network: string) => string;
+  readonly copyThisAddress: string;
   readonly checkMarkedGroup: (group: string) => string;
   readonly checkingAddress: string;
   readonly spellAddress: (groups: readonly string[], markedIndex: number, caseSensitive: boolean) => string;

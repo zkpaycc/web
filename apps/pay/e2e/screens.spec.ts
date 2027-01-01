@@ -4,7 +4,7 @@ import { getSnapshot } from '@zkpay/registry';
 import { checkScreen, doubleLetters, findMisfits, measureLayoutShift, pressTab, test } from '@zkpay/ui/browser-checks';
 import { paymentAnswer } from '../test/payment-answer.ts';
 import { mockNetworks } from './network.ts';
-import { PAYMENTS, SCREENS, WITH_ZKPAY, shownAddress } from './screens.ts';
+import { PAYMENTS, PHONE, SCREENS, WITH_ZKPAY, shownAddress } from './screens.ts';
 
 const { usdc } = PAYMENTS;
 const NARROW_PHONE = { width: 320, height: 740 };
@@ -84,7 +84,7 @@ test.describe('English screens', () => {
 
 for (const locale of SUPPORTED_LOCALES.filter((code) => code !== 'en')) {
   test.describe(`${locale} screens`, () => {
-    test.use({ locale, viewport: NARROW_PHONE });
+    test.use({ ...PHONE, locale, viewport: NARROW_PHONE });
     const direction = localeDirection(locale);
 
     for (const { name, show } of SCREENS) {
@@ -108,33 +108,24 @@ for (const locale of SUPPORTED_LOCALES.filter((code) => code !== 'en')) {
 test.describe('layout shift while loading', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium measures it');
 
-  for (const { name, show } of SCREENS.filter(({ name, isFirstView }) => isFirstView && name !== OPENS_WITH_NEWS)) {
-    test(name, async ({ page, browser, baseURL }) => {
-      await test.step('a phone', async () => {
-        await page.setViewportSize({ width: 375, height: 740 });
-        const readShift = await measureLayoutShift(page);
-        await show(page, englishMessages);
+  const DEVICES = {
+    'a phone': { ...PHONE, viewport: { width: 375, height: 740 } },
+    'a desktop': { viewport: { width: 1280, height: 900 } },
+  };
 
-        const { score, moved } = await readShift();
-        expect(score, moved.join('\n')).toBeLessThan(0.05);
-      });
+  for (const [device, options] of Object.entries(DEVICES)) {
+    test.describe(`on ${device}`, () => {
+      test.use(options);
 
-      await test.step('a desktop', async () => {
-        const context = await browser.newContext({
-          ...(baseURL === undefined ? {} : { baseURL }),
-          viewport: { width: 1280, height: 900 },
-        });
-        try {
-          const desktopPage = await context.newPage();
-          const readShift = await measureLayoutShift(desktopPage);
-          await show(desktopPage, englishMessages);
+      for (const { name, show } of SCREENS.filter(({ name, isFirstView }) => isFirstView && name !== OPENS_WITH_NEWS)) {
+        test(name, async ({ page }) => {
+          const readShift = await measureLayoutShift(page);
+          await show(page, englishMessages);
 
           const { score, moved } = await readShift();
           expect(score, moved.join('\n')).toBeLessThan(0.05);
-        } finally {
-          await context.close();
-        }
-      });
+        });
+      }
     });
   }
 });

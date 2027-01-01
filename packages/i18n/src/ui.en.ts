@@ -34,6 +34,7 @@ export const uiEn = {
   testnet: 'TEST',
   addressLabel: (network: string) => `${network} payment address`,
   copyAddress: (network: string) => `Copy ${network} address`,
+  copyThisAddress: 'Copy address',
   checkMarkedGroup: (group: string) =>
     `When your wallet shows the confirm screen, check that ${group} appears in the middle of the address.`,
   checkingAddress: 'Checking the payment address',
