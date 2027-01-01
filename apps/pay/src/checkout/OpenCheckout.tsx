@@ -292,7 +292,7 @@ export function OpenCheckout({
 
   const payAgain = (
     <PayAgain
-      key={sent?.nth}
+      key={`pay-again-${String(sent?.nth ?? 0)}`}
       label={isOnItsWay ? walletText.payAgain : statusText.payAgain}
       {...(isOnItsWay ? { hint: walletText.payAgainHint } : {})}
     >

@@ -24,7 +24,7 @@ import {
   press,
   pressOnceThere,
 } from '../../test/page.ts';
-import { paymentAnswer, transferAnswer, zkpayKnowing } from '../../test/payment-answer.ts';
+import { paymentAnswer, settlementAnswer, transferAnswer, zkpayKnowing } from '../../test/payment-answer.ts';
 import {
   BASE,
   MERCHANT,
@@ -365,6 +365,18 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
       expect(await screen.findByText(`${RECOVER_CLI} show ${payment.id}`)).toBeDefined();
     });
 
+    it('names a transaction once on the receipt, also when it forwarded two coins', async () => {
+      const forwarded = { tx_hash: `0x${'7a'.repeat(32)}` };
+      openPaid({
+        settlement_status: 'forwarded',
+        settlements: [settlementAnswer(forwarded), settlementAnswer({ ...forwarded, asset: 'eip155:8453/slip44:60' })],
+      });
+      await pressOnceThere('View receipt');
+      await screen.findByText(`${RECOVER_CLI} show ${payment.id}`);
+
+      expect(screen.getAllByRole('link', { name: /0x7a7a/ })).toHaveLength(1);
+    });
+
     it.each<[string, Partial<Payment>, readonly string[], string | undefined]>([
       ['has only been seen', { status: 'seen' }, ['Payment seen'], 'Confirmed'],
       ['is paid', {}, ['Payment seen', 'Confirmed'], undefined],
@@ -564,8 +576,8 @@ describe('the checkout of a payment that takes any amount', () => {
       received: { confirmed: '30000000', pending: '0' },
       transfers: [
         transferAnswer('10000000', { block_time: '2026-12-18T10:00:00Z' }),
-        transferAnswer('20000000', { block_time: '2026-12-18T11:00:00Z' }),
-        transferAnswer('1', { status: 'dropped', block_time: '2026-12-18T12:00:00Z' }),
+        transferAnswer('20000000', { block_time: '2026-12-18T11:00:00Z', source: 'log:13' }),
+        transferAnswer('1', { status: 'dropped', block_time: '2026-12-18T12:00:00Z', source: 'log:14' }),
       ],
     });
     openCheckout(payment, evmNetworkOf(payment), { apiBaseUrl: API, options: { fetchFn: zkpayKnowing(answer) } });
@@ -694,10 +706,11 @@ it('takes the time of "Paid at" only from confirmed transfers of the right coin'
       transferAnswer('1000000', {
         asset: 'eip155:8453/slip44:60',
         block_time: '2026-04-02T15:00:00Z',
+        source: 'log:13',
         status: 'confirmed',
         match: 'wrong_asset',
       }),
-      transferAnswer('500000', { block_time: '2026-04-03T18:00:00Z', status: 'detected', match: 'expected' }),
+      transferAnswer('500000', { block_time: '2026-04-03T18:00:00Z', source: 'log:14', status: 'detected', match: 'expected' }),
     ],
   });
   openCheckout(payment, evmNetworkOf(payment), { apiBaseUrl: API, options: { fetchFn: zkpayKnowing(answer) } });

@@ -9,7 +9,7 @@ import { CircleCheckIcon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Money } from '../components/Money.tsx';
 import { StatusCard } from '../components/StatusCard.tsx';
-import { TransactionLink } from '../components/TransactionLink.tsx';
+import { Transactions } from '../components/Transactions.tsx';
 import { usePayEnvironment } from '../environment.ts';
 import { useLanguage, useText } from '../language.tsx';
 import type { VerifiedPayment } from '../pipeline.ts';
@@ -28,25 +28,6 @@ function stepsDone(status: string, live: Payment): number | undefined {
 
 function isFastReturnActive(live: Payment | null): boolean {
   return live !== null && live.return_on === 'detected' && isDetectedInFull(live) && !isPaid(live);
-}
-
-interface TransactionsProps {
-  readonly name: string;
-  readonly transactions: readonly { readonly network: string; readonly tx_hash: string }[];
-}
-
-function Transactions({ name, transactions }: TransactionsProps) {
-  const networks = new Map(transactions.map(({ network, tx_hash: hash }) => [hash, network]));
-  if (networks.size === 0) return null;
-  return (
-    <Fact name={name}>
-      <span className="flex flex-wrap gap-x-4 gap-y-1">
-        {[...networks].map(([hash, network]) => (
-          <TransactionLink key={hash} caip2={network} hash={hash} />
-        ))}
-      </span>
-    </Fact>
-  );
 }
 
 interface PartialProgressBarProps {
