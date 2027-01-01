@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import type { Page, Request, WebSocketRoute } from '@playwright/test';
+import type { BrowserContext, Page, Request, WebSocketRoute } from '@playwright/test';
 import type { Network, SchemeDeployment } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
 import { schemeConstants } from '@zkpay/sdk/evm';
@@ -207,7 +207,7 @@ function networkAnswer(request: Request, options: NetworkOptions): unknown {
 
 const isLocal = ({ protocol, hostname }: URL): boolean => protocol === 'file:' || hostname === '127.0.0.1';
 
-export async function mockNetworks(page: Page, options: NetworkOptions = {}): Promise<MockedNetworks> {
+export async function mockNetworks(page: Page | BrowserContext, options: NetworkOptions = {}): Promise<MockedNetworks> {
   const zkpayRequests: string[] = [];
   const socket = Promise.withResolvers<WebSocketRoute>();
 

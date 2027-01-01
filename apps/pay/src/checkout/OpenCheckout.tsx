@@ -1,11 +1,9 @@
 import type { StatusText } from '@zkpay/i18n';
-import { validateReturnUrl } from '@zkpay/i18n';
-import { isDetectedInFull, isPaid } from '@zkpay/sdk';
-import { Button, buttonVariants } from '@zkpay/ui/components/button';
+import { Button } from '@zkpay/ui/components/button';
 import { useAnnounce } from '@zkpay/ui/components/ui-provider';
 import { useFocusAfterAlert } from '@zkpay/ui/lib/use-focus-after-alert';
 import { cn } from 'cn';
-import { ArrowLeftIcon, ChevronDownIcon } from 'lucide-react';
+import { ChevronDownIcon } from 'lucide-react';
 import { lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NetworkDown } from '../components/NetworkDown.tsx';
 import { UncheckedAddress } from '../components/UncheckedAddress.tsx';
@@ -23,11 +21,18 @@ import { useBrowserWallets } from '../wallets/browser-wallets.ts';
 import { ChannelCheckout } from './ChannelCheckout.tsx';
 import { OneTimeCheckout } from './OneTimeCheckout.tsx';
 import { PayCard } from './PayCard.tsx';
+import { stageOfOnePayment } from './money-stage.ts';
 import { createPopupBridge } from './popup-bridge.ts';
 import { useSentTransaction, type SentPayment } from './sent-tx.ts';
+import { shopExitOf } from './shop-exit.ts';
+import { ShopBar } from './ShopExitButton.tsx';
 import { describeStatus, type StatusAnswers } from './status-text.ts';
 import { StatusLine } from './StatusLine.tsx';
+import { useArrivals } from './use-arrivals.ts';
+import { useAutoReturn } from './use-auto-return.ts';
+import { useFirstKnown } from './use-first-known.ts';
 import { useLivePayment } from './use-live-payment.ts';
+import { usePopupReports } from './use-popup-reports.ts';
 import { Warnings } from './Warnings.tsx';
 
 const CheckoutFooter = lazy(() => import('./CheckoutFooter.tsx'));
@@ -43,12 +48,6 @@ function useStatusNews(state: string | undefined, { happened, next }: StatusText
     lastState.current = state;
     if (isNews) announce(`${happened}. ${next}`);
   }, [state, happened, next, announce]);
-}
-
-function useFirstKnown<Value>(value: Value | undefined): Value | undefined {
-  const [first, setFirst] = useState(value);
-  if (first === undefined && value !== undefined) setFirst(value);
-  return first;
 }
 
 interface PayAgainProps {
@@ -127,9 +126,7 @@ export function OpenCheckout({
   const progress = progressOf({ asked, payment: live, highestBalance });
   const { status, received, missing, due } = progress;
   if (received !== lastReceived) setLastReceived(received);
-  const receivedAtOpen = useFirstKnown(known === undefined ? undefined : received);
   const [isRevealed, setIsRevealed] = useState(false);
-  const [autoPaused, setAutoPaused] = useState(false);
 
   const popupBridge = useMemo(
     () =>
@@ -142,24 +139,7 @@ export function OpenCheckout({
     [state.mode, state.opener, live?.livemode, terms.display.caip2, terms.id],
   );
 
-  const sentReadyRef = useRef(false);
-  const sentSeenRef = useRef(false);
-  const sentPaidRef = useRef(false);
-  useEffect(() => {
-    if (!popupBridge.active) return;
-    if (!sentReadyRef.current) {
-      sentReadyRef.current = true;
-      popupBridge.send('ready', live);
-    }
-    if (live !== null && !sentSeenRef.current && (isDetectedInFull(live) || live.status === 'seen')) {
-      sentSeenRef.current = true;
-      popupBridge.send('seen', live);
-    }
-    if (live !== null && !sentPaidRef.current && isPaid(live)) {
-      sentPaidRef.current = true;
-      popupBridge.send('paid', live);
-    }
-  }, [popupBridge, live]);
+  usePopupReports(popupBridge, live);
 
   const navigateState = (next: Partial<PayStateParams>): void => {
     const target = href(`/p/${terms.id}`, next);
@@ -175,24 +155,31 @@ export function OpenCheckout({
   const isOnItsWay = sent?.receivedBefore === received;
   const isChannel = asked === undefined || (live !== null && live.kind === 'per_customer');
   const isAskingToPay = (isChannel || isWaiting) && !isOnItsWay;
-  const stageKey =
-    state.view === 'receipt'
-      ? 'receipt'
-      : isOnItsWay
-        ? `sent:${sentTxState.kind}`
-        : known === undefined
-          ? 'checking'
-          : isChannel
-            ? 'channel'
-            : isWaiting
-              ? 'waiting'
-              : status;
-  const [firstSettledStage, setFirstSettledStage] = useState<string | undefined>(
-    stageKey === 'checking' ? undefined : stageKey,
-  );
-  if (firstSettledStage === undefined && stageKey !== 'checking') {
-    setFirstSettledStage(stageKey);
-  }
+
+  const arrivals = useArrivals(live, known === undefined ? undefined : received);
+  const arrivedStage = isChannel ? arrivals.stage : stageOfOnePayment(live, progress);
+  const stage = isSending && arrivedStage !== 'done' ? 'on_its_way' : arrivedStage;
+  const exit = shopExitOf({ stage, isChannel, live, popupBridge });
+  const isStageKnown = live !== null || (known !== undefined && isWaiting);
+  const wasDoneAtOpen = useFirstKnown(isStageKnown ? stage === 'done' : undefined);
+  const isReceipt = state.view === 'receipt';
+  const autoReturn = useAutoReturn({
+    exit,
+    seconds: isChannel || isReceipt || isOnItsWay ? 0 : (live?.auto_redirect_seconds ?? 0),
+    wasDoneAtOpen,
+  });
+  const stageKey = isReceipt
+    ? 'receipt'
+    : isOnItsWay
+      ? `sent:${sentTxState.kind}`
+      : known === undefined
+        ? 'checking'
+        : isChannel
+          ? 'channel'
+          : isWaiting
+            ? 'waiting'
+            : status;
+  const firstSettledStage = useFirstKnown(stageKey === 'checking' ? undefined : stageKey);
   const [hasTransitioned, setHasTransitioned] = useState(false);
   if (!hasTransitioned && firstSettledStage !== undefined && stageKey !== firstSettledStage) {
     setHasTransitioned(true);
@@ -210,7 +197,7 @@ export function OpenCheckout({
     setIsRevealed(true);
   };
 
-  if (state.view === 'receipt' && known !== undefined) {
+  if (isReceipt && known !== undefined) {
     return (
       <LoadBoundary loading={null}>
         <div className={hasTransitioned ? 'motion-safe:animate-stage-enter' : undefined}>
@@ -235,34 +222,8 @@ export function OpenCheckout({
     <UncheckedAddress payment={payment} gate={{ retry, onReveal: reveal }} />
   ) : undefined;
 
-  const allowLocalhost = live === null ? import.meta.env.DEV : import.meta.env.DEV || !live.livemode;
-  const cancelLink =
-    live?.cancel_url == null ? undefined : validateReturnUrl(live.cancel_url, { allowLocalhost });
-  const waitingBackBar =
-    !isChannel && isWaiting && !isOnItsWay && (popupBridge.active || cancelLink?.ok === true) ? (
-      <div className="flex items-center border-b bg-muted/25 px-5 py-2.5 sm:px-8">
-        {popupBridge.active ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="-ms-3"
-            onClick={() => {
-              popupBridge.send('cancelled', live);
-              window.close();
-            }}
-          >
-            <ArrowLeftIcon />
-            {language.text.fastReturn.backTo(popupBridge.host ?? 'merchant')}
-          </Button>
-        ) : cancelLink?.ok === true ? (
-          <a href={cancelLink.url} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), '-ms-3')}>
-            <ArrowLeftIcon />
-            {language.text.fastReturn.backTo(cancelLink.domain.hostname)}
-          </a>
-        ) : null}
-      </div>
-    ) : undefined;
+  const hasExitInStatus = exit?.isDone === true && !isOnItsWay;
+  const shopBar = isChannel || exit === undefined || hasExitInStatus ? undefined : <ShopBar exit={exit} />;
 
   const payCard = (
     <PayCard
@@ -279,7 +240,7 @@ export function OpenCheckout({
       isRemainder={missing > 0n && received > 0n}
       isChannel={isChannel}
       isPageHeading={isAskingToPay}
-      header={waitingBackBar}
+      header={isAskingToPay ? shopBar : undefined}
       footer={
         isAskingToPay && !isChannel ? (
           <StatusLine title={answers.happened} isChecking={payment === undefined} blindSpot={answers.blindSpot}>
@@ -315,12 +276,12 @@ export function OpenCheckout({
           live={live}
           progress={progress}
           answers={answers}
-          receivedAtOpen={receivedAtOpen}
+          arrivals={arrivals}
+          exit={exit}
           sent={sent}
           sentTxState={sentTxState}
           isOnItsWay={isOnItsWay}
           hasTransitioned={hasTransitioned}
-          popupBridge={popupBridge}
           payCard={payCard}
           payAgain={payAgain}
         />
@@ -336,12 +297,11 @@ export function OpenCheckout({
           sentTxState={sentTxState}
           isOnItsWay={isOnItsWay}
           hasTransitioned={hasTransitioned}
-          popupBridge={popupBridge}
-          autoPaused={autoPaused}
-          onPauseAuto={() => {
-            setAutoPaused(true);
-          }}
+          exit={exit}
+          shopBar={shopBar}
+          autoReturn={autoReturn}
           onOpenReceipt={() => {
+            autoReturn.stay();
             navigateState({ ...state, view: 'receipt' });
           }}
           payCard={payCard}

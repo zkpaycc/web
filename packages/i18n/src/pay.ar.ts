@@ -171,7 +171,7 @@ export const payAr: PayMessages = {
       seen: ({ received }: StatusFacts): StatusText => ({
         happened: `رصدنا دفعتك: ${isolate(received)}`,
         safe: 'إنها في عنوان الدفع الذي لا يرسل إلا إلى المستلم.',
-        next: 'لا يلزم أي إجراء. في انتظار تأكيد الشبكة.',
+        next: 'في انتظار تأكيد الشبكة. يمكنك إغلاق هذه الصفحة - ستحتسب الدفعة مع ذلك.',
       }),
       paid: ({ isWithRecipient }: StatusFacts): StatusText => ({
         happened: 'تم الدفع بالكامل',
@@ -294,8 +294,6 @@ export const payAr: PayMessages = {
       `جار التأكيد على ${network}. يمكنك إغلاق هذه النافذة أو البقاء للاطلاع على الإيصال.`,
     returningIn: (host, seconds) =>
       `العودة إلى ${isolate(host)} خلال ${String(seconds)} ث`,
-    returnNow: 'العودة الآن',
-    doneReturn: (host) => `تم، العودة إلى ${isolate(host)}`,
     stayForReceipt: 'البقاء لعرض الإيصال',
     backTo: (host) => `العودة إلى ${isolate(host)}`,
     copyStatusLink: 'نسخ رابط الحالة',

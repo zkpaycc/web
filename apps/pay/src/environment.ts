@@ -6,6 +6,7 @@ export interface PayEnvironment {
   readonly apiBaseUrl: string | null;
   readonly realtimeBaseUrl: string | null;
   readonly fetchFn: typeof fetch;
+  readonly isPopup: boolean;
   readonly options: PipelineOptions;
   readonly href: (path: string, state?: Partial<PayStateParams>) => string;
   /** The page then goes on without the sources at `refusedHosts`. */

@@ -1,5 +1,5 @@
 import { buttonVariants } from '@zkpay/ui/components/button';
-import { Link } from '@zkpay/ui/components/link';
+import { ExternalLink, Link } from '@zkpay/ui/components/link';
 import type { ReactNode } from 'react';
 import { usePayEnvironment } from '../environment.ts';
 
@@ -10,10 +10,11 @@ interface RecordLinkProps {
 }
 
 export function RecordLink({ id, variant, children }: RecordLinkProps) {
-  const { href } = usePayEnvironment();
+  const { href, isPopup } = usePayEnvironment();
+  const RecordAnchor = isPopup ? ExternalLink : Link;
   return (
-    <Link href={href(`/x/${id}`)} className={buttonVariants({ variant })}>
+    <RecordAnchor href={href(`/x/${id}`)} className={buttonVariants({ variant })}>
       {children}
-    </Link>
+    </RecordAnchor>
   );
 }

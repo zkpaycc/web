@@ -196,7 +196,7 @@ export const payEn = {
       seen: ({ received }: StatusFacts): StatusText => ({
         happened: `We see your payment: ${received}`,
         safe: "It's at the payment address, which can only pay the recipient.",
-        next: 'Nothing to do. Waiting for the network to confirm it.',
+        next: 'Waiting for the network to confirm it. You can close this page - the payment still counts.',
       }),
       paid: ({ isWithRecipient }: StatusFacts): StatusText => ({
         happened: 'Paid in full',
@@ -319,8 +319,6 @@ export const payEn = {
       `Confirming on ${network}. You can close this window or stay for the receipt.`,
     returningIn: (host: string, seconds: number) =>
       `Returning to ${host} in ${String(seconds)}s`,
-    returnNow: 'Return now',
-    doneReturn: (host: string) => `Done, return to ${host}`,
     stayForReceipt: 'Stay for receipt',
     backTo: (host: string) => `Back to ${host}`,
     copyStatusLink: 'Copy status link',

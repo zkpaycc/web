@@ -12,6 +12,6 @@ export default {
   ...config,
   projects: [
     ...(config.projects ?? []),
-    { name: 'firefox', testMatch: 'copying.spec.ts', use: { ...devices['Desktop Firefox'] } },
+    { name: 'firefox', testMatch: ['copying.spec.ts', 'way-back.spec.ts'], use: { ...devices['Desktop Firefox'] } },
   ],
 };

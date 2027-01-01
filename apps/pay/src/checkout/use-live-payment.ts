@@ -1,5 +1,5 @@
 import { isPaid, type Payment } from '@zkpay/sdk';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { usePayEnvironment } from '../environment.ts';
 import { readReceivedBalance, sumOf, type VerifiedPayment } from '../pipeline.ts';
 import { isForwarded } from '../payment-progress.ts';
@@ -20,6 +20,10 @@ export interface LivePaymentOptions {
   readonly refreshNonce?: number | undefined;
 }
 
+function newerOf(known: Payment | undefined, answer: Payment): Payment {
+  return known !== undefined && known.sequence > answer.sequence ? known : answer;
+}
+
 export function useLivePayment(
   verified: VerifiedPayment | undefined,
   { isSending = false, refreshNonce = 0 }: LivePaymentOptions = {},
@@ -33,13 +37,17 @@ export function useLivePayment(
   const highestBalance = checkedBalance > highestSeen ? checkedBalance : highestSeen;
   if (highestBalance !== highestSeen) setHighestSeen(highestBalance);
 
+  const takeNews = useCallback((answer: Payment): void => {
+    setNews((known) => newerOf(known, answer));
+  }, []);
+
   const id = verified?.id;
   const canAskZkpay = payment !== null || verified?.apiDegraded === true;
   const isOver = payment !== null && isPaid(payment) && isForwarded(payment);
   useEffect(() => {
     if (id === undefined || !apiBaseUrl || !canAskZkpay || isOver) return undefined;
-    return watchPayment({ id, apiBaseUrl, realtimeBaseUrl, fetchFn, onPayment: setNews });
-  }, [id, apiBaseUrl, realtimeBaseUrl, fetchFn, canAskZkpay, isOver]);
+    return watchPayment({ id, apiBaseUrl, realtimeBaseUrl, fetchFn, onPayment: takeNews });
+  }, [id, apiBaseUrl, realtimeBaseUrl, fetchFn, canAskZkpay, isOver, takeNews]);
 
   useEffect(() => {
     if (id === undefined || !apiBaseUrl || !canAskZkpay || isOver) return undefined;
@@ -47,11 +55,7 @@ export function useLivePayment(
     let active = true;
     const refresh = async (): Promise<void> => {
       const answer = await readPayment(apiBaseUrl, id, { fetchFn });
-      if (active && answer.kind === 'payment') {
-        setNews((prev) =>
-          prev === undefined || answer.payment.sequence >= prev.sequence ? answer.payment : prev,
-        );
-      }
+      if (active && answer.kind === 'payment') takeNews(answer.payment);
     };
     if (refreshNonce > 0) void refresh();
     if (!isSending) {
@@ -64,7 +68,7 @@ export function useLivePayment(
       active = false;
       stop();
     };
-  }, [id, apiBaseUrl, fetchFn, canAskZkpay, isOver, isSending, refreshNonce]);
+  }, [id, apiBaseUrl, fetchFn, canAskZkpay, isOver, isSending, refreshNonce, takeNews]);
 
   const isUnknownToZkpay = payment === null;
   useEffect(() => {
