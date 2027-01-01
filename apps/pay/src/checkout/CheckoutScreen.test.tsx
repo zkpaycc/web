@@ -37,7 +37,7 @@ import {
 } from '../../test/payments.ts';
 import { openCheckout, openPage } from '../../test/render.tsx';
 import { asksSanctionsList } from '../../test/sanctions-list.ts';
-import { REPLACED_PAYMENTS } from '../../test/testnet-payments.ts';
+import { OTHER_CONTRACTS } from '../../test/testnet-payments.ts';
 
 const API = 'https://api.example.test';
 const SOMEBODY_ELSE = '0x000000000000000000000000000000000000dEaD';
@@ -431,17 +431,33 @@ describe('the checkout of a payment on a network that tells whether an address c
     expect(pageText()).not.toContain('sui:pay');
   });
 
-  it.each(REPLACED_PAYMENTS)(
+  it.each(OTHER_CONTRACTS)(
     'tells the payer not to pay when the contract on $network is not the one of zkpay',
-    async ({ id, deposit, reader }) => {
+    async ({ id, advice, reader }) => {
       openCheckout({ id }, reader);
 
       expect(await screen.findByRole('heading', { level: 1, name: "Don't pay" })).toBeDefined();
-      expect(screen.getByText(/^This link doesn't use the zkpay contract\./)).toBeDefined();
+      expect(screen.getByText(advice)).toBeDefined();
       expect(payControls()).toHaveLength(0);
-      expect(pageText()).not.toContain(deposit);
+      expect(addressesInView()).toEqual([]);
     },
   );
+
+  it.each([
+    ['Solana', SOLANA, createSolanaFixtureReader({ upgradeable: true })],
+    ['Sui', SUI, createSuiFixtureReader({ packageId: `0x${'9'.repeat(64)}` })],
+  ])('offers another source when this one shows another contract on %s', async (name, network, reader) => {
+    const payment = await mint({ network });
+    openCheckout(payment, reader);
+
+    expect(await screen.findByRole('heading', { level: 1, name: "Don't pay" })).toBeDefined();
+    expect(screen.getByText(new RegExp(`^A source for the ${name} network doesn't confirm the zkpay contract`))).toBeDefined();
+    expect(pageText()).not.toContain(payment.deposit.address);
+
+    press('Change network source');
+
+    expect(await screen.findByText(`This page reads ${name} through one of these sources.`)).toBeDefined();
+  });
 
   describe('on Solana', () => {
     it('says how small a payment to an empty address may be', async () => {
@@ -732,9 +748,7 @@ it.each([
   fireEvent.change(screen.getByLabelText(/Transaction/i), { target: { value: txHash } });
   press('Check transaction');
   await pressOnceThere('Change network source');
-  fireEvent.click(await screen.findByRole('radio', { name: 'Another source' }));
-  fireEvent.change(screen.getByLabelText('URL of the source'), { target: { value: 'https://silent.example.test/rpc' } });
-  press('Use this source');
+  await pressOnceThere('Use this source');
 
   await waitFor(() => {
     expect(screen.queryByRole('dialog')).toBeNull();

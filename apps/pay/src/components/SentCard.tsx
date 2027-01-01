@@ -13,7 +13,7 @@ interface SentCardProps {
   readonly next: string;
   readonly caip2: string;
   readonly networkName?: string | undefined;
-  readonly hash: string;
+  readonly hash: string | undefined;
   readonly txState?: SentTxState | undefined;
   readonly header?: ReactNode;
   readonly grounded?: boolean;
@@ -54,11 +54,8 @@ export function SentCard({
     : isIncluded
       ? walletText.txIncluded(networkName ?? caip2)
       : heading;
-  const resolvedNext = isFailed
-    ? walletText.txFailedNext
-    : isIncluded
-      ? walletText.txIncludedNext
-      : next;
+  const failedNext = isFailed && txState.isContractBusy ? walletText.txContractBusyNext : walletText.txFailedNext;
+  const resolvedNext = isFailed ? failedNext : isIncluded ? walletText.txIncludedNext : next;
 
   return (
     <StatusCard
@@ -83,11 +80,13 @@ export function SentCard({
         </div>
       )}
       {children}
-      <FactList className="border-t pt-6">
-        <Fact name={text.payment}>
-          <TransactionLink caip2={caip2} hash={hash} />
-        </Fact>
-      </FactList>
+      {hash === undefined ? null : (
+        <FactList className="border-t pt-6">
+          <Fact name={text.payment}>
+            <TransactionLink caip2={caip2} hash={hash} />
+          </Fact>
+        </FactList>
+      )}
     </StatusCard>
   );
 }

@@ -93,7 +93,7 @@ export async function sendSuiAtomicOrPlainPayment({
   readonly id: DecodedId;
   readonly anchor: VerifiedAnchor;
   readonly amountAtomic: bigint;
-}): Promise<{ readonly digest: string; readonly executionMode: 'direct-settle' | 'plain-transfer' }> {
+}): Promise<string> {
   const { address, plan } = await beforeSending(async () => {
     const [account] = await wallet.connect();
     if (account === undefined) throw new NotSentError('no-account', `${wallet.name} opened no account.`);
@@ -112,8 +112,7 @@ export async function sendSuiAtomicOrPlainPayment({
   let json: Promise<string> | undefined;
   const readable = { toJSON: () => (json ??= findCoins()) };
   try {
-    const digest = await sendSuiSweepTx({ wallet, chain, address, transaction: readable });
-    return { digest, executionMode: plan.executionMode };
+    return await sendSuiSweepTx({ wallet, chain, address, transaction: readable });
   } catch (error: unknown) {
     await beforeSending(() => json);
     throw error;

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Transaction } from '@mysten/sui/transactions';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { hexToBytes } from '@zkpay/core/bytes';
 import type { MintedId } from '@zkpay/sdk/mint';
@@ -8,10 +9,16 @@ import { decodeSolanaTransaction } from '@zkpay/wallets';
 import { numberToBytes } from 'viem';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { schemeConstants } from '@zkpay/sdk/evm';
-import { SOL_PROGRAM_ID, createSolanaFixtureReader, createSuiFixtureReader } from '../../test/chain-fixtures.ts';
+import {
+  SOL_PROGRAM_ID,
+  createSolanaFixtureReader,
+  createSuiFixtureReader,
+  suiNode,
+} from '../../test/chain-fixtures.ts';
 import { focusMovesTo } from '../../test/page.ts';
-import { SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../test/payments.ts';
+import { BSC, SOLANA, SOLANA_DEVNET, SUI, evmNetworkOf, mint } from '../../test/payments.ts';
 import { openCheckout } from '../../test/render.tsx';
+import { toBase64 } from '../../test/solana-logs.ts';
 import { firstNodeRefuses, solanaNode } from '../../test/solana-rpc.ts';
 import { SOLANA_DEVNET_PAYMENT } from '../../test/testnet-payments.ts';
 import {
@@ -139,6 +146,72 @@ describe('paying from an EVM wallet', () => {
 
     expect(await screen.findByText('You cancelled this in MetaMask. Nothing was sent.')).toBeDefined();
     expect((await payButton()).disabled).toBe(false);
+  });
+
+  it('offers to pay again after the network has rejected the transfer', async () => {
+    installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, () => HASH));
+    const answers: Readonly<Record<string, unknown>> = {
+      eth_getTransactionReceipt: { status: '0x0', blockNumber: '0x1' },
+      eth_blockNumber: '0x65',
+    };
+    const fetchFn: typeof fetch = (_url, init) => {
+      const { method } = JSON.parse(init?.body as string) as { readonly method: string };
+      return Promise.resolve(Response.json({ result: answers[method] }));
+    };
+    openCheckout(payment, evmNetworkOf(payment), { options: { fetchFn } });
+
+    await pressPay('Pay 25.00 USDC with MetaMask');
+
+    expect(await screen.findByRole('heading', { name: 'Payment failed on Base' })).toBeDefined();
+    expect(screen.getByText(/^The network rejected this transaction, so nothing was paid\./)).toBeDefined();
+    expect(await payButton()).toBeDefined();
+  });
+
+  it('waits for a payment that the wallet took as a batch without naming the transaction', async () => {
+    const send = vi.fn(() => HASH);
+    const wallet = evmWallet(BASE_CHAIN, send, {
+      wallet_getCapabilities: () => ({ '0x2105': { atomic: { status: 'supported' } } }),
+      wallet_sendCalls: () => ({ id: 'batch-1' }),
+      wallet_getCallsStatus: () => {
+        throw Object.assign(new Error('Method not found'), { code: -32_601 });
+      },
+    });
+    installEvmWallet('MetaMask', wallet);
+    open();
+
+    await pressPay('Pay 25.00 USDC with MetaMask');
+
+    expect(await screen.findByRole('heading', { name: 'Sent from MetaMask' })).toBeDefined();
+    expect(screen.getByText('Waiting for the network to show it. This page updates by itself.')).toBeDefined();
+    expect(screen.queryByText('Your transaction')).toBeNull();
+    expect(screen.getByText('Only if your wallet says that the first transfer failed.')).toBeDefined();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('folds the way to pay again after each payment', async () => {
+    let sent = 0;
+    installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, () => `0x${String((sent += 1)).repeat(64)}`));
+    open();
+    await pressPay('Pay 25.00 USDC with MetaMask');
+    fireEvent.click(await screen.findByRole('button', { name: 'Pay again' }));
+
+    await pressPay('Pay 25.00 USDC with MetaMask');
+
+    expect(await screen.findByRole('link', { name: /0x2222/ })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Pay 25.00 USDC with MetaMask' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pay again' }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('names the coin of the network that the wallet has run out of', async () => {
+    const onBsc = await mint({ network: BSC, asset: 'USDT' });
+    installEvmWallet('MetaMask', evmWallet(56, () => HASH));
+    const fetchFn = vi.fn<typeof fetch>((_url, init) => {
+      const { method } = JSON.parse(init?.body as string) as { readonly method: string };
+      return Promise.resolve(Response.json({ result: method === 'eth_getBalance' ? '0x0' : '0xffffffff' }));
+    });
+    openCheckout(onBsc, evmNetworkOf(onBsc), { options: { fetchFn } });
+
+    expect(await screen.findByText('Your wallet holds no BNB for the network fee.')).toBeDefined();
   });
 
   it('says beforehand that a wallet asks to connect first', async () => {
@@ -282,7 +355,7 @@ describe('paying from the wallets of the other networks', () => {
     const sign = signer();
     installStandardWallet(solanaWallet('Phantom', sign));
     openCheckout(payment, createSolanaFixtureReader(), {
-      options: { fetchFn: firstNodeRefuses(SOLANA, solanaNode('SolanaSignature777')) },
+      options: firstNodeRefuses(solanaNode('SolanaSignature777')),
     });
 
     await pressPay('Pay 0.01 SOL with Phantom');
@@ -359,5 +432,33 @@ describe('paying from the wallets of the other networks', () => {
     expect(await screen.findByRole('heading', { name: 'Sent from Slush' })).toBeDefined();
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ chain: 'sui:mainnet' }));
     expect(screen.getByRole('link', { name: /SuiPay\.\.\.t999/ })).toBeDefined();
+  });
+
+  it('sends the next payment straight to the address, and says so, after Sui has cancelled one because the contract was busy', async () => {
+    const payment = await mint({ network: SUI, asset: 'SUI', amount: 50_000_000n });
+    const sent: Transaction[] = [];
+    const notes: (string | null)[] = [];
+    const send = async (input: unknown) => {
+      notes.push(screen.getByText(/^Confirm .*Slush\./).textContent);
+      sent.push(Transaction.from(await (input as { readonly transaction: Transaction }).transaction.toJSON()));
+      return { digest: `SuiPaymentDigest${String(sent.length)}` };
+    };
+    const fetchFn = suiNode(() => ({ isContractBusy: sent.length === 1 }));
+    installStandardWallet(suiWallet('Slush', send));
+    openCheckout(payment, createSuiFixtureReader(), { options: { fetchFn } });
+
+    await pressPay('Pay 0.05 SUI with Slush');
+    expect(await screen.findByRole('heading', { name: 'Payment failed on Sui' })).toBeDefined();
+    expect(screen.getByText(/this time with a plain transfer to the payment address\.$/)).toBeDefined();
+    await pressPay('Pay 0.05 SUI with Slush');
+
+    expect(await screen.findByRole('heading', { name: 'Sent from Slush' })).toBeDefined();
+    const calls = sent.map((transaction) => transaction.getData().commands.map(({ $kind }) => $kind));
+    expect(calls).toEqual([expect.arrayContaining(['MoveCall']), ['SplitCoins', 'TransferObjects']]);
+    expect(JSON.stringify(sent[1]?.getData().inputs)).toContain(toBase64(payment.deposit.raw));
+    expect(notes).toEqual([
+      'Confirm the payment in Slush.',
+      expect.stringMatching(/^Confirm in Slush\. Check that \w{4} appears in the middle/),
+    ]);
   });
 });

@@ -71,7 +71,7 @@ interface PaymentThroughZkpay {
   readonly amountAtomic: bigint;
 }
 
-export async function sendSolanaAtomicOrPlainPayment({
+export function sendSolanaAtomicOrPlainPayment({
   id,
   anchor,
   amountAtomic,
@@ -81,18 +81,15 @@ export async function sendSolanaAtomicOrPlainPayment({
   PaymentThroughZkpay & {
     /** Called before the wallet opens. */
     readonly onExecutionMode?: (mode: SolanaExecutionMode) => void;
-  }): Promise<{ readonly signature: string; readonly executionMode: SolanaExecutionMode }> {
-  let executionMode: SolanaExecutionMode = 'direct-settle';
-  const signature = await signAndSend(options, PAYMENT_CHANGED, {
+  }): Promise<string> {
+  return signAndSend(options, PAYMENT_CHANGED, {
     openAccount: () => connect(options.wallet),
     plan: async (payer, nodes) => {
       const payment = await planPayment(payer, { id, anchor, amountAtomic }, nodes);
-      ({ executionMode } = payment);
-      onExecutionMode?.(executionMode);
+      onExecutionMode?.(payment.executionMode);
       return payment.wireSpecs.map(kitInstructionToWire);
     },
   });
-  return { signature, executionMode };
 }
 
 async function connect(wallet: SolanaWalletAdapter): Promise<string> {

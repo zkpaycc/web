@@ -9,11 +9,10 @@ import { PayEnvironmentContext, type PayEnvironment } from './environment.ts';
 import { ENGLISH, LanguageProvider, type LoadedLanguage } from './language.tsx';
 import type { PipelineOptions } from './pipeline.ts';
 import { formatPayHref, type PayRoute } from './router.ts';
-import { getRpcUrlsForNetwork, saveCustomRpcUrl, type RpcOverrides } from './rpc.ts';
+import { getRpcUrlsForNetwork, hostOf, saveCustomRpcUrl, type RpcOverrides } from './rpc.ts';
 import { Header } from './shell/Header.tsx';
 import { LoadBoundary } from './shell/LoadBoundary.tsx';
 import { usePayLocation } from './shell/use-pay-location.ts';
-import { UnsupportedOrderScreen } from './shell/UnsupportedOrderScreen.tsx';
 
 const ExplorerScreen = lazy(() => import('./explorer/ExplorerScreen.tsx'));
 const CreateScreen = lazy(() => import('./create/CreateScreen.tsx'));
@@ -28,8 +27,6 @@ function Screen({ route, opened, onNavigate }: ScreenProps & { readonly onNaviga
   switch (route.kind) {
     case 'pay':
       return <CheckoutScreen idText={route.id} state={route.state} onNavigate={onNavigate} />;
-    case 'unsupported_order':
-      return <UnsupportedOrderScreen />;
     case 'create':
       return <CreateScreen key={opened} />;
     default:
@@ -48,6 +45,11 @@ const NO_OPTIONS: PipelineOptions = {};
 
 const LOADING_CLASSES = 'has-data-[slot=skeleton]:min-h-dvh';
 
+interface SourceChange {
+  readonly caip2: string;
+  readonly refusedHosts: readonly string[];
+}
+
 export interface PayAppProps {
   readonly language?: LoadedLanguage;
   readonly apiBaseUrl?: string | null;
@@ -63,7 +65,7 @@ export function PayApp({
 }: PayAppProps) {
   const { route, isFragmentRoute, navigate, opened } = usePayLocation();
   const [chosenRpcs, setChosenRpcs] = useState<RpcOverrides>({});
-  const [sourceOf, setSourceOf] = useState<string>();
+  const [sourceChange, setSourceChange] = useState<SourceChange>();
   const main = useRef<HTMLElement>(null);
   const hasFragmentLinks = !isHosted() || isFragmentRoute;
 
@@ -80,19 +82,28 @@ export function PayApp({
       fetchFn: options.fetchFn ?? globalThis.fetch,
       options: { rpcOverrideUrls: chosenRpcs, ...options },
       href: (path, state) => formatPayHref(path, state, hasFragmentLinks),
-      changeSource: setSourceOf,
+      changeSource: (caip2, refusedHosts = []) => {
+        setSourceChange({ caip2, refusedHosts });
+      },
     }),
     [apiBaseUrl, realtimeBaseUrl, options, chosenRpcs, hasFragmentLinks],
   );
 
+  const sources =
+    sourceChange === undefined
+      ? []
+      : getRpcUrlsForNetwork(sourceChange.caip2, chosenRpcs).filter(
+          (url) => !sourceChange.refusedHosts.includes(hostOf(url)),
+        );
   const chooseSource = (url: string): void => {
-    if (sourceOf === undefined) return;
-    saveCustomRpcUrl(sourceOf, url);
-    setChosenRpcs((chosen) => ({ ...chosen, [sourceOf]: [url, ...getRpcUrlsForNetwork(sourceOf, chosen)] }));
-    setSourceOf(undefined);
+    if (sourceChange === undefined) return;
+    const { caip2, refusedHosts } = sourceChange;
+    saveCustomRpcUrl(caip2, url, refusedHosts);
+    setChosenRpcs((chosen) => ({ ...chosen, [caip2]: [url, ...sources] }));
+    setSourceChange(undefined);
   };
 
-  const isCheckout = route.kind === 'pay' || route.kind === 'unsupported_order';
+  const isCheckout = route.kind === 'pay';
 
   return (
     <LanguageProvider initial={language} navigate={navigate}>
@@ -109,13 +120,13 @@ export function PayApp({
               LOADING_CLASSES,
             )}
           >
-            <LoadBoundary loading={null} failed={sourceOf === undefined ? null : undefined}>
+            <LoadBoundary loading={null} failed={sourceChange === undefined ? null : undefined}>
               <SourcePicker
-                caip2={sourceOf}
-                urls={sourceOf === undefined ? [] : getRpcUrlsForNetwork(sourceOf, chosenRpcs)}
+                caip2={sourceChange?.caip2}
+                urls={sources}
                 onChoose={chooseSource}
                 onClose={() => {
-                  setSourceOf(undefined);
+                  setSourceChange(undefined);
                 }}
               />
             </LoadBoundary>

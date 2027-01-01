@@ -21,7 +21,6 @@ export interface StatusText {
 const CONFIRMED_AND_BOUND = 'Confirmed at the payment address, which can only pay the recipient.';
 const WITH_RECIPIENT = "It's with the recipient.";
 const RECEIPT = 'Nothing else to do. The link to this page stays your receipt.';
-const CHANGEABLE_CONTRACT = 'The contract that this record names can still be changed.';
 
 export const statusNames = {
   waiting: 'Waiting',
@@ -65,6 +64,8 @@ export const payEn = {
     otherUrl: 'URL of the source',
     otherHint: 'A JSON-RPC or GraphQL address that starts with https://.',
     refused: 'Enter an http:// or https:// address without a username or password.',
+    anotherNetwork: (network: string) => `This source is for another network, not ${network}.`,
+    noAnswer: "This source doesn't answer. Check the address, or try another one.",
     use: 'Use this source',
     privacy: 'A source sees your IP address and which payments you look at.',
   },
@@ -111,8 +112,10 @@ export const payEn = {
     submitted: (wallet: string) => `Submitted in ${wallet}. Waiting for the transaction...`,
     txIncluded: (network: string) => `Included on ${network}`,
     txIncludedNext: 'Waiting for zkpay to see it. This page updates by itself.',
-    txFailed: (network: string) => `Transaction failed on ${network}`,
+    txFailed: (network: string) => `Payment failed on ${network}`,
     txFailedNext: 'The network rejected this transaction, so nothing was paid. You can try again below.',
+    txContractBusyNext:
+      'Too many payments were made at once, so the network cancelled this one and nothing was paid. You can pay again below, this time with a plain transfer to the payment address.',
     watchingElapsed: (network: string, time: string) => `Checking ${network} (${time})`,
     payAgain: 'Pay again',
     payAgainHint: 'Only if your wallet says that the first transfer failed.',
@@ -307,7 +310,6 @@ export const payEn = {
     confirming: 'Confirming',
     setAmount: 'Set a specific amount',
     hideAmount: 'Hide amount field',
-    payFromWallet: 'Pay from connected wallet',
   },
 
   fastReturn: {
@@ -384,6 +386,10 @@ export const payEn = {
     mixedCaseNext: 'Copy it again from where you got it. Nothing was sent.',
     dontPay: "Don't pay",
     notZkpay: "This link doesn't use the zkpay contract.",
+    notListed:
+      "The contract that this link uses isn't on zkpay's list. If the link is new, try the latest version of this page. Otherwise ask the seller for a new one.",
+    otherContract: (network: string) =>
+      `A source for the ${network} network doesn't confirm the zkpay contract that this link uses. Choose another source, or try again later.`,
     zkpayDisagrees: "The address from zkpay doesn't match the one computed from this link.",
     networkDisagrees: (network: string) =>
       `The address from the ${network} network doesn't match the one computed from this link.`,
@@ -395,14 +401,6 @@ export const payEn = {
     unknownTerm: "This payment has terms this page doesn't understand",
     unknownTermNext: "So it won't tell you what to send. Try the latest version of this page.",
     openRecord: 'Read-only record',
-  },
-
-  order: {
-    heading: 'Order links are no longer supported',
-    next: 'Ask the seller for a new payment link. Opening this page did not send anything.',
-    alreadyPaid:
-      'Already paid? If the link contains ids that start with zkpay1, paste one of them into the explorer to see that payment.',
-    openExplorer: 'Open the explorer',
   },
 
   details: {
@@ -533,7 +531,6 @@ export const payEn = {
     walletRequest:
       "This is a wallet's payment request, not a zkpay payment id. It asks for money to this address:",
     refused: {
-      orderLink: 'Order links are no longer supported. Paste one payment id at a time. It starts with zkpay1.',
       refOnly:
         "A payment ref can't be turned back into a payment. Paste the full payment id, which starts with zkpay1.",
       mixedCase: 'This payment id mixes upper and lower case letters. Copy it again from where you got it.',
@@ -633,13 +630,9 @@ export const payEn = {
     notZkpay: "Don't send anything to an address from this record",
     contractProblems: {
       'anchor-mismatch': "This record names a contract that isn't zkpay's.",
-      'code-mismatch': "The contract that this record names isn't zkpay's.",
-      'network-mismatch': 'The network source answers for another network. Choose another one.',
-      upgradeable: CHANGEABLE_CONTRACT,
-      'not-immutable': CHANGEABLE_CONTRACT,
-      'not-deployed': "The contract that this record names isn't on this network.",
-    } as Readonly<Record<string, string>>,
-    contractUnknown: "This page can't check the contract that this record names. Try its latest version.",
+      'not-listed':
+        "The contract that this record names isn't on zkpay's list. If the link is new, try the latest version of this page.",
+    },
 
     technical: 'Technical details',
     scheme: 'Scheme',
@@ -687,7 +680,6 @@ export const payEn = {
     splitHint: 'Based on the balance now. Your wallet pays the network fee.',
     balanceUnknown: "Without it, this page can't tell how much there is to forward.",
     atAddress: 'At the payment address',
-    toRecipient: 'To the recipient',
     tooSmall: 'Too small to forward. It will go with the next payment.',
     nothing: 'There is nothing to forward at this address right now.',
     with: (wallet: string) => `Forward with ${wallet}`,

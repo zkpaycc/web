@@ -164,7 +164,7 @@ describe('what the site says about networks', () => {
 describe('what the site says about fees', () => {
   it('shows what the contract pays out of 10 USDC', () => {
     expect(read('index.md')).toContain('**Your customer pays 10.00 USDC.**');
-    expect(read('index.md')).toContain('**The contract pays you 9.95 USDC,** and zkpay its 0.5% fee of 0.05 USDC');
+    expect(read('index.md')).toContain('**The contract pays you 9.95 USDC** and takes our 0.5% fee of 0.05 USDC');
   });
 
   it.each(['index.md', 'fees.md'])('says in %s what is left of three payments', (file) => {

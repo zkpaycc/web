@@ -23,11 +23,11 @@ export type LinkOutcome =
 type AssetReading = { readonly asset: AssetInput } | { readonly problem: 'not_a_token' | 'unchecked' };
 
 function openNetwork(
-  { caip2, family }: Network,
+  { caip2, family, networkRef }: Network,
   { rpcOverrideUrls, openReader = createReaderForFamily }: PipelineOptions,
 ): unknown {
   const urls = getRpcUrlsForNetwork(caip2, rpcOverrideUrls);
-  return urls.length === 0 ? undefined : openReader(family, urls);
+  return urls.length === 0 ? undefined : openReader(family, urls, hexToBytes(networkRef as Hex));
 }
 
 async function checkDestination(

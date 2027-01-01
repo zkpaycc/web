@@ -1,21 +1,26 @@
 import { CORE_TERM_TAGS, FAMILY_CODES, decodeId, encodeId, type IdFields } from '@zkpay/core';
 import type { MintedId } from '@zkpay/sdk/mint';
+import { formatSolanaAddress } from '@zkpay/sdk/solana';
+import { pad, type Hex } from 'viem';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SILENT_READER,
   SOL_DEST,
+  SOL_DEVNET_GENESIS,
   SUI_DEST,
+  SUI_TESTNET_CHAIN_ID,
   createEip155FixtureReader,
   createSolanaFixtureReader,
   createSuiFixtureReader,
-  publishedSuiModule,
-  suiGraphqlData,
+  suiNode,
+  suiPublish,
   withLastByteChanged,
 } from '../test/chain-fixtures.ts';
 import { paymentAnswer } from '../test/payment-answer.ts';
-import { BASE, MERCHANT, SOLANA, SUI, mint } from '../test/payments.ts';
+import { BASE, MERCHANT, SOLANA, SUI, SUI_TESTNET, mint } from '../test/payments.ts';
+import { everythingOpen, withStatus } from '../test/registries.ts';
 import { sweptLogs } from '../test/solana-logs.ts';
-import { REPLACED_PAYMENTS, SOLANA_DEVNET_PAYMENT, SUI_TESTNET_PAYMENT } from '../test/testnet-payments.ts';
+import { OTHER_CONTRACTS, SOLANA_DEVNET_PAYMENT, SUI_TESTNET_PAYMENT } from '../test/testnet-payments.ts';
 import {
   paymentRequestFor,
   readPaymentTerms,
@@ -30,6 +35,8 @@ import {
 const API = 'https://api.example.test';
 const SOMEBODY_ELSE = '0x000000000000000000000000000000000000dEaD';
 const FAR_AWAY = new Uint8Array(8).fill(0xff);
+const UNLISTED_GENESIS = formatSolanaAddress(new Uint8Array(32).fill(5));
+const registry = everythingOpen();
 
 const changed = ({ id }: MintedId, changes: Partial<IdFields>): string =>
   encodeId({ ...decodeId(id).fields, ...changes });
@@ -169,8 +176,8 @@ describe('the payment address', () => {
     },
   );
 
-  it.each(REPLACED_PAYMENTS)(
-    'of a payment to the replaced contract on $network is not computed',
+  it.each(OTHER_CONTRACTS)(
+    'of a payment to another contract on $network is not computed, even if it runs our code',
     async ({ id, reason, reader }) => {
       expect(await runPaymentPipeline(id, { openReader: () => reader })).toMatchObject({
         ok: false,
@@ -180,12 +187,32 @@ describe('the payment address', () => {
   );
 
   it.each([
-    ['a Solana program that somebody can still change', () => onSolana, createSolanaFixtureReader({ upgradeable: true }), 'upgradeable'],
-    ['a Sui package that somebody can still change', () => onSui, createSuiFixtureReader({ immutable: false }), 'not-immutable'],
-  ])('is not computed for %s', async (_contract, payment, reader, reason) => {
-    expect(await runPaymentPipeline(payment().id, { openReader: () => reader })).toMatchObject({
+    ['Solana', () => onSolana, 32, createSolanaFixtureReader({ genesisHash: UNLISTED_GENESIS })],
+    ['Sui', () => onSui, 4, createSuiFixtureReader({ chainIdentifier: UNLISTED_GENESIS })],
+  ])('is not computed for a copy of our contract on a %s network that we do not list', async (_family, payment, bytes, reader) => {
+    const id = changed(payment(), { networkRef: new Uint8Array(bytes).fill(5) });
+
+    expect(await runPaymentPipeline(id, { registry, openReader: () => reader })).toMatchObject({
       ok: false,
-      stop: { kind: 'anchor_failed', reason },
+      stop: { kind: 'anchor_failed', reason: 'not-listed' },
+    });
+  });
+
+  it('is still computed for our contract when that takes no new payments', async () => {
+    const { id, deposit, reader } = SUI_TESTNET_PAYMENT;
+    const options = { registry: withStatus(SUI_TESTNET, 'issuance-closed'), openReader: () => reader };
+
+    expect(await runPaymentPipeline(id, options)).toMatchObject({ ok: true, deposit: { address: deposit } });
+  });
+
+  it.each([
+    ['a Solana program that somebody can still change', () => onSolana, createSolanaFixtureReader({ upgradeable: true })],
+    ['a Sui package from another transaction', () => onSui, createSuiFixtureReader({ publish: withLastByteChanged(suiPublish()) })],
+    ["somebody else's Sui package with our code", () => onSui, createSuiFixtureReader({ packageId: `0x${'9'.repeat(64)}` })],
+  ])('is not computed when the network shows %s', async (_contract, payment, reader) => {
+    expect(await runPaymentPipeline(payment().id, { registry, openReader: () => reader })).toMatchObject({
+      ok: false,
+      stop: { kind: 'other_contract' },
     });
   });
 
@@ -208,6 +235,24 @@ describe('the payment address', () => {
     expect(await runPaymentPipeline(onBase.id, { openReader: () => reader })).toMatchObject({
       ok: true,
       crossCheck: { kind: 'unchecked', reason },
+    });
+  });
+
+  it('is not confirmed by a source of another EVM network, where our contract has the same address', async () => {
+    const answers: Readonly<Record<string, string>> = {
+      eth_chainId: '0x38',
+      eth_getCode: '0x60',
+      eth_call: pad(onBase.deposit.address as Hex),
+    };
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+      const { id, method } = JSON.parse(init.body as string) as { readonly id: number; readonly method: string };
+      return Promise.resolve(Response.json({ jsonrpc: '2.0', id, result: answers[method] ?? '0x0' }));
+    });
+
+    const options = { rpcOverrideUrls: { [BASE]: ['https://bsc.example.test'] } };
+    expect(await runPaymentPipeline(onBase.id, options)).toMatchObject({
+      crossCheck: { kind: 'unchecked', reason: 'unreachable' },
+      rpcDegraded: true,
     });
   });
 
@@ -277,12 +322,31 @@ describe('the payment address', () => {
       });
     });
 
-    it('stops the payer on Solana, where two of them are compared through the contract', async () => {
-      const readers = { [FIRST]: createSolanaFixtureReader(), [SECOND]: createSolanaFixtureReader({ upgradeable: true }) };
+    describe('on Solana, where each of them is asked about the contract', () => {
+      const confirming = createSolanaFixtureReader();
+      const upgradeable = createSolanaFixtureReader({ upgradeable: true });
+      const onDevnet = createSolanaFixtureReader({ genesisHash: SOL_DEVNET_GENESIS });
+      const pay = (first: unknown, second: unknown, third: unknown): Promise<PaymentPipelineResult> =>
+        runPaymentPipeline(onSolana.id, {
+          registry,
+          ...answering(SOLANA, { [FIRST]: first, [SECOND]: second, [THIRD]: third }),
+        });
 
-      expect(await runPaymentPipeline(onSolana.id, answering(SOLANA, readers))).toMatchObject({
-        ok: false,
-        stop: { kind: 'mismatch', source: 'network', hosts: ['first.example.test', 'second.example.test'] },
+      it.each([
+        ['the first one shows', upgradeable, confirming, ['first.example.test']],
+        ['the second one shows', confirming, upgradeable, ['second.example.test']],
+        ['both show', upgradeable, upgradeable, ['second.example.test', 'first.example.test']],
+      ])('stops the payer when %s another contract, and names the source', async (_which, first, second, hosts) => {
+        expect(await pay(first, second, confirming)).toMatchObject({ ok: false, stop: { kind: 'other_contract', hosts } });
+      });
+
+      it.each([
+        ['gives no answer', SILENT_READER],
+        ['answers for another network', onDevnet],
+      ])('goes on with the others when one %s', async (_problem, useless) => {
+        expect((await pay(useless, confirming, SILENT_READER)).ok).toBe(true);
+        expect((await pay(useless, useless, confirming)).ok).toBe(true);
+        expect(await pay(useless, useless, useless)).toMatchObject({ ok: false, stop: { kind: 'rpc_unreachable' } });
       });
     });
   });
@@ -290,48 +354,58 @@ describe('the payment address', () => {
 
 describe('a Sui payment read over GraphQL', () => {
   const [FIRST, SECOND] = ['https://first.example.test/graphql', 'https://second.example.test/graphql'];
-  const answerWith = (optionsFor: (url: string) => Parameters<typeof suiGraphqlData>[1]): void => {
-    vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
-      Promise.resolve(Response.json({ data: suiGraphqlData(init.body as string, optionsFor(url)) })),
-    );
-  };
 
   it('trusts the package that the publish transaction froze', async () => {
-    answerWith(() => ({}));
-    expect((await runPaymentPipeline(onSui.id)).ok).toBe(true);
+    vi.stubGlobal('fetch', suiNode(() => ({})));
+    expect((await runPaymentPipeline(onSui.id, { registry })).ok).toBe(true);
   });
 
   it('reads receivable Sui coin balances over GraphQL', async () => {
-    answerWith(() => ({ balance: 20_000_000n }));
+    vi.stubGlobal('fetch', suiNode(() => ({ balance: 20_000_000n })));
 
-    const result = verified(await runPaymentPipeline(onSui.id));
+    const result = verified(await runPaymentPipeline(onSui.id, { registry }));
     expect(result.balances).toMatchObject([
       { amount: 20_000_000n, form: 'coin-objects' },
       { amount: 0n, form: 'address-balance' },
     ]);
   });
 
-  it('stops the payer when the second source returns another package', async () => {
-    const another = { module: withLastByteChanged(publishedSuiModule()) };
-    answerWith((url) => (url === SECOND ? another : {}));
+  it.each([
+    ['another transaction', { publish: withLastByteChanged(suiPublish()) }],
+    ['another package with our code', { packageId: `0x${'9'.repeat(64)}` }],
+  ])('stops the payer when one of two sources returns %s', async (_answer, another) => {
+    vi.stubGlobal('fetch', suiNode((url) => (url === SECOND ? another : {})));
 
-    expect(await runPaymentPipeline(onSui.id, { rpcOverrideUrls: { [SUI]: [FIRST, SECOND] } })).toMatchObject({
+    expect(await runPaymentPipeline(onSui.id, { registry, rpcOverrideUrls: { [SUI]: [FIRST, SECOND] } })).toMatchObject({
       ok: false,
-      stop: { kind: 'mismatch', hosts: ['first.example.test', 'second.example.test'] },
+      stop: { kind: 'other_contract', hosts: ['second.example.test'] },
     });
   });
 
-  it('needs another source when this one has dropped the publish transaction', async () => {
-    answerWith(() => ({ publishTransactionPruned: true }));
+  it('reads nothing from a source of another network', async () => {
+    const onTestnet = { chainIdentifier: SUI_TESTNET_CHAIN_ID, balance: 7n };
+    vi.stubGlobal('fetch', suiNode((url) => (url === FIRST ? onTestnet : { balance: 20_000_000n })));
 
-    expect(await runPaymentPipeline(onSui.id)).toMatchObject({ ok: false, stop: { kind: 'rpc_unreachable' } });
+    const options = { registry, rpcOverrideUrls: { [SUI]: [FIRST, SECOND] } };
+    const result = verified(await runPaymentPipeline(onSui.id, options));
+
+    expect(sumOf(result.balances)).toBe(20_000_000n);
+  });
+
+  it('needs another source when this one has dropped the publish transaction', async () => {
+    vi.stubGlobal('fetch', suiNode(() => ({ publishTransactionPruned: true })));
+
+    expect(await runPaymentPipeline(onSui.id, { registry })).toMatchObject({
+      ok: false,
+      stop: { kind: 'rpc_unreachable' },
+    });
   });
 });
 
 describe('what a wallet is asked for', () => {
   const requestOf = async (payment: MintedId, reader: unknown, suiPayUriVerified = false): Promise<string> => {
     const { paymentRequest } = verified(
-      await runPaymentPipeline(payment.id, { openReader: () => reader, suiPayUriVerified }),
+      await runPaymentPipeline(payment.id, { registry, openReader: () => reader, suiPayUriVerified }),
     );
     return paymentRequest.kind === 'uri' ? paymentRequest.uri : paymentRequest.address;
   };
@@ -486,6 +560,7 @@ describe('a payment that was forwarded, read without zkpay', () => {
     const verifiedSol = verified(
       await runPaymentPipeline(paymentId.id, {
         apiBaseUrl: null,
+        registry,
         openReader: () => createSolanaFixtureReader(),
         fetchFn,
         readSweptHistory: true,
@@ -554,6 +629,7 @@ describe('a payment that was forwarded, read without zkpay', () => {
     const verifiedSui = verified(
       await runPaymentPipeline(paymentId.id, {
         apiBaseUrl: null,
+        registry,
         openReader: () => createSuiFixtureReader(),
         fetchFn,
         readSweptHistory: true,
@@ -577,6 +653,7 @@ describe('a payment that was forwarded, read without zkpay', () => {
     const verifiedSui = verified(
       await runPaymentPipeline(paymentId.id, {
         apiBaseUrl: null,
+        registry,
         openReader: () => partyOnlyReader,
       }),
     );

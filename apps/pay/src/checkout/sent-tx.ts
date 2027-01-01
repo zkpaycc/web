@@ -1,127 +1,130 @@
+import type { Network } from '@zkpay/registry';
 import { useEffect, useRef, useState } from 'react';
+import { PAY_REGISTRY } from '../registry.ts';
+import { askNode, newestConfirmedBlock, postJson, type SolanaStatuses } from '../tx-readers.ts';
+import type { SentTransfer } from './WalletPay.tsx';
 import { repeatWhileVisible } from './while-visible.ts';
 
+export interface SentPayment extends SentTransfer {
+  readonly receivedBefore: bigint;
+  /** 1 for the first payment that went out from this page. */
+  readonly nth: number;
+}
+
 export type SentTxState =
-  | { readonly kind: 'pending' }
-  | { readonly kind: 'included'; readonly blockNumber?: string }
-  | { readonly kind: 'failed' };
+  | { readonly kind: 'pending' | 'included' }
+  | { readonly kind: 'failed'; readonly isContractBusy: boolean };
 
 const POLL_MS = 2_000;
-const PENDING_STATE: SentTxState = { kind: 'pending' };
+const PENDING: SentTxState = { kind: 'pending' };
+const INCLUDED: SentTxState = { kind: 'included' };
+const FAILED: SentTxState = { kind: 'failed', isContractBusy: false };
+const SUI_CONTRACT_BUSY = 'EXECUTION_CANCELED_DUE_TO_CONSENSUS_OBJECT_CONGESTION';
 
-interface ProbeOptions {
+interface TxQuestion {
+  /** Missing on an EVM network that the registry doesn't list. */
+  readonly network: Network | undefined;
+  readonly hash: string;
+  readonly fetchFn: typeof fetch;
+}
+
+/** `undefined` when the source gives no answer. */
+type ReadState = (url: string, question: TxQuestion) => Promise<SentTxState | undefined>;
+
+interface EvmReceipt {
+  readonly status?: string;
+  readonly blockNumber: string;
+}
+
+const readEvmState: ReadState = async (url, { network, hash, fetchFn }) => {
+  const receipt = await askNode<EvmReceipt>(url, 'eth_getTransactionReceipt', [hash], fetchFn);
+  if (receipt === null) return PENDING;
+  if (receipt?.status === '0x1') return INCLUDED;
+  if (receipt?.status !== '0x0') return undefined;
+  const newestConfirmed = network && (await newestConfirmedBlock(url, { network, nodes: [], fetchFn }));
+  return newestConfirmed !== undefined && Number(receipt.blockNumber) <= newestConfirmed ? FAILED : PENDING;
+};
+
+const readSolanaState: ReadState = async (url, { network, hash, fetchFn }) => {
+  const params = [[hash], { searchTransactionHistory: true }];
+  const answer = await askNode<SolanaStatuses>(url, 'getSignatureStatuses', params, fetchFn);
+  if (!answer) return undefined;
+  const [status] = answer.value;
+  if (!status) return PENDING;
+  const { err, confirmationStatus } = status;
+  if (err != null) return confirmationStatus === network?.finality.value ? FAILED : PENDING;
+  return confirmationStatus === 'confirmed' || confirmationStatus === 'finalized' ? INCLUDED : PENDING;
+};
+
+interface SuiEffects {
+  readonly status?: string;
+  readonly effectsJson?: { readonly status?: { readonly error?: { readonly kind?: string } | null } };
+}
+
+interface SuiAnswer {
+  readonly data?: { readonly transaction?: { readonly effects?: SuiEffects | null } | null } | null;
+  readonly errors?: readonly unknown[];
+}
+
+/** `null` when the source doesn't know the transaction. */
+async function askForSuiEffects(
+  url: string,
+  field: keyof SuiEffects,
+  { hash, fetchFn }: TxQuestion,
+): Promise<SuiEffects | null | undefined> {
+  const query = `query($digest: String!) { transaction(digest: $digest) { effects { ${field} } } }`;
+  const answer = await postJson<SuiAnswer>(url, { query, variables: { digest: hash } }, fetchFn);
+  const transaction = answer?.data?.transaction;
+  if (transaction === null && answer?.errors === undefined) return null;
+  return transaction?.effects ?? undefined;
+}
+
+const readSuiState: ReadState = async (url, question) => {
+  const effects = await askForSuiEffects(url, 'status', question);
+  if (effects === undefined) return undefined;
+  if (effects?.status === 'SUCCESS') return INCLUDED;
+  if (effects?.status !== 'FAILURE') return PENDING;
+  const details = await askForSuiEffects(url, 'effectsJson', question);
+  return { kind: 'failed', isContractBusy: details?.effectsJson?.status?.error?.kind === SUI_CONTRACT_BUSY };
+};
+
+const READERS: Readonly<Record<string, ReadState>> = {
+  eip155: readEvmState,
+  solana: readSolanaState,
+  sui: readSuiState,
+};
+
+interface SentTransaction {
   readonly caip2: string;
   readonly hash: string;
   readonly rpcUrls: readonly string[];
   readonly fetchFn: typeof fetch;
-  readonly signal: AbortSignal;
 }
 
-async function probeEvmReceipt({ hash, rpcUrls, fetchFn, signal }: ProbeOptions): Promise<SentTxState> {
+/** A payer who reads that a payment failed pays again, so it has to be final, and one of several sources isn't enough. */
+export async function probeSentTransaction({ caip2, hash, rpcUrls, fetchFn }: SentTransaction): Promise<SentTxState> {
+  const read = READERS[caip2.split(':')[0] ?? ''];
+  if (read === undefined) return PENDING;
+  const network = PAY_REGISTRY.getNetwork(caip2);
+
+  let failures = 0;
+  let isContractBusy = false;
   for (const url of rpcUrls) {
-    try {
-      const res = await fetchFn(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getTransactionReceipt', params: [hash] }),
-        signal,
-      });
-      if (!res.ok) continue;
-      const body = (await res.json()) as {
-        readonly result?: { readonly status?: string | null; readonly blockNumber?: string | null } | null;
-      };
-      const receipt = body.result;
-      if (receipt === null) return PENDING_STATE;
-      if (receipt?.status === '0x0') return { kind: 'failed' };
-      if (receipt?.status === '0x1') {
-        const blockNumber =
-          typeof receipt.blockNumber === 'string' && receipt.blockNumber.startsWith('0x')
-            ? BigInt(receipt.blockNumber).toString(10)
-            : undefined;
-        return blockNumber === undefined ? { kind: 'included' } : { kind: 'included', blockNumber };
-      }
-    } catch {
-      if (signal.aborted) return PENDING_STATE;
-    }
+    const state = await read(url, { network, hash, fetchFn }).catch(() => undefined);
+    if (state === undefined) continue;
+    if (state.kind === 'included') return state;
+    if (state.kind === 'failed') {
+      failures += 1;
+      isContractBusy ||= state.isContractBusy;
+      if (failures === 2 || rpcUrls.length === 1) return { kind: 'failed', isContractBusy };
+    } else if (failures === 0) return state;
   }
-  return PENDING_STATE;
+  return PENDING;
 }
 
-async function probeSolanaSignature({ hash, rpcUrls, fetchFn, signal }: ProbeOptions): Promise<SentTxState> {
-  for (const url of rpcUrls) {
-    try {
-      const res = await fetchFn(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'getSignatureStatuses',
-          params: [[hash], { searchTransactionHistory: true }],
-        }),
-        signal,
-      });
-      if (!res.ok) continue;
-      const body = (await res.json()) as {
-        readonly result?: {
-          readonly value?: readonly ({ readonly err?: unknown; readonly confirmationStatus?: string | null } | null)[];
-        };
-      };
-      const entry = body.result?.value?.[0];
-      if (entry == null) return PENDING_STATE;
-      if (entry.err != null) return { kind: 'failed' };
-      if (entry.confirmationStatus === 'confirmed' || entry.confirmationStatus === 'finalized') {
-        return { kind: 'included' };
-      }
-    } catch {
-      if (signal.aborted) return PENDING_STATE;
-    }
-  }
-  return PENDING_STATE;
-}
-
-async function probeSuiDigest({ hash, rpcUrls, fetchFn, signal }: ProbeOptions): Promise<SentTxState> {
-  const query = 'query($digest: String!) { transaction(digest: $digest) { effects { status } } }';
-  for (const url of rpcUrls) {
-    try {
-      const res = await fetchFn(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ query, variables: { digest: hash } }),
-        signal,
-      });
-      if (!res.ok) continue;
-      const body = (await res.json()) as {
-        readonly errors?: readonly unknown[];
-        readonly data?: {
-          readonly transaction?: { readonly effects?: { readonly status?: string } | null } | null;
-        };
-      };
-      if (body.errors !== undefined && body.errors.length > 0) continue;
-      const status = body.data?.transaction?.effects?.status;
-      if (status === 'SUCCESS') return { kind: 'included' };
-      if (status === 'FAILURE') return { kind: 'failed' };
-    } catch {
-      if (signal.aborted) return PENDING_STATE;
-    }
-  }
-  return PENDING_STATE;
-}
-
-export function probeSentTransaction(options: ProbeOptions): Promise<SentTxState> {
-  if (options.rpcUrls.length === 0) return Promise.resolve(PENDING_STATE);
-  if (options.caip2.startsWith('eip155:')) return probeEvmReceipt(options);
-  if (options.caip2.startsWith('solana:')) return probeSolanaSignature(options);
-  if (options.caip2.startsWith('sui:')) return probeSuiDigest(options);
-  return Promise.resolve(PENDING_STATE);
-}
-
-export interface UseSentTransactionOptions {
-  readonly caip2: string;
+interface UseSentTransactionOptions extends Omit<SentTransaction, 'hash'> {
   readonly hash: string | undefined;
-  readonly rpcUrls: readonly string[];
-  readonly fetchFn: typeof fetch;
-  readonly onIncluded?: (() => void) | undefined;
+  readonly onIncluded: () => void;
 }
 
 export function useSentTransaction({
@@ -131,41 +134,34 @@ export function useSentTransaction({
   fetchFn,
   onIncluded,
 }: UseSentTransactionOptions): SentTxState {
-  const [state, setState] = useState<SentTxState>(PENDING_STATE);
-  const includedHashRef = useRef<string | undefined>(undefined);
+  const [state, setState] = useState(PENDING);
   const onIncludedRef = useRef(onIncluded);
   onIncludedRef.current = onIncluded;
 
-  const rpcKey = rpcUrls.join('\n');
-
   useEffect(() => {
-    setState(PENDING_STATE);
-    if (hash === undefined || rpcKey === '') return undefined;
-    const urls = rpcKey.split('\n');
-    const controller = new AbortController();
-    const isAborted = (): boolean => controller.signal.aborted;
+    setState(PENDING);
+    if (hash === undefined) return undefined;
+    let isWanted = true;
+    let isAsking = false;
 
     const check = async (): Promise<void> => {
-      if (isAborted()) return;
-      const next = await probeSentTransaction({ caip2, hash, rpcUrls: urls, fetchFn, signal: controller.signal });
-      if (isAborted() || next.kind === 'pending') return;
-      controller.abort();
-      stopPoll();
+      if (isAsking) return;
+      isAsking = true;
+      const next = await probeSentTransaction({ caip2, hash, rpcUrls, fetchFn });
+      isAsking = false;
+      if (!isWanted || next.kind === 'pending') return;
+      stop();
       setState(next);
-      if (next.kind === 'included' && includedHashRef.current !== hash) {
-        includedHashRef.current = hash;
-        onIncludedRef.current?.();
-      }
+      if (next.kind === 'included') onIncludedRef.current();
     };
-
-    const stopPoll = repeatWhileVisible(() => void check(), POLL_MS);
+    const stopPolling = repeatWhileVisible(() => void check(), POLL_MS);
+    const stop = (): void => {
+      isWanted = false;
+      stopPolling();
+    };
     void check();
+    return stop;
+  }, [caip2, hash, rpcUrls, fetchFn]);
 
-    return () => {
-      controller.abort();
-      stopPoll();
-    };
-  }, [caip2, hash, rpcKey, fetchFn]);
-
-  return hash === undefined ? PENDING_STATE : state;
+  return hash === undefined ? PENDING : state;
 }

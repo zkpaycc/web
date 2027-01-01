@@ -1,6 +1,6 @@
 # Terms of use
 
-What zkpay does, what it doesn't do, and what is up to you. This version is from 29 December 2026.
+What zkpay does, what it doesn't do, and what is up to you. This version is from 1 January 2027.
 
 ## What zkpay is
 
@@ -10,7 +10,7 @@ The software is the pay page, the dashboard, the API with its webhooks, the SDK 
 
 ## What it costs
 
-When a contract forwards money, it pays zkpay a fee of 0.5%, rounded up to the coin's smallest unit, and sends the rest to your wallet in the same transaction. We charge nothing else. If the money can't be forwarded, no fee is taken. The fee of a payment that exists never changes.
+When a contract forwards money, it takes a fee of 0.5%, rounded up to the coin's smallest unit, and sends the rest to your wallet in the same transaction. We charge nothing else. If the money can't be forwarded, no fee is taken. The fee of a payment that exists never changes.
 
 The networks charge their own fees. The payer pays for their own transfer, and whoever calls the contract pays for the forward. On Solana, a payer can also have to pay for [an account for the coin](/fees).
 

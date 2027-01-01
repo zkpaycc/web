@@ -3,6 +3,7 @@ import {
   sendEvmAtomicOrPlainPayment,
   sendSolanaAtomicOrPlainPayment,
   sendSuiAtomicOrPlainPayment,
+  sendSuiPayerTransfer,
   switchOrAddEvmChain,
   type Eip1193Provider,
   type SolanaWalletAdapter,
@@ -17,11 +18,12 @@ export type PaymentExecutionMode = 'direct-settle' | 'plain-transfer';
 export interface Transfer {
   readonly payment: VerifiedPayment;
   readonly amount: bigint;
+  readonly isContractBusy?: boolean;
   readonly options: Pick<PipelineOptions, 'fetchFn' | 'rpcOverrideUrls'>;
 }
 
 export type TransferOutcome =
-  | { readonly kind: 'sent'; readonly hash: string; readonly executionMode: PaymentExecutionMode }
+  | { readonly kind: 'sent'; readonly hash: string | undefined }
   | { readonly kind: 'switched' };
 
 export interface SendOptions {
@@ -44,7 +46,7 @@ async function payFromEvmWallet(
   }
 
   const priorDepositBalance = sumOf(balances);
-  const { hash, executionMode } = await sendEvmAtomicOrPlainPayment(
+  const hash = await sendEvmAtomicOrPlainPayment(
     provider,
     {
       id: decoded,
@@ -58,7 +60,7 @@ async function payFromEvmWallet(
     },
     addChainParams,
   );
-  return { kind: 'sent', hash, executionMode };
+  return { kind: 'sent', hash };
 }
 
 async function payFromSolanaWallet(
@@ -67,7 +69,7 @@ async function payFromSolanaWallet(
   sendOptions?: SendOptions,
 ): Promise<TransferOutcome> {
   const { decoded, anchor, display } = payment;
-  const { signature, executionMode } = await sendSolanaAtomicOrPlainPayment({
+  const hash = await sendSolanaAtomicOrPlainPayment({
     wallet,
     rpcUrl: networkUrlOf(payment),
     fallbackRpcUrls: getRpcUrlsForNetwork(display.caip2, rpcOverrideUrls),
@@ -78,24 +80,33 @@ async function payFromSolanaWallet(
     fetchFn,
     ...(sendOptions?.onExecutionMode === undefined ? {} : { onExecutionMode: sendOptions.onExecutionMode }),
   });
-  return { kind: 'sent', hash: signature, executionMode };
+  return { kind: 'sent', hash };
 }
 
 async function payFromSuiWallet(
   wallet: SuiWalletAdapter,
-  { payment: { decoded, anchor, display }, amount, options }: Transfer,
+  { payment: { decoded, anchor, deposit, display }, amount, isContractBusy = false, options }: Transfer,
+  sendOptions?: SendOptions,
 ): Promise<TransferOutcome> {
-  const [rpcUrl, ...fallbackRpcUrls] = getRpcUrlsForNetwork(display.caip2, options.rpcOverrideUrls);
-  const { digest, executionMode } = await sendSuiAtomicOrPlainPayment({
+  const { caip2, contractAddress: coinType } = display;
+  const [rpcUrl, ...fallbackRpcUrls] = getRpcUrlsForNetwork(caip2, options.rpcOverrideUrls);
+  const request = {
     wallet,
-    chain: display.caip2,
-    id: decoded,
-    anchor,
+    chain: caip2,
     amountAtomic: amount,
     ...(rpcUrl === undefined ? {} : { rpcUrl, fallbackRpcUrls }),
     ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
-  });
-  return { kind: 'sent', hash: digest, executionMode };
+  };
+  if (isContractBusy) {
+    sendOptions?.onExecutionMode?.('plain-transfer');
+    const hash = await sendSuiPayerTransfer({
+      ...request,
+      depositAddress: deposit.address,
+      ...(coinType === undefined ? {} : { coinType }),
+    });
+    return { kind: 'sent', hash };
+  }
+  return { kind: 'sent', hash: await sendSuiAtomicOrPlainPayment({ ...request, id: decoded, anchor }) };
 }
 
 export function sendPayment(
@@ -110,6 +121,6 @@ export function sendPayment(
     case 'solana':
       return payFromSolanaWallet(wallet.adapter, transfer, sendOptions).finally(wallet.refresh);
     case 'sui':
-      return payFromSuiWallet(wallet.adapter, transfer).finally(wallet.refresh);
+      return payFromSuiWallet(wallet.adapter, transfer, sendOptions).finally(wallet.refresh);
   }
 }

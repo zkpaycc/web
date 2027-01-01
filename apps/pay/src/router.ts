@@ -14,7 +14,7 @@ type PageOf<Kind extends string> = Kind extends string
   : never;
 
 export type PayRoute =
-  | PageOf<'home' | 'explorer_home' | 'create' | 'unsupported_order'>
+  | PageOf<'home' | 'explorer_home' | 'create'>
   | (PageOf<'pay' | 'explorer_record'> & { readonly id: string })
   | (PageOf<'explorer_address'> & { readonly family: string; readonly address: string });
 
@@ -65,7 +65,6 @@ function readId(text: string): string {
 type RouteReader = (state: PayStateParams, first: string, second: string) => PayRoute;
 
 const ROUTES: readonly (readonly [RegExp, RouteReader])[] = [
-  [/^\/o(?:\/|$)/, (state) => ({ kind: 'unsupported_order', state })],
   [/^\/(?:new|create)$/, (state) => ({ kind: 'create', state })],
   [/^\/[pP]\/(.*?)\/*$/, (state, id) => ({ kind: 'pay', id: readId(id), state })],
   [/^\/[xX]\/?$/, (state) => ({ kind: 'explorer_home', state })],

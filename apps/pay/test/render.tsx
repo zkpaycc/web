@@ -6,6 +6,7 @@ import { PayApp, type PayAppProps } from '../src/App.tsx';
 import { PayEnvironmentContext, type PayEnvironment } from '../src/environment.ts';
 import { ENGLISH, LanguageProvider } from '../src/language.tsx';
 import { formatPayHref } from '../src/router.ts';
+import { everythingOpen } from './registries.ts';
 
 window.scrollTo = () => undefined;
 
@@ -14,9 +15,9 @@ afterEach(() => {
   localStorage.clear();
 });
 
-export function openPage(href: string, props: PayAppProps = {}): RenderResult {
+export function openPage(href: string, { options, ...props }: PayAppProps = {}): RenderResult {
   window.history.replaceState(null, '', href);
-  return render(<PayApp {...props} />);
+  return render(<PayApp {...props} options={{ registry: everythingOpen(), ...options }} />);
 }
 
 export function openCheckout(

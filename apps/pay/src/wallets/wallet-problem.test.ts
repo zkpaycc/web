@@ -3,17 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { explainWalletError } from './wallet-problem.ts';
 
 describe('explainWalletError', () => {
+  it('knows a payer who said no', () => {
+    expect(explainWalletError(new NotSentError('declined', 'Refusé'))).toEqual({ kind: 'cancelled' });
+  });
+
   it.each([
-    ['the EIP-1193 code', { code: 4001, message: 'User rejected the request.' }],
-    ['the code alone', { code: 4001 }],
-    ['the words of Phantom', new Error('User rejected the request.')],
-    ['the words of MetaMask', new Error('MetaMask Tx Signature: User denied transaction signature.')],
-    ['the words of Slush', new Error('Rejected from user')],
-    ['the words of others', new Error('Transaction was cancelled')],
-    ['a text instead of an error', 'Transaction declined'],
-    ['the reason that our library names', new NotSentError('declined', 'Refusé')],
-  ])('knows a payer who said no, from %s', (_from, error) => {
-    expect(explainWalletError(error)).toEqual({ kind: 'cancelled' });
+    'Certificate is cancelled due to congestion on shared objects',
+    'Transaction is rejected as invalid by more than 1/3 of validators by stake (non-retriable).',
+    'Transaction rejected: already known',
+  ])('does not take the no of the network for that of the payer: %s', (message) => {
+    expect(explainWalletError(new Error(message))).toEqual({ kind: 'failed', detail: message });
   });
 
   it.each([

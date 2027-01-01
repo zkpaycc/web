@@ -27,6 +27,7 @@ interface PayCardProps {
   readonly gate: ReactNode;
   readonly addressRef: Ref<HTMLDivElement>;
   readonly wallets: readonly BrowserWallet[];
+  readonly isContractBusy: boolean;
   readonly onSent: (transfer: SentTransfer) => void;
   readonly due: bigint | undefined;
   readonly isRemainder: boolean;
@@ -45,6 +46,7 @@ export function PayCard({
   gate,
   addressRef,
   wallets,
+  isContractBusy,
   onSent,
   due,
   isRemainder,
@@ -179,6 +181,7 @@ export function PayCard({
       payment={payment}
       amount={amount}
       obstacle={isTooSmallForWallet ? text.address.belowMinimum : undefined}
+      isContractBusy={isContractBusy}
       onSent={onSent}
       quickAmounts={quickAmounts}
       onPickQuickAmount={setTyped}

@@ -54,8 +54,6 @@ describe('readLookup', () => {
   });
 
   it.each([
-    ['orderLink', 'an order link', 'https://pay.zkpay.cc/o/zkpay1abc'],
-    ['orderLink', 'an order link on a mirror', 'https://mirror.example/#/o/zkpay1abc'],
     ['refOnly', 'a payment ref', '7W301-Z651K'],
     ['damaged', 'an id that lost characters', 'zkpay1damaged'],
     ['notRecognised', 'any other text', 'hello'],

@@ -3,10 +3,11 @@ import type { Messages } from '@zkpay/i18n';
 import { NETWORKS } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
+import { SUI_DEST } from '../test/chain-fixtures.ts';
 import { paymentAnswer, settlementAnswer, transferAnswer } from '../test/payment-answer.ts';
-import { MERCHANT, SOLANA, SUI, mint } from '../test/payments.ts';
+import { MERCHANT, SOLANA_DEVNET, SUI_TESTNET, mint } from '../test/payments.ts';
 import { mockNetworks, type NetworkOptions } from './network.ts';
-import { installWallet } from './wallet.ts';
+import { installSuiWallet, installWallet } from './wallet.ts';
 
 export const WITH_ZKPAY = 'http://127.0.0.1:4273';
 
@@ -14,8 +15,8 @@ export const PAYMENTS = {
   usdc: await mint(),
   eth: await mint({ asset: 'ETH', amount: 8_123_456_789_012_345n }),
   open: await mint({ amount: null }),
-  solana: await mint({ network: SOLANA }),
-  sui: await mint({ network: SUI }),
+  solana: await mint({ network: SOLANA_DEVNET }),
+  sui: await mint({ network: SUI_TESTNET }),
 };
 const { usdc, eth, open, solana, sui } = PAYMENTS;
 
@@ -56,7 +57,10 @@ function screen(name: string, setup: ScreenSetup): Screen {
     isFirstView: then === undefined,
     show: async (page, messages) => {
       const { pay, ui } = messages;
-      if (hasWallet) await installWallet(page, 'TestMask');
+      if (hasWallet) {
+        await installWallet(page, 'TestMask');
+        await installSuiWallet(page, 'TestMask', SUI_DEST);
+      }
       await mockNetworks(page, network);
       await page.goto(path);
       await expect(ready(page, messages).first()).toBeVisible();
@@ -106,6 +110,14 @@ export const SCREENS: readonly Screen[] = [
     then: async (page, { pay }) => {
       await button(page, pay.wallet.pay('25.00 USDC', 'TestMask')).click();
       await expect(page.getByRole('heading', { name: pay.wallet.sent('TestMask') })).toBeVisible();
+    },
+  }),
+  checkout('the checkout after Sui has cancelled the payment', sui, {
+    hasWallet: true,
+    isContractBusy: true,
+    then: async (page, { pay }) => {
+      await button(page, pay.wallet.pay('25.00 USDC', 'TestMask')).click();
+      await expect(page.getByText(pay.wallet.txContractBusyNext)).toBeVisible();
     },
   }),
   checkout('the checkout that cannot reach the network', usdc, { mode: 'silent', ready: alert }),
@@ -159,7 +171,6 @@ export const SCREENS: readonly Screen[] = [
       await expectOpen(page, ui.displaySettings.title);
     },
   }),
-  screen('the page of an old order link', { path: '/o/01H9X3Y5Z7K2' }),
 
   registered('a payment that the network has seen', usdc, {
     status: 'seen',

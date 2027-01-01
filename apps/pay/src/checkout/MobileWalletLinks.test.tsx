@@ -217,6 +217,7 @@ describe('MobileWalletLinks and PayCard gating', () => {
               ]
             : []
         }
+        isContractBusy={false}
         onSent={() => undefined}
         due={25_000_000n}
         isRemainder={false}

@@ -1,5 +1,6 @@
-import { decodeBase58, type Eip1193Provider, type WalletStandardWallet } from '@zkpay/wallets';
+import { decodeBase58, type Eip1193Provider, type SuiWalletAdapter, type WalletStandardWallet } from '@zkpay/wallets';
 import { onTestFinished } from 'vitest';
+import type { BrowserWallet } from '../src/wallets/browser-wallets.ts';
 import { SOL_DEST, SUI_DEST } from './chain-fixtures.ts';
 
 function answerUntilTheTestEnds(question: string, answer: (event: Event) => void): void {
@@ -74,16 +75,49 @@ export function suiWallet(
   return standardWallet(name, account, 'sui:signAndExecuteTransaction', { signAndExecuteTransaction });
 }
 
+export function slush({
+  refresh = () => undefined,
+  ...adapter
+}: Partial<SuiWalletAdapter> & { readonly refresh?: () => void }): BrowserWallet {
+  return {
+    id: 'slush',
+    name: 'Slush',
+    preferenceKey: 'slush',
+    icon: undefined,
+    connection: undefined,
+    family: 'sui',
+    isSingleFamily: true,
+    refresh,
+    adapter: {
+      name: 'Slush',
+      chains: ['sui:mainnet'],
+      isSingleFamily: true,
+      capabilities: { canPay: true, canSignIn: true },
+      accounts: [],
+      connect: () => Promise.resolve([{ address: SUI_DEST }]),
+      signPersonalMessage: () => Promise.resolve({ signature: '' }),
+      signAndExecuteTransaction: () => Promise.resolve({ digest: 'SuiDigest1' }),
+      ...adapter,
+    },
+  };
+}
+
 export const EVM_ACCOUNT = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
 
 export interface EvmWalletStub extends Eip1193Provider {
   readonly asked: readonly string[];
 }
 
-export function evmWallet(startsOn: number, sendTransaction: (transaction: unknown) => string): EvmWalletStub {
+type WalletAnswers = Readonly<Record<string, (params: readonly unknown[]) => unknown>>;
+
+export function evmWallet(
+  startsOn: number,
+  sendTransaction: (transaction: unknown) => string,
+  more: WalletAnswers = {},
+): EvmWalletStub {
   let chainId = startsOn;
   const asked: string[] = [];
-  const answers: Readonly<Record<string, (params: readonly unknown[]) => unknown>> = {
+  const answers: WalletAnswers = {
     eth_accounts: () => [EVM_ACCOUNT],
     eth_requestAccounts: () => [EVM_ACCOUNT],
     eth_chainId: () => `0x${chainId.toString(16)}`,
@@ -92,6 +126,7 @@ export function evmWallet(startsOn: number, sendTransaction: (transaction: unkno
       chainId = Number((wanted as { readonly chainId: string }).chainId);
       return null;
     },
+    ...more,
   };
   return {
     asked,

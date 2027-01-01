@@ -5,7 +5,6 @@ const isolate = (text: string): string => `\u2068${text}\u2069`;
 const CONFIRMED_AND_BOUND = 'تم التأكيد على عنوان الدفع الذي لا يرسل إلا إلى المستلم.';
 const WITH_RECIPIENT = 'الأموال لدى المستلم.';
 const RECEIPT = 'لا يلزم أي إجراء آخر. يبقى رابط هذه الصفحة إيصالا لك.';
-const CHANGEABLE_CONTRACT = 'ما زال من الممكن تغيير العقد الذي يشير إليه هذا السجل.';
 
 export const payAr: PayMessages = {
   pages: {
@@ -34,6 +33,8 @@ export const payAr: PayMessages = {
     otherUrl: 'رابط المصدر',
     otherHint: `عنوان JSON-RPC أو GraphQL يبدأ بـ ${isolate('https://')}.`,
     refused: `أدخل عنوانا يبدأ بـ ${isolate('http://')} أو ${isolate('https://')} من دون اسم مستخدم أو كلمة مرور.`,
+    anotherNetwork: (network) => `هذا المصدر لشبكة أخرى، وليس لشبكة ${network}.`,
+    noAnswer: 'هذا المصدر لا يجيب. تحقق من العنوان، أو جرب مصدرا آخر.',
     use: 'استخدام هذا المصدر',
     privacy: 'يرى المصدر عنوان IP الخاص بك والدفعات التي تطلع عليها.',
   },
@@ -78,8 +79,10 @@ export const payAr: PayMessages = {
     submitted: (wallet) => `تم الإرسال في ${isolate(wallet)}. في انتظار المعاملة...`,
     txIncluded: (network) => `تم التضمين على ${network}`,
     txIncludedNext: 'في انتظار أن ترصد zkpay المعاملة. يتم تحديث هذه الصفحة تلقائيا.',
-    txFailed: (network) => `فشلت المعاملة على ${network}`,
+    txFailed: (network) => `فشلت الدفعة على ${network}`,
     txFailedNext: 'رفضت الشبكة هذه المعاملة، لذلك لم يتم دفع أي مبلغ. يمكنك المحاولة مرة أخرى أدناه.',
+    txContractBusyNext:
+      'أجريت مدفوعات كثيرة في الوقت نفسه، فألغت الشبكة هذه المعاملة ولم يتم دفع أي مبلغ. يمكنك الدفع مرة أخرى أدناه، وهذه المرة بتحويل عادي إلى عنوان الدفع.',
     watchingElapsed: (network, time) => `جار فحص ${network} (${isolate(time)})`,
     payAgain: 'الدفع مرة أخرى',
     payAgainHint: 'فقط إذا أفادت محفظتك بأن التحويل الأول فشل.',
@@ -282,7 +285,6 @@ export const payAr: PayMessages = {
     confirming: 'جار التأكيد',
     setAmount: 'تحديد مبلغ معين',
     hideAmount: 'إخفاء خانة المبلغ',
-    payFromWallet: 'الدفع من المحفظة المتصلة',
   },
 
   fastReturn: {
@@ -359,6 +361,10 @@ export const payAr: PayMessages = {
     mixedCaseNext: 'انسخه مرة أخرى من مصدره. لم يرسل أي شيء.',
     dontPay: 'لا تدفع',
     notZkpay: 'لا يستخدم هذا الرابط عقد zkpay.',
+    notListed:
+      'العقد الذي يستخدمه هذا الرابط ليس في قائمة zkpay. إذا كان الرابط جديدا، فجرب أحدث إصدار من هذه الصفحة. وإلا فاطلب من البائع رابطا جديدا.',
+    otherContract: (network) =>
+      `أحد مصادر شبكة ${network} لا يؤكد عقد zkpay الذي يستخدمه هذا الرابط. اختر مصدرا آخر، أو حاول مرة أخرى لاحقا.`,
     zkpayDisagrees: 'العنوان الوارد من zkpay لا يطابق العنوان المحسوب من هذا الرابط.',
     networkDisagrees: (network) => `العنوان الوارد من شبكة ${network} لا يطابق العنوان المحسوب من هذا الرابط.`,
     sources: 'الإجابة من',
@@ -369,14 +375,6 @@ export const payAr: PayMessages = {
     unknownTerm: 'تحتوي هذه الدفعة على شروط لا تفهمها هذه الصفحة',
     unknownTermNext: 'لذلك لن تخبرك بما يجب إرساله. جرب أحدث إصدار من هذه الصفحة.',
     openRecord: 'سجل للقراءة فقط',
-  },
-
-  order: {
-    heading: 'لم تعد روابط الطلبات مدعومة',
-    next: 'اطلب من البائع رابط دفع جديدا. فتح هذه الصفحة لم يرسل أي شيء.',
-    alreadyPaid:
-      'هل دفعت بالفعل؟ إذا كان الرابط يحتوي على معرفات تبدأ بـ zkpay1، فألصق أحدها في المستكشف لرؤية تلك الدفعة.',
-    openExplorer: 'فتح المستكشف',
   },
 
   details: {
@@ -499,7 +497,6 @@ export const payAr: PayMessages = {
     openAsAddress: 'فتحه كعنوان',
     walletRequest: 'هذا طلب دفع خاص بمحفظة، وليس معرف دفع من zkpay. يطلب أموالا إلى هذا العنوان:',
     refused: {
-      orderLink: 'لم تعد روابط الطلبات مدعومة. ألصق معرف دفع واحدا في كل مرة. يبدأ المعرف بـ zkpay1.',
       refOnly: 'لا يمكن استخراج الدفعة من مرجع الدفع. ألصق معرف الدفع الكامل الذي يبدأ بـ zkpay1.',
       mixedCase: 'يخلط معرف الدفع هذا بين الأحرف الكبيرة والصغيرة. انسخه مرة أخرى من مصدره.',
       tooLong: 'هذا النص طويل جدا. ألصق رابط دفع أو معرفا أو معرف معاملة أو عنوانا واحدا.',
@@ -598,13 +595,8 @@ export const payAr: PayMessages = {
     notZkpay: 'لا ترسل أي شيء إلى عنوان من هذا السجل',
     contractProblems: {
       'anchor-mismatch': 'يشير هذا السجل إلى عقد ليس من zkpay.',
-      'code-mismatch': 'العقد الذي يشير إليه هذا السجل ليس من zkpay.',
-      'network-mismatch': 'يجيب مصدر الشبكة عن شبكة أخرى. اختر مصدرا آخر.',
-      upgradeable: CHANGEABLE_CONTRACT,
-      'not-immutable': CHANGEABLE_CONTRACT,
-      'not-deployed': 'العقد الذي يشير إليه هذا السجل غير موجود على هذه الشبكة.',
+      'not-listed': 'العقد الذي يشير إليه هذا السجل ليس في قائمة zkpay. إذا كان الرابط جديدا، فجرب أحدث إصدار من هذه الصفحة.',
     },
-    contractUnknown: 'لا تستطيع هذه الصفحة التحقق من العقد الذي يشير إليه هذا السجل. جرب أحدث إصدار منها.',
 
     technical: 'التفاصيل التقنية',
     scheme: 'المخطط',
@@ -652,7 +644,6 @@ export const payAr: PayMessages = {
     splitHint: 'حسب الرصيد الآن. تدفع محفظتك رسوم الشبكة.',
     balanceUnknown: 'من دونها لا تستطيع هذه الصفحة معرفة المبلغ المتاح للتحويل.',
     atAddress: 'في عنوان الدفع',
-    toRecipient: 'إلى المستلم',
     tooSmall: 'المبلغ أصغر من أن يحول. سيذهب مع الدفعة التالية.',
     nothing: 'لا يوجد ما يمكن تحويله من هذا العنوان الآن.',
     with: (wallet) => `تحويل عبر ${isolate(wallet)}`,

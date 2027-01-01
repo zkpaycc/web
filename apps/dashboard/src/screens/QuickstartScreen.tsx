@@ -75,7 +75,7 @@ export default function QuickstartScreen(): ReactElement {
   const picked =
     active.find(
       (d) =>
-        d.family === 'eip155' && (findNetwork(registry, d.network)?.slug?.startsWith('base') ?? false),
+        d.family === 'eip155' && (findNetwork(registry, d.network)?.slug.startsWith('base') ?? false),
     ) ??
     active.find((d) => d.family === 'eip155') ??
     active.find((d) => d.family === 'solana') ??
@@ -83,7 +83,7 @@ export default function QuickstartScreen(): ReactElement {
     active[0];
   const modeList = modeNetworks(registry, testMode);
   const fallbackNetwork =
-    modeList.find((n) => n.slug?.startsWith('base') ?? false)?.slug ??
+    modeList.find(({ slug }) => slug.startsWith('base'))?.slug ??
     modeList[0]?.slug ??
     (testMode ? 'base-sepolia' : 'base');
   const network =

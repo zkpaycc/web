@@ -54,11 +54,11 @@ export async function fetchJson<T>(url: string, fetchFn: typeof fetch, init: Req
   }
 }
 
-function postJson<T>(url: string, body: unknown, fetchFn: typeof fetch): Promise<T | undefined> {
+export function postJson<T>(url: string, body: unknown, fetchFn: typeof fetch): Promise<T | undefined> {
   return fetchJson<T>(url, fetchFn, { method: 'POST', body: JSON.stringify(body) });
 }
 
-async function askNode<T>(
+export async function askNode<T>(
   node: string,
   method: string,
   params: readonly unknown[],
@@ -129,7 +129,10 @@ function nativeCredits({ to, value }: EvmTx): Credit[] {
   return to !== null && BigInt(value) > 0n ? [{ to: to.toLowerCase(), asset: undefined }] : [];
 }
 
-async function newestConfirmedBlock(node: string, { network, nodes, fetchFn }: TxQuestion): Promise<number | undefined> {
+export async function newestConfirmedBlock(
+  node: string,
+  { network, nodes, fetchFn }: Pick<TxQuestion, 'network' | 'nodes' | 'fetchFn'>,
+): Promise<number | undefined> {
   const { kind, value } = network.finality;
   if (kind === 'depth' && typeof value === 'number') {
     const depth = BigInt(value);
@@ -169,7 +172,7 @@ const readEvmTx: ReadTx = async (node, question) => {
   };
 };
 
-interface SolanaStatuses {
+export interface SolanaStatuses {
   readonly value: ReadonlyArray<{ readonly err: unknown; readonly confirmationStatus: string | null } | null>;
 }
 

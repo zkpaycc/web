@@ -52,7 +52,7 @@ export function ReadOnlyRecord({ stop, terms }: ReadOnlyRecordProps) {
   const [title, body] =
     failure === undefined
       ? [stops.unsupported, stops.unsupportedNext]
-      : [text.notZkpay, text.contractProblems[failure] ?? text.contractUnknown];
+      : [text.notZkpay, text.contractProblems[failure]];
   return (
     <Layout decoded={stop.decoded} terms={terms} failure={failure}>
       <Alert role="alert" variant="warning">

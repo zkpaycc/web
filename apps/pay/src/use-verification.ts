@@ -12,6 +12,10 @@ export interface Verification {
   readonly retry: Retry;
 }
 
+/** A page that has stopped would look as if nobody were checking again. */
+const withoutStop = (result: PaymentPipelineResult | undefined): PaymentPipelineResult | undefined =>
+  result?.ok === false && result.stop.kind !== 'rpc_unreachable' ? undefined : result;
+
 export function useVerification(terms: PaymentTerms, apiBaseUrl: string | null): Verification {
   const { options } = usePayEnvironment();
   const [attempt, setAttempt] = useState(0);
@@ -21,6 +25,7 @@ export function useVerification(terms: PaymentTerms, apiBaseUrl: string | null):
   useEffect(() => {
     let isWanted = true;
     setIsAsking(true);
+    setResult(withoutStop);
     verifyPayment(terms, { ...options, apiBaseUrl }).then(
       (answer) => {
         if (!isWanted) return;

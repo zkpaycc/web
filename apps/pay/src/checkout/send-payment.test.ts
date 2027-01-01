@@ -1,19 +1,22 @@
 // @vitest-environment jsdom
-import type { Transaction } from '@mysten/sui/transactions';
+import { Transaction } from '@mysten/sui/transactions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SOL_DEST, createSolanaFixtureReader, createSuiFixtureReader } from '../../test/chain-fixtures.ts';
+import {
+  SOL_DEST,
+  SUI_COIN_ID,
+  SUI_PACKAGE_ID,
+  SUI_REGISTRY_ID,
+  createSolanaFixtureReader,
+  createSuiFixtureReader,
+  suiNode,
+} from '../../test/chain-fixtures.ts';
 import { SOLANA, SUI, evmNetworkOf, mint } from '../../test/payments.ts';
+import { toBase64 } from '../../test/solana-logs.ts';
 import { solanaNode } from '../../test/solana-rpc.ts';
-import { evmWallet } from '../../test/wallets.ts';
-import { runPaymentPipeline, type VerifiedPayment } from '../pipeline.ts';
+import { verify } from '../../test/verified-payment.ts';
+import { evmWallet, slush } from '../../test/wallets.ts';
 import { readLastWallet } from '../wallets/browser-wallets.ts';
 import { sendPayment } from './send-payment.ts';
-
-async function verify(id: string, reader: unknown): Promise<VerifiedPayment> {
-  const res = await runPaymentPipeline(id, { openReader: () => reader });
-  if (!res.ok) throw new Error(`unexpected stop: ${res.stop.kind}`);
-  return res;
-}
 
 afterEach(() => {
   localStorage.clear();
@@ -78,96 +81,61 @@ describe('sendPayment', () => {
     const signAndExecuteTransaction = vi.fn(() => Promise.resolve({ digest: 'SuiNativeDigest1' }));
     const refresh = vi.fn();
 
-    const outcome = await sendPayment(
-      {
-        id: 'slush',
-        name: 'Slush',
-        preferenceKey: 'slush',
-        icon: undefined,
-        connection: undefined,
-        family: 'sui',
-        isSingleFamily: true,
-        refresh,
-        adapter: {
-          name: 'Slush',
-          chains: ['sui:mainnet'],
-          isSingleFamily: true,
-          capabilities: { canPay: true, canSignIn: true },
-          accounts: [],
-          connect: () => Promise.resolve([{ address: `0x${'1'.repeat(64)}` }]),
-          signPersonalMessage: () => Promise.resolve({ signature: '' }),
-          signAndExecuteTransaction,
-        },
-      },
-      { payment, amount: 1_000_000_000n, options: {} },
-    );
+    const outcome = await sendPayment(slush({ signAndExecuteTransaction, refresh }), {
+      payment,
+      amount: 1_000_000_000n,
+      options: {},
+    });
 
-    expect(outcome).toEqual({ kind: 'sent', hash: 'SuiNativeDigest1', executionMode: 'direct-settle' });
+    expect(outcome).toEqual({ kind: 'sent', hash: 'SuiNativeDigest1' });
     expect(signAndExecuteTransaction).toHaveBeenCalledOnce();
     expect(refresh).toHaveBeenCalledOnce();
     expect(readLastWallet('sui')).toBe('slush');
   });
 
-  it('forwards rpcOverrideUrls and fetchFn when a Sui token payment resolves coins', async () => {
-    const minted = await mint({ network: SUI, asset: 'USDC', amount: 25_000_000n });
-    const payment = await verify(minted.id, createSuiFixtureReader());
-    const coinObject = {
-      address: `0x${'22'.repeat(32)}`,
-      version: 1,
-      digest: '11111111111111111111111111111111',
-      owner: { __typename: 'AddressOwner' },
-      contents: { json: { balance: '30000000' } },
-    };
-    const fetchFn = vi.fn<typeof fetch>(() =>
-      Promise.resolve(
-        Response.json({
-          data: {
-            address: {
-              balance: { totalBalance: '30000000', coinBalance: '30000000', addressBalance: '0' },
-              objects: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [coinObject] },
-            },
-          },
-        }),
-      ),
-    );
-    const signAndExecuteTransaction = vi.fn(
-      async (input: { readonly transaction: unknown }) => {
-        await (input.transaction as Transaction).toJSON();
-        return { digest: 'SuiTokenDigest1' };
-      },
-    );
+  describe('in a Sui token', () => {
+    const NODE = 'https://override.sui.example/graphql';
 
-    const outcome = await sendPayment(
-      {
-        id: 'slush',
-        name: 'Slush',
-        preferenceKey: 'slush',
-        icon: undefined,
-        connection: undefined,
-        family: 'sui',
-        isSingleFamily: true,
-        refresh: vi.fn(),
-        adapter: {
-          name: 'Slush',
-          chains: ['sui:mainnet'],
-          isSingleFamily: true,
-          capabilities: { canPay: true, canSignIn: true },
-          accounts: [],
-          connect: () => Promise.resolve([{ address: `0x${'1'.repeat(64)}` }]),
-          signPersonalMessage: () => Promise.resolve({ signature: '' }),
-          signAndExecuteTransaction,
+    async function payUsdc(isContractBusy: boolean) {
+      const minted = await mint({ network: SUI, asset: 'USDC', amount: 25_000_000n });
+      const payment = await verify(minted.id, createSuiFixtureReader());
+      const fetchFn = vi.fn(suiNode(() => ({ balance: 30_000_000n })));
+      let sent = '';
+      const wallet = slush({
+        signAndExecuteTransaction: async ({ transaction }) => {
+          sent = await (transaction as Transaction).toJSON();
+          return { digest: 'SuiTokenDigest1' };
         },
-      },
-      {
-        payment,
-        amount: 25_000_000n,
-        options: { rpcOverrideUrls: { [SUI]: ['https://override.sui.example/graphql'] }, fetchFn },
-      },
-    );
+      });
+      const options = { rpcOverrideUrls: { [SUI]: [NODE] }, fetchFn };
 
-    expect(outcome).toEqual({ kind: 'sent', hash: 'SuiTokenDigest1', executionMode: 'direct-settle' });
-    expect(fetchFn).toHaveBeenCalled();
-    expect(fetchFn.mock.calls[0]?.[0]).toBe('https://override.sui.example/graphql');
+      const outcome = await sendPayment(wallet, { payment, amount: 25_000_000n, isContractBusy, options });
+
+      const { commands, inputs } = Transaction.from(sent).getData();
+      return { payment, outcome, fetchFn, commands, inputs: JSON.stringify(inputs) };
+    }
+
+    it('pays through the contract, which takes nothing but the coin, its Registry and the terms', async () => {
+      const { outcome, fetchFn, commands, inputs } = await payUsdc(false);
+
+      expect(outcome).toEqual({ kind: 'sent', hash: 'SuiTokenDigest1' });
+      expect(fetchFn.mock.calls[0]?.[0]).toBe(NODE);
+      const [call] = commands.flatMap(({ MoveCall }) => MoveCall ?? []);
+      expect(call).toMatchObject({ package: SUI_PACKAGE_ID, module: 'deposit', function: 'pay' });
+      expect(call?.arguments).toHaveLength(4);
+      expect(inputs).toContain(SUI_COIN_ID);
+      expect(inputs).toContain(SUI_REGISTRY_ID);
+    });
+
+    it('sends the coin itself to the payment address while the contract is busy', async () => {
+      const { payment, outcome, commands, inputs } = await payUsdc(true);
+
+      expect(outcome).toEqual({ kind: 'sent', hash: 'SuiTokenDigest1' });
+      expect(commands.map(({ $kind }) => $kind)).toEqual(['SplitCoins', 'TransferObjects']);
+      expect(inputs).toContain(SUI_COIN_ID);
+      expect(inputs).toContain(toBase64(payment.deposit.raw));
+      expect(inputs).not.toContain(SUI_REGISTRY_ID);
+    });
   });
 
   it('pays the merchant directly in a listed Solana token and refreshes the wallet afterwards', async () => {
@@ -178,6 +146,8 @@ describe('sendPayment', () => {
     );
     const fetchFn = solanaNode('SolanaListedSig1');
     const refresh = vi.fn();
+
+    const onExecutionMode = vi.fn();
 
     const outcome = await sendPayment(
       {
@@ -199,9 +169,11 @@ describe('sendPayment', () => {
         },
       },
       { payment, amount: 25_000_000n, options: { fetchFn } },
+      { onExecutionMode },
     );
 
-    expect(outcome).toMatchObject({ kind: 'sent', executionMode: 'direct-settle' });
+    expect(outcome.kind).toBe('sent');
+    expect(onExecutionMode).toHaveBeenCalledExactlyOnceWith('direct-settle');
     expect(refresh).toHaveBeenCalledOnce();
     expect(readLastWallet('solana')).toBe('phantom');
   });

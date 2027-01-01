@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import type { Page, Request, WebSocketRoute } from '@playwright/test';
+import type { Network, SchemeDeployment } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
 import { schemeConstants } from '@zkpay/sdk/evm';
 import { concatHex, decodeFunctionData, getCreate2Address, hexToBigInt, parseAbi, type Address, type Hex } from 'viem';
@@ -7,13 +8,15 @@ import { PAY_REGISTRY } from '../src/registry.ts';
 import { getRpcUrlsForNetwork } from '../src/rpc.ts';
 import { SANCTIONS_CONTRACT } from '../src/sanctions-check.ts';
 import {
-  SOL_MAINNET_GENESIS,
+  SOL_DEVNET_GENESIS,
+  SUI_TESTNET_CHAIN_ID,
   publishedSolanaElf,
-  publishedSuiModule,
   solanaProgramAccounts,
   suiGraphqlData,
+  suiPublish,
   withLastByteChanged,
 } from '../test/chain-fixtures.ts';
+import { SOLANA_DEVNET, SUI_TESTNET } from '../test/payments.ts';
 import { answerPayer } from '../test/solana-rpc.ts';
 import { isZkpayHost } from './zkpay-hosts.ts';
 
@@ -31,12 +34,14 @@ export interface MockedTransaction {
 }
 
 export interface NetworkOptions {
-  readonly mode?: 'healthy' | 'silent' | 'disagreeing' | 'replaced-contracts';
-  readonly healthyHost?: string;
+  readonly mode?: 'healthy' | 'silent' | 'disagreeing' | 'other-code';
+  /** A source that the payer enters. It answers even when the network is silent. */
+  readonly ownSource?: { readonly url: string; readonly caip2: string };
   readonly balance?: bigint;
   readonly sweptLogs?: readonly { readonly data: string }[];
   readonly tokenAccount?: string;
   readonly transactions?: Readonly<Record<string, MockedTransaction>>;
+  readonly isContractBusy?: boolean;
   readonly registered?: Payment;
   readonly isZkpayDown?: boolean;
 }
@@ -44,6 +49,12 @@ export interface NetworkOptions {
 export interface MockedNetworks {
   readonly zkpayRequests: readonly string[];
   readonly announce: (payment: Payment) => Promise<void>;
+}
+
+export function contractOn(caip2: string): SchemeDeployment {
+  const deployment = PAY_REGISTRY.getSnapshot().schemeDeployments.find((candidate) => candidate.caip2 === caip2);
+  if (deployment === undefined) throw new Error(`The registry lists no contract on ${caip2}`);
+  return deployment;
 }
 
 const word = (value: bigint): string => `0x${value.toString(16).padStart(64, '0')}`;
@@ -73,16 +84,18 @@ interface RpcCall {
 }
 
 function isNetworkUrl(url: string, caip2: string): boolean {
-  return getRpcUrlsForNetwork(caip2).includes(url);
+  return getRpcUrlsForNetwork(caip2).some((listed) => new URL(listed).href === url);
 }
 
-function depthForUrl(url: string): number {
-  for (const network of PAY_REGISTRY.getSnapshot().networks) {
-    if (network.finality.kind === 'depth' && typeof network.finality.value === 'number' && isNetworkUrl(url, network.caip2)) {
-      return network.finality.value;
-    }
-  }
-  return 0;
+function networkAt(url: string, { ownSource }: NetworkOptions): Network | undefined {
+  const { networks } = PAY_REGISTRY.getSnapshot();
+  if (url === ownSource?.url) return networks.find(({ caip2 }) => caip2 === ownSource.caip2);
+  return networks.find(({ caip2 }) => isNetworkUrl(url, caip2));
+}
+
+function finalityDepth(network: Network | undefined): number {
+  const finality = network?.finality;
+  return finality?.kind === 'depth' && typeof finality.value === 'number' ? finality.value : 0;
 }
 
 function evmAnswer({ method, params }: RpcCall, url: string, host: string, options: NetworkOptions): unknown {
@@ -92,6 +105,8 @@ function evmAnswer({ method, params }: RpcCall, url: string, host: string, optio
   const transaction = known !== undefined && isNetworkUrl(url, known.network) ? known : undefined;
 
   switch (method) {
+    case 'eth_chainId':
+      return quantity(BigInt(networkAt(url, options)?.networkRef ?? 0));
     case 'eth_getCode':
       return isFactory(params[0]) ? '0x6080' : '0x';
     case 'eth_getBalance':
@@ -118,7 +133,7 @@ function evmAnswer({ method, params }: RpcCall, url: string, host: string, optio
     case 'eth_getLogs':
       return options.sweptLogs ?? [];
     case 'eth_blockNumber':
-      return quantity(NEWEST_BLOCK + depthForUrl(url));
+      return quantity(NEWEST_BLOCK + finalityDepth(networkAt(url, options)));
     case 'eth_getBlockByNumber':
       return { number: quantity(NEWEST_BLOCK) };
     default:
@@ -140,11 +155,14 @@ function solanaAnswer(call: RpcCall, { mode, balance = 0n, tokenAccount }: Netwo
   const { method, params } = call;
   switch (method) {
     case 'getGenesisHash':
-      return SOL_MAINNET_GENESIS;
+      return SOL_DEVNET_GENESIS;
     case 'getAccountInfo': {
       if (params[0] === tokenAccount) return { value: tokenAccountWith(balance) };
       const elf = publishedSolanaElf();
-      const accounts = solanaProgramAccounts({ elf: mode === 'replaced-contracts' ? withLastByteChanged(elf) : elf });
+      const accounts = solanaProgramAccounts({
+        programId: contractOn(SOLANA_DEVNET).anchor,
+        elf: mode === 'other-code' ? withLastByteChanged(elf) : elf,
+      });
       const account = accounts.get(String(params[0]));
       if (account === undefined) return { value: null };
       const data = [Buffer.from(account.data).toString('base64'), 'base64'];
@@ -163,9 +181,18 @@ function solanaAnswer(call: RpcCall, { mode, balance = 0n, tokenAccount }: Netwo
   }
 }
 
-function suiAnswer(query: string, { mode, balance = 0n }: NetworkOptions): unknown {
-  const module = publishedSuiModule();
-  return suiGraphqlData(query, { module: mode === 'replaced-contracts' ? withLastByteChanged(module) : module, balance });
+function suiAnswer(query: string, { mode, balance = 0n, isContractBusy = false }: NetworkOptions): unknown {
+  const { anchor: registryId, packageId } = contractOn(SUI_TESTNET);
+  if (packageId === undefined) throw new Error('The registry lists no package on Sui Testnet');
+  const publish = suiPublish();
+  return suiGraphqlData(query, {
+    chainIdentifier: SUI_TESTNET_CHAIN_ID,
+    registryId,
+    packageId,
+    publish: mode === 'other-code' ? withLastByteChanged(publish) : publish,
+    isContractBusy,
+    balance,
+  });
 }
 
 function networkAnswer(request: Request, options: NetworkOptions): unknown {
@@ -203,7 +230,7 @@ export async function mockNetworks(page: Page, options: NetworkOptions = {}): Pr
           ? route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'No such payment' } } })
           : route.fulfill({ json: options.registered });
       }
-      if (options.mode === 'silent' && url.hostname !== options.healthyHost) {
+      if (options.mode === 'silent' && request.url() !== options.ownSource?.url) {
         return route.fulfill({ status: 503, json: { error: 'down' } });
       }
       return route.fulfill({ json: networkAnswer(request, options) });

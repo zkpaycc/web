@@ -10,30 +10,57 @@ import {
   DialogTitle,
 } from '@zkpay/ui/components/dialog';
 import { TextField } from '@zkpay/ui/components/text-field';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Note } from '../components/Note.tsx';
 import { useText } from '../language.tsx';
 import { PAY_REGISTRY } from '../registry.ts';
-import { isRpcUrl } from '../rpc.ts';
+import { findSourceProblem, isRpcUrl, type SourceProblem } from '../rpc.ts';
 
 const OTHER = 'other';
 
+interface TypedSourceProblem {
+  readonly url: string;
+  readonly kind: SourceProblem | 'malformed';
+}
+
 interface SourceFormProps {
+  readonly caip2: string;
   readonly networkName: string;
   readonly urls: readonly string[];
   readonly onChoose: (url: string) => void;
 }
 
-function SourceForm({ networkName, urls, onChoose }: SourceFormProps) {
+function SourceForm({ caip2, networkName, urls, onChoose }: SourceFormProps) {
   const { source: text } = useText();
   const [chosen, setChosen] = useState(urls[0] ?? OTHER);
   const [typed, setTyped] = useState('');
-  const [isRefused, setIsRefused] = useState(false);
+  const [problem, setProblem] = useState<TypedSourceProblem>();
+  const [isChecking, setIsChecking] = useState(false);
+  const isOpen = useRef(false);
+  const errors = {
+    malformed: text.refused,
+    another_network: text.anotherNetwork(networkName),
+    no_answer: text.noAnswer,
+  };
 
-  const submit = (): void => {
-    const url = chosen === OTHER ? typed.trim() : chosen;
-    if (isRpcUrl(url)) onChoose(url);
-    else setIsRefused(true);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
+
+  const chooseTyped = async (url: string): Promise<void> => {
+    if (!isRpcUrl(url)) {
+      setProblem({ url, kind: 'malformed' });
+      return;
+    }
+    setIsChecking(true);
+    const kind = await findSourceProblem(caip2, url);
+    if (!isOpen.current) return;
+    setIsChecking(false);
+    if (kind === undefined) onChoose(url);
+    else setProblem({ url, kind });
   };
 
   return (
@@ -41,7 +68,8 @@ function SourceForm({ networkName, urls, onChoose }: SourceFormProps) {
       className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        submit();
+        if (chosen === OTHER) void chooseTyped(typed.trim());
+        else onChoose(chosen);
       }}
     >
       <ChoiceField
@@ -59,16 +87,15 @@ function SourceForm({ networkName, urls, onChoose }: SourceFormProps) {
           kind="url"
           label={text.otherUrl}
           hint={text.otherHint}
-          error={isRefused ? text.refused : undefined}
+          error={problem?.url === typed.trim() ? errors[problem.kind] : undefined}
           value={typed}
-          onValueChange={(url) => {
-            setTyped(url);
-            setIsRefused(false);
-          }}
+          onValueChange={setTyped}
         />
       ) : null}
       <Note>{text.privacy}</Note>
-      <Button type="submit">{text.use}</Button>
+      <Button type="submit" busy={isChecking}>
+        {text.use}
+      </Button>
     </form>
   );
 }
@@ -102,7 +129,15 @@ export default function SourcePicker({ caip2, urls, onChoose, onClose }: SourceP
           <DialogDescription>{text.intro(networkName)}</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <SourceForm key={activeCaip2 ?? 'none'} networkName={networkName} urls={activeUrls} onChoose={onChoose} />
+          {activeCaip2 === undefined ? null : (
+            <SourceForm
+              key={activeCaip2}
+              caip2={activeCaip2}
+              networkName={networkName}
+              urls={activeUrls}
+              onChoose={onChoose}
+            />
+          )}
         </DialogBody>
       </DialogContent>
     </Dialog>

@@ -22,14 +22,7 @@ const KIND_OF_REASON: Readonly<Partial<Record<NotSentReason, WalletProblem['kind
 };
 const TOLD_BY_A_NODE: ReadonlySet<NotSentReason> = new Set(['refused', 'failed', 'expired', 'no-node']);
 
-/** EIP-1193 */
-const REJECTED_CODE = 4001;
-const REJECTED_RE = /\b(?:reject|denied|declin|cancel)/i;
 const NOT_ENOUGH_RE = /\binsufficient\b|\bnot enough\b/i;
-
-function codeOf(error: unknown): unknown {
-  return typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
-}
 
 function messageOf(error: unknown): string {
   const message = typeof error === 'object' && error !== null && 'message' in error ? error.message : error;
@@ -38,7 +31,6 @@ function messageOf(error: unknown): string {
 
 function readWords(error: unknown): WalletProblem {
   const detail = messageOf(error);
-  if (codeOf(error) === REJECTED_CODE || REJECTED_RE.test(detail)) return { kind: 'cancelled' };
   if (NOT_ENOUGH_RE.test(detail)) return { kind: 'not_enough' };
   return detail === '' ? { kind: 'failed' } : { kind: 'failed', detail };
 }

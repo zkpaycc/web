@@ -1,15 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSolanaFixtureReader, createSuiFixtureReader } from '../../../test/chain-fixtures.ts';
 import { SOLANA, SUI, evmNetworkOf, mint } from '../../../test/payments.ts';
-import { evmWallet } from '../../../test/wallets.ts';
-import { runPaymentPipeline, type VerifiedPayment } from '../../pipeline.ts';
+import { verify } from '../../../test/verified-payment.ts';
+import { evmWallet, slush } from '../../../test/wallets.ts';
 import { createTokenAccount, forwardMoney } from './send-forward.ts';
-
-async function verify(id: string, reader: unknown): Promise<VerifiedPayment> {
-  const res = await runPaymentPipeline(id, { openReader: () => reader });
-  if (!res.ok) throw new Error(`unexpected stop: ${res.stop.kind}`);
-  return res;
-}
 
 describe('forwarding from a wallet', () => {
   it('opens no token account for an EVM payment or a payment in SOL', async () => {
@@ -69,29 +63,7 @@ describe('forwarding from a wallet', () => {
     const payment = await verify(suiMinted.id, createSuiFixtureReader());
 
     await expect(
-      forwardMoney(
-        {
-          id: 'slush',
-          name: 'Slush',
-          preferenceKey: 'slush',
-          icon: undefined,
-          connection: undefined,
-          family: 'sui',
-          isSingleFamily: true,
-          refresh: vi.fn(),
-          adapter: {
-            name: 'Slush',
-            chains: ['sui:mainnet'],
-            isSingleFamily: true,
-            capabilities: { canPay: true, canSignIn: true },
-            accounts: [],
-            connect: () => Promise.resolve([]),
-            signPersonalMessage: () => Promise.resolve({ signature: '' }),
-            signAndExecuteTransaction: () => Promise.resolve({ digest: 'x' }),
-          },
-        },
-        { payment, options: {} },
-      ),
+      forwardMoney(slush({ connect: () => Promise.resolve([]) }), { payment, options: {} }),
     ).rejects.toThrow('Slush returned no account');
   });
 

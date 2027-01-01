@@ -8,7 +8,8 @@ export interface PayEnvironment {
   readonly fetchFn: typeof fetch;
   readonly options: PipelineOptions;
   readonly href: (path: string, state?: Partial<PayStateParams>) => string;
-  readonly changeSource: (caip2: string) => void;
+  /** The page then goes on without the sources at `refusedHosts`. */
+  readonly changeSource: (caip2: string, refusedHosts?: readonly string[]) => void;
 }
 
 export const PayEnvironmentContext = createContext<PayEnvironment | null>(null);

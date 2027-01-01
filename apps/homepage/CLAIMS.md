@@ -10,7 +10,7 @@ The site only says what one of these sources shows. When a source changes, chang
 | --- | --- |
 | A payment address can only pay the merchant and the fee. There is no owner, no admin and no pause | `docs/04-contracts/README.md`, rule I-2. The pay page checks the contract before it shows an address (`apps/pay/src/pipeline.ts`) |
 | Anyone can make the contract forward the money, and it always goes to the same wallet | D-03, `ts-sdk/packages/sdk/src/*/sweep.ts` |
-| The fee is 0.5%, rounded up, paid in the same transaction, and not taken when the money can't be forwarded | `computeEip155Fee` in `@zkpay/sdk/evm/sweep` works out every amount on the pages. `docs/04-contracts/README.md`, rule I-5 |
+| The fee is 0.5%, rounded up. The contract takes it in the transaction that pays the merchant, and takes none when the money can't be forwarded | `computeProtocolFee` in `@zkpay/sdk` works out every amount on the pages. `docs/04-contracts/README.md`, rules I-4 and I-5 |
 | The first USDC or USDT payment to an address on Solana also costs about 0.00075 SOL, and some exchanges may not be able to make it | `getMinimumBalanceForRentExemption(165)` gave 754,475 lamports on 25 December 2026. `docs/07-ux/checkout.md`, "Solana token account for exchange payers" |
 | Our bot calls the contract and pays the network fee, once a minimum has arrived | `app/apps/sweeper`. The minimums are tested |
 | Neither the merchant nor zkpay pays anything on chain before the customer pays, so there is no balance to top up | D-195. Our bot pays from its own wallets: `app/apps/sweeper` |
@@ -19,7 +19,6 @@ The site only says what one of these sources shows. When a source changes, chang
 | Money sent over the wrong Ethereum-style network can often be collected | `docs/07-ux/checkout.md`, "Wrong network" |
 | An exchange may never credit money that comes from a contract | D-154 |
 | USDC and USDT can be frozen by the companies behind them, in any wallet | The blacklist functions of both contracts |
-| On Sui, Circle could stop USDC from being forwarded by blocking the wallet that gets our fee | `docs/04-contracts/sui.md`, "DenyList v2" |
 
 ## Networks, coins and time
 
