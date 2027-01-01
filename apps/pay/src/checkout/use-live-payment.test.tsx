@@ -70,6 +70,17 @@ describe('a payment that zkpay knows', () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it('keeps the latest news when an older answer arrives after it', async () => {
+    push({ status: 'paid', received: { confirmed: '25000000', pending: '0' }, sequence: 3 });
+    vi.useFakeTimers();
+    act(() => {
+      firstSocket().close();
+    });
+    await pass(5_000);
+
+    expect(statusHeading()).toBe('Paid in full');
+  });
+
   it.each(['paid', 'overpaid'])('is followed until it is "%s" and the money is with the recipient', (status) => {
     const paid = { status, received: { confirmed: '25000000', pending: '0' } };
 

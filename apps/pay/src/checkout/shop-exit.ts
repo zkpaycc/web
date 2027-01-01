@@ -1,9 +1,6 @@
 import type { Payment } from '@zkpay/sdk';
-import type { PaymentProgress } from '../payment-progress.ts';
+import type { MoneyStage } from './money-stage.ts';
 import { checkShopUrl, type PopupBridge, type PopupEventType } from './popup-bridge.ts';
-
-/** `short`: something arrived, but the payment still needs the payer or the seller. */
-type MoneyStage = 'none' | 'short' | 'on_its_way' | 'done';
 
 export interface ShopExit {
   readonly host: string;
@@ -13,25 +10,11 @@ export interface ShopExit {
   readonly leave: () => void;
 }
 
-interface MoneyFacts {
+interface ExitFacts {
+  readonly stage: MoneyStage;
   readonly isChannel: boolean;
-  readonly isDone: boolean;
-  readonly isSending: boolean;
-  readonly progress: PaymentProgress;
-}
-
-interface ExitFacts extends MoneyFacts {
   readonly live: Payment | null;
   readonly popupBridge: PopupBridge | undefined;
-}
-
-function moneyStageOf({ isChannel, isDone, isSending, progress }: MoneyFacts): MoneyStage {
-  const { status, received, missing } = progress;
-  if (isDone) return 'done';
-  if (isSending) return 'on_its_way';
-  if (isChannel) return 'none';
-  if (received > 0n && missing === 0n) return 'on_its_way';
-  return status === 'waiting' ? 'none' : 'short';
 }
 
 const LAST_WORDS: Partial<Record<MoneyStage, PopupEventType>> = { none: 'cancelled', done: 'done' };
@@ -42,16 +25,15 @@ function shopLink({ redirect_url: afterPaying, cancel_url: cart }: Payment, stag
   return stage === 'on_its_way' ? null : cart;
 }
 
-export function shopExitOf({ live, popupBridge, ...money }: ExitFacts): ShopExit | undefined {
-  const { isChannel, isDone } = money;
-  const stage = moneyStageOf(money);
+export function shopExitOf({ stage, isChannel, live, popupBridge }: ExitFacts): ShopExit | undefined {
+  const isDone = stage === 'done';
   if (popupBridge !== undefined) {
     return {
       host: popupBridge.host,
       isDone,
       leave: () => {
         const lastWord = LAST_WORDS[stage];
-        if (lastWord !== undefined) popupBridge.send(lastWord, live);
+        if (lastWord !== undefined && live !== null) popupBridge.send(lastWord, live);
         window.close();
       },
     };

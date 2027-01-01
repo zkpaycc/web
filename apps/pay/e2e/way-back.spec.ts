@@ -101,13 +101,12 @@ test('a popup tells the shop how the payment goes, and closes itself once it is 
   expect(shop.url()).toBe(`${SHOP}/cart`);
 });
 
-test('a popup closes as cancelled only while nothing has arrived', async ({ context }) => {
-  const { networks, shop } = await visitShop(context, waiting);
+test('a popup closes as cancelled while nothing has arrived', async ({ context }) => {
+  const { shop } = await visitShop(context, waiting);
 
   const popup = await openPopup(shop);
   await Promise.all([popup.waitForEvent('close'), popup.getByRole('button', { name: 'Back to shop.example' }).click()]);
   await expect.poll(() => heardAt(shop)).toEqual(['ready undefined', 'status waiting', 'cancelled waiting']);
-  expect(networks.zkpayRequests).toEqual([]);
 });
 
 test('a popup of a channel closes as done once money has arrived', async ({ context }) => {

@@ -4,10 +4,11 @@ import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeSocket } from '../../test/fake-socket.ts';
-import { press } from '../../test/page.ts';
+import { press, pressOnceThere } from '../../test/page.ts';
 import { paymentAnswer, transferAnswer, zkpayKnowing } from '../../test/payment-answer.ts';
-import { evmNetworkOf, mint } from '../../test/payments.ts';
+import { BSC, evmNetworkOf, mint } from '../../test/payments.ts';
 import { openPage } from '../../test/render.tsx';
+import { evmWallet, installEvmWallet } from '../../test/wallets.ts';
 
 const SHOP = 'https://shop.example';
 const SHOP_LINKS = { redirect_url: `${SHOP}/thanks`, cancel_url: `${SHOP}/cart` };
@@ -31,7 +32,12 @@ const UNFINISHED: readonly [string, Partial<Payment>][] = [
     'another coin has arrived',
     { status: 'wrong_asset', transfers: [transferAnswer('25000000', { match: 'wrong_asset', asset: ANOTHER_COIN })] },
   ],
+  [
+    'the money has arrived on another network',
+    { status: 'wrong_network', transfers: [transferAnswer('25000000', { match: 'wrong_network', network: BSC })] },
+  ],
 ];
+const ARRIVED_ON_CHANNEL: Partial<Payment> = { status: 'arrivals', ...arrived('3000000') };
 const DONE: readonly [string, Partial<Payment>][] = [
   ['the payment is paid', PAID],
   ['the whole amount is seen with Fast Return', { ...SEEN, return_on: 'detected' }],
@@ -82,16 +88,32 @@ const answerFor = (payment: MintedId, changes: Partial<Payment>): Payment =>
     ...changes,
   });
 
-function open(payment: MintedId, changes: Partial<Payment>, fragment = ''): void {
+const zkpayIsDown: typeof fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+
+function open(payment: MintedId, answer: Partial<Payment> | 'down', fragment = ''): void {
+  const fetchFn = answer === 'down' ? zkpayIsDown : zkpayKnowing(answerFor(payment, answer));
   openPage(`/p/${payment.id}${fragment}`, {
     apiBaseUrl: 'https://api.example.test',
     realtimeBaseUrl: 'https://rt.example.test',
-    options: { openReader: () => evmNetworkOf(payment), fetchFn: zkpayKnowing(answerFor(payment, changes)) },
+    options: { openReader: () => evmNetworkOf(payment), fetchFn },
   });
 }
 
-const openPopup = (payment: MintedId, changes: Partial<Payment>): void => {
-  open(payment, changes, `#mode=popup&opener=${encodeURIComponent(SHOP)}`);
+const openPopup = (payment: MintedId, answer: Partial<Payment> | 'down'): void => {
+  open(payment, answer, `#mode=popup&opener=${encodeURIComponent(SHOP)}`);
+};
+
+async function payFromWallet(name: string): Promise<void> {
+  const button = await screen.findByRole<HTMLButtonElement>('button', { name });
+  await waitFor(() => {
+    expect(button.disabled).toBe(false);
+  });
+  fireEvent.click(button);
+  await screen.findByRole('heading', { name: 'Sent from MetaMask' });
+}
+const PAY = 'Pay 25.00 USDC with MetaMask';
+const installMetaMask = (): void => {
+  installEvmWallet('MetaMask', evmWallet(8453, () => `0x${'ab'.repeat(32)}`));
 };
 
 async function push(payment: MintedId, changes: Partial<Payment>): Promise<void> {
@@ -126,6 +148,16 @@ describe('the way back from a checkout that the shop redirected to', () => {
     expect(atTheShop()).toEqual([]);
   });
 
+  it('is missing after the payer has sent the payment from a wallet', async () => {
+    installMetaMask();
+    open(single, NOTHING);
+    expect(await screen.findByRole('link', { name: BACK })).toBeDefined();
+
+    await payFromWallet(PAY);
+
+    expect(atTheShop()).toEqual([]);
+  });
+
   it.each(DONE)('leads to the page after paying once %s', async (_what, changes) => {
     open(single, { ...changes, auto_redirect_seconds: 5 });
 
@@ -137,7 +169,7 @@ describe('the way back from a checkout that the shop redirected to', () => {
     open(channel, NOTHING);
     expect((await screen.findByRole('link', { name: BACK })).getAttribute('href')).toBe(`${SHOP}/cart`);
 
-    await push(channel, { status: 'arrivals', ...arrived('3000000') });
+    await push(channel, ARRIVED_ON_CHANNEL);
 
     expect((await screen.findByRole('link', { name: RETURN })).getAttribute('href')).toBe(`${SHOP}/thanks`);
     expect(atTheShop()).toEqual([RETURN]);
@@ -181,6 +213,24 @@ describe('the way back from a checkout in a popup', () => {
     },
   );
 
+  it('only closes the window after the payer has sent the payment from a wallet', async () => {
+    installMetaMask();
+    openPopup(single, NOTHING);
+    await payFromWallet(PAY);
+    await leave(BACK);
+
+    expect(shop.hears()).toEqual([]);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('only closes the window when zkpay could not say whether anything is paid', async () => {
+    openPopup(single, 'down');
+    await leave(BACK);
+
+    expect(shop.hears()).toEqual([]);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it.each(DONE)('closes the window and says that the payer is done once %s', async (_what, changes) => {
     openPopup(single, changes);
     await leave(RETURN);
@@ -192,13 +242,38 @@ describe('the way back from a checkout in a popup', () => {
   it('closes the window of a channel as done once money has arrived, and never opens the shop in it', async () => {
     openPopup(channel, NOTHING);
     await screen.findByRole('button', { name: BACK });
-    await push(channel, { status: 'arrivals', ...arrived('3000000') });
+    await push(channel, ARRIVED_ON_CHANNEL);
     await leave(RETURN);
 
     expect(shop.hears()).toEqual(['done']);
     expect(close).toHaveBeenCalledOnce();
     expect(atTheShop()).toEqual([RETURN]);
     expect(screen.queryByRole('link', { name: /shop\.example/ })).toBeNull();
+  });
+
+  it.each<readonly [string, Partial<Payment>]>([
+    ['is in another coin', { transfers: [transferAnswer('3000000', { match: 'wrong_asset', asset: ANOTHER_COIN })] }],
+    ['is too little to forward', { ...arrived('100'), exceptions: ['below_minimum'] }],
+    ['is not confirmed yet', arrived('0', '3000000')],
+  ])('only closes the window of a channel when the money that arrived %s', async (_what, changes) => {
+    openPopup(channel, NOTHING);
+    await screen.findByRole('button', { name: BACK });
+    await push(channel, { status: 'arrivals', ...changes, sequence: 2 });
+    await screen.findByRole('link', { name: /^Latest: / });
+    await leave(BACK);
+
+    expect(shop.hears()).toEqual([]);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('stays a popup when the payer jumps to the payments of a channel', async () => {
+    Element.prototype.scrollIntoView = () => undefined;
+    openPopup(channel, ARRIVED_ON_CHANNEL);
+    fireEvent.click(await screen.findByRole('link', { name: /^Latest: / }));
+
+    expect(window.location.hash).toBe(`#mode=popup&opener=${encodeURIComponent(SHOP)}`);
+    expect(document.activeElement?.id).toBe('channel-activity');
+    expect(screen.getByRole('button', { name: BACK })).toBeDefined();
   });
 
   it('tells the shop of every change, also of one that is neither seen nor paid', async () => {
@@ -242,20 +317,22 @@ describe('the return that the checkout makes by itself', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   };
 
-  const openWaiting = async (changes: Partial<Payment> = {}): Promise<void> => {
-    openPopup(single, { auto_redirect_seconds: SECONDS, ...changes });
+  const openWaiting = async (answer: Partial<Payment> | 'down' = {}): Promise<void> => {
+    openPopup(single, answer === 'down' ? answer : { auto_redirect_seconds: SECONDS, ...answer });
     await screen.findByText('Waiting for your payment');
     stopTheClock();
   };
+  const PAID_WITH_RETURN: Partial<Payment> = { ...PAID, auto_redirect_seconds: SECONDS, sequence: 3 };
+  const FAST_RETURN: Partial<Payment> = { return_on: 'detected', auto_redirect_seconds: SECONDS };
 
   it('counts down once the payment arrives while the payer watches', async () => {
     await openWaiting();
-    await push(single, { ...PAID, auto_redirect_seconds: SECONDS, sequence: 2 });
+    await push(single, PAID_WITH_RETURN);
     expect(countdown()).toBe('Returning to shop.example in 5s');
 
     await pass(SECONDS - 1);
     expect(close).not.toHaveBeenCalled();
-    await pass(1);
+    await pass(SECONDS);
 
     expect(shop.hears().filter((type) => type === 'done')).toHaveLength(1);
     expect(close).toHaveBeenCalledOnce();
@@ -263,10 +340,9 @@ describe('the return that the checkout makes by itself', () => {
 
   it('goes on counting when the confirmation arrives in between', async () => {
     await openWaiting({ return_on: 'detected' });
-    const fast = { return_on: 'detected', auto_redirect_seconds: SECONDS } as const;
-    await push(single, { ...SEEN, ...fast, sequence: 2 });
+    await push(single, { ...SEEN, ...FAST_RETURN, sequence: 2 });
     await pass(3);
-    await push(single, { ...PAID, ...fast, sequence: 3 });
+    await push(single, { ...PAID, ...FAST_RETURN, sequence: 3 });
     expect(countdown()).toBe('Returning to shop.example in 2s');
 
     await pass(2);
@@ -274,8 +350,26 @@ describe('the return that the checkout makes by itself', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it('starts again from the top when a transfer drops out and comes back', async () => {
+    await openWaiting(FAST_RETURN);
+    await push(single, { ...SEEN, ...FAST_RETURN, sequence: 2 });
+    await pass(3);
+    await push(single, { ...FAST_RETURN, sequence: 3 });
+    await push(single, { ...SEEN, ...FAST_RETURN, sequence: 4 });
+
+    expect(countdown()).toBe('Returning to shop.example in 5s');
+  });
+
+  it('counts down for a payer who watched while zkpay could not be reached', async () => {
+    await openWaiting('down');
+    await push(single, PAID_WITH_RETURN);
+    await pass(SECONDS);
+
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it('never leaves a payment that was already paid when the page opened', async () => {
-    openPopup(single, { ...PAID, auto_redirect_seconds: SECONDS });
+    openPopup(single, PAID_WITH_RETURN);
     await screen.findByRole('button', { name: RETURN });
     stopTheClock();
     await pass(SECONDS * 2);
@@ -284,21 +378,57 @@ describe('the return that the checkout makes by itself', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it('stops for good when the payer stays', async () => {
+  it('never leaves a channel, which takes more payments', async () => {
+    openPopup(channel, { auto_redirect_seconds: SECONDS });
+    await screen.findByRole('button', { name: BACK });
+    stopTheClock();
+    await push(channel, { ...ARRIVED_ON_CHANNEL, auto_redirect_seconds: SECONDS, sequence: 2 });
+    expect(screen.getByRole('button', { name: RETURN })).toBeDefined();
+    await pass(SECONDS * 2);
+
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('waits while the payer pays once more, and offers the way back meanwhile', async () => {
+    installMetaMask();
+    openPopup(single, { ...SEEN, ...FAST_RETURN, return_on: 'confirmed' });
+    await pressOnceThere('How to pay again');
+    await payFromWallet(PAY);
+    stopTheClock();
+    await push(single, { ...SEEN, ...FAST_RETURN, sequence: 2 });
+    await pass(SECONDS * 2);
+
+    expect(close).not.toHaveBeenCalled();
+    expect(atTheShop()).toEqual([RETURN]);
+  });
+
+  it('stops for good when the payer leaves by hand, and may come back for the receipt', async () => {
     await openWaiting();
-    await push(single, { ...PAID, auto_redirect_seconds: SECONDS, sequence: 2 });
-    fireEvent.click(screen.getByRole('button', { name: 'Stay for receipt' }));
-    await push(single, { ...PAID, auto_redirect_seconds: SECONDS, settlement_status: 'pending', sequence: 3 });
+    await push(single, PAID_WITH_RETURN);
+    fireEvent(window, new Event('pagehide'));
     await pass(SECONDS * 2);
 
     expect(countdown()).toBeUndefined();
     expect(close).not.toHaveBeenCalled();
   });
 
-  it('stops for good when the payer opens the receipt', async () => {
+  it('stops for good when the payer stays', async () => {
     await openWaiting();
-    await push(single, { ...PAID, auto_redirect_seconds: SECONDS, sequence: 2 });
+    await push(single, PAID_WITH_RETURN);
+    fireEvent.click(screen.getByRole('button', { name: 'Stay for receipt' }));
+    await push(single, { ...PAID_WITH_RETURN, settlement_status: 'pending', sequence: 4 });
+    await pass(SECONDS * 2);
+
+    expect(countdown()).toBeUndefined();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('stops for good when the payer opens the receipt, also after going back to the payment', async () => {
+    await openWaiting();
+    await push(single, PAID_WITH_RETURN);
     fireEvent.click(screen.getByRole('button', { name: 'View receipt' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to payment' }));
+    expect(await screen.findByRole('heading', { name: 'Paid in full' })).toBeDefined();
     await pass(SECONDS * 2);
 
     expect(close).not.toHaveBeenCalled();

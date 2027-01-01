@@ -21,15 +21,16 @@ import { useBrowserWallets } from '../wallets/browser-wallets.ts';
 import { ChannelCheckout } from './ChannelCheckout.tsx';
 import { OneTimeCheckout } from './OneTimeCheckout.tsx';
 import { PayCard } from './PayCard.tsx';
-import { isDoneForPayer } from './fast-return.ts';
+import { stageOfOnePayment } from './money-stage.ts';
 import { createPopupBridge } from './popup-bridge.ts';
 import { useSentTransaction, type SentPayment } from './sent-tx.ts';
 import { shopExitOf } from './shop-exit.ts';
 import { ShopBar } from './ShopExitButton.tsx';
 import { describeStatus, type StatusAnswers } from './status-text.ts';
 import { StatusLine } from './StatusLine.tsx';
-import { useArrivals, useFirstKnown } from './use-arrivals.ts';
+import { useArrivals } from './use-arrivals.ts';
 import { useAutoReturn } from './use-auto-return.ts';
+import { useFirstKnown } from './use-first-known.ts';
 import { useLivePayment } from './use-live-payment.ts';
 import { usePopupReports } from './use-popup-reports.ts';
 import { Warnings } from './Warnings.tsx';
@@ -156,13 +157,15 @@ export function OpenCheckout({
   const isAskingToPay = (isChannel || isWaiting) && !isOnItsWay;
 
   const arrivals = useArrivals(live, known === undefined ? undefined : received);
-  const isDone = isChannel ? arrivals.hasNew : live !== null && isDoneForPayer(live);
-  const exit = shopExitOf({ isChannel, isDone, isSending, progress, live, popupBridge });
-  const wasDoneAtOpen = useFirstKnown(live === null ? undefined : isDone);
+  const arrivedStage = isChannel ? arrivals.stage : stageOfOnePayment(live, progress);
+  const stage = isSending && arrivedStage !== 'done' ? 'on_its_way' : arrivedStage;
+  const exit = shopExitOf({ stage, isChannel, live, popupBridge });
+  const isStageKnown = live !== null || (known !== undefined && isWaiting);
+  const wasDoneAtOpen = useFirstKnown(isStageKnown ? stage === 'done' : undefined);
   const isReceipt = state.view === 'receipt';
   const autoReturn = useAutoReturn({
     exit,
-    seconds: isChannel || isReceipt ? 0 : (live?.auto_redirect_seconds ?? 0),
+    seconds: isChannel || isReceipt || isOnItsWay ? 0 : (live?.auto_redirect_seconds ?? 0),
     wasDoneAtOpen,
   });
   const stageKey = isReceipt
@@ -219,7 +222,8 @@ export function OpenCheckout({
     <UncheckedAddress payment={payment} gate={{ retry, onReveal: reveal }} />
   ) : undefined;
 
-  const shopBar = isChannel || exit === undefined || exit.isDone ? undefined : <ShopBar exit={exit} />;
+  const hasExitInStatus = exit?.isDone === true && !isOnItsWay;
+  const shopBar = isChannel || exit === undefined || hasExitInStatus ? undefined : <ShopBar exit={exit} />;
 
   const payCard = (
     <PayCard

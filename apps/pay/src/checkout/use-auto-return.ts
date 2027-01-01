@@ -24,15 +24,23 @@ export function useAutoReturn({ exit, seconds, wasDoneAtOpen }: AutoReturnOption
   useEffect(() => {
     if (!isCounting) return undefined;
     const endsAt = Date.now() + seconds * SECOND;
+    const end = (): void => {
+      window.clearInterval(timer);
+      setIsOver(true);
+    };
     const timer = window.setInterval(() => {
       const left = Math.round((endsAt - Date.now()) / SECOND);
       setSecondsLeft(left);
       if (left > 0) return;
-      setIsOver(true);
+      end();
       leave();
     }, SECOND);
+    // The browser can bring this page back as it was left, with the timer still running.
+    window.addEventListener('pagehide', end);
     return () => {
       window.clearInterval(timer);
+      window.removeEventListener('pagehide', end);
+      setSecondsLeft(undefined);
     };
   }, [isCounting, seconds]);
 

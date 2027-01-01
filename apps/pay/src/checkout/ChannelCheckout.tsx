@@ -3,6 +3,7 @@ import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
 import { Badge } from '@zkpay/ui/components/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { useUiStrings } from '@zkpay/ui/components/ui-provider';
+import { jumpTo } from '@zkpay/ui/lib/jump-to';
 import { cn } from 'cn';
 import { CircleCheckIcon, InfoIcon, XIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -19,6 +20,8 @@ import { ShopExitButton } from './ShopExitButton.tsx';
 import type { StatusAnswers } from './status-text.ts';
 import { TransferActivity, transferKey } from './TransferActivity.tsx';
 import type { Arrivals } from './use-arrivals.ts';
+
+const ACTIVITY_ID = 'channel-activity';
 
 interface ChannelCheckoutProps {
   readonly terms: PaymentTerms;
@@ -42,7 +45,7 @@ export function ChannelCheckout({
   live,
   progress,
   answers,
-  arrivals: { newestFirst: orderedTransfers, newKeys, hasNew },
+  arrivals: { newestFirst: orderedTransfers, keysSinceOpen, hasNew },
   exit,
   sent,
   sentTxState,
@@ -89,7 +92,10 @@ export function ChannelCheckout({
           <Badge variant="info">{channelText.badge}</Badge>
           {latestAmount !== undefined ? (
             <a
-              href="#channel-activity"
+              href={`#${ACTIVITY_ID}`}
+              onClick={(event) => {
+                jumpTo(ACTIVITY_ID, event);
+              }}
               className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4 sm:hidden"
             >
               {arrivalText.viewActivity(latestAmount)}
@@ -196,7 +202,7 @@ export function ChannelCheckout({
       )}
 
       {live !== null && orderedTransfers.length > 0 ? (
-        <Card id="channel-activity">
+        <Card id={ACTIVITY_ID}>
           <CardHeader>
             <CardTitle>{arrivalText.heading}</CardTitle>
             <CardDescription>{arrivalText.keepsWorking}</CardDescription>
@@ -205,7 +211,7 @@ export function ChannelCheckout({
             <TransferActivity
               transfers={live.transfers}
               settlements={live.settlements}
-              newKeys={newKeys}
+              newKeys={keysSinceOpen}
             />
           </CardContent>
         </Card>

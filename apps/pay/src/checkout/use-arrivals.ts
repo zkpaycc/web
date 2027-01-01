@@ -1,27 +1,36 @@
 import type { Payment } from '@zkpay/sdk';
-import { useState } from 'react';
 import type { Transfer } from '../components/TransferEvent.tsx';
+import type { MoneyStage } from './money-stage.ts';
 import { sortTransfersNewestFirst, transferKey } from './TransferActivity.tsx';
+import { useFirstKnown } from './use-first-known.ts';
 
 export interface Arrivals {
   readonly newestFirst: readonly Transfer[];
-  /** The transfers that came after the page opened. */
-  readonly newKeys: ReadonlySet<string>;
+  readonly keysSinceOpen: ReadonlySet<string>;
   readonly hasNew: boolean;
+  /** How far the money is that came to a channel since the page opened. */
+  readonly stage: MoneyStage;
 }
 
-export function useFirstKnown<Value>(value: Value | undefined): Value | undefined {
-  const [first, setFirst] = useState(value);
-  if (first === undefined && value !== undefined) setFirst(value);
-  return first;
+function useGrowth(amount: bigint | undefined): boolean {
+  const atOpen = useFirstKnown(amount);
+  return amount !== undefined && atOpen !== undefined && amount > atOpen;
 }
 
 export function useArrivals(live: Payment | null, received: bigint | undefined): Arrivals {
-  const receivedAtOpen = useFirstKnown(received);
   const newestFirst = live === null ? [] : sortTransfersNewestFirst(live.transfers);
   const keys = newestFirst.map(transferKey);
   const keysAtOpen = useFirstKnown(live === null ? undefined : keys);
-  const newKeys = new Set(keysAtOpen === undefined ? [] : keys.filter((key) => !keysAtOpen.includes(key)));
-  const hasNew = newKeys.size > 0 || (received !== undefined && received > (receivedAtOpen ?? received));
-  return { newestFirst, newKeys, hasNew };
+  const keysSinceOpen = new Set(keysAtOpen === undefined ? [] : keys.filter((key) => !keysAtOpen.includes(key)));
+
+  const hasMoreMoney = useGrowth(received);
+  const hasMoreConfirmed = useGrowth(live === null ? received : BigInt(live.received.confirmed));
+  const hasNew = keysSinceOpen.size > 0 || hasMoreMoney;
+  const isTooLittle = live?.exceptions.includes('below_minimum') === true;
+
+  const stageOfNews = (): MoneyStage => {
+    if (hasMoreConfirmed && !isTooLittle) return 'done';
+    return hasMoreMoney && !isTooLittle ? 'on_its_way' : 'short';
+  };
+  return { newestFirst, keysSinceOpen, hasNew, stage: hasNew || hasMoreConfirmed ? stageOfNews() : 'none' };
 }

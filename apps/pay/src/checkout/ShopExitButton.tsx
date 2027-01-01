@@ -15,7 +15,7 @@ export function ShopExitButton({ exit: { host, isDone, url, leave }, look, class
   const { receipt, fastReturn } = useText();
   const label = (
     <>
-      {isDone ? null : <ArrowLeftIcon />}
+      {isDone ? null : <ArrowLeftIcon className="rtl:rotate-180" />}
       {isDone ? receipt.returnTo(host) : fastReturn.backTo(host)}
     </>
   );
