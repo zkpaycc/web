@@ -8,7 +8,15 @@ import { Disclosure } from '@zkpay/ui/components/disclosure';
 import { useState } from 'react';
 import { ActionButton } from './ActionButton.tsx';
 import { ShopView } from './ShopView.tsx';
-import { describeOrder, newReference, readReturn, returnUrls, saveOrder, type Visit } from './orders.ts';
+import {
+  describeOrder,
+  newReference,
+  readReturn,
+  returnUrls,
+  saveOrder,
+  type Order,
+  type Visit,
+} from './orders.ts';
 import { createOneTimePayment } from './payments.ts';
 import { COIN, ITEMS, type Endpoints } from './settings.ts';
 import { usePaymentNews } from './use-payment-news.ts';
@@ -74,7 +82,7 @@ export function ShopDemo({ endpoints, wallet }: ShopDemoProps) {
 
   const checkoutUrlOf = (paymentId: string) => `${endpoints.payOrigin}/p/${paymentId}`;
 
-  const buy = async (): Promise<void> => {
+  const createOrder = async (): Promise<Order> => {
     const { price } = ITEMS.find(({ name }) => name === itemName) ?? ITEMS[0];
     const reference = newReference();
     const paymentId = await createOneTimePayment(wallet, endpoints, {
@@ -84,20 +92,25 @@ export function ShopDemo({ endpoints, wallet }: ShopDemoProps) {
     });
     const order = { reference, paymentId, item: itemName, price, network: wallet.network.name };
     saveOrder(order);
-    if (mode === 'popup') setVisit({ order, stage: 'paying' });
+    return order;
+  };
+
+  const buy = async (): Promise<void> => {
+    const ordering = createOrder();
     const hasPaid = (): void => {
-      setVisit({ order, stage: 'seen' });
+      setVisit((now) => now && { ...now, stage: 'seen' });
     };
-    openZkpayCheckout({
-      checkoutUrl: checkoutUrlOf(paymentId),
+    const popup = await openZkpayCheckout({
+      checkoutUrl: ordering.then(({ paymentId }) => checkoutUrlOf(paymentId)),
+      payOrigin: endpoints.payOrigin,
       mode,
       onSeen: hasPaid,
       onPaid: hasPaid,
-      onClose: () => {
-        setVisit((now) =>
-          now?.stage === 'paying' && now.order.paymentId === paymentId ? { order, stage: 'left' } : now,
-        );
-      },
+    });
+    if (popup.mode === 'redirect') return;
+    setVisit({ order: await ordering, stage: 'paying' });
+    void popup.closed.then(() => {
+      setVisit((now) => (now?.stage === 'paying' ? { ...now, stage: 'left' } : now));
     });
   };
 

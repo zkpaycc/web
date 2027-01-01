@@ -170,7 +170,10 @@ test.describe('buying in the demo shop', () => {
     changes = {};
     await page.routeWebSocket('wss://rt.zkpay.cc/**', () => undefined);
     await page.context().route('https://pay.zkpay.cc/**', (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<h1>The checkout</h1>' }),
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<h1>The checkout</h1><script>opener?.postMessage({ type: 'zkpay:checkout:opening' }, '*')</script>`,
+      }),
     );
     await page.route('https://api.zkpay.cc/v2/payments**', async (route) => {
       if (route.request().method() === 'POST') registered.push(route.request().postDataJSON() as NewPaymentBody);
@@ -262,10 +265,14 @@ test.describe('buying in the demo shop', () => {
     expect(new URL(page.url()).search).toBe('');
   });
 
-  async function buyInPopup(page: Page) {
+  async function choosePopup(page: Page): Promise<void> {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.getByText('Options', { exact: true }).click();
     await page.getByRole('radio', { name: 'In a popup' }).click();
+  }
+
+  async function buyInPopup(page: Page) {
+    await choosePopup(page);
     const opened = page.waitForEvent('popup');
     await page.getByRole('button', { name: 'Pay with zkpay' }).click();
     const popup = await opened;
@@ -273,6 +280,52 @@ test.describe('buying in the demo shop', () => {
     await expect(page.getByText('The checkout is open', { exact: true })).toBeVisible();
     return popup;
   }
+
+  test('opens the popup at the click, before the payment exists', async ({ page }) => {
+    const { promise: isCreated, resolve: create } = Promise.withResolvers<undefined>();
+    await page.route('https://api.zkpay.cc/v2/payments**', async (route) => {
+      await isCreated;
+      await route.fallback();
+    });
+
+    const buying = buyInPopup(page);
+    const popup = await page.waitForEvent('popup');
+    await popup.waitForURL('https://pay.zkpay.cc/p/opening#mode=popup**');
+    expect(registered).toEqual([]);
+    create(undefined);
+
+    await buying;
+    await popup.waitForURL(`https://pay.zkpay.cc/p/${registered[0]?.id ?? ''}#mode=popup**`);
+  });
+
+  test('closes the popup and says why when there is no payment', async ({ page }) => {
+    await page.route('https://api.zkpay.cc/v2/payments**', (route) => route.fulfill({ status: 503, json: {} }));
+    await choosePopup(page);
+    const opened = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'Pay with zkpay' }).click();
+    const popup = await opened;
+
+    await expect(page.getByRole('alert')).toContainText('zkpay cannot be reached right now');
+    await expect.poll(() => popup.isClosed()).toBe(true);
+    await expect(page.getByRole('button', { name: 'Pay with zkpay' })).toBeEnabled();
+  });
+
+  test('keeps the order of a customer who closes the popup before the payment exists', async ({ page }) => {
+    const { promise: isCreated, resolve: create } = Promise.withResolvers<undefined>();
+    await page.route('https://api.zkpay.cc/v2/payments**', async (route) => {
+      await isCreated;
+      await route.fallback();
+    });
+    await choosePopup(page);
+    const opened = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'Pay with zkpay' }).click();
+    const popup = await opened;
+    await expect(popup.getByRole('heading', { name: 'The checkout' })).toBeVisible();
+    await popup.close();
+    create(undefined);
+
+    await expect(page.getByText('You left the checkout', { exact: true })).toBeVisible();
+  });
 
   test('thanks the customer as soon as the popup has seen the money', async ({ page }) => {
     const popup = await buyInPopup(page);
