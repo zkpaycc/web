@@ -99,6 +99,7 @@ const confirmed = (amount: string): Partial<Payment> => ({
 });
 
 export const SCREENS: readonly Screen[] = [
+  screen('the checkout that the shop still prepares', { path: '/p/opening' }),
   checkout('the checkout', usdc),
   checkout('the checkout for a long amount', eth),
   checkout('the checkout for any amount', open),

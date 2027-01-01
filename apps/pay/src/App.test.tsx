@@ -39,6 +39,14 @@ describe('the header', () => {
     expect(within(screen.getByRole('banner')).queryByRole('link')).toBeNull();
   });
 
+  it('leads nowhere either while the shop still prepares the payment', () => {
+    openPage('/p/opening');
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Opening the checkout' })).toBeDefined();
+    expect(document.title).toBe('Opening the checkout - zkpay');
+    expect(within(screen.getByRole('banner')).queryByRole('link')).toBeNull();
+  });
+
   it('leads to the explorer and to the create tool from every other page, and says which one is open', async () => {
     openPage('/new');
     await screen.findByRole('heading', { name: 'Create a payment link' });
