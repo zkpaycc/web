@@ -82,6 +82,15 @@ describe('creating a demo payment', () => {
       'Not open',
     ],
     ['that zkpay is out of reach', () => new Response('<html>', { status: 400 }), /cannot be reached/],
+    [
+      'the same when the API is busy',
+      () =>
+        Response.json(
+          { error: { code: API_ERROR_CODES.rateLimited, message: 'Too many requests' } },
+          { status: 429, headers: { 'retry-after': '0' } },
+        ),
+      /cannot be reached/,
+    ],
   ])('fails with %s', async (_, answer, message) => {
     vi.stubGlobal('fetch', () => Promise.resolve(answer()));
 

@@ -1,4 +1,10 @@
-import { TransportError, createZkpay, parseAssetAmount, type CreatePaymentParams } from '@zkpay/sdk';
+import {
+  TransportError,
+  ZkpayApiError,
+  createZkpay,
+  parseAssetAmount,
+  type CreatePaymentParams,
+} from '@zkpay/sdk';
 import { COIN, type DemoNetwork, type Endpoints } from './settings.ts';
 
 export interface Receiver {
@@ -12,6 +18,11 @@ interface Checkout {
   readonly returnUrl: string;
   readonly cancelUrl: string;
   readonly returnsWhenSeen: boolean;
+}
+
+function isOutOfReach(error: unknown): boolean {
+  if (error instanceof ZkpayApiError) return error.status === 429 || error.status >= 500;
+  return error instanceof TransportError;
 }
 
 async function create(
@@ -32,7 +43,7 @@ async function create(
     });
     return payment.id;
   } catch (error) {
-    if (!(error instanceof TransportError)) throw error;
+    if (!isOutOfReach(error)) throw error;
     throw new Error('zkpay cannot be reached right now. Try again in a minute.', { cause: error });
   }
 }

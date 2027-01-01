@@ -21,6 +21,7 @@ const REASON_OF_REFUSAL: Readonly<Record<PaymentRefusalReason, NotSentReason>> =
   amount_too_small: 'too-small',
   destination_frozen: 'recipient-frozen',
   unknown_token: 'refused',
+  expired: 'expired',
   other: 'refused',
 };
 

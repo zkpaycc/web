@@ -63,6 +63,7 @@ describe('createLink', () => {
 
   it.each([
     ['a contract that refuses the coin', BASE, MERCHANT, evmReader({ call: () => Promise.resolve(Uint8Array.of(0)) }), 'destination_rejects_native'],
+    ['a token contract', BASE, MERCHANT, evmReader({ call: () => Promise.resolve(Uint8Array.of(2)) }), 'destination_is_token'],
     ['a Solana program', SOLANA, SOL_PROGRAM_ID, { openReader: () => createSolanaFixtureReader() }, 'destination_executable'],
     ['an object on Sui', SUI, SUI_REGISTRY_ID, { openReader: () => createSuiFixtureReader() }, 'destination_is_object'],
   ])('makes none for %s', async (_what, network, address, options, code) => {

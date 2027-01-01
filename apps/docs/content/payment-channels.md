@@ -67,6 +67,8 @@ Send your customer to `checkoutUrl`, or show the channel on your own page:
 
 The element computes the address in the browser, checks that it pays `expected-destination`, and shows it with a QR code and the latest deposits. If the id pays another wallet, it shows no address.
 
+If your page has a Content Security Policy, allow `https://api.zkpay.cc` and `wss://rt.zkpay.cc` in `connect-src`. When the API can't be reached, the element sends the event `zkpay-error` with a `TransportError` in `event.detail.error`. The address stays, and the element tries again by itself.
+
 For several networks, pass a list in `channels` instead: `[{ "label": "Base", "paymentId": "zkpay1...", "expectedDestination": "0x..." }]`.
 
 ## Credit each deposit

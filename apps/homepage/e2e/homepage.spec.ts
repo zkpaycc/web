@@ -305,6 +305,20 @@ test.describe('buying in the demo shop', () => {
     await expect(page.getByText('You left the checkout', { exact: true })).toBeVisible();
   });
 
+  test('follows the second order when the popup of the first one is still open', async ({ page }) => {
+    await buyInPopup(page);
+
+    await page.getByRole('button', { name: 'Buy something else' }).click();
+    await page.getByRole('button', { name: 'Pay with zkpay' }).click();
+
+    await expect.poll(() => registered.length).toBe(2);
+    await expect(page.getByRole('link', { name: 'Open the checkout' })).toHaveAttribute(
+      'href',
+      `https://pay.zkpay.cc/p/${registered[1]?.id ?? ''}`,
+    );
+    await expect(page.getByText('The checkout is open', { exact: true })).toBeVisible();
+  });
+
   test('says what is wrong with the wallet address', async ({ page }) => {
     await page.getByText('Options', { exact: true }).click();
     await page.getByRole('textbox', { name: 'Wallet of the shop' }).fill('0x123');

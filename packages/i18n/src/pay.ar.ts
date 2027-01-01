@@ -694,6 +694,7 @@ export const payAr: PayMessages = {
     failed: 'حدث خطأ في هذه الصفحة. لم ينشأ أي رابط.',
     refused: {
       destination_rejects_native: 'يرفض هذا العقد عملة الشبكة، لذلك لا يستطيع استلام أموالك.',
+      destination_is_token: 'هذا عقد توكن وليس محفظة. أدخل عنوان محفظتك.',
       destination_executable: 'هذا برنامج على Solana وليس محفظة. أدخل عنوان محفظتك.',
       destination_token_account: 'هذا حساب توكن. أدخل عنوان المحفظة التي تملكه.',
       destination_program_owned: 'هذا العنوان تابع لبرنامج وليس لمحفظة. أدخل عنوان محفظتك.',
