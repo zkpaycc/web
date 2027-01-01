@@ -68,6 +68,8 @@ export function PayApp({
   const [sourceChange, setSourceChange] = useState<SourceChange>();
   const main = useRef<HTMLElement>(null);
   const hasFragmentLinks = !isHosted() || isFragmentRoute;
+  const isCheckout = route.kind === 'pay';
+  const isPopup = isCheckout && route.state.mode === 'popup';
 
   useEffect(() => {
     if (opened === 0) return;
@@ -80,13 +82,14 @@ export function PayApp({
       apiBaseUrl,
       realtimeBaseUrl,
       fetchFn: options.fetchFn ?? globalThis.fetch,
+      isPopup,
       options: { rpcOverrideUrls: chosenRpcs, ...options },
       href: (path, state) => formatPayHref(path, state, hasFragmentLinks),
       changeSource: (caip2, refusedHosts = []) => {
         setSourceChange({ caip2, refusedHosts });
       },
     }),
-    [apiBaseUrl, realtimeBaseUrl, options, chosenRpcs, hasFragmentLinks],
+    [apiBaseUrl, realtimeBaseUrl, options, chosenRpcs, hasFragmentLinks, isPopup],
   );
 
   const sources =
@@ -102,8 +105,6 @@ export function PayApp({
     setChosenRpcs((chosen) => ({ ...chosen, [caip2]: [url, ...sources] }));
     setSourceChange(undefined);
   };
-
-  const isCheckout = route.kind === 'pay';
 
   return (
     <LanguageProvider initial={language} navigate={navigate}>

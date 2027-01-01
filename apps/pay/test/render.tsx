@@ -34,6 +34,7 @@ export function renderScreen(screen: ReactNode, environment: Partial<PayEnvironm
     realtimeBaseUrl: null,
     fetchFn: () => Promise.reject(new TypeError('Failed to fetch')),
     options: {},
+    isPopup: false,
     href: (path, state) => formatPayHref(path, state, false),
     changeSource: () => undefined,
     ...environment,

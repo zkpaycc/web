@@ -1,13 +1,11 @@
-import { validateReturnUrl } from '@zkpay/i18n';
 import type { Payment } from '@zkpay/sdk';
 import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
 import { Badge } from '@zkpay/ui/components/badge';
-import { Button, buttonVariants } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
 import { useUiStrings } from '@zkpay/ui/components/ui-provider';
 import { cn } from 'cn';
-import { ArrowLeftIcon, CircleCheckIcon, InfoIcon, XIcon } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { CircleCheckIcon, InfoIcon, XIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Money } from '../components/Money.tsx';
 import { PaymentContextBar } from '../components/PaymentContextBar.tsx';
 import { SentCard } from '../components/SentCard.tsx';
@@ -15,12 +13,12 @@ import { useLanguage } from '../language.tsx';
 import { formatMoney, listedCoin, UNKNOWN_COIN } from '../money.ts';
 import type { PaymentProgress } from '../payment-progress.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
-import type { PopupBridge } from './popup-bridge.ts';
 import type { SentPayment, SentTxState } from './sent-tx.ts';
-import { sortTransfersNewestFirst, TransferActivity, transferKey } from './TransferActivity.tsx';
+import type { ShopExit } from './shop-exit.ts';
+import { ShopExitButton } from './ShopExitButton.tsx';
 import type { StatusAnswers } from './status-text.ts';
-
-const EMPTY_KEYS: ReadonlySet<string> = new Set();
+import { TransferActivity, transferKey } from './TransferActivity.tsx';
+import type { Arrivals } from './use-arrivals.ts';
 
 interface ChannelCheckoutProps {
   readonly terms: PaymentTerms;
@@ -28,12 +26,12 @@ interface ChannelCheckoutProps {
   readonly live: Payment | null;
   readonly progress: PaymentProgress;
   readonly answers: StatusAnswers;
-  readonly receivedAtOpen: bigint | undefined;
+  readonly arrivals: Arrivals;
+  readonly exit: ShopExit | undefined;
   readonly sent: SentPayment | undefined;
   readonly sentTxState?: SentTxState | undefined;
   readonly isOnItsWay: boolean;
   readonly hasTransitioned?: boolean;
-  readonly popupBridge: PopupBridge;
   readonly payCard: ReactNode;
   readonly payAgain: ReactNode;
 }
@@ -44,12 +42,12 @@ export function ChannelCheckout({
   live,
   progress,
   answers,
-  receivedAtOpen,
+  arrivals: { newestFirst: orderedTransfers, newKeys, hasNew },
+  exit,
   sent,
   sentTxState,
   isOnItsWay,
   hasTransitioned = false,
-  popupBridge,
   payCard,
   payAgain,
 }: ChannelCheckoutProps) {
@@ -58,27 +56,11 @@ export function ChannelCheckout({
   const {
     arrivals: arrivalText,
     channel: channelText,
-    fastReturn: fastText,
-    receipt: receiptText,
     wallet: walletText,
   } = language.text;
   const { coin, display } = terms;
   const { received } = progress;
   const [dismissedKey, setDismissedKey] = useState<string>();
-
-  const orderedTransfers = live === null ? [] : sortTransfersNewestFirst(live.transfers);
-  const initialKeysRef = useRef<ReadonlySet<string> | undefined>(undefined);
-  if (live !== null && initialKeysRef.current === undefined) {
-    initialKeysRef.current = new Set(orderedTransfers.map(transferKey));
-  }
-  const baseline = initialKeysRef.current;
-  const arrivedKeys =
-    baseline === undefined
-      ? []
-      : orderedTransfers.map(transferKey).filter((key) => !baseline.has(key));
-  const newKeys = arrivedKeys.length === 0 ? EMPTY_KEYS : new Set(arrivedKeys);
-  const hasNewArrival =
-    (receivedAtOpen !== undefined && received > receivedAtOpen) || newKeys.size > 0;
 
   const hasPending = orderedTransfers.some((transfer) => transfer.status === 'detected');
   const hasBelowMin = live?.exceptions.includes('below_minimum') === true;
@@ -89,13 +71,6 @@ export function ChannelCheckout({
     latest === undefined ? undefined : formatMoney(BigInt(latest.amount), latestCoin, language);
   const latestConfirmed = latest?.status === 'confirmed';
 
-  const allowLocalhost = live === null ? import.meta.env.DEV : import.meta.env.DEV || !live.livemode;
-  const rawBack = live?.redirect_url ?? live?.cancel_url ?? null;
-  const backLink = rawBack === null ? undefined : validateReturnUrl(rawBack, { allowLocalhost });
-  const returnTo = hasNewArrival && live !== null && live.redirect_url !== null
-    ? validateReturnUrl(live.redirect_url, { allowLocalhost })
-    : undefined;
-
   const dotState = live === null ? 'checking' : hasPending ? 'confirming' : 'live';
   const statusLabel =
     dotState === 'checking'
@@ -105,7 +80,7 @@ export function ChannelCheckout({
         : channelText.watching;
 
   const showArrivalBanner =
-    hasNewArrival && latestAmount !== undefined && latestKey !== dismissedKey;
+    hasNew && latestAmount !== undefined && latestKey !== dismissedKey;
 
   return (
     <div className="flex flex-col gap-4">
@@ -121,25 +96,9 @@ export function ChannelCheckout({
             </a>
           ) : null}
         </div>
-        {popupBridge.active ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              popupBridge.send('cancelled', live);
-              window.close();
-            }}
-          >
-            <ArrowLeftIcon />
-            {fastText.backTo(popupBridge.host ?? 'merchant')}
-          </Button>
-        ) : backLink?.ok === true ? (
-          <a href={backLink.url} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-            <ArrowLeftIcon />
-            {fastText.backTo(backLink.domain.hostname)}
-          </a>
-        ) : null}
+        {exit === undefined ? null : (
+          <ShopExitButton exit={exit} look={exit.isDone ? { variant: 'outline' } : { variant: 'ghost', size: 'sm' }} />
+        )}
       </div>
 
       <div className="@container">
@@ -208,14 +167,6 @@ export function ChannelCheckout({
             <XIcon className="size-4" />
           </button>
         </Alert>
-      ) : null}
-
-      {returnTo?.ok === true ? (
-        <div>
-          <a href={returnTo.url} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
-            {receiptText.returnTo(returnTo.domain.hostname)}
-          </a>
-        </div>
       ) : null}
 
       {hasBelowMin ? (

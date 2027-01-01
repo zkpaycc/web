@@ -1,7 +1,7 @@
 import { validateReturnUrl } from '@zkpay/i18n';
 import type { Payment } from '@zkpay/sdk';
 
-export type PopupEventType = 'ready' | 'seen' | 'paid' | 'done' | 'cancelled';
+export type PopupEventType = 'ready' | 'status' | 'seen' | 'paid' | 'done' | 'cancelled';
 
 export interface PopupBridgeOptions {
   readonly mode: 'merchant' | 'popup' | undefined;
@@ -11,38 +11,28 @@ export interface PopupBridgeOptions {
 }
 
 export interface PopupBridge {
-  readonly active: boolean;
-  readonly host: string | undefined;
+  readonly host: string;
   readonly send: (type: PopupEventType, payment?: Payment | null) => void;
 }
-
-const INACTIVE_BRIDGE: PopupBridge = {
-  active: false,
-  host: undefined,
-  send: () => undefined,
-};
 
 export function createPopupBridge({
   mode,
   opener,
   livemode,
   paymentId,
-}: PopupBridgeOptions): PopupBridge {
-  if (mode !== 'popup' || opener === undefined || typeof window === 'undefined') {
-    return INACTIVE_BRIDGE;
-  }
+}: PopupBridgeOptions): PopupBridge | undefined {
+  if (mode !== 'popup' || opener === undefined || typeof window === 'undefined') return undefined;
   const openerWindow = window.opener as Window | null;
-  if (openerWindow === null) return INACTIVE_BRIDGE;
+  if (openerWindow === null) return undefined;
 
   const validated = validateReturnUrl(opener, {
     allowLocalhost: import.meta.env.DEV || !livemode,
   });
-  if (!validated.ok) return INACTIVE_BRIDGE;
+  if (!validated.ok) return undefined;
 
   const { origin, hostname } = new URL(validated.url);
 
   return {
-    active: true,
     host: hostname,
     send: (type, payment) => {
       try {
