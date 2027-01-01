@@ -7,11 +7,11 @@ import type { ShopExit } from './shop-exit.ts';
 
 interface ShopExitButtonProps {
   readonly exit: ShopExit;
-  readonly look: Pick<ComponentProps<typeof Button>, 'variant' | 'size'>;
+  readonly look?: Pick<ComponentProps<typeof Button>, 'variant' | 'size'>;
   readonly className?: string | undefined;
 }
 
-export function ShopExitButton({ exit: { host, isDone, url, leave }, look, className }: ShopExitButtonProps) {
+export function ShopExitButton({ exit: { host, isDone, url, leave }, look = {}, className }: ShopExitButtonProps) {
   const { receipt, fastReturn } = useText();
   const label = (
     <>

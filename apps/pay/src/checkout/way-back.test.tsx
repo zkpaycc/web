@@ -4,7 +4,7 @@ import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeSocket } from '../../test/fake-socket.ts';
-import { press, pressOnceThere } from '../../test/page.ts';
+import { hears, press, pressOnceThere } from '../../test/page.ts';
 import { paymentAnswer, transferAnswer, zkpayKnowing } from '../../test/payment-answer.ts';
 import { BSC, evmNetworkOf, mint } from '../../test/payments.ts';
 import { openPage } from '../../test/render.tsx';
@@ -90,12 +90,19 @@ const answerFor = (payment: MintedId, changes: Partial<Payment>): Payment =>
 
 const zkpayIsDown: typeof fetch = () => Promise.reject(new TypeError('Failed to fetch'));
 
+let balance: bigint;
+beforeEach(() => {
+  balance = 0n;
+});
+const networkWithBalanceOf = (payment: MintedId): object =>
+  new Proxy({}, { get: (_, name) => Reflect.get(evmNetworkOf(payment, balance), name) as unknown });
+
 function open(payment: MintedId, answer: Partial<Payment> | 'down', fragment = ''): void {
   const fetchFn = answer === 'down' ? zkpayIsDown : zkpayKnowing(answerFor(payment, answer));
   openPage(`/p/${payment.id}${fragment}`, {
     apiBaseUrl: 'https://api.example.test',
     realtimeBaseUrl: 'https://rt.example.test',
-    options: { openReader: () => evmNetworkOf(payment), fetchFn },
+    options: { openReader: () => networkWithBalanceOf(payment), fetchFn },
   });
 }
 
@@ -231,6 +238,16 @@ describe('the way back from a checkout in a popup', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it('closes the window from the receipt too', async () => {
+    openPopup(single, PAID);
+    await pressOnceThere('View receipt');
+    expect(await screen.findByRole('button', { name: 'Back to payment' })).toBeDefined();
+    await leave(RETURN);
+
+    expect(shop.hears()).toEqual(['done']);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it.each(DONE)('closes the window and says that the payer is done once %s', async (_what, changes) => {
     openPopup(single, changes);
     await leave(RETURN);
@@ -302,7 +319,7 @@ describe('the return that the checkout makes by itself', () => {
   });
 
   const pass = (seconds: number): Promise<unknown> => act(() => vi.advanceTimersByTimeAsync(seconds * 1_000));
-  const countdown = (): string | undefined => screen.queryByText(/^Returning to shop\.example in/)?.textContent;
+  const countdown = (): string | undefined => screen.queryByRole('timer')?.textContent;
 
   const stopTheClock = (): void => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
@@ -320,13 +337,34 @@ describe('the return that the checkout makes by itself', () => {
     await openWaiting();
     await push(single, PAID_WITH_RETURN);
     expect(countdown()).toBe('Returning to shop.example in 5s');
+    await hears(/^Paid in full\. .*Returning to shop\.example in 5s$/);
 
     await pass(SECONDS - 1);
+    expect(countdown()).toBe('Returning to shop.example in 1s');
+    await hears(/in 5s$/);
     expect(close).not.toHaveBeenCalled();
     await pass(SECONDS);
 
     expect(shop.hears().filter((type) => type === 'done')).toHaveLength(1);
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('is announced when it starts for money that the page has already told of, and staying is not', async () => {
+    openPopup(single, 'down');
+    stopTheClock();
+    await vi.waitFor(() => screen.getByText('Waiting for your payment'));
+    balance = 25_000_000n;
+    await pass(15);
+    await hears(/^We see your payment/);
+    await push(single, { ...SEEN, ...FAST_RETURN, sequence: 2 });
+
+    expect(countdown()).toBe('Returning to shop.example in 5s');
+    await hears(/Returning to shop\.example in 5s$/);
+    press('Stay here');
+    await pass(1);
+
+    expect(countdown()).toBeUndefined();
+    await hears(/Returning to shop\.example in 5s$/);
   });
 
   it('goes on counting when the confirmation arrives in between', async () => {
@@ -406,7 +444,7 @@ describe('the return that the checkout makes by itself', () => {
   it('stops for good when the payer stays', async () => {
     await openWaiting();
     await push(single, PAID_WITH_RETURN);
-    fireEvent.click(screen.getByRole('button', { name: 'Stay for receipt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stay here' }));
     await push(single, { ...PAID_WITH_RETURN, settlement_status: 'pending', sequence: 4 });
     await pass(SECONDS * 2);
 
@@ -423,5 +461,29 @@ describe('the return that the checkout makes by itself', () => {
     await pass(SECONDS * 2);
 
     expect(close).not.toHaveBeenCalled();
+  });
+});
+
+describe('the links that a payer can pass on', () => {
+  const copied = async (name: string): Promise<unknown> => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
+    await screen.findByRole('button', { name });
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    press(name);
+    return writeText.mock.calls[0]?.[0];
+  };
+  const linkTo = (fragment = ''): string => `${window.location.origin}/p/${single.id}${fragment}`;
+
+  it('lead from the receipt to the receipt', async () => {
+    open(single, PAID);
+    await pressOnceThere('View receipt');
+
+    expect(await copied('Copy receipt link')).toBe(linkTo('#view=receipt'));
+  });
+
+  it('lead to the payment while the network still confirms it', async () => {
+    openPopup(single, { ...SEEN, return_on: 'detected' });
+
+    expect(await copied('Copy status link')).toBe(linkTo());
   });
 });

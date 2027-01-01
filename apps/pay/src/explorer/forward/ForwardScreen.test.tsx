@@ -260,6 +260,6 @@ describe('forwarding a payment on Sui', () => {
     openForward(payment.id, SILENT_READER);
 
     expect(await screen.findByText("Can't reach the Sui network right now.")).toBeDefined();
-    expect(screen.queryByRole('code')).toBeNull();
+    expect(pageText()).not.toContain(`${RECOVER_CLI} sweep`);
   });
 });

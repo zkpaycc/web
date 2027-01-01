@@ -256,9 +256,6 @@ export const payAr: PayMessages = {
     seen: 'تم رصد الدفعة',
     confirmed: 'تم تأكيدها',
     done: 'اكتملت',
-    deliveryPending: 'سيتم التحويل إلى المستلم قريبا.',
-    deliveryDone: 'تم التحويل إلى المستلم.',
-    deliverySameTx: 'تم التحويل في المعاملة نفسها.',
   },
 
   arrivals: {
@@ -295,7 +292,7 @@ export const payAr: PayMessages = {
       `جار التأكيد على ${network}. يمكنك إغلاق هذه النافذة أو البقاء للاطلاع على الإيصال.`,
     returningIn: (host, seconds) =>
       `العودة إلى ${isolate(host)} خلال ${String(seconds)} ث`,
-    stayForReceipt: 'البقاء لعرض الإيصال',
+    stay: 'البقاء هنا',
     backTo: (host) => `العودة إلى ${isolate(host)}`,
     copyStatusLink: 'نسخ رابط الحالة',
     elapsed: (time) => `مدة الانتظار: ${isolate(time)}`,
@@ -313,7 +310,6 @@ export const payAr: PayMessages = {
     requested: 'المطلوب',
     totalReceived: 'إجمالي المستلم',
     extraSent: 'المبلغ الإضافي',
-    network: 'الشبكة',
     time: 'وقت الدفع',
     timeUtc: 'وقت التأكيد (UTC)',
     payment: 'معاملتك',
@@ -323,7 +319,6 @@ export const payAr: PayMessages = {
     depositAddress: 'عنوان الدفع',
     recipientAddress: 'عنوان المستلم',
     recordId: 'معرف الدفع',
-    verifyYourself: 'اقرأ معرف الدفع بنفسك',
     ref: 'مرجع الدفع',
     refHint: 'استخدمه عند التواصل مع البائع. يحدد الدفعة لكنه لا يستطيع نقل الأموال.',
     copyLink: 'نسخ رابط الإيصال',
@@ -612,6 +607,7 @@ export const payAr: PayMessages = {
     unknownTerm: 'شروط غير معروفة',
     registryCommit: 'إصدار الدليل (commit)',
     id: 'معرف الدفع',
+    readIdYourself: 'اقرأ معرف الدفع بنفسك',
     schemeRecord: 'سجل المخطط على GitHub',
     contractFailure: 'فشل التحقق من العقد بسبب',
     contractHeading: 'التحقق من العقد',

@@ -18,6 +18,7 @@ import {
 } from '../../test/chain-fixtures.ts';
 import {
   addressesInView,
+  catchJsonDownload,
   focusMovesTo,
   hears,
   pageText,
@@ -316,11 +317,25 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Paid in full' })).toBeDefined();
       expect(screen.getAllByText(payment.ref)).toHaveLength(1);
-      expect(screen.getByRole('button', { name: 'Copy receipt link' })).toBeDefined();
       expect(screen.getByRole('link', { name: /0x5e5e\.\.\.5e5e/ }).getAttribute('href')).toBe(
         `https://basescan.org/tx/0x${'5e'.repeat(32)}`,
       );
       expect(payControls()).toHaveLength(0);
+    });
+
+    it('repeats nothing that its header says when the exact amount came in', async () => {
+      openPaid({});
+      await screen.findByRole('heading', { level: 1, name: 'Paid in full' });
+
+      expect(screen.getByText('Paid at')).toBeDefined();
+      expect(screen.queryByText('Amount')).toBeNull();
+      expect(screen.queryByText('Network')).toBeNull();
+    });
+
+    it('says how much came in when that is not the amount in its header', async () => {
+      openPaid({ status: 'paid_within_tolerance', received: { confirmed: '24900000', pending: '0' }, tolerance_bps: 100 });
+
+      expect((await screen.findByText('Amount')).nextElementSibling?.textContent).toBe('24.90 USDC');
     });
 
     it.each([
@@ -356,7 +371,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
       openPaid({ redirect_url: 'https://shop.acme.example/thanks', ...changes });
 
       expect(await screen.findByRole('link', { name: 'Return to shop.acme.example' })).toBeDefined();
-      expect(screen.getByRole('button', { name: 'Copy receipt link' })).toBeDefined();
+      expect(screen.getByRole('button', { name: 'View receipt' })).toBeDefined();
       expect(screen.getByText('Paid at')).toBeDefined();
       expect(screen.getByRole('list', { name: 'Progress of your payment' })).toBeDefined();
     });
@@ -368,11 +383,22 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
       expect(screen.getByText(/^Waiting: \d+:\d\d$/)).toBeDefined();
     });
 
-    it('has a printable receipt with a command that reads the payment id', async () => {
-      openPaid({});
+    it('has a receipt to print, to share and to download, with a way back to the shop and no command in sight', async () => {
+      const downloaded = catchJsonDownload();
+      openPaid({ redirect_url: 'https://shop.acme.example/thanks' });
       await pressOnceThere('View receipt');
 
-      expect(await screen.findByText(`${RECOVER_CLI} show ${payment.id}`)).toBeDefined();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Receipt' })).toBeDefined();
+      expect(screen.getByRole('link', { name: 'Return to shop.acme.example' })).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Print or save PDF' })).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Copy receipt link' })).toBeDefined();
+      expect(pageText()).not.toContain('npx');
+
+      press('Download JSON');
+      expect(await downloaded()).toMatchObject({
+        payment_id: payment.id,
+        verify_command: `${RECOVER_CLI} show ${payment.id}`,
+      });
     });
 
     it('names a transaction once on the receipt, also when it forwarded two coins', async () => {
@@ -382,7 +408,7 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
         settlements: [settlementAnswer(forwarded), settlementAnswer({ ...forwarded, asset: 'eip155:8453/slip44:60' })],
       });
       await pressOnceThere('View receipt');
-      await screen.findByText(`${RECOVER_CLI} show ${payment.id}`);
+      await screen.findByRole('button', { name: 'Print or save PDF' });
 
       expect(screen.getAllByRole('link', { name: /0x7a7a/ })).toHaveLength(1);
     });
@@ -409,8 +435,23 @@ describe('the checkout of a payment that asks for 25 USDC on Base', () => {
 
       await screen.findByRole('heading', { level: 1, name: /20\.00 USDC/ });
       expect(screen.queryByRole('link', { name: /^Return to/ })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Copy receipt link' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'View receipt' })).toBeNull();
       expect(screen.queryByRole('list', { name: 'Progress of your payment' })).toBeNull();
+    });
+
+    it.each<[string, Partial<Payment>]>([
+      ['nothing is paid', { status: 'waiting', received: { confirmed: '0', pending: '0' }, transfers: [] }],
+      ['a part is missing', { status: 'partial', received: { confirmed: '20000000', pending: '0' } }],
+      ['it is not confirmed yet', { status: 'seen', received: { confirmed: '0', pending: '25000000' } }],
+    ])('has no receipt, also for a link that asks for one, while %s', async (_what, changes) => {
+      const fetchFn = zkpayKnowing(paymentAnswer(payment, changes));
+      openPage(`/p/${payment.id}#view=receipt`, {
+        apiBaseUrl: API,
+        options: { openReader: () => evmNetworkOf(payment), fetchFn },
+      });
+
+      expect(await screen.findByRole('button', { name: 'Problem with your payment?' })).toBeDefined();
+      expect(screen.queryByText('Receipt')).toBeNull();
     });
   });
 });

@@ -6,7 +6,7 @@ const FILE_TYPES = { json: 'application/json', csv: 'text/csv' } as const;
 const KEEP_FILE_MS = 60_000;
 
 interface DownloadButtonProps {
-  readonly variant: 'default' | 'ghost';
+  readonly variant: 'default' | 'outline' | 'ghost';
   readonly label: string;
   readonly fileName: string;
   readonly fileType: keyof typeof FILE_TYPES;
