@@ -6,12 +6,15 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { brandIcons } from '../../scripts/brand-icons.ts';
+import { parseHeadersFile, type Headers } from '../../scripts/headers-file.ts';
 import { localHeaders } from '../../scripts/local-headers.ts';
 
 const isSingleFileMirror = process.env['VITE_MIRROR_SINGLEFILE'] === '1';
 const isMirrorBuild = process.env['VITE_ROUTE_MODE'] === 'mirror' || isSingleFileMirror;
 
-const previewHeaders = localHeaders(fs.readFileSync(new URL('public/_headers', import.meta.url), 'utf8'));
+const headersFile = fs.readFileSync(new URL('public/_headers', import.meta.url), 'utf8');
+const previewHeaders = localHeaders(headersFile);
+const checkoutHeaders = parseHeadersFile(headersFile).get('/p/*');
 
 function singleFileMirrorCspPlugin(): Plugin {
   return {
@@ -97,11 +100,11 @@ function devServerCspPlugin(): Plugin {
 /** Vite's own `headers` option can't do this: it is the same for every path, and replaces what a middleware set. */
 function localHeadersPlugin(): Plugin {
   const send =
-    (headers: Readonly<Record<string, string>>): Connect.NextHandleFunction =>
+    (siteHeaders: Headers): Connect.NextHandleFunction =>
     (req, res, next) => {
-      for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
       const isCheckout = /^\/p\//i.test(req.url ?? '');
-      if (isCheckout) res.setHeader('cross-origin-opener-policy', 'unsafe-none');
+      const headers = isCheckout ? { ...siteHeaders, ...checkoutHeaders } : siteHeaders;
+      for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
       next();
     };
   return {

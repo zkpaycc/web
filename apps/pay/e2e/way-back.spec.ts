@@ -30,7 +30,7 @@ const waiting = paymentAnswer(payment, {
   cancel_url: `${SHOP}/cart`,
 });
 const channel = await mint({ amount: null });
-const waitingChannel = paymentAnswer(channel, { ...waiting, ...paymentAnswer(channel), kind: 'per_customer', amount: null });
+const waitingChannel = paymentAnswer(channel, { kind: 'per_customer', amount: null });
 
 const shopPage = (checkoutUrl: string): string => `
   <title>Shop</title>
@@ -104,8 +104,8 @@ test('a popup tells the shop how the payment goes, and closes itself once it is 
 test('a popup closes as cancelled only while nothing has arrived', async ({ context }) => {
   const { networks, shop } = await visitShop(context, waiting);
 
-  const first = await openPopup(shop);
-  await Promise.all([first.waitForEvent('close'), first.getByRole('button', { name: 'Back to shop.example' }).click()]);
+  const popup = await openPopup(shop);
+  await Promise.all([popup.waitForEvent('close'), popup.getByRole('button', { name: 'Back to shop.example' }).click()]);
   await expect.poll(() => heardAt(shop)).toEqual(['ready undefined', 'status waiting', 'cancelled waiting']);
   expect(networks.zkpayRequests).toEqual([]);
 });

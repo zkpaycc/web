@@ -32,6 +32,10 @@ const UNFINISHED: readonly [string, Partial<Payment>][] = [
     { status: 'wrong_asset', transfers: [transferAnswer('25000000', { match: 'wrong_asset', asset: ANOTHER_COIN })] },
   ],
 ];
+const DONE: readonly [string, Partial<Payment>][] = [
+  ['the payment is paid', PAID],
+  ['the whole amount is seen with Fast Return', { ...SEEN, return_on: 'detected' }],
+];
 
 interface Shop {
   readonly postMessage: ReturnType<typeof vi.fn>;
@@ -122,10 +126,7 @@ describe('the way back from a checkout that the shop redirected to', () => {
     expect(atTheShop()).toEqual([]);
   });
 
-  it.each<[string, Partial<Payment>]>([
-    ['the payment is paid', PAID],
-    ['the whole amount is seen with Fast Return', { ...SEEN, return_on: 'detected' }],
-  ])('leads to the page after paying once %s', async (_what, changes) => {
+  it.each(DONE)('leads to the page after paying once %s', async (_what, changes) => {
     open(single, { ...changes, auto_redirect_seconds: 5 });
 
     expect((await screen.findByRole('link', { name: RETURN })).getAttribute('href')).toBe(`${SHOP}/thanks`);
@@ -180,10 +181,7 @@ describe('the way back from a checkout in a popup', () => {
     },
   );
 
-  it.each<[string, Partial<Payment>]>([
-    ['the payment is paid', PAID],
-    ['the whole amount is seen with Fast Return', { ...SEEN, return_on: 'detected' }],
-  ])('closes the window and says that the payer is done once %s', async (_what, changes) => {
+  it.each(DONE)('closes the window and says that the payer is done once %s', async (_what, changes) => {
     openPopup(single, changes);
     await leave(RETURN);
 
@@ -240,10 +238,14 @@ describe('the return that the checkout makes by itself', () => {
   const pass = (seconds: number): Promise<unknown> => act(() => vi.advanceTimersByTimeAsync(seconds * 1_000));
   const countdown = (): string | undefined => screen.queryByText(/^Returning to shop\.example in/)?.textContent;
 
+  const stopTheClock = (): void => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+  };
+
   const openWaiting = async (changes: Partial<Payment> = {}): Promise<void> => {
     openPopup(single, { auto_redirect_seconds: SECONDS, ...changes });
     await screen.findByText('Waiting for your payment');
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    stopTheClock();
   };
 
   it('counts down once the payment arrives while the payer watches', async () => {
@@ -275,7 +277,7 @@ describe('the return that the checkout makes by itself', () => {
   it('never leaves a payment that was already paid when the page opened', async () => {
     openPopup(single, { ...PAID, auto_redirect_seconds: SECONDS });
     await screen.findByRole('button', { name: RETURN });
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    stopTheClock();
     await pass(SECONDS * 2);
 
     expect(countdown()).toBeUndefined();

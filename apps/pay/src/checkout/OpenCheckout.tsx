@@ -1,5 +1,4 @@
 import type { StatusText } from '@zkpay/i18n';
-import { isPaid } from '@zkpay/sdk';
 import { Button } from '@zkpay/ui/components/button';
 import { useAnnounce } from '@zkpay/ui/components/ui-provider';
 import { useFocusAfterAlert } from '@zkpay/ui/lib/use-focus-after-alert';
@@ -22,14 +21,14 @@ import { useBrowserWallets } from '../wallets/browser-wallets.ts';
 import { ChannelCheckout } from './ChannelCheckout.tsx';
 import { OneTimeCheckout } from './OneTimeCheckout.tsx';
 import { PayCard } from './PayCard.tsx';
-import { isFastReturn } from './fast-return.ts';
+import { isDoneForPayer } from './fast-return.ts';
 import { createPopupBridge } from './popup-bridge.ts';
 import { useSentTransaction, type SentPayment } from './sent-tx.ts';
-import { moneyStageOf, shopExitOf } from './shop-exit.ts';
+import { shopExitOf } from './shop-exit.ts';
 import { ShopBar } from './ShopExitButton.tsx';
 import { describeStatus, type StatusAnswers } from './status-text.ts';
 import { StatusLine } from './StatusLine.tsx';
-import { useArrivals } from './use-arrivals.ts';
+import { useArrivals, useFirstKnown } from './use-arrivals.ts';
 import { useAutoReturn } from './use-auto-return.ts';
 import { useLivePayment } from './use-live-payment.ts';
 import { usePopupReports } from './use-popup-reports.ts';
@@ -48,12 +47,6 @@ function useStatusNews(state: string | undefined, { happened, next }: StatusText
     lastState.current = state;
     if (isNews) announce(`${happened}. ${next}`);
   }, [state, happened, next, announce]);
-}
-
-function useFirstKnown<Value>(value: Value | undefined): Value | undefined {
-  const [first, setFirst] = useState(value);
-  if (first === undefined && value !== undefined) setFirst(value);
-  return first;
 }
 
 interface PayAgainProps {
@@ -132,7 +125,6 @@ export function OpenCheckout({
   const progress = progressOf({ asked, payment: live, highestBalance });
   const { status, received, missing, due } = progress;
   if (received !== lastReceived) setLastReceived(received);
-  const receivedAtOpen = useFirstKnown(known === undefined ? undefined : received);
   const [isRevealed, setIsRevealed] = useState(false);
 
   const popupBridge = useMemo(
@@ -163,15 +155,9 @@ export function OpenCheckout({
   const isChannel = asked === undefined || (live !== null && live.kind === 'per_customer');
   const isAskingToPay = (isChannel || isWaiting) && !isOnItsWay;
 
-  const arrivals = useArrivals(live, received, receivedAtOpen);
-  const isDone = isChannel ? arrivals.hasNew : live !== null && (isPaid(live) || isFastReturn(live));
-  const stage = moneyStageOf({
-    isDone,
-    isSending,
-    isInFull: !isChannel && received > 0n && missing === 0n,
-    isUntouched: isWaiting || isChannel,
-  });
-  const exit = shopExitOf({ stage, isChannel, live, popupBridge });
+  const arrivals = useArrivals(live, known === undefined ? undefined : received);
+  const isDone = isChannel ? arrivals.hasNew : live !== null && isDoneForPayer(live);
+  const exit = shopExitOf({ isChannel, isDone, isSending, progress, live, popupBridge });
   const wasDoneAtOpen = useFirstKnown(live === null ? undefined : isDone);
   const isReceipt = state.view === 'receipt';
   const autoReturn = useAutoReturn({
@@ -179,24 +165,18 @@ export function OpenCheckout({
     seconds: isChannel || isReceipt ? 0 : (live?.auto_redirect_seconds ?? 0),
     wasDoneAtOpen,
   });
-  const stageKey =
-    isReceipt
-      ? 'receipt'
-      : isOnItsWay
-        ? `sent:${sentTxState.kind}`
-        : known === undefined
-          ? 'checking'
-          : isChannel
-            ? 'channel'
-            : isWaiting
-              ? 'waiting'
-              : status;
-  const [firstSettledStage, setFirstSettledStage] = useState<string | undefined>(
-    stageKey === 'checking' ? undefined : stageKey,
-  );
-  if (firstSettledStage === undefined && stageKey !== 'checking') {
-    setFirstSettledStage(stageKey);
-  }
+  const stageKey = isReceipt
+    ? 'receipt'
+    : isOnItsWay
+      ? `sent:${sentTxState.kind}`
+      : known === undefined
+        ? 'checking'
+        : isChannel
+          ? 'channel'
+          : isWaiting
+            ? 'waiting'
+            : status;
+  const firstSettledStage = useFirstKnown(stageKey === 'checking' ? undefined : stageKey);
   const [hasTransitioned, setHasTransitioned] = useState(false);
   if (!hasTransitioned && firstSettledStage !== undefined && stageKey !== firstSettledStage) {
     setHasTransitioned(true);

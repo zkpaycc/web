@@ -1,8 +1,7 @@
 import type { Payment } from '@zkpay/sdk';
 import { useState } from 'react';
+import type { Transfer } from '../components/TransferEvent.tsx';
 import { sortTransfersNewestFirst, transferKey } from './TransferActivity.tsx';
-
-type Transfer = Payment['transfers'][number];
 
 export interface Arrivals {
   readonly newestFirst: readonly Transfer[];
@@ -11,12 +10,18 @@ export interface Arrivals {
   readonly hasNew: boolean;
 }
 
-export function useArrivals(live: Payment | null, received: bigint, receivedAtOpen: bigint | undefined): Arrivals {
+export function useFirstKnown<Value>(value: Value | undefined): Value | undefined {
+  const [first, setFirst] = useState(value);
+  if (first === undefined && value !== undefined) setFirst(value);
+  return first;
+}
+
+export function useArrivals(live: Payment | null, received: bigint | undefined): Arrivals {
+  const receivedAtOpen = useFirstKnown(received);
   const newestFirst = live === null ? [] : sortTransfersNewestFirst(live.transfers);
   const keys = newestFirst.map(transferKey);
-  const [keysAtOpen, setKeysAtOpen] = useState(live === null ? undefined : keys);
-  if (live !== null && keysAtOpen === undefined) setKeysAtOpen(keys);
+  const keysAtOpen = useFirstKnown(live === null ? undefined : keys);
   const newKeys = new Set(keysAtOpen === undefined ? [] : keys.filter((key) => !keysAtOpen.includes(key)));
-  const hasNew = newKeys.size > 0 || (receivedAtOpen !== undefined && received > receivedAtOpen);
+  const hasNew = newKeys.size > 0 || (received !== undefined && received > (receivedAtOpen ?? received));
   return { newestFirst, newKeys, hasNew };
 }

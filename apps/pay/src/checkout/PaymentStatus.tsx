@@ -16,7 +16,7 @@ import type { VerifiedPayment } from '../pipeline.ts';
 import { isForwarded, type PaymentProgress } from '../payment-progress.ts';
 import { confirmationTimeOn, formatStopwatch } from './confirmation-time.ts';
 import { PAY_REGISTRY } from '../registry.ts';
-import { isFastReturn } from './fast-return.ts';
+import { isDoneForPayer, isFastReturn } from './fast-return.ts';
 import { ProgressSteps } from './ProgressSteps.tsx';
 import type { ShopExit } from './shop-exit.ts';
 import { ShopExitButton } from './ShopExitButton.tsx';
@@ -301,11 +301,11 @@ export function PaymentStatus({
       {live !== null && status === 'seen' && !fastReturn ? (
         <ElapsedWaitingMeta
           caip2={payment.display.caip2}
-          networkName={payment.display.networkName}
+          networkName={networkName}
           statusLink={statusLink}
         />
       ) : null}
-      {live !== null && (isPaid(live) || fastReturn) ? (
+      {live !== null && isDoneForPayer(live) ? (
         <NextSteps
           live={live}
           exit={exit}

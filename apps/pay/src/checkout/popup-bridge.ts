@@ -12,7 +12,11 @@ export interface PopupBridgeOptions {
 
 export interface PopupBridge {
   readonly host: string;
-  readonly send: (type: PopupEventType, payment?: Payment | null) => void;
+  readonly send: (type: PopupEventType, payment: Payment | null) => void;
+}
+
+export function checkShopUrl(url: string, livemode: boolean): ReturnType<typeof validateReturnUrl> {
+  return validateReturnUrl(url, { allowLocalhost: import.meta.env.DEV || !livemode });
 }
 
 export function createPopupBridge({
@@ -25,9 +29,7 @@ export function createPopupBridge({
   const openerWindow = window.opener as Window | null;
   if (openerWindow === null) return undefined;
 
-  const validated = validateReturnUrl(opener, {
-    allowLocalhost: import.meta.env.DEV || !livemode,
-  });
+  const validated = checkShopUrl(opener, livemode);
   if (!validated.ok) return undefined;
 
   const { origin, hostname } = new URL(validated.url);

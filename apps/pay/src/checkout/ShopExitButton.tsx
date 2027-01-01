@@ -1,12 +1,13 @@
 import { Button, buttonVariants } from '@zkpay/ui/components/button';
 import { cn } from 'cn';
 import { ArrowLeftIcon } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { useText } from '../language.tsx';
 import type { ShopExit } from './shop-exit.ts';
 
 interface ShopExitButtonProps {
   readonly exit: ShopExit;
-  readonly look: NonNullable<Parameters<typeof buttonVariants>[0]>;
+  readonly look: Pick<ComponentProps<typeof Button>, 'variant' | 'size'>;
   readonly className?: string | undefined;
 }
 
