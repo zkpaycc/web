@@ -23,6 +23,7 @@ interface StatusCardProps {
   readonly grounded?: boolean;
   readonly animate?: boolean;
   readonly contentKey?: string | undefined;
+  readonly news?: string | undefined;
   readonly children?: ReactNode;
 }
 
@@ -36,6 +37,7 @@ export function StatusCard({
   grounded = false,
   animate = false,
   contentKey,
+  news,
   children,
 }: StatusCardProps) {
   return (
@@ -73,7 +75,9 @@ export function StatusCard({
               )}
             </span>
             <div className="flex min-w-0 flex-col gap-2 text-pretty">
-              <PageHeading takesFocus={takesFocus}>{heading}</PageHeading>
+              <PageHeading takesFocus={takesFocus} scrollsIntoViewOn={news}>
+                {heading}
+              </PageHeading>
               {lines.map((line) => (
                 <p key={line}>
                   <WholeAmounts>{line}</WholeAmounts>

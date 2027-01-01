@@ -33,8 +33,8 @@ describe('createPopupBridge', () => {
       livemode: true,
       paymentId: 'zkpay1abc',
     });
-    expect(valid.active).toBe(true);
-    valid.send('seen', null);
+    expect(valid?.host).toBe('shop.example');
+    valid?.send('seen', null);
     expect(postMessage).toHaveBeenCalledWith(
       {
         type: 'zkpay:checkout:seen',
@@ -45,7 +45,7 @@ describe('createPopupBridge', () => {
       },
       'https://shop.example',
     );
-    valid.send('done', null);
+    valid?.send('done', null);
     expect(postMessage).toHaveBeenCalledWith(
       {
         type: 'zkpay:checkout:done',
@@ -63,9 +63,7 @@ describe('createPopupBridge', () => {
       livemode: true,
       paymentId: 'zkpay1abc',
     });
-    expect(blocked.active).toBe(false);
-    blocked.send('paid', null);
-    expect(postMessage).toHaveBeenCalledTimes(2);
+    expect(blocked).toBeUndefined();
 
     const localhostOnMainnet = createPopupBridge({
       mode: 'popup',
@@ -73,6 +71,6 @@ describe('createPopupBridge', () => {
       livemode: true,
       paymentId: 'zkpay1abc',
     });
-    expect(localhostOnMainnet.active).toBe(import.meta.env.DEV);
+    expect(localhostOnMainnet !== undefined).toBe(import.meta.env.DEV);
   });
 });

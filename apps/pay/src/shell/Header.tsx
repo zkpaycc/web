@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import { lazy } from 'react';
 import { usePayEnvironment } from '../environment.ts';
 import { useText } from '../language.tsx';
-import type { PayRoute } from '../router.ts';
+import { isCheckoutPage, type PayRoute } from '../router.ts';
 import { LoadBoundary } from './LoadBoundary.tsx';
 
 const Settings = lazy(() => import('./Settings.tsx'));
@@ -29,7 +29,7 @@ function Navigation({ route }: { readonly route: PayRoute['kind'] }) {
 
 export function Header({ route }: { readonly route: PayRoute['kind'] }) {
   const { href } = usePayEnvironment();
-  const isCheckout = route === 'pay';
+  const isCheckout = isCheckoutPage(route);
   return (
     <header className={cn(isCheckout ? 'bg-transparent' : 'border-b bg-card/90 backdrop-blur-md contrast-more:bg-card')}>
       <div className="mx-auto flex min-h-16 w-full max-w-4xl flex-wrap items-center px-4 sm:px-6">

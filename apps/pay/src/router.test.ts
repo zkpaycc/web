@@ -9,6 +9,7 @@ describe('parsePayLocation', () => {
     ['/anything-else', { kind: 'home', state: NO_STATE }],
     ['/p/zkpay1abc', { kind: 'pay', id: 'zkpay1abc', state: NO_STATE }],
     ['/p/zkpay1abc/', { kind: 'pay', id: 'zkpay1abc', state: NO_STATE }],
+    ['/p/opening', { kind: 'opening', state: NO_STATE }],
     ['/new', { kind: 'create', state: NO_STATE }],
     ['/x', { kind: 'explorer_home', state: NO_STATE }],
     ['/x/', { kind: 'explorer_home', state: NO_STATE }],

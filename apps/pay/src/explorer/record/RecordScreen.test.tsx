@@ -153,6 +153,7 @@ describe('the record of a payment', () => {
 
     const receive = within(await screen.findByTestId('explorer-record-receive-card'));
     expect(await receive.findByRole('heading', { name: 'Left to pay 15.00 USDC' })).toBeDefined();
+    expect(receive.getByText('What this QR code contains')).toBeDefined();
     expect(isOpen('receive-card')).toBe(true);
     expect(receive.getByRole('link', { name: 'Open the checkout' }).getAttribute('href')).toBe(`/p/${payment.id}`);
     expect(within(part('payment-address')).getByRole('button', { name: /^Copy/ })).toBeDefined();

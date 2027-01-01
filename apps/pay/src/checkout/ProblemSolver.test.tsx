@@ -44,11 +44,12 @@ afterEach(() => {
 
 it('answers without a wallet and leads to the record of the payment', () => {
   expect(dialog().getByRole('heading', { name: 'Problem with your payment?' })).toBeDefined();
-  expect(dialog().queryByRole('button', { name: /wallet|connect/i })).toBeNull();
+  expect(dialog().queryByRole('button', { name: /connect/i })).toBeNull();
   expect(dialog().getByRole('link', { name: 'Read-only record' }).getAttribute('href')).toBe(`/x/${payment.id}`);
 });
 
 it.each([
+  ['My wallet shows a warning', /^Your wallet may warn that you've never sent to this address\./],
   ["It's stuck at the payment address", /^You don't need to do anything\./],
   ['Wrong amount, wrong coin, or I want a refund', /^zkpay never holds funds\./],
 ])('has an answer to "%s", and a way back to the questions, both of which the focus follows', (question, answer) => {
@@ -61,6 +62,17 @@ it.each([
 
   expect(document.activeElement).toBe(dialog().getByRole('heading', { name: 'Problem with your payment?' }));
   expect(dialog().getByRole('button', { name: question })).toBeDefined();
+});
+
+it('calls a warning about a first transfer expected only where each payment has its own address', async () => {
+  cleanup();
+  const channel = await mint({ amount: null });
+  openCheckout(channel, evmNetworkOf(channel), { apiBaseUrl: API, options: { fetchFn } });
+  await openSolver();
+  press('My wallet shows a warning');
+
+  expect(dialog().getByText(/looks similar to one you used before, stop\./)).toBeDefined();
+  expect(dialog().queryByText(/never sent to this address/)).toBeNull();
 });
 
 it('starts with the questions again when it is opened a second time', async () => {

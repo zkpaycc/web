@@ -131,10 +131,8 @@ export const payEn = {
     changed: "Your wallet changed this payment, so this page didn't send it. Copy the address instead.",
     failed: "Didn't send? Try again or use another way to pay.",
     walletSays: (wallet: string) => `${wallet} says`,
-    balanceShort: (have: string, need: string) =>
-      `Your wallet holds ${have}, and this payment asks for ${need}.`,
-    noGas: (coin: string) =>
-      `Your wallet holds no ${coin} for the network fee.`,
+    balanceShort: (have: string) => `Your wallet holds only ${have}.`,
+    noGas: (coin: string) => `Your wallet holds no ${coin} for the network fee.`,
     quickAmounts: 'Quick amount',
     openInAppHeading: 'Open in a wallet app',
     openInAppHint: 'Opens this page inside your wallet to pay in one step.',
@@ -151,11 +149,6 @@ export const payEn = {
         `The address was computed on this device only, because there is nothing on ${network} yet to compare it with.`,
     },
     showAnyway: 'Show the address anyway',
-    walletWarning: 'Wallet showed a warning?',
-    firstSend:
-      "Your wallet may warn that you've never sent to this address. That's expected: every payment gets a fresh address.",
-    lookalike:
-      'If your wallet says this address looks similar to one you used before, stop. Copy it again from this page and check the marked group.',
     fromExchange: 'Paying from an exchange?',
     exchangeNetwork: (network: string) => `Choose ${network} as the network.`,
     exchangeAmount: (amount: string) => `At least ${amount} has to arrive, so add the exchange's fee.`,
@@ -184,6 +177,12 @@ export const payEn = {
     phoneCaption: 'Scan with your phone camera or wallet scanner to open this page and pay in one step.',
   },
 
+  opening: {
+    heading: 'Opening the checkout',
+    next: 'The seller is preparing your payment. This window goes on by itself.',
+    stuck: "If nothing happens, close this window and try again on the seller's page.",
+  },
+
   status: {
     checking: 'Checking the payment address',
     checkingNext: 'Your browser compares it with the network before it shows it here.',
@@ -196,7 +195,7 @@ export const payEn = {
       seen: ({ received }: StatusFacts): StatusText => ({
         happened: `We see your payment: ${received}`,
         safe: "It's at the payment address, which can only pay the recipient.",
-        next: 'Nothing to do. Waiting for the network to confirm it.',
+        next: 'Waiting for the network to confirm it. You can close this page - the payment still counts.',
       }),
       paid: ({ isWithRecipient }: StatusFacts): StatusText => ({
         happened: 'Paid in full',
@@ -319,8 +318,6 @@ export const payEn = {
       `Confirming on ${network}. You can close this window or stay for the receipt.`,
     returningIn: (host: string, seconds: number) =>
       `Returning to ${host} in ${String(seconds)}s`,
-    returnNow: 'Return now',
-    doneReturn: (host: string) => `Done, return to ${host}`,
     stayForReceipt: 'Stay for receipt',
     backTo: (host: string) => `Back to ${host}`,
     copyStatusLink: 'Copy status link',
@@ -431,6 +428,11 @@ export const payEn = {
     missingNext: 'Paste the transaction hash (TxID) from your wallet or exchange.',
     hash: 'Transaction hash (TxID)',
     check: 'Check transaction',
+    warning: 'My wallet shows a warning',
+    warningFirstSend:
+      "Your wallet may warn that you've never sent to this address. That's expected: every payment gets a fresh address.",
+    warningLookalike:
+      'If your wallet says this address looks similar to one you used before, stop. Copy it again from this page and check the marked group.',
     stuck: "It's stuck at the payment address",
     stuckNext:
       "You don't need to do anything. Money at the payment address can only go to the recipient's address, and they can send it on at any time.",

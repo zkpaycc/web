@@ -12,7 +12,7 @@ type PageOf<Kind extends string> = Kind extends string
   : never;
 
 export type PayRoute =
-  | PageOf<'home' | 'explorer_home' | 'create'>
+  | PageOf<'home' | 'explorer_home' | 'create' | 'opening'>
   | (PageOf<'pay' | 'explorer_record'> & { readonly id: string })
   | (PageOf<'explorer_address'> & { readonly family: string; readonly address: string });
 
@@ -62,6 +62,7 @@ type RouteReader = (state: PayStateParams, first: string, second: string) => Pay
 
 const ROUTES: readonly (readonly [RegExp, RouteReader])[] = [
   [/^\/new$/, (state) => ({ kind: 'create', state })],
+  [/^\/p\/opening$/, (state) => ({ kind: 'opening', state })],
   [/^\/[pP]\/(.*?)\/*$/, (state, id) => ({ kind: 'pay', id: readId(id), state })],
   [/^\/x\/?$/, (state) => ({ kind: 'explorer_home', state })],
   [
@@ -106,6 +107,8 @@ export function formatPayHref(
   if (isFragmentRoute) return query === '' ? `#${path}` : `#${path}?${query}`;
   return query === '' ? path : `${path}#${query}`;
 }
+
+export const isCheckoutPage = (kind: PayRoute['kind']): boolean => kind === 'pay' || kind === 'opening';
 
 export interface ParsedLocation {
   readonly route: PayRoute;

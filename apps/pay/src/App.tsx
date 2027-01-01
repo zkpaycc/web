@@ -5,10 +5,11 @@ import { cn } from 'cn';
 import { lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { isHosted } from './buildMode.ts';
 import { CheckoutScreen } from './checkout/CheckoutScreen.tsx';
+import { OpeningScreen } from './checkout/OpeningScreen.tsx';
 import { PayEnvironmentContext, type PayEnvironment } from './environment.ts';
 import { ENGLISH, LanguageProvider, type LoadedLanguage } from './language.tsx';
 import type { PipelineOptions } from './pipeline.ts';
-import { formatPayHref, type PayRoute } from './router.ts';
+import { formatPayHref, isCheckoutPage, type PayRoute } from './router.ts';
 import { getRpcUrlsForNetwork, hostOf, saveCustomRpcUrl, type RpcOverrides } from './rpc.ts';
 import { Header } from './shell/Header.tsx';
 import { LoadBoundary } from './shell/LoadBoundary.tsx';
@@ -27,6 +28,8 @@ function Screen({ route, opened, onNavigate }: ScreenProps & { readonly onNaviga
   switch (route.kind) {
     case 'pay':
       return <CheckoutScreen idText={route.id} state={route.state} onNavigate={onNavigate} />;
+    case 'opening':
+      return <OpeningScreen isPopup={route.state.mode === 'popup'} />;
     case 'create':
       return <CreateScreen key={opened} />;
     default:
@@ -68,6 +71,8 @@ export function PayApp({
   const [sourceChange, setSourceChange] = useState<SourceChange>();
   const main = useRef<HTMLElement>(null);
   const hasFragmentLinks = !isHosted() || isFragmentRoute;
+  const isCheckout = isCheckoutPage(route.kind);
+  const isPopup = route.kind === 'pay' && route.state.mode === 'popup';
 
   useEffect(() => {
     if (opened === 0) return;
@@ -80,13 +85,14 @@ export function PayApp({
       apiBaseUrl,
       realtimeBaseUrl,
       fetchFn: options.fetchFn ?? globalThis.fetch,
+      isPopup,
       options: { rpcOverrideUrls: chosenRpcs, ...options },
       href: (path, state) => formatPayHref(path, state, hasFragmentLinks),
       changeSource: (caip2, refusedHosts = []) => {
         setSourceChange({ caip2, refusedHosts });
       },
     }),
-    [apiBaseUrl, realtimeBaseUrl, options, chosenRpcs, hasFragmentLinks],
+    [apiBaseUrl, realtimeBaseUrl, options, chosenRpcs, hasFragmentLinks, isPopup],
   );
 
   const sources =
@@ -103,8 +109,6 @@ export function PayApp({
     setSourceChange(undefined);
   };
 
-  const isCheckout = route.kind === 'pay';
-
   return (
     <LanguageProvider initial={language} navigate={navigate}>
       <PayEnvironmentContext value={environment}>
@@ -115,8 +119,8 @@ export function PayApp({
             ref={main}
             id="main-content"
             className={cn(
-              'mx-auto w-full flex-1 px-4 py-6 outline-none sm:px-6',
-              isCheckout ? 'max-w-4xl sm:py-8' : 'max-w-4xl sm:py-10',
+              'mx-auto w-full max-w-4xl flex-1 px-4 outline-none sm:px-6',
+              isCheckout ? 'pt-1 pb-6 sm:pt-2' : 'py-6 sm:py-10',
               LOADING_CLASSES,
             )}
           >

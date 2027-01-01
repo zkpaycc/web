@@ -97,8 +97,7 @@ export const payAr: PayMessages = {
     changed: 'غيرت محفظتك هذه الدفعة، لذلك لم ترسلها هذه الصفحة. انسخ العنوان بدلا من ذلك.',
     failed: 'لم يتم الإرسال؟ حاول مرة أخرى أو استخدم طريقة دفع أخرى.',
     walletSays: (wallet) => `رسالة ${isolate(wallet)}`,
-    balanceShort: (have, need) =>
-      `رصيد محفظتك ${isolate(have)}، وتطلب هذه الدفعة ${isolate(need)}.`,
+    balanceShort: (have) => `لا تحتوي محفظتك إلا على ${isolate(have)}.`,
     noGas: (coin) => `لا يوجد ${coin} في محفظتك لتغطية رسوم الشبكة.`,
     quickAmounts: 'مبلغ سريع',
     openInAppHeading: 'افتح في تطبيق محفظة',
@@ -116,10 +115,6 @@ export const payAr: PayMessages = {
         `حسب العنوان على هذا الجهاز فقط، لأنه لا يوجد على ${network} بعد ما يمكن مقارنته به.`,
     },
     showAnyway: 'إظهار العنوان على أي حال',
-    walletWarning: 'هل أظهرت المحفظة تحذيرا؟',
-    firstSend: 'قد تحذرك محفظتك من أنك لم ترسل إلى هذا العنوان من قبل. هذا متوقع: لكل دفعة عنوان جديد.',
-    lookalike:
-      'إذا قالت محفظتك إن هذا العنوان يشبه عنوانا استخدمته من قبل، فتوقف. انسخه مرة أخرى من هذه الصفحة وتحقق من المجموعة المميزة.',
     fromExchange: 'هل تدفع من منصة تداول؟',
     exchangeNetwork: (network) => `اختر ${network} كشبكة للسحب.`,
     exchangeAmount: (amount) => `يجب أن يصل ${isolate(amount)} على الأقل، لذلك أضف رسوم المنصة.`,
@@ -144,6 +139,12 @@ export const payAr: PayMessages = {
     walletTab: 'المحفظة',
     phoneTab: 'الهاتف',
     phoneCaption: 'امسح بكاميرا هاتفك أو ماسح المحفظة لفتح هذه الصفحة والدفع بخطوة واحدة.',
+  },
+
+  opening: {
+    heading: 'جار فتح صفحة الدفع',
+    next: 'يجهز البائع دفعتك. تنتقل هذه النافذة إليها تلقائيا.',
+    stuck: 'إن لم يحدث شيء، فأغلق هذه النافذة وحاول مرة أخرى في صفحة البائع.',
   },
 
   status: {
@@ -171,7 +172,7 @@ export const payAr: PayMessages = {
       seen: ({ received }: StatusFacts): StatusText => ({
         happened: `رصدنا دفعتك: ${isolate(received)}`,
         safe: 'إنها في عنوان الدفع الذي لا يرسل إلا إلى المستلم.',
-        next: 'لا يلزم أي إجراء. في انتظار تأكيد الشبكة.',
+        next: 'في انتظار تأكيد الشبكة. يمكنك إغلاق هذه الصفحة - ستحتسب الدفعة مع ذلك.',
       }),
       paid: ({ isWithRecipient }: StatusFacts): StatusText => ({
         happened: 'تم الدفع بالكامل',
@@ -294,8 +295,6 @@ export const payAr: PayMessages = {
       `جار التأكيد على ${network}. يمكنك إغلاق هذه النافذة أو البقاء للاطلاع على الإيصال.`,
     returningIn: (host, seconds) =>
       `العودة إلى ${isolate(host)} خلال ${String(seconds)} ث`,
-    returnNow: 'العودة الآن',
-    doneReturn: (host) => `تم، العودة إلى ${isolate(host)}`,
     stayForReceipt: 'البقاء لعرض الإيصال',
     backTo: (host) => `العودة إلى ${isolate(host)}`,
     copyStatusLink: 'نسخ رابط الحالة',
@@ -404,6 +403,10 @@ export const payAr: PayMessages = {
     missingNext: 'ألصق معرف المعاملة (TxID) من محفظتك أو منصتك.',
     hash: 'معرف المعاملة (TxID)',
     check: 'فحص المعاملة',
+    warning: 'تظهر محفظتي تحذيرا',
+    warningFirstSend: 'قد تحذرك محفظتك من أنك لم ترسل إلى هذا العنوان من قبل. هذا متوقع: لكل دفعة عنوان جديد.',
+    warningLookalike:
+      'إذا قالت محفظتك إن هذا العنوان يشبه عنوانا استخدمته من قبل، فتوقف. انسخه مرة أخرى من هذه الصفحة وتحقق من المجموعة المميزة.',
     stuck: 'إنها عالقة في عنوان الدفع',
     stuckNext:
       'لا يلزمك فعل أي شيء. لا يمكن أن تذهب الأموال الموجودة في عنوان الدفع إلا إلى عنوان المستلم، ويستطيع المستلم إرسالها في أي وقت.',

@@ -5,6 +5,7 @@ import { useId, useState } from 'react';
 import { RequestCode } from '../components/RequestCode.tsx';
 import { useText } from '../language.tsx';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
+import { isMobileBrowser } from './phone-link.ts';
 
 interface PaymentCodeProps {
   readonly terms: PaymentTerms;
@@ -16,6 +17,8 @@ export function PaymentCode({ terms, payment, amount }: PaymentCodeProps) {
   const { qr: text } = useText();
   const [isOpen, setIsOpen] = useState(false);
   const id = useId();
+  const code = <RequestCode terms={terms} payment={payment} amount={amount} showsContents={false} />;
+  if (!isMobileBrowser()) return <div data-pay-control="true">{code}</div>;
   return (
     <div data-pay-control="true" className="flex flex-col gap-4">
       <Button
@@ -34,7 +37,7 @@ export function PaymentCode({ terms, payment, amount }: PaymentCodeProps) {
         />
       </Button>
       <div id={id} className={cn('md:flex', isOpen ? 'flex' : 'hidden')}>
-        <RequestCode terms={terms} payment={payment} amount={amount} />
+        {code}
       </div>
     </div>
   );

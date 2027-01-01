@@ -3,24 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Connect, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { brandIcons } from '../../scripts/brand-icons.ts';
+import { parseHeadersFile, type Headers } from '../../scripts/headers-file.ts';
+import { localHeaders } from '../../scripts/local-headers.ts';
 
 const isSingleFileMirror = process.env['VITE_MIRROR_SINGLEFILE'] === '1';
 const isMirrorBuild = process.env['VITE_ROUTE_MODE'] === 'mirror' || isSingleFileMirror;
 
-const DEV_SECURITY_HEADERS = {
-  'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'none'; connect-src 'self' https: wss: http://127.0.0.1:* http://localhost:*; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
-  'X-Frame-Options': 'DENY',
-  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
-  'Cross-Origin-Resource-Policy': 'same-origin',
-  'Permissions-Policy':
-    'accelerometer=(), autoplay=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()',
-} as const;
+const headersFile = fs.readFileSync(new URL('public/_headers', import.meta.url), 'utf8');
+const previewHeaders = localHeaders(headersFile);
+const checkoutHeaders = parseHeadersFile(headersFile).get('/p/*');
 
 function singleFileMirrorCspPlugin(): Plugin {
   return {
@@ -85,10 +79,10 @@ function relaxDevCsp(csp: string): string {
     .replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
 }
 
-const DEV_SERVER_HEADERS = {
-  ...DEV_SECURITY_HEADERS,
-  'Content-Security-Policy': relaxDevCsp(DEV_SECURITY_HEADERS['Content-Security-Policy']),
-} as const;
+const devServerHeaders = {
+  ...previewHeaders,
+  'content-security-policy': relaxDevCsp(previewHeaders['content-security-policy'] ?? ''),
+};
 
 function devServerCspPlugin(): Plugin {
   return {
@@ -103,24 +97,23 @@ function devServerCspPlugin(): Plugin {
   };
 }
 
-function payCoopMiddleware(): Plugin {
+/** Vite's own `headers` option can't do this: it is the same for every path, and replaces what a middleware set. */
+function localHeadersPlugin(): Plugin {
+  const send =
+    (siteHeaders: Headers): Connect.NextHandleFunction =>
+    (req, res, next) => {
+      const isCheckout = /^\/p\//i.test(req.url ?? '');
+      const headers = isCheckout ? { ...siteHeaders, ...checkoutHeaders } : siteHeaders;
+      for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
+      next();
+    };
   return {
-    name: 'zkpay-pay-coop-override',
-    configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        if (/^\/[pP]\//.test(req.url ?? '')) {
-          res.setHeader('Cross-Origin-Opener-Policy', 'unsafe-none');
-        }
-        next();
-      });
+    name: 'zkpay-local-headers',
+    configureServer({ middlewares }) {
+      middlewares.use(send(devServerHeaders));
     },
-    configurePreviewServer(server) {
-      server.middlewares.use((req, res, next) => {
-        if (/^\/[pP]\//.test(req.url ?? '')) {
-          res.setHeader('Cross-Origin-Opener-Policy', 'unsafe-none');
-        }
-        next();
-      });
+    configurePreviewServer({ middlewares }) {
+      middlewares.use(send(previewHeaders));
     },
   };
 }
@@ -131,18 +124,12 @@ export default defineConfig({
     react(),
     tailwindcss(),
     devServerCspPlugin(),
-    payCoopMiddleware(),
+    localHeadersPlugin(),
     ...(isMirrorBuild ? [] : [brandIcons({ name: 'zkpay' })]),
     ...(isSingleFileMirror ? [viteSingleFile(), singleFileMirrorCspPlugin()] : []),
   ],
-  server: {
-    port: 5173,
-    headers: DEV_SERVER_HEADERS,
-  },
-  preview: {
-    port: 4173,
-    headers: DEV_SECURITY_HEADERS,
-  },
+  server: { port: 5173 },
+  preview: { port: 4173 },
   build: {
     target: 'es2024',
     sourcemap: false,

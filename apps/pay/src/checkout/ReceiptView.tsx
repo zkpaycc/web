@@ -82,7 +82,7 @@ export default function ReceiptView({ payment, live, received, onBack }: Receipt
     <div className="flex flex-col gap-4" data-receipt-view="true">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Button type="button" variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeftIcon />
+          <ArrowLeftIcon className="rtl:rotate-180" />
           {receipt.backToPayment}
         </Button>
         <div className="flex flex-wrap gap-2">

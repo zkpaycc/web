@@ -4,19 +4,18 @@ import type { MintedId } from '@zkpay/sdk/mint';
 import { pressTab, scanQrCode, test } from '@zkpay/ui/browser-checks';
 import { paymentAnswer, transferAnswer } from '../test/payment-answer.ts';
 import { ZKPAY_API, mockNetworks, type NetworkOptions } from './network.ts';
-import { PAYMENTS, WITH_ZKPAY, button, shownAddress } from './screens.ts';
+import { PAYMENTS, PHONE, WITH_ZKPAY, button, qrCode, shownAddress } from './screens.ts';
 import { SENT_HASH, installWallet } from './wallet.ts';
 
 const { usdc, solana, sui } = PAYMENTS;
 const USDC_ON_BASE = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+const USDC_REQUEST = `ethereum:${USDC_ON_BASE}@8453/transfer?address=${usdc.deposit.address}&uint256=25000000`;
 
 async function openCheckout(page: Page, payment: MintedId, options: NetworkOptions = {}): Promise<void> {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await mockNetworks(page, options);
   await page.goto(`/p/${payment.id}`);
 }
-
-const qrCode = (page: Page) => page.locator('[data-slot="qr-image"]');
 
 test('a wallet is asked for one plain transfer to the payment address, and never for a signature', async ({ page }) => {
   const walletCalls = await installWallet(page, 'TestMask');
@@ -38,9 +37,7 @@ test('a wallet is asked for one plain transfer to the payment address, and never
   expect(calls.filter(({ method }) => /sign/i.test(method))).toEqual([]);
 });
 
-test('phone camera reads QR codes across Base, Solana, Sui and dark-theme second device mode', async ({ page }) => {
-  const REQUEST = `ethereum:${USDC_ON_BASE}@8453/transfer?address=${usdc.deposit.address}&uint256=25000000`;
-
+test('phone camera reads QR codes across Base, Solana and Sui', async ({ page }) => {
   await test.step('Base defaults to lowercase On phone URL, switches to Wallet QR and address-only fallback', async () => {
     await openCheckout(page, usdc);
     const expectedPhoneUrl = `${new URL(page.url()).origin.toLowerCase()}/p/${usdc.id.toLowerCase()}`;
@@ -49,7 +46,7 @@ test('phone camera reads QR codes across Base, Solana, Sui and dark-theme second
 
     await button(page, 'Wallet QR').click();
     await expect(qrCode(page)).toHaveAttribute('data-qr-ecc', 'M');
-    expect(await scanQrCode(qrCode(page))).toBe(REQUEST);
+    expect(await scanQrCode(qrCode(page))).toBe(USDC_REQUEST);
 
     await button(page, 'Show address-only QR').click();
     await expect(qrCode(page)).toHaveAttribute('data-qr-ecc', 'H');
@@ -72,13 +69,15 @@ test('phone camera reads QR codes across Base, Solana, Sui and dark-theme second
       expect(await scanQrCode(qrCode(page))).toBe(payment.deposit.address);
     });
   }
+});
 
-  await test.step('Base dark-theme QR for another device', async () => {
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await page.setViewportSize({ width: 360, height: 740 });
+test.describe('on a phone with the dark theme', () => {
+  test.use({ ...PHONE, colorScheme: 'dark' });
+
+  test('another device reads the folded QR code', async ({ page }) => {
     await openCheckout(page, usdc);
     await button(page, 'QR code for another device').click();
-    expect(await scanQrCode(qrCode(page))).toBe(REQUEST);
+    expect(await scanQrCode(qrCode(page))).toBe(USDC_REQUEST);
   });
 });
 

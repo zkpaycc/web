@@ -6,9 +6,10 @@ import { useText } from '../language.tsx';
 import type { PaymentProgress } from '../payment-progress.ts';
 import type { PaymentTerms, VerifiedPayment } from '../pipeline.ts';
 import { PaymentStatus } from './PaymentStatus.tsx';
-import type { PopupBridge } from './popup-bridge.ts';
 import type { SentPayment, SentTxState } from './sent-tx.ts';
+import type { ShopExit } from './shop-exit.ts';
 import type { StatusAnswers } from './status-text.ts';
+import type { AutoReturn } from './use-auto-return.ts';
 
 interface OneTimeCheckoutProps {
   readonly terms: PaymentTerms;
@@ -21,9 +22,9 @@ interface OneTimeCheckoutProps {
   readonly sentTxState?: SentTxState | undefined;
   readonly isOnItsWay: boolean;
   readonly hasTransitioned?: boolean | undefined;
-  readonly popupBridge: PopupBridge;
-  readonly autoPaused: boolean;
-  readonly onPauseAuto: () => void;
+  readonly exit: ShopExit | undefined;
+  readonly shopBar: ReactNode;
+  readonly autoReturn: AutoReturn;
   readonly onOpenReceipt: () => void;
   readonly payCard: ReactNode;
   readonly payAgain: ReactNode;
@@ -40,9 +41,9 @@ export function OneTimeCheckout({
   sentTxState,
   isOnItsWay,
   hasTransitioned = false,
-  popupBridge,
-  autoPaused,
-  onPauseAuto,
+  exit,
+  shopBar,
+  autoReturn,
   onOpenReceipt,
   payCard,
   payAgain,
@@ -50,14 +51,19 @@ export function OneTimeCheckout({
   const { wallet: walletText } = useText();
   const { display } = terms;
   const { controls } = progress;
-  const contextBar = <PaymentContextBar terms={terms} amount={terms.decoded.terms.amount} />;
+  const header = (
+    <>
+      {shopBar}
+      <PaymentContextBar terms={terms} amount={terms.decoded.terms.amount} />
+    </>
+  );
 
   if (isOnItsWay && sent !== undefined) {
     return (
       <>
         <SentCard
           key={sent.nth}
-          header={contextBar}
+          header={header}
           grounded={sentTxState?.kind !== 'failed'}
           animate={hasTransitioned}
           heading={walletText.sent(sent.wallet)}
@@ -79,12 +85,11 @@ export function OneTimeCheckout({
           live={live}
           progress={progress}
           answers={answers}
-          header={contextBar}
+          header={header}
           grounded={controls !== 'open'}
           animate={hasTransitioned}
-          popupBridge={popupBridge}
-          autoPaused={autoPaused}
-          onPauseAuto={onPauseAuto}
+          exit={exit}
+          autoReturn={autoReturn}
           onOpenReceipt={onOpenReceipt}
         />
       )}
