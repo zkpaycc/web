@@ -653,6 +653,7 @@ export const payEn = {
     programHash: 'Program hash',
     deploySlot: 'Deploy slot',
     package: 'Package',
+    rootObject: 'Root object',
     registryObject: 'Registry object',
     changes: 'Can it be changed?',
     immutableProgram: 'No. The program has no upgrade authority.',

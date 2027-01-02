@@ -11,6 +11,7 @@ import {
   SOL_PROGRAM_ID,
   SUI_PACKAGE_ID,
   SUI_REGISTRY_ID,
+  SUI_ROOT_ID,
   brokenNetwork,
   createEip155FixtureReader,
   createSolanaFixtureReader,
@@ -349,7 +350,7 @@ describe('the technical details', () => {
       'the Sui package',
       SUI,
       createSuiFixtureReader(),
-      { Package: SUI_PACKAGE_ID, 'Registry object': SUI_REGISTRY_ID, 'Can it be changed?': 'No. The package is immutable.' },
+      { Package: SUI_PACKAGE_ID, 'Root object': SUI_ROOT_ID, 'Registry object': SUI_REGISTRY_ID, 'Can it be changed?': 'No. The package is immutable.' },
       `sui client object ${SUI_REGISTRY_ID}`,
     ],
   ])('name %s, and how to check it without this page', async (_contract, network, reader, facts, command) => {

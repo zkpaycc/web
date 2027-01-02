@@ -9,6 +9,7 @@ import {
 } from '@zkpay/core';
 import {
   SUI_NETWORK_REF_MAP,
+  activeAnchors,
   createRegistryClient,
   getSnapshot,
   isDeployed,
@@ -40,7 +41,29 @@ export function listedContract(
   anchor: string,
   registry?: RegistryClient,
 ): SchemeDeployment | undefined {
-  return deploymentsOn(caip2, registry).find((deployment) => deployment.anchor === anchor);
+  return deploymentsOn(caip2, registry).find((deployment) => activeAnchors(deployment).includes(anchor));
+}
+
+export function hasSuiDeployment(caip2: string, registry?: RegistryClient): boolean {
+  return deploymentsOn(caip2, registry).some(
+    (deployment) =>
+      isDeployed(deployment) &&
+      deployment.scheme === 'sui/1' &&
+      deployment.packageId !== undefined &&
+      deployment.rootId !== undefined,
+  );
+}
+
+export function listedSuiDeployment(
+  caip2: string,
+  packageId: string,
+  rootId: string,
+  registry?: RegistryClient,
+): SchemeDeployment | undefined {
+  return deploymentsOn(caip2, registry).find(
+    (deployment) =>
+      isDeployed(deployment) && deployment.packageId === packageId && deployment.rootId === rootId,
+  );
 }
 
 export function isClosedForNewPayments(caip2: string, registry?: RegistryClient): boolean {

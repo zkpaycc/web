@@ -618,6 +618,7 @@ export const payAr: PayMessages = {
     programHash: 'بصمة البرنامج',
     deploySlot: 'خانة النشر (slot)',
     package: 'الحزمة',
+    rootObject: 'كائن الجذر',
     registryObject: 'كائن الدليل',
     changes: 'هل يمكن تغييره؟',
     immutableProgram: 'لا. ليس للبرنامج صلاحية ترقية.',

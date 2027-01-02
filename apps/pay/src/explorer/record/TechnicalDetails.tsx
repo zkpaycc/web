@@ -67,6 +67,7 @@ function useContractFacts({ familyName }: DecodedId, { constants }: VerifiedAnch
     return {
       values: [
         [text.package, packageId],
+        [text.rootObject, constant('rootId')],
         [text.registryObject, registry],
       ],
       immutable: text.immutablePackage,

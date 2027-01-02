@@ -34,7 +34,14 @@ import {
 } from '@zkpay/sdk/solana';
 import { normalizeSuiAddress } from '@zkpay/sdk/sui';
 import type { Coin } from './money.ts';
-import { PAY_ADAPTERS, listedContract, resolvePaymentDisplay, type PaymentDisplay } from './registry.ts';
+import {
+  PAY_ADAPTERS,
+  hasSuiDeployment,
+  listedContract,
+  listedSuiDeployment,
+  resolvePaymentDisplay,
+  type PaymentDisplay,
+} from './registry.ts';
 import { createReaderForFamily, getRpcUrlsForNetwork, hostOf, type RpcOverrides } from './rpc.ts';
 import { readPayment } from './zkpay-api.ts';
 
@@ -253,6 +260,27 @@ async function verifyAnchor(
     const check = await adapter.checkAnchor(decoded);
     if (check.status === 'verified') return { ok: true, anchor: check.anchor };
     return stopWith({ kind: 'anchor_failed', decoded, reason: 'anchor-mismatch' });
+  }
+
+  if (decoded.familyName === 'sui') {
+    if (!hasSuiDeployment(display.caip2, registry)) {
+      return stopWith({ kind: 'anchor_failed', decoded, reason: 'not-listed' });
+    }
+    const answers = await compareAnswers(terms, witnesses);
+    const hosts = answers.filter((answer) => answer.anchor === undefined).map(({ host }) => host);
+    if (hosts.length > 0) return stopWith({ kind: 'other_contract', decoded, hosts });
+    const confirmed = answers[0]?.anchor;
+    if (confirmed === undefined) return stopWith({ kind: 'rpc_unreachable', decoded });
+    const packageId = confirmed.constants['packageId'];
+    const rootId = confirmed.constants['rootId'];
+    if (
+      typeof packageId !== 'string' ||
+      typeof rootId !== 'string' ||
+      listedSuiDeployment(display.caip2, packageId, rootId, registry) === undefined
+    ) {
+      return stopWith({ kind: 'anchor_failed', decoded, reason: 'not-listed' });
+    }
+    return { ok: true, anchor: confirmed };
   }
 
   const listed = listedContract(display.caip2, adapter.formatAddress(anchor, networkRef), registry);

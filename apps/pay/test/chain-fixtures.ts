@@ -19,10 +19,20 @@ export const SOL_PROGRAM_DATA_ID = 'BPFLoaderUpgradeab1e11111111111111111111112'
 export const SOL_DEST = 'GthHv5Dkk15SvJVU1uPhChJDwSEQKpqkqzkgNouJQC2m';
 const SUI_MAINNET_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
 export const SUI_TESTNET_CHAIN_ID = '69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD';
-/** Our contract on Sui Testnet. `fixtures/sui-publish.bcs` is the transaction that made both. */
-export const SUI_PACKAGE_ID = '0x7722b724eea283751a6d47cb99ad8f03b28a880cf44d6e85f5e9e40be31cd856';
-export const SUI_REGISTRY_ID = '0xc5917c590dc622e957c1f83c6e888c81be8822aa5111312d7d460eb07f8e1788';
+/** Our contract on Sui Testnet. `fixtures/sui-publish.bcs` is the transaction that made it. */
+export const SUI_PACKAGE_ID = '0xa9ece30c23be04afd72972f0defae5d5774083f3c31ca8e4f8ef14b57fb5518a';
+export const SUI_ROOT_ID = '0x368129d792a527d36f5169eaed36fca6fa682cb619324773212635a7474001e4';
+export const SUI_REGISTRY_ID = '0xc89e700917bfbe5b25f3893a3de88fa65e618a05680a28321efbb7d37ab527d6';
+export const SUI_REGISTRY_1_ID = '0x271e6faff6850db07acd4dc484876c31da6dded7252a776d97852b8f30a567e1';
 export const SUI_DEST = '0x000000000000000000000000000000000000000000000000000000000000000d';
+
+export function suiRegistryBcs(registryId: string, rootId: string, index: bigint): Uint8Array {
+  const bytes = new Uint8Array(72);
+  bytes.set(parseSuiAddress(registryId), 0);
+  bytes.set(parseSuiAddress(rootId), 32);
+  new DataView(bytes.buffer).setBigUint64(64, index, true);
+  return bytes;
+}
 
 const MAINNET_ANCHORS = [
   { caip2: 'eip155:1', scheme: 'eip155/1', anchor: evmSchemeConstants().factory, treasury: evmSchemeConstants().treasury },
@@ -39,6 +49,8 @@ const MAINNET_ANCHORS = [
     scheme: 'sui/1',
     anchor: SUI_REGISTRY_ID,
     packageId: SUI_PACKAGE_ID,
+    rootId: SUI_ROOT_ID,
+    registries: [SUI_REGISTRY_ID] as [string],
   },
 ] as const;
 
@@ -184,28 +196,47 @@ export function suiPublish(): Uint8Array {
 export interface SuiReaderOptions {
   readonly chainIdentifier?: string;
   readonly registryId?: string;
+  readonly registryIndex?: bigint;
+  readonly rootId?: string;
   readonly packageId?: string;
   readonly publish?: Uint8Array;
+  readonly registries?: Readonly<Record<string, { readonly index: bigint; readonly rootId?: string; readonly bcs?: Uint8Array }>>;
 }
 
 export function createSuiFixtureReader({
   chainIdentifier = SUI_MAINNET_CHAIN_ID,
   registryId = SUI_REGISTRY_ID,
+  registryIndex = 0n,
+  rootId = SUI_ROOT_ID,
   packageId = SUI_PACKAGE_ID,
   publish = suiPublish(),
+  registries,
 }: SuiReaderOptions = {}): SuiReader {
+  const knownRegistries = new Map<string, { readonly index: bigint; readonly rootId: string; readonly bcs?: Uint8Array }>([
+    [registryId.toLowerCase(), { index: registryIndex, rootId }],
+    ...(registryId.toLowerCase() === SUI_REGISTRY_ID
+      ? [[SUI_REGISTRY_1_ID.toLowerCase(), { index: 1n, rootId }] as const]
+      : []),
+    ...Object.entries(registries ?? {}).map(
+      ([id, entry]) =>
+        [id.toLowerCase(), { index: entry.index, rootId: entry.rootId ?? rootId, ...(entry.bcs === undefined ? {} : { bcs: entry.bcs }) }] as const,
+    ),
+  ]);
   return {
     chainIdentifier: () => Promise.resolve(chainIdentifier),
-    getObject: (id) =>
-      Promise.resolve(
-        id.toLowerCase() === registryId
-          ? {
-              objectId: registryId,
-              type: `${packageId}::deposit::Registry`,
-              content: { ownerType: 'Shared' },
-            }
-          : null,
-      ),
+    getObject: (id) => {
+      const normalized = id.toLowerCase();
+      const entry = knownRegistries.get(normalized);
+      if (entry === undefined) return Promise.resolve(null);
+      return Promise.resolve({
+        objectId: normalized,
+        type: `${packageId}::deposit::Registry`,
+        content: {
+          ownerType: 'Shared',
+          bcs: entry.bcs ?? suiRegistryBcs(normalized, entry.rootId, entry.index),
+        },
+      });
+    },
     getPublishTransaction: () => Promise.resolve(publish),
     getBalance: () =>
       Promise.resolve({ totalBalance: 0n, coinObjectsBalance: 0n, addressBalance: 0n }),
@@ -225,6 +256,8 @@ const CANCELLED_FOR_BUSY_CONTRACT = {
 export interface SuiGraphqlOptions {
   readonly chainIdentifier?: string;
   readonly registryId?: string;
+  readonly registryIndex?: bigint;
+  readonly rootId?: string;
   readonly packageId?: string;
   readonly publish?: Uint8Array;
   readonly publishTransactionPruned?: boolean;
@@ -247,6 +280,8 @@ export function suiGraphqlData(
   {
     chainIdentifier = SUI_MAINNET_CHAIN_ID,
     registryId = SUI_REGISTRY_ID,
+    registryIndex = 0n,
+    rootId = SUI_ROOT_ID,
     packageId = SUI_PACKAGE_ID,
     publish = suiPublish(),
     publishTransactionPruned = false,
@@ -275,17 +310,23 @@ export function suiGraphqlData(
     };
   }
   if (requestBody.includes('asMoveObject')) {
+    const lower = requestBody.toLowerCase();
+    const matched = lower.includes(registryId.toLowerCase())
+      ? { id: registryId, index: registryIndex }
+      : registryId.toLowerCase() === SUI_REGISTRY_ID && lower.includes(SUI_REGISTRY_1_ID.toLowerCase())
+        ? { id: SUI_REGISTRY_1_ID, index: 1n }
+        : undefined;
     return {
-      object: requestBody.toLowerCase().includes(registryId)
+      object: matched
         ? {
-            address: registryId,
+            address: matched.id,
             version: 1,
             digest: '11111111111111111111111111111111',
             owner: { __typename: 'Shared' },
             asMoveObject: {
               contents: {
                 type: { repr: `${packageId}::deposit::Registry` },
-                bcs: toBase64(parseSuiAddress(registryId)),
+                bcs: toBase64(suiRegistryBcs(matched.id, rootId, matched.index)),
               },
             },
           }
