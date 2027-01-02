@@ -38,7 +38,11 @@ export interface NetworkOptions {
   /** A source that the payer enters. It answers even when the network is silent. */
   readonly ownSource?: { readonly url: string; readonly caip2: string };
   readonly balance?: bigint;
-  readonly sweptLogs?: readonly { readonly data: string }[];
+  readonly sweptLogs?: readonly {
+    readonly address: string;
+    readonly topics: readonly string[];
+    readonly data: string;
+  }[];
   readonly tokenAccount?: string;
   readonly transactions?: Readonly<Record<string, MockedTransaction>>;
   readonly isContractBusy?: boolean;

@@ -1,12 +1,12 @@
 import { expect, type Page } from '@playwright/test';
-import { schemeConstants } from '@zkpay/chains/evm';
+import { EVM_EVENT_TOPICS, schemeConstants } from '@zkpay/chains/evm';
 import { ZkpayInstruction } from '@zkpay/chains/solana/sweep';
 import { test } from '@zkpay/ui/browser-checks';
 import { decodeBase58, decodeSolanaTransaction } from '@zkpay/wallets';
 import { encodeAbiParameters, pad, toEventSelector, zeroAddress, type Address } from 'viem';
 import { SOL_DEST, SUI_DEST } from '../test/chain-fixtures.ts';
 import { paymentAnswer, settlementAnswer, transferAnswer } from '../test/payment-answer.ts';
-import { SUI_TESTNET } from '../test/payments.ts';
+import { MERCHANT, SUI_TESTNET } from '../test/payments.ts';
 import { contractOn, mockNetworks, type NetworkOptions } from './network.ts';
 import { PAYMENTS, WITH_ZKPAY, button } from './screens.ts';
 import { SENT_HASH, installSolanaWallet, installSuiWallet, installWallet, registerLateSuiWallet } from './wallet.ts';
@@ -126,7 +126,16 @@ test('without zkpay, checkout sees a forwarded payment and the problem solver ma
     [{ type: 'bytes32' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'bool' }],
     [`0x${'01'.repeat(32)}`, 24_875_000n, 125_000n, true],
   );
-  await openCheckout(page, usdc.id, { balance: 0n, sweptLogs: [{ data: sweptData }] });
+  await openCheckout(page, usdc.id, {
+    balance: 0n,
+    sweptLogs: [
+      {
+        address: factory,
+        topics: [EVM_EVENT_TOPICS.swept, pad(usdc.deposit.address as Address), pad(USDC_ON_BASE), pad(MERCHANT)],
+        data: sweptData,
+      },
+    ],
+  });
   await expect(page.getByRole('heading', { level: 1, name: 'We see your payment: 25.00 USDC' })).toBeVisible();
 
   const receivedTopic = toEventSelector('Received(address,address,address,uint256)');

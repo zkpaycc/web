@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { measureLayoutShift, test } from '@zkpay/ui/browser-checks';
+import { readPaymentTerms } from '../src/pipeline.ts';
 import { SEEN, paymentAnswer, transferAnswer } from '../test/payment-answer.ts';
 import { BSC, mint } from '../test/payments.ts';
 import { mockNetworks } from './network.ts';
@@ -69,10 +70,18 @@ test.describe('on a laptop', () => {
 
   test('they also fit when the network has a long name and a shop waits for the payer', async ({ page }) => {
     const payment = await mint({ network: BSC, amount: 25n * 10n ** 18n });
+    const reading = readPaymentTerms(payment.id);
+    if (!reading.ok) throw new Error(reading.stop.kind);
+    const { display, destination } = reading.terms;
     await installWallet(page, 'TestMask', { chainId: 56 });
     await mockNetworks(page, {
       balance: 0n,
-      registered: paymentAnswer(payment, { cancel_url: 'https://shop.example/cart' }),
+      registered: paymentAnswer(payment, {
+        network: display.caip2,
+        asset: display.caip19,
+        destination: `${display.caip2}:${destination}`,
+        cancel_url: 'https://shop.example/cart',
+      }),
     });
     await page.goto(`${WITH_ZKPAY}/p/${payment.id}`);
     await expect(page.getByRole('link', { name: 'Back to shop.example' })).toBeVisible();

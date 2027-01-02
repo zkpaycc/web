@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { NETWORKS } from '@zkpay/registry';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { pressTab, scanQrCode, test } from '@zkpay/ui/browser-checks';
+import { readPaymentTerms } from '../src/pipeline.ts';
 import { paymentAnswer, transferAnswer } from '../test/payment-answer.ts';
 import { ZKPAY_API, mockNetworks, type NetworkOptions } from './network.ts';
 import { PAYMENTS, PHONE, WITH_ZKPAY, button, qrCode, shownAddress } from './screens.ts';
@@ -133,6 +134,7 @@ test('updates live over WebSocket and keeps paid Solana and Sui receipts when th
 
     await announce({
       ...waiting,
+      sequence: 2,
       status: 'paid',
       received: { confirmed: '25000000', pending: '0' },
       transfers: [transferAnswer('25000000')],
@@ -146,10 +148,16 @@ test('updates live over WebSocket and keeps paid Solana and Sui receipts when th
   ] as const) {
     await test.step(`paid ${network} receipt survives silent RPC`, async () => {
       await page.unrouteAll({ behavior: 'ignoreErrors' });
+      const reading = readPaymentTerms(payment.id);
+      if (!reading.ok) throw new Error(reading.stop.kind);
+      const { display, destination } = reading.terms;
       const paid = paymentAnswer(payment, {
+        network: display.caip2,
+        asset: display.caip19,
+        destination: `${display.caip2}:${destination}`,
         status: 'paid',
         received: { confirmed: '25000000', pending: '0' },
-        transfers: [transferAnswer('25000000')],
+        transfers: [transferAnswer('25000000', { network: display.caip2, asset: display.caip19 })],
       });
       await mockNetworks(page, { registered: paid });
       await page.goto(`${WITH_ZKPAY}/p/${payment.id}`);
