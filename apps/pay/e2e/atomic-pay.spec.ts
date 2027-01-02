@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
-import { schemeConstants } from '@zkpay/sdk/evm';
-import { ZkpayInstruction } from '@zkpay/sdk/solana/sweep';
+import { schemeConstants } from '@zkpay/chains/evm';
+import { ZkpayInstruction } from '@zkpay/chains/solana/sweep';
 import { test } from '@zkpay/ui/browser-checks';
 import { decodeBase58, decodeSolanaTransaction } from '@zkpay/wallets';
 import { encodeAbiParameters, pad, toEventSelector, zeroAddress, type Address } from 'viem';

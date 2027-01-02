@@ -1,7 +1,7 @@
 import { bcs } from '@mysten/sui/bcs';
 import { FAMILY_CODES, decodeId, encodeId } from '@zkpay/core';
-import { decodeSolanaPubkeyRaw, formatSolanaAddress } from '@zkpay/sdk/solana';
-import { deriveSuiRegistryId, formatSuiAddress, parseSuiAddress } from '@zkpay/sdk/sui';
+import { decodeSolanaPubkeyRaw, formatSolanaAddress } from '@zkpay/chains/solana';
+import { deriveSuiRegistryId, formatSuiAddress, parseSuiAddress } from '@zkpay/chains/sui';
 import {
   SOL_DEVNET_GENESIS,
   SUI_TESTNET_CHAIN_ID,

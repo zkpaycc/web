@@ -36,11 +36,15 @@ export function summarise(payment: VerifiedPayment, known: Payment | undefined):
     ...(balances.length === 0
       ? { on_chain_balance_status: 'unavailable' }
       : { on_chain_balance_atomic: sumOf(balances).toString() }),
-    balance_forms: balances.map(({ form = 'balance', amount: held, account = null }) => ({
-      form,
-      amount_atomic: held.toString(),
-      account,
-    })),
+    balance_forms: balances.flatMap(({ parts, amount: held, account = null }) =>
+      parts === undefined
+        ? [{ form: 'balance', amount_atomic: held.toString(), account }]
+        : Object.entries(parts).map(([form, partAmount]) => ({
+            form,
+            amount_atomic: partAmount.toString(),
+            account,
+          })),
+    ),
     payment_address: deposit.address,
     bound_destination: destination,
     anchor_verified: true,

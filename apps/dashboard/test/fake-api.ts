@@ -1,4 +1,5 @@
 import { createRegistryClient, isServed } from '@zkpay/registry';
+import { inspectPaymentId } from '@zkpay/sdk';
 import { mintId } from '@zkpay/sdk/mint';
 import { isHex, recoverMessageAddress } from 'viem';
 import { addressOf } from '../src/accounts.ts';
@@ -233,11 +234,11 @@ export class FakeApi {
     },
     'POST /v2/destinations': (call) => this.#setDestination(call),
     'GET /v2/destinations/changes': (call) => {
-      const { livemode } = call.query;
-      const rows = this.#merchantOf(call).changes;
-      return ok({
-        data: rows.filter((row) => livemode === undefined || String(row.livemode) === livemode),
-      });
+      const { livemode, cursor, limit } = call.query;
+      const rows = this.#merchantOf(call).changes.filter(
+        (row) => livemode === undefined || String(row.livemode) === livemode,
+      );
+      return ok(pageOf(rows, { cursor, limit }));
     },
     'POST /v2/destinations/:id/retire': (call, id) => this.#retire(call, id),
     'GET /v2/payments': (call) => this.#listPayments(call),
@@ -245,10 +246,12 @@ export class FakeApi {
     'GET /v2/payments/:id': (call, id) => ok(this.#payment(call, id)),
     'POST /v2/payments/:id/resolution': (call, id) => this.#resolve(call, id),
     'GET /v2/exports': (call) => {
-      const { livemode, from = '', to = '9' } = call.query;
+      const { livemode, created_from = '', created_to = '9' } = call.query;
       const data = this.#merchantOf(call).payments.filter(
         ({ livemode: isLive, created_at: at }) =>
-          String(isLive) === livemode && Date.parse(at) >= Date.parse(from) && at < to,
+          String(isLive) === livemode &&
+          Date.parse(at) >= Date.parse(created_from) &&
+          at < created_to,
       );
       return call.query['format'] === 'json'
         ? ok({ data })
@@ -286,7 +289,7 @@ export class FakeApi {
       });
     },
     'POST /v2/wallet-invites/:id/accept': (call, id) => this.#acceptInvite(call, id),
-    'GET /v2/merchant/settings': (call) => {
+    'GET /v2/merchants/me/settings': (call) => {
       const m = this.#merchantOf(call);
       return ok({
         tolerance_bps: m.toleranceBps,
@@ -297,7 +300,7 @@ export class FakeApi {
         default_cancel_url: null,
       });
     },
-    'PATCH /v2/merchant/settings': (call) => {
+    'PATCH /v2/merchants/me/settings': (call) => {
       const merchant = this.#merchantOf(call);
       if (call.body['tolerance_bps'] !== undefined) {
         merchant.toleranceBps = Number(call.body['tolerance_bps']);
@@ -381,14 +384,14 @@ export class FakeApi {
     const message = String(body['message']);
     const address = await signerOf(message, body['signature']);
     if (address === undefined || !message.includes(address)) {
-      throw new Refusal(401, 'siwe_invalid', 'The signature does not match.');
+      throw new Refusal(401, 'signin_invalid', 'The signature does not match.');
     }
     const chainId = /^Chain ID: (\d+)$/m.exec(message)?.[1] ?? '';
     if (!SERVED_NETWORKS.some(({ caip2 }) => caip2 === `eip155:${chainId}`)) {
       const open = SERVED_NETWORKS.map(({ name }) => name).join(', ');
       throw new Refusal(
         401,
-        'siwe_chain_unsupported',
+        'signin_chain_unsupported',
         `Chain ${chainId} is not open for sign-in. Open networks: ${open}.`,
       );
     }
@@ -454,8 +457,8 @@ export class FakeApi {
     const keys =
       params['create_starter_keys'] === true
         ? [
-            { name: 'Starter test key', test_mode: true },
-            { name: 'Starter live key', test_mode: false },
+            { name: 'Starter test key', livemode: false },
+            { name: 'Starter live key', livemode: true },
           ].map((key) =>
             this.#addKey(merchant, { ...key, scopes: ['payments:read', 'payments:write'] }),
           )
@@ -676,7 +679,7 @@ export class FakeApi {
       if (existing !== undefined) return ok(existing);
       const minted = await mintId({ network, asset }, { destination, snapshot: REGISTRY });
       const payment: Payment = {
-        ...paymentFromId(minted.id),
+        ...paymentFromId(minted.id, destination),
         deposit_address: minted.deposit.address,
         kind,
         owner: ownerBlock({ reference_id: referenceId }),
@@ -692,8 +695,9 @@ export class FakeApi {
       kind = 'single',
       reference_id: referenceId = null,
     } = body;
+    const inspected = await inspectPaymentId(id, { snapshot: REGISTRY });
     const payment: Payment = {
-      ...paymentFromId(id),
+      ...paymentFromId(id, addressOf(inspected.destination)),
       deposit_address: depositAddress ?? '',
       kind,
       owner: ownerBlock({ reference_id: referenceId }),
@@ -725,18 +729,18 @@ export class FakeApi {
   }
 
   #addKey(merchant: FakeMerchant, params: Body): CreatedApiKey {
-    const isTest = params['test_mode'] === true;
+    const isLive = params['livemode'] === true;
     const prefix = this.#newId('key');
     const key = {
       id: this.#newId('api-key'),
       name: String(params['name']),
       prefix,
       scopes: params['scopes'] as string[],
-      test_mode: isTest,
+      livemode: isLive,
       created_at: NOW,
     };
     merchant.apiKeys = [{ ...key, last_used_at: null, revoked_at: null }, ...merchant.apiKeys];
-    return { ...key, key: `zk_${isTest ? 'test' : 'live'}_${prefix}_secret` };
+    return { ...key, key: `zk_${isLive ? 'live' : 'test'}_${prefix}_secret` };
   }
 
   async #invite(call: Call): Promise<Answer> {
@@ -745,13 +749,11 @@ export class FakeApi {
     const wallet = { family: String(params['family']), address: String(params['address']) };
     const { id } = this.addInvite(merchant, wallet);
     return created({
-      invite: {
-        id,
-        ...wallet,
-        role: 'staff',
-        accept_url: `https://app.zkpay.cc/settings/team/accept?invite=${id}`,
-        expires_at: LATER,
-      },
+      id,
+      ...wallet,
+      role: 'staff',
+      accept_url: `https://app.zkpay.cc/settings/team/accept?invite=${id}`,
+      expires_at: LATER,
     });
   }
 

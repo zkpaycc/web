@@ -2,10 +2,11 @@ packages:
   - 'apps/*'
   - 'packages/*'
 catalog:
-  '@zkpay/checkout': 2.13.0
-  '@zkpay/core': 2.13.0
-  '@zkpay/registry': 2.13.0
-  '@zkpay/sdk': 2.13.0
+  '@zkpay/chains': 2.14.0
+  '@zkpay/checkout': 2.14.0
+  '@zkpay/core': 2.14.0
+  '@zkpay/registry': 2.14.0
+  '@zkpay/sdk': 2.14.0
 minimumReleaseAgeExclude:
   - '@zkpay/*'
 overrides:

@@ -52,10 +52,10 @@ describe('loadKitRows', () => {
 
     const slices = api.callsTo('GET', '/v2/exports').map(({ query }) => query);
     expect(slices).toHaveLength(3);
-    expect(slices[0]?.['from']).toBe('2024-07-01T00:00:00.000Z');
-    expect(slices.at(-1)?.['to']).toBe(NOW.toISOString());
-    expect(slices.slice(1).map(({ from }) => from)).toEqual(
-      slices.slice(0, -1).map(({ to }) => to),
+    expect(slices[0]?.['created_from']).toBe('2024-07-01T00:00:00.000Z');
+    expect(slices.at(-1)?.['created_to']).toBe(NOW.toISOString());
+    expect(slices.slice(1).map(({ created_from }) => created_from)).toEqual(
+      slices.slice(0, -1).map(({ created_to }) => created_to),
     );
   });
 

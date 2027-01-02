@@ -1,3 +1,4 @@
+import { isPaid } from '@zkpay/sdk';
 import { Alert, AlertDescription, AlertTitle } from '@zkpay/ui/components/alert';
 import { Badge } from '@zkpay/ui/components/badge';
 import { Button } from '@zkpay/ui/components/button';
@@ -61,16 +62,12 @@ function newestFirst<T extends { readonly block_time: string }>(rows: readonly T
 }
 
 function isSettledOneTime(payment: Payment): boolean {
-  return (
-    payment.kind === 'single' &&
-    ['paid', 'paid_within_tolerance', 'paid_late', 'overpaid'].includes(payment.status) &&
-    payment.settlement_status === 'forwarded'
-  );
+  return payment.kind === 'single' && isPaid(payment) && payment.settlement_status === 'forwarded';
 }
 
 function LifecycleStepper({ payment }: { readonly payment: Payment }): ReactElement {
   const hasTransfer = payment.transfers.length > 0;
-  const isConfirmed = ['paid', 'paid_within_tolerance', 'paid_late', 'overpaid'].includes(payment.status);
+  const isConfirmed = isPaid(payment);
   const isSent = payment.settlement_status === 'forwarded';
   const steps = [
     { label: 'Created', done: true },
@@ -109,9 +106,7 @@ function PaymentDetail({
   const { label, meaning } = wordsForPayment(payment);
   const { variant, Icon } = statusLook(payment.status);
   const isChannel = payment.kind === 'per_customer';
-  const isPaidOneTime =
-    !isChannel &&
-    ['paid', 'paid_within_tolerance', 'paid_late', 'overpaid'].includes(payment.status);
+  const isPaidOneTime = !isChannel && isPaid(payment);
   const shouldPoll = !isSettledOneTime(payment);
 
   useEffect(() => {

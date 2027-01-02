@@ -23,7 +23,7 @@ describe('PaymentSettingsScreen', () => {
 
   afterEach(closeBrowser);
 
-  const changes = () => world.api.callsTo('PATCH', '/v2/merchant/settings');
+  const changes = () => world.api.callsTo('PATCH', '/v2/merchants/me/settings');
 
   it('shows the saved percentage, and saves another one', async () => {
     expect(valueOf(FIELD)).toBe('1.5');
@@ -45,7 +45,7 @@ describe('PaymentSettingsScreen', () => {
 
   it('does not call a failed change saved', async () => {
     fill(FIELD, '1');
-    world.api.failNext('PATCH', '/v2/merchant/settings', 'lost');
+    world.api.failNext('PATCH', '/v2/merchants/me/settings', 'lost');
     click('Save allowance');
 
     expect(await screen.findByText(/^No answer from zkpay/)).toBeDefined();

@@ -1,7 +1,7 @@
 import { decodeId, encodeId, type DecodedId } from '@zkpay/core';
 import { activeAnchors, createRegistryClient, NETWORKS } from '@zkpay/registry';
 import { anchorFromRegistry, mintId } from '@zkpay/sdk/mint';
-import { deriveSuiRegistryIdRaw, parseSuiAddress } from '@zkpay/sdk/sui';
+import { hexToBytes } from 'viem';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   CUSTOMER,
@@ -64,10 +64,7 @@ describe('readPaymentId', () => {
       throw new Error('Missing Sui testnet deployment rootId or USDC asset in registry');
     }
 
-    const candidates = [
-      ...activeAnchors(deployment).map((addr) => parseSuiAddress(addr)),
-      deriveSuiRegistryIdRaw(parseSuiAddress(deployment.rootId), 2n),
-    ];
+    const candidates = activeAnchors(deployment).map((addr) => hexToBytes(addr as `0x${string}`));
 
     for (const candidateBytes of candidates) {
       const anchor = anchorFromRegistry(

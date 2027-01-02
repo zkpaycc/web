@@ -1,3 +1,5 @@
+import { validateReturnUrl as isValidCoreReturnUrl } from '@zkpay/core';
+
 export interface DisplayDomainResult {
   /** In ASCII, so that a lookalike of a known name shows as `xn--...`. */
   readonly hostname: string;
@@ -78,13 +80,21 @@ export function validateReturnUrl(
 
   if (parsed.protocol === 'http:') {
     if (options.allowLocalhost === true && domain.isLocalhost) {
-      return { ok: true, url: parsed.href, domain };
+      if (!isValidCoreReturnUrl(trimmed, options)) {
+    return { ok: false, reason: 'IP-literal return URLs are not allowed' };
+  }
+
+  return { ok: true, url: parsed.href, domain };
     }
     return { ok: false, reason: 'Return URL must use HTTPS' };
   }
 
   if (parsed.protocol !== 'https:') {
     return { ok: false, reason: 'Return URL must use HTTPS' };
+  }
+
+  if (!isValidCoreReturnUrl(trimmed, options)) {
+    return { ok: false, reason: 'IP-literal return URLs are not allowed' };
   }
 
   return { ok: true, url: parsed.href, domain };

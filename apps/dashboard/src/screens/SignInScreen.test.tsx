@@ -82,7 +82,7 @@ describe('SignInScreen', () => {
     offerWallet(world.owner);
     world.api.failNext('POST', '/v2/auth/session', {
       status: 401,
-      body: { error: { code: 'siwe_invalid', message: 'Domain mismatch' } },
+      body: { error: { code: 'signin_invalid', message: 'Domain mismatch' } },
     });
     openApp(world.api, '/');
 
@@ -108,7 +108,7 @@ describe('SignInScreen', () => {
     offerWallet(world.owner);
     world.api.failNext('POST', '/v2/auth/session', {
       status: 401,
-      body: { error: { code: 'siwe_chain_unsupported', message } },
+      body: { error: { code: 'signin_chain_unsupported', message } },
     });
     openApp(world.api, '/');
 

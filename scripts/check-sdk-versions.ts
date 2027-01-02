@@ -4,13 +4,13 @@ import ts from 'typescript';
 import { parse } from 'yaml';
 import { findInLines, listFiles, listSources, readFile, report, type Violation } from './repo.ts';
 
-const SDK_PACKAGES = ['@zkpay/checkout', '@zkpay/core', '@zkpay/registry', '@zkpay/sdk'] as const;
+const SDK_PACKAGES = ['@zkpay/chains', '@zkpay/checkout', '@zkpay/core', '@zkpay/registry', '@zkpay/sdk'] as const;
 const DEP_SECTIONS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'] as const;
 const SDK_RELEASE_FILE = 'packages/ui/src/lib/sdk-release.ts';
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const HARDCODED_VERSION_RULES = [
   {
-    pattern: /@zkpay\/(?:core|registry|sdk|checkout)@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/g,
+    pattern: /@zkpay\/(?:core|registry|chains|sdk|checkout)@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/g,
     message: `read the version from @zkpay/ui/lib/sdk-release or use a {{...}} token in docs instead`,
   },
   {

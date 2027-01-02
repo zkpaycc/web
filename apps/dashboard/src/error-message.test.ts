@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from './api/client.ts';
 import { isDeclined, messageOf } from './error-message.ts';
 
-const { eip155, solana, sui } = DESTINATION_REFUSAL_CODES;
-
 function refusal(code: string, reason?: string): ApiError {
   return new ApiError(
     { status: 422, code, ...(reason === undefined ? {} : { reason }) },
@@ -29,11 +27,11 @@ describe('messageOf', () => {
   );
 
   it.each([
-    ['a contract that takes no coins', refusal(eip155.rejectsNative), /can't receive ETH/],
-    ['a token account', refusal('invalid', solana.tokenAccount), /token account, not a wallet/],
-    ['a program', refusal('invalid', solana.executable), /belongs to a program/],
-    ['an account of a program', refusal('invalid', solana.programOwned), /belongs to a program/],
-    ['a Sui object', refusal('invalid', sui.isObject), /This is a Sui object/],
+    ['a contract that takes no coins', refusal(DESTINATION_REFUSAL_CODES.rejectsNative), /can't receive ETH/],
+    ['a token account', refusal('invalid', DESTINATION_REFUSAL_CODES.tokenAccount), /token account, not a wallet/],
+    ['a program', refusal('invalid', DESTINATION_REFUSAL_CODES.executable), /belongs to a program/],
+    ['an account of a program', refusal('invalid', DESTINATION_REFUSAL_CODES.programOwned), /belongs to a program/],
+    ['a Sui object', refusal('invalid', DESTINATION_REFUSAL_CODES.isObject), /This is a Sui object/],
   ])('explains why the address is refused: %s', (_, error, words) => {
     expect(messageOf(error)).toMatch(words);
   });

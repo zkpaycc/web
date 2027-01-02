@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Eip155Reader, SolanaAccountInfo, SolanaReader, SuiReader } from '@zkpay/core';
-import { schemeConstants as evmSchemeConstants } from '@zkpay/sdk/evm';
+import { schemeConstants as evmSchemeConstants, type Eip155Reader } from '@zkpay/chains/evm';
 import {
   BPF_LOADER_UPGRADEABLE_ID,
   decodeSolanaPubkeyRaw,
   schemeConstants as solanaSchemeConstants,
-} from '@zkpay/sdk/solana';
-import { parseSuiAddress } from '@zkpay/sdk/sui';
+  type SolanaAccountInfo,
+  type SolanaReader,
+} from '@zkpay/chains/solana';
+import { parseSuiAddress, type SuiReader } from '@zkpay/chains/sui';
 import { getSnapshot, type Snapshot } from '@zkpay/registry';
 import { numberToBytes } from 'viem';
 import { toBase64 } from './solana-logs.ts';
@@ -55,14 +56,16 @@ const MAINNET_ANCHORS = [
 ] as const;
 
 export function buildActiveSnapshot(): Snapshot {
-  const snapshot = structuredClone(getSnapshot());
+  const snapshot = getSnapshot();
   const isActivated = (caip2: string, scheme: string): boolean =>
     MAINNET_ANCHORS.some((a) => a.caip2 === caip2 && a.scheme === scheme);
-  snapshot.schemeDeployments = [
-    ...snapshot.schemeDeployments.filter((d) => !isActivated(d.caip2, d.scheme)),
-    ...MAINNET_ANCHORS.map((a) => ({ ...a, status: 'active' as const, deployTx: '0x0', deployBlock: 1 })),
-  ];
-  return snapshot;
+  return {
+    ...snapshot,
+    schemeDeployments: [
+      ...snapshot.schemeDeployments.filter((d) => !isActivated(d.caip2, d.scheme)),
+      ...MAINNET_ANCHORS.map((a) => ({ ...a, status: 'active' as const, deployTx: '0x0', deployBlock: 1 })),
+    ],
+  };
 }
 
 export interface Eip155ReaderOptions {

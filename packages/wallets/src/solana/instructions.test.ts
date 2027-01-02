@@ -1,17 +1,25 @@
-import { ASSOCIATED_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
+import { ASSOCIATED_TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/chains/solana';
+import { getCreateAssociatedTokenIdempotentInstruction } from '@zkpay/chains/solana/sweep';
 import { describe, expect, it } from 'vitest';
 import { keyOf } from '../../test/bytes.ts';
-import { buildCreateAtaIdempotentInstruction, kitInstructionToWire } from './instructions.ts';
+import { kitInstructionToWire } from './instructions.ts';
 
 const PAYER = keyOf(1);
 
 describe('the instruction that opens a token account', () => {
-  it('has the payer pay for it, and accepts an account that is already open', () => {
+  it('converts @zkpay/chains ATA instruction to wire format', () => {
     const [ata, owner, mint] = [keyOf(2), keyOf(3), keyOf(4)];
+    const ix = getCreateAssociatedTokenIdempotentInstruction({
+      payer: PAYER as Parameters<typeof getCreateAssociatedTokenIdempotentInstruction>[0]['payer'],
+      ata: ata as Parameters<typeof getCreateAssociatedTokenIdempotentInstruction>[0]['ata'],
+      owner: owner as Parameters<typeof getCreateAssociatedTokenIdempotentInstruction>[0]['owner'],
+      mint: mint as Parameters<typeof getCreateAssociatedTokenIdempotentInstruction>[0]['mint'],
+      tokenProgram: TOKEN_PROGRAM_ID as Parameters<
+        typeof getCreateAssociatedTokenIdempotentInstruction
+      >[0]['tokenProgram'],
+    });
 
-    expect(
-      buildCreateAtaIdempotentInstruction({ payer: PAYER, ata, owner, mint, tokenProgramId: TOKEN_PROGRAM_ID }),
-    ).toEqual({
+    expect(kitInstructionToWire(ix)).toEqual({
       programId: ASSOCIATED_TOKEN_PROGRAM_ID,
       accounts: [
         { address: PAYER, isSigner: true, isWritable: true },

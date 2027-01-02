@@ -40,11 +40,11 @@ interface RecordSummaryProps {
 
 function BalanceForms({ payment: { balances, coin } }: { readonly payment: VerifiedPayment }) {
   const names: Readonly<Record<string, string>> = useText().record.balanceForms;
-  const forms = balances.filter(({ form }) => form !== undefined);
+  const forms = balances.flatMap(({ parts }) => (parts === undefined ? [] : Object.entries(parts)));
   if (forms.length === 0) return null;
   return (
     <ul className="text-muted-foreground">
-      {forms.map(({ amount, form = '' }) => (
+      {forms.map(([form, amount]) => (
         <li key={form}>
           {names[form] ?? form}: <Money amount={amount} coin={coin} />
         </li>

@@ -5,7 +5,7 @@ import { FieldGroup } from '@zkpay/ui/components/field';
 import { TextField } from '@zkpay/ui/components/text-field';
 import { useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
-import type { components } from '../api/types.gen.ts';
+import type { components } from '@zkpay/sdk/openapi';
 import { DoneNotice } from '../components/DoneNotice.tsx';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { Facts } from '../components/Facts.tsx';
@@ -16,7 +16,13 @@ import { useLoad } from '../hooks/use-load.ts';
 import { basisPointsIn, toleranceToType } from '../payments/tolerance.ts';
 
 type Settings = components['schemas']['MerchantSettingsDto'];
-type FastReturnMode = Settings['fast_return_mode'];
+type FastReturnMode = NonNullable<
+  components['schemas']['MerchantSettingsRequestDto']['fast_return_mode']
+>;
+
+function toFastReturnMode(value: string): FastReturnMode {
+  return value === 'stablecoins_up_to' || value === 'always' ? value : 'off';
+}
 
 const FAST_RETURN_CHOICES: readonly {
   readonly value: FastReturnMode;
@@ -92,7 +98,7 @@ function parseOptionalReturnUrl(typed: string, label: string): string | null {
 
 export default function PaymentSettingsScreen(): ReactElement {
   const { client, isOwner } = useAccount();
-  const settings = useLoad('settings', (signal) => client.get('/v2/merchant/settings', { signal }));
+  const settings = useLoad('settings', (signal) => client.get('/v2/merchants/me/settings', { signal }));
   return (
     <Page
       title="Payment settings"
@@ -122,7 +128,7 @@ function StaffSettingsSummary({ settings }: { readonly settings: Settings }): Re
         <CardContent>
           <Facts
             rows={[
-              ['Fast Return', FAST_RETURN_LABELS[settings.fast_return_mode]],
+              ['Fast Return', FAST_RETURN_LABELS[toFastReturnMode(settings.fast_return_mode)]],
               ...(settings.fast_return_mode === 'stablecoins_up_to'
                 ? [['Fast Return limit', `$${centsToDollars(settings.fast_return_max_usd_cents)}`] as const]
                 : []),
@@ -182,20 +188,20 @@ interface CardProps {
 
 function CheckoutSpeedCard({ saved, onSaved }: CardProps): ReactElement {
   const { client } = useAccount();
-  const [mode, setMode] = useState<FastReturnMode>(saved.fast_return_mode);
+  const [mode, setMode] = useState<FastReturnMode>(() => toFastReturnMode(saved.fast_return_mode));
   const [maxUsd, setMaxUsd] = useState(() => centsToDollars(saved.fast_return_max_usd_cents));
   const [autoSeconds, setAutoSeconds] = useState(() => String(saved.auto_redirect_seconds));
   const [isSaved, setIsSaved] = useState(false);
 
   const save = useAction(async () => {
-    const next = await client.patch('/v2/merchant/settings', {
+    const next = await client.patch('/v2/merchants/me/settings', {
       body: {
         fast_return_mode: mode,
         fast_return_max_usd_cents: parseDollarsToCents(maxUsd),
         auto_redirect_seconds: parseRedirectSeconds(autoSeconds),
       },
     });
-    setMode(next.fast_return_mode);
+    setMode(toFastReturnMode(next.fast_return_mode));
     setMaxUsd(centsToDollars(next.fast_return_max_usd_cents));
     setAutoSeconds(String(next.auto_redirect_seconds));
     onSaved(next);
@@ -296,7 +302,7 @@ function ReturnLinksCard({ saved, onSaved }: CardProps): ReactElement {
   const [isSaved, setIsSaved] = useState(false);
 
   const save = useAction(async () => {
-    const next = await client.patch('/v2/merchant/settings', {
+    const next = await client.patch('/v2/merchants/me/settings', {
       body: {
         default_redirect_url: parseOptionalReturnUrl(redirectUrl, 'Default return URL'),
         default_cancel_url: parseOptionalReturnUrl(cancelUrl, 'Default cancel URL'),
@@ -369,7 +375,7 @@ function ToleranceCard({ saved, onSaved }: CardProps): ReactElement {
   const [isSaved, setIsSaved] = useState(false);
 
   const save = useAction(async () => {
-    const next = await client.patch('/v2/merchant/settings', {
+    const next = await client.patch('/v2/merchants/me/settings', {
       body: { tolerance_bps: basisPointsIn(typed) },
     });
     setTyped(toleranceToType(next.tolerance_bps));

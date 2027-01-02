@@ -146,7 +146,7 @@ export function createApiKey({
   readonly scopes: readonly KeyScope[];
   readonly testMode: boolean;
 }) {
-  const params = { name: name.trim(), scopes: scopes.toSorted(), test_mode: testMode };
+  const params = { name: name.trim(), scopes: scopes.toSorted(), livemode: !testMode };
   return {
     action: 'api_key.create',
     params,

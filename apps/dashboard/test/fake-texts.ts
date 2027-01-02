@@ -82,11 +82,11 @@ const WRITERS: Readonly<Record<string, Writer>> = {
       ? ['Starter API keys: test + live (payments:read, payments:write)']
       : []),
   ],
-  'api_key.create': ({ name, scopes, test_mode: isTest }) => [
+  'api_key.create': ({ name, scopes, livemode: isLive }) => [
     'create an API key',
     `Key name: ${String(name)}`,
     `Scopes: ${(scopes as string[]).join(', ')}`,
-    `Mode: ${isTest === true ? 'test' : 'live'}`,
+    `Mode: ${isLive === true ? 'live' : 'test'}`,
   ],
   'wallet.link': ({ family, address, role }) => [
     'invite a wallet',

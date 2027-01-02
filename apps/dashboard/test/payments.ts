@@ -1,17 +1,6 @@
-import {
-  createAdapterSet,
-  decodeId,
-  digest,
-  digestHex,
-  paymentRef,
-  toCaip19,
-  toCaip2,
-} from '@zkpay/core';
-import { getSnapshot, NETWORKS, SUI_NETWORK_REF_MAP } from '@zkpay/registry';
-import { eip155Adapter } from '@zkpay/sdk/evm';
+import { decodeId, digest, digestHex, paymentRef, toCaip19, toCaip2 } from '@zkpay/core';
+import { getSnapshot, NETWORK_REF_MAP, NETWORKS } from '@zkpay/registry';
 import { mintId } from '@zkpay/sdk/mint';
-import { solanaAdapter } from '@zkpay/sdk/solana';
-import { suiAdapter } from '@zkpay/sdk/sui';
 import type { Destination, Payment, Transfer } from '../src/api/types.ts';
 
 export const REGISTRY = getSnapshot();
@@ -54,29 +43,23 @@ export async function paymentWith(
     { network, asset: assetIdOf(network, symbol), ...(amount === undefined ? {} : { amount }) },
     { destination: destination ?? MY_ADDRESSES[family], snapshot: REGISTRY },
   );
-  return { ...paymentFromId(id), deposit_address: deposit.address, ...overrides };
+  return { ...paymentFromId(id, destination ?? MY_ADDRESSES[family]), deposit_address: deposit.address, ...overrides };
 }
 
-const ADAPTERS = createAdapterSet([eip155Adapter, solanaAdapter, suiAdapter]);
-
-export function paymentFromId(id: string): Payment {
+export function paymentFromId(id: string, destination = ''): Payment {
   const { fields, terms, payload, familyName = '' } = decodeId(id);
-  const network = toCaip2(fields.family, fields.networkRef, SUI_NETWORK_REF_MAP) ?? '';
-  const address = ADAPTERS.getByFamily(familyName)?.formatAddress(
-    fields.destination,
-    fields.networkRef,
-  );
+  const network = toCaip2(fields.family, fields.networkRef, NETWORK_REF_MAP) ?? '';
   const takesAnyAmount = terms.amount === undefined;
   return {
     id,
     digest: digestHex(payload),
     ref: paymentRef(digest(payload)),
     network,
-    asset: toCaip19(fields.family, fields.networkRef, terms.asset, SUI_NETWORK_REF_MAP) ?? '',
+    asset: toCaip19(fields.family, fields.networkRef, terms.asset, NETWORK_REF_MAP) ?? '',
     scheme: `${familyName}/${String(fields.scheme)}`,
     kind: takesAnyAmount ? 'per_customer' : 'single',
     amount: takesAnyAmount ? null : String(terms.amount),
-    destination: `${network}:${address ?? ''}`,
+    destination: `${network}:${destination}`,
     deposit_address: '',
     anchor: '',
     checkout_url: `https://pay.zkpay.cc/p/${id}`,

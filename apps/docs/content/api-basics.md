@@ -57,7 +57,7 @@ A payment can be created and still need your attention. The response then has `w
 | `below_sweep_threshold` | The amount is below the [minimum](/amounts#minimum-amounts), so the money waits at the payment address |
 | `fields_ignored` | The payment existed already and stays as it is. `message` names the fields that changed nothing |
 | `reference_id_not_stored` | You sent a `reference_id` without a key |
-| `solana_unfunded_destination` | The wallet holds no SOL yet, and Solana refuses a first payment in SOL that is too small. `message` has the least amount |
+| `unfunded_destination` | The wallet holds no native coin yet, and the network refuses a first payment that is too small. `message` has the least amount |
 
 ## Handle errors
 

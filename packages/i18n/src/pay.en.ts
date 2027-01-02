@@ -593,7 +593,7 @@ export const payEn = {
     received: 'Received in total',
     atAddress: 'At the payment address now',
     balanceHint: "Money that has already gone on to the recipient isn't counted here.",
-    balanceForms: { 'coin-objects': 'Coin objects', 'address-balance': 'Address balance' },
+    balanceForms: { coinObjects: 'Coin objects', addressBalance: 'Address balance' },
     noAnswer: (network: string) => `${network} gave no answer`,
     readFrom: 'Read from',
     noSource: 'No network source',

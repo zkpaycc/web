@@ -125,7 +125,7 @@ describe('a session', () => {
     const lateAnswer = new Promise<Answer>((resolve) => {
       refuse = resolve;
     });
-    api.replyNext('PATCH', '/v2/merchant/settings', () => lateAnswer);
+    api.replyNext('PATCH', '/v2/merchants/me/settings', () => lateAnswer);
     click('Save allowance');
     api.endSessions();
     follow('Team');

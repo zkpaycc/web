@@ -1,4 +1,7 @@
-import { fromCaip2, type Eip155Reader, type SolanaReader, type SuiReader } from '@zkpay/core';
+import type { Eip155Reader } from '@zkpay/chains/evm';
+import type { SolanaReader } from '@zkpay/chains/solana';
+import type { SuiReader } from '@zkpay/chains/sui';
+import { fromCaip2 } from '@zkpay/core';
 import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
 import { WrongNetworkError } from '@zkpay/sdk';
 import { readSetting, saveSetting } from '@zkpay/ui/lib/settings';

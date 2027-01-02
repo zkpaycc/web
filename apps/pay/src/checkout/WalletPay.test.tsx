@@ -3,12 +3,12 @@ import { Transaction } from '@mysten/sui/transactions';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { hexToBytes } from '@zkpay/core/bytes';
 import type { MintedId } from '@zkpay/sdk/mint';
-import { SYSTEM_PROGRAM_ID } from '@zkpay/sdk/solana';
-import { ZkpayInstruction } from '@zkpay/sdk/solana/sweep';
+import { SYSTEM_PROGRAM_ID } from '@zkpay/chains/solana';
+import { ZkpayInstruction } from '@zkpay/chains/solana/sweep';
 import { decodeSolanaTransaction } from '@zkpay/wallets';
 import { numberToBytes } from 'viem';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { schemeConstants } from '@zkpay/sdk/evm';
+import { schemeConstants } from '@zkpay/chains/evm';
 import {
   SOL_PROGRAM_ID,
   createSolanaFixtureReader,
@@ -74,7 +74,9 @@ describe('paying from an EVM wallet', () => {
     installEvmWallet('MetaMask', evmWallet(BASE_CHAIN, () => HASH));
     const walletHolds: typeof fetch = (_url, init) => {
       const { method } = JSON.parse(init?.body as string) as { method: string };
-      return Promise.resolve(Response.json({ result: `0x${(method === 'eth_call' ? held : 0n).toString(16)}` }));
+      if (method === 'eth_getCode') return Promise.resolve(Response.json({ result: '0x' }));
+      if (method === 'eth_getBalance') return Promise.resolve(Response.json({ result: '0x0' }));
+      return Promise.resolve(Response.json({ result: `0x${held.toString(16).padStart(64, '0')}` }));
     };
     openCheckout(payment, evmNetworkOf(payment), { options: { fetchFn: walletHolds } });
 
@@ -259,7 +261,9 @@ describe('paying from an EVM wallet', () => {
     installEvmWallet('MetaMask', evmWallet(56, () => HASH));
     const fetchFn = vi.fn<typeof fetch>((_url, init) => {
       const { method } = JSON.parse(init?.body as string) as { readonly method: string };
-      return Promise.resolve(Response.json({ result: method === 'eth_getBalance' ? '0x0' : '0xffffffff' }));
+      if (method === 'eth_getCode') return Promise.resolve(Response.json({ result: '0x' }));
+      if (method === 'eth_getBalance') return Promise.resolve(Response.json({ result: '0x0' }));
+      return Promise.resolve(Response.json({ result: `0x${'0'.repeat(56)}ffffffff` }));
     });
     openCheckout(onBsc, evmNetworkOf(onBsc), { options: { fetchFn } });
 

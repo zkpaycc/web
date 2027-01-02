@@ -111,12 +111,12 @@ const CASES: readonly (readonly [keyof typeof API_TEXTS, OwnerAction, object])[]
       scopes: ['payments:write', 'payments:read'],
       testMode: true,
     }),
-    { name: 'Shop server', scopes: ['payments:read', 'payments:write'], test_mode: true },
+    { name: 'Shop server', scopes: ['payments:read', 'payments:write'], livemode: false },
   ],
   [
     'liveKey',
     createApiKey({ name: 'Till', scopes: ['payments:read'], testMode: false }),
-    { name: 'Till', scopes: ['payments:read'], test_mode: false },
+    { name: 'Till', scopes: ['payments:read'], livemode: true },
   ],
   [
     'invite',

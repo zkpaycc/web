@@ -289,7 +289,7 @@ describe('a new payment link', () => {
   });
 
   it('warns about an address that is a contract', async () => {
-    openForm(readingFrom({ ...createEip155FixtureReader(), getCode: () => Promise.resolve(Uint8Array.of(1)) }));
+    openForm(readingFrom({ ...createEip155FixtureReader(), call: () => Promise.resolve(Uint8Array.of(5)) }));
     await createLink();
 
     expect(screen.getByText(/^Your address is a contract\./)).toBeDefined();

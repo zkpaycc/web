@@ -6,8 +6,19 @@ import { longestPaymentId, newPaymentId, withTypo } from './payment-ids.ts';
 import { publish } from './relay.ts';
 import { deployedWith, startService, type Service } from './service.ts';
 
-const UPDATE = JSON.stringify({ type: 'payment.confirmed', payment: { status: 'paid' } });
-const LARGEST_UPDATE = 'x'.repeat(128 * 1024);
+const UPDATE = JSON.stringify({
+  version: 2,
+  type: 'payment.updated',
+  payment: { status: 'paid' },
+});
+const OTHER_UPDATE = JSON.stringify({
+  version: 2,
+  type: 'payment.updated',
+  payment: { status: 'waiting' },
+});
+const PAD_PREFIX = '{"version":2,"type":"payment.updated","payment":{"pad":"';
+const PAD_SUFFIX = '"}}';
+const LARGEST_UPDATE = `${PAD_PREFIX}${'x'.repeat(128 * 1024 - PAD_PREFIX.length - PAD_SUFFIX.length)}${PAD_SUFFIX}`;
 
 describe('checkout pages', () => {
   let google: Google;
@@ -36,7 +47,7 @@ describe('checkout pages', () => {
 
   it('get nothing that is published for another payment', async () => {
     const page = await open();
-    await tell('for others', newPaymentId());
+    await tell(OTHER_UPDATE, newPaymentId());
     await tell(UPDATE);
     expect(await page.receive()).toEqual([UPDATE]);
   });

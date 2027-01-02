@@ -1,4 +1,4 @@
-import type { Balance } from '@zkpay/core';
+import { MIN_SWEEPABLE_AMOUNT, hasSweepableBalance, type Balance } from '@zkpay/core';
 import { Alert, AlertDescription } from '@zkpay/ui/components/alert';
 import { buttonVariants } from '@zkpay/ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@zkpay/ui/components/card';
@@ -42,20 +42,40 @@ interface BalanceBillProps {
   readonly coin: Coin;
 }
 
-function BalanceBill({ balance: { amount, form = '' }, coin }: BalanceBillProps) {
-  const { forward: text, record } = useText();
-  const formNames: Readonly<Record<string, string>> = record.balanceForms;
+function BalancePart({
+  label,
+  amount,
+  coin,
+}: {
+  readonly label?: string | undefined;
+  readonly amount: bigint;
+  readonly coin: Coin;
+}) {
+  const { forward: text } = useText();
   return (
     <div className="flex flex-col gap-2 text-sm not-last:border-b not-last:pb-4">
-      {form in formNames ? <h3 className="font-medium">{formNames[form]}</h3> : null}
+      {label === undefined ? null : <h3 className="font-medium">{label}</h3>}
       <dl className="flex flex-wrap justify-between gap-x-4">
         <dt className="text-muted-foreground">{text.atAddress}</dt>
         <dd className="font-semibold tabular-nums">
           <Money amount={amount} coin={coin} />
         </dd>
       </dl>
-      {amount === 1n ? <p className="text-warning">{text.tooSmall}</p> : null}
+      {amount > 0n && amount < MIN_SWEEPABLE_AMOUNT ? <p className="text-warning">{text.tooSmall}</p> : null}
     </div>
+  );
+}
+
+function BalanceBill({ balance: { amount, parts }, coin }: BalanceBillProps) {
+  const formNames: Readonly<Record<string, string>> = useText().record.balanceForms;
+  const entries = parts === undefined ? [] : Object.entries(parts);
+  if (entries.length === 0) return <BalancePart amount={amount} coin={coin} />;
+  return (
+    <>
+      {entries.map(([key, partAmount]) => (
+        <BalancePart key={key} label={formNames[key] ?? key} amount={partAmount} coin={coin} />
+      ))}
+    </>
   );
 }
 
@@ -68,7 +88,7 @@ function ForwardCard({ payment, wallets, recipientRef, onSent }: ForwardCardProp
   const { forward: text } = useText();
   const { balances, caseSensitive, coin, destination, display } = payment;
   const isEmpty = balances.every(({ amount }) => amount === 0n);
-  const canForward = balances.some(({ amount }) => amount > 1n);
+  const canForward = hasSweepableBalance(balances);
   return (
     <Card className="rounded-2xl shadow-surface">
       <CardContent className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 md:gap-10">
@@ -91,7 +111,9 @@ function ForwardCard({ payment, wallets, recipientRef, onSent }: ForwardCardProp
             {isEmpty ? (
               <p className="text-sm">{text.nothing}</p>
             ) : (
-              balances.map((balance) => <BalanceBill key={balance.form ?? 'balance'} balance={balance} coin={coin} />)
+              balances.map((balance) => (
+                <BalanceBill key={balance.asset.caip19} balance={balance} coin={coin} />
+              ))
             )}
           </section>
           {canForward ? (

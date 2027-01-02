@@ -18,7 +18,7 @@ const KEY: ApiKey = {
   name: 'Shop server',
   prefix: 'abcd1234',
   scopes: ['payments:read', 'payments:write'],
-  test_mode: true,
+  livemode: false,
   created_at: '2026-12-10T10:00:00Z',
   last_used_at: null,
   revoked_at: null,
@@ -29,7 +29,7 @@ describe('ApiKeysScreen', () => {
 
   beforeEach(async () => {
     world = await signedInOwner();
-    world.merchant.apiKeys = [KEY, { ...KEY, id: 'key-2', name: 'Till', test_mode: false }];
+    world.merchant.apiKeys = [KEY, { ...KEY, id: 'key-2', name: 'Till', livemode: true }];
   });
 
   afterEach(closeBrowser);
@@ -63,7 +63,7 @@ describe('ApiKeysScreen', () => {
     expect(savedKey()).toMatchObject({
       name: 'Reporting',
       scopes: ['payments:read'],
-      test_mode: true,
+      livemode: false,
     });
     expect(rowsOf(TABLE)[0]?.[0]).toBe('Reporting');
   });

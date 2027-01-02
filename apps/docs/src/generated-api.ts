@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const GENERATED = path.join(import.meta.dirname, '../../dashboard/src/api/types.gen.ts');
+const GENERATED = path.join(
+  path.dirname(fileURLToPath(import.meta.resolve('@zkpay/sdk/openapi'))),
+  'api/types.gen.d.ts',
+);
 
 const source = fs.readFileSync(GENERATED, 'utf8');
 

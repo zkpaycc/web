@@ -27,7 +27,7 @@ export function describeEvmNetwork(
   const network = registry.getNetwork(caip2);
   const coin = registry.getNativeAsset(caip2);
   if (network?.family !== 'eip155' || coin === undefined || rpcUrls.length === 0) return undefined;
-  const { symbol, decimals, name = symbol } = coin;
+  const { symbol, decimals, name } = coin;
   return {
     chainName: network.name,
     nativeCurrency: { name, symbol, decimals },

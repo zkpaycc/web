@@ -1,4 +1,5 @@
 import type { Network } from '@zkpay/registry';
+import { validateDestination } from '@zkpay/sdk';
 import { ChainMark } from '@zkpay/ui/brand/chain-mark';
 import { Alert, AlertActions, AlertDescription } from '@zkpay/ui/components/alert';
 import { Badge } from '@zkpay/ui/components/badge';
@@ -10,13 +11,18 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useAccount } from '../account/account.ts';
 import { addressOf } from '../accounts.ts';
 import type { RetiredDestination } from '../api/types.ts';
+import { useConfig } from '../config.ts';
 import { isSameAddress, readAddress } from '../families.ts';
 import { setDestinations } from '../owner-actions/actions.ts';
 import { AddressForm } from './AddressForm.tsx';
 import type { CheckedDestination } from './check-destinations.ts';
 import { DestinationAddress } from './DestinationAddress.tsx';
-import { detectEvmContractMismatch, type EvmContractMismatch } from './detect-evm-contract.ts';
 import { SingleOwnerControls } from './NetworkDestination.tsx';
+
+interface EvmContractMismatch {
+  readonly withCode: readonly Network[];
+  readonly withoutCode: readonly Network[];
+}
 
 export interface EvmDestinationsProps {
   readonly networks: readonly Network[];
@@ -40,6 +46,7 @@ export function EvmDestinations({
   onRetired,
 }: EvmDestinationsProps): ReactElement {
   const { client, isOwner, reload, signAsOwner } = useAccount();
+  const { registry } = useConfig();
   const [separate, setSeparate] = useState(false);
   const [editingBatch, setEditingBatch] = useState(false);
   const [batchAddress, setBatchAddress] = useState('');
@@ -80,15 +87,42 @@ export function EvmDestinations({
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      void detectEvmContractMismatch(canonical, selectedNetworks).then((result) => {
-        if (!cancelled) setMismatch(result);
-      });
+      void validateDestination(
+        selectedNetworks.map((n) => n.caip2),
+        canonical,
+        { snapshot: registry },
+      )
+        .then((result) => {
+          if (cancelled) return;
+          const hasMismatch = result.warnings.some(
+            (warning) => warning.code === 'smart_contract_network_mismatch',
+          );
+          if (!hasMismatch) {
+            setMismatch(null);
+            return;
+          }
+          const byId = new Map(selectedNetworks.map((n) => [n.caip2, n]));
+          const withCode = result.results
+            .filter((entry) => entry.check.status !== 'unchecked' && entry.check.accountKind === 'contract')
+            .flatMap((entry) => byId.get(entry.network) ?? []);
+          const withoutCode = result.results
+            .filter(
+              (entry) =>
+                entry.check.status !== 'unchecked' &&
+                (entry.check.accountKind === 'eoa' || entry.check.accountKind === 'delegated'),
+            )
+            .flatMap((entry) => byId.get(entry.network) ?? []);
+          setMismatch(withCode.length > 0 && withoutCode.length > 0 ? { withCode, withoutCode } : null);
+        })
+        .catch(() => {
+          if (!cancelled) setMismatch(null);
+        });
     }, 250);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [batchAddress, editingBatch, selectedNetworks]);
+  }, [batchAddress, editingBatch, registry, selectedNetworks]);
 
   async function saveBatch(rawAddress: string, targetNetworks: readonly Network[]): Promise<void> {
     if (targetNetworks.length === 0) {

@@ -29,6 +29,16 @@ export function suiTestNodes(answer: (question: Question) => unknown): SuiTestNo
 const COINS_PER_PAGE = 2;
 const LARGEST_PAGE = 50;
 
+function encodeCoinBcs(idHex: string, balance: bigint): string {
+  const clean = idHex.replace(/^0x/, '');
+  const bytes = new Uint8Array(40);
+  for (let i = 0; i < 32; i += 1) {
+    bytes[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  new DataView(bytes.buffer).setBigUint64(32, balance, true);
+  return Buffer.from(bytes).toString('base64');
+}
+
 export function payerHolds(coins: readonly bigint[], addressBalance = 0n, partyCoins: readonly bigint[] = []) {
   const coinBalance =
     coins.reduce((sum, balance) => sum + balance, 0n) +
@@ -38,7 +48,7 @@ export function payerHolds(coins: readonly bigint[], addressBalance = 0n, partyC
     version: 7,
     digest: keyOf(index + 1),
     owner: { __typename: 'AddressOwner' },
-    contents: { json: { id: coinId(index), balance: String(balance) } },
+    contents: { bcs: encodeCoinBcs(coinId(index), balance) },
   }));
   const partyNodes = partyCoins.map((balance, offset) => {
     const index = coins.length + offset;
@@ -47,7 +57,7 @@ export function payerHolds(coins: readonly bigint[], addressBalance = 0n, partyC
       version: 7,
       digest: keyOf(index + 1),
       owner: { __typename: 'ConsensusAddressOwner' },
-      contents: { json: { id: coinId(index), balance: String(balance) } },
+      contents: { bcs: encodeCoinBcs(coinId(index), balance) },
     };
   });
   const nodes = [...partyNodes, ...normalNodes];

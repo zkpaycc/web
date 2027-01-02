@@ -1,14 +1,22 @@
-import { isPaid, type Payment } from '@zkpay/sdk';
+import { isPaid, watchZkpayPayment } from '@zkpay/checkout';
+import type { Payment } from '@zkpay/sdk';
 import { useCallback, useEffect, useState } from 'react';
 import { usePayEnvironment } from '../environment.ts';
 import { readReceivedBalance, sumOf, type VerifiedPayment } from '../pipeline.ts';
 import { isForwarded } from '../payment-progress.ts';
 import { readPayment } from '../zkpay-api.ts';
-import { watchPayment } from './watch-payment.ts';
 import { repeatWhileVisible } from './while-visible.ts';
 
 const READ_BALANCE_EVERY_MS = 15_000;
 const SENDING_SAFETY_POLL_MS = 3_000;
+
+const DISABLED_WEBSOCKET = function DisabledWebSocket() {
+  return {
+    addEventListener: () => undefined,
+    close: () => undefined,
+    send: () => undefined,
+  };
+} as unknown as typeof WebSocket;
 
 export interface LivePayment {
   readonly payment: Payment | null;
@@ -33,7 +41,7 @@ export function useLivePayment(
   const [highestSeen, setHighestSeen] = useState(0n);
 
   const payment = news ?? verified?.apiPayment ?? null;
-  const checkedBalance = sumOf(verified?.balances ?? []);
+  const checkedBalance = sumOf(verified?.balances ?? []) + (verified?.historicalSweptTotal ?? 0n);
   const highestBalance = checkedBalance > highestSeen ? checkedBalance : highestSeen;
   if (highestBalance !== highestSeen) setHighestSeen(highestBalance);
 
@@ -46,7 +54,15 @@ export function useLivePayment(
   const isOver = payment !== null && isPaid(payment) && isForwarded(payment);
   useEffect(() => {
     if (id === undefined || !apiBaseUrl || !canAskZkpay || isOver) return undefined;
-    return watchPayment({ id, apiBaseUrl, realtimeBaseUrl, fetchFn, onPayment: takeNews });
+    return watchZkpayPayment({
+      paymentId: id,
+      apiBaseUrl,
+      ...(realtimeBaseUrl === null ? { WebSocketCtor: DISABLED_WEBSOCKET } : { realtimeBaseUrl }),
+      fetchFn,
+      onUpdate: (updated) => {
+        takeNews(updated as Payment);
+      },
+    });
   }, [id, apiBaseUrl, realtimeBaseUrl, fetchFn, canAskZkpay, isOver, takeNews]);
 
   useEffect(() => {

@@ -1,4 +1,5 @@
-import { FAMILY_CODES, decodeId, encodeId, type Eip155Reader, type Term } from '@zkpay/core';
+import type { Eip155Reader } from '@zkpay/chains/evm';
+import { FAMILY_CODES, decodeId, encodeId, type Term } from '@zkpay/core';
 import { NETWORKS } from '@zkpay/registry';
 import { mintId, type MintParams, type MintedId } from '@zkpay/sdk/mint';
 import { SOL_DEST, SUI_DEST, buildActiveSnapshot, createEip155FixtureReader } from './chain-fixtures.ts';

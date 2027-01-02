@@ -1,9 +1,10 @@
+import { decodeBase58 } from '@zkpay/wallets';
 import { getPublicRpcs } from '@zkpay/registry/public-rpcs';
 import { createClient, fallback, http, isHex, recoverMessageAddress } from 'viem';
 import { getChainId, verifyMessage } from 'viem/actions';
 import { addressOf } from '../accounts.ts';
 import type { Destination, Merchant } from '../api/types.ts';
-import { ADAPTERS, familyName, isFamily, isSameAddress, type Family } from '../families.ts';
+import { familyName, isFamily, isSameAddress, type Family } from '../families.ts';
 import {
   setDestinations,
   setUpAccount,
@@ -224,7 +225,7 @@ async function isSignedBySolanaWallet(
   signature: string,
   { address }: SigningWallet,
 ): Promise<boolean> {
-  const publicKey = ADAPTERS.getByFamily('solana')?.parseAddress(address) ?? new Uint8Array();
+  const publicKey = decodeBase58(address);
   const key = await crypto.subtle.importKey('raw', copyOf(publicKey), 'Ed25519', false, ['verify']);
   return crypto.subtle.verify('Ed25519', key, bytesOf(signature), new TextEncoder().encode(text));
 }

@@ -1,3 +1,5 @@
+import { AmountError as CoreAmountError, formatDecimalUnits, parseDecimalUnits } from '@zkpay/core';
+
 export const SUPPORTED_LOCALES = ['en', 'ar'] as const;
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 
@@ -19,18 +21,10 @@ export function resolveLocale({ saved, browserLocales }: WantedLocales): Support
 
 export function formatExactDecimal(atomic: bigint, decimals: number, minFractionDigits = 0): string {
   const negative = atomic < 0n;
-  const abs = negative ? -atomic : atomic;
-  if (decimals <= 0) {
-    return `${negative ? '-' : ''}${abs.toString(10)}`;
-  }
-  const base = 10n ** BigInt(decimals);
-  const whole = abs / base;
-  const fracRaw = (abs % base).toString(10).padStart(decimals, '0');
-  const trimmed = fracRaw.replace(/0+$/, '');
-  const minDigits = Math.min(decimals, Math.max(0, minFractionDigits));
-  const frac = trimmed.length < minDigits ? trimmed.padEnd(minDigits, '0') : trimmed;
-  const sign = negative ? '-' : '';
-  return frac.length > 0 ? `${sign}${whole.toString(10)}.${frac}` : `${sign}${whole.toString(10)}`;
+  const formatted = formatDecimalUnits(negative ? -atomic : atomic, decimals, {
+    minFractionDigits,
+  });
+  return negative ? `-${formatted}` : formatted;
 }
 
 const PLAIN_DECIMAL_RE = /^\d+(?:\.\d+)?$/;
@@ -51,11 +45,19 @@ export function parseExactDecimal(text: string, decimals: number): bigint {
   if (!PLAIN_DECIMAL_RE.test(text)) {
     throw new AmountError('not_plain', 'Enter the amount as plain digits, for example 10.00.');
   }
-  const [whole = '', fraction = ''] = text.split('.');
+  const [, fraction = ''] = text.split('.');
   if (fraction.length > decimals) {
     throw new AmountError('too_many_decimals', `This asset has at most ${String(decimals)} decimals.`);
   }
-  const units = BigInt(whole + fraction.padEnd(decimals, '0'));
+  let units: bigint;
+  try {
+    units = parseDecimalUnits(text, decimals);
+  } catch (error) {
+    if (error instanceof CoreAmountError) {
+      throw new AmountError('not_plain', error.message);
+    }
+    throw error;
+  }
   if (units === 0n) {
     throw new AmountError('zero', 'Enter an amount greater than zero.');
   }

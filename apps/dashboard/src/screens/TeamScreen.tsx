@@ -105,7 +105,7 @@ function InviteForm({
     const action = inviteWallet({ family, address });
     const signature = await signAsOwner(action);
     if (signature === undefined) return;
-    const { invite: sent } = await client.post('/v2/merchants/me/wallets', {
+    const sent = await client.post('/v2/merchants/me/wallets', {
       body: { ...action.params, ...signature },
     });
     setAddress('');

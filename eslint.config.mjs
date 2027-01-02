@@ -229,7 +229,44 @@ export default defineConfig(
   {
     files: ['{apps,packages}/*/src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}'],
-    rules: { 'no-restricted-syntax': ['error', ...NO_NETWORK_ID, ...NO_NAMED_NETWORK] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...NO_NETWORK_ID,
+        ...NO_NAMED_NETWORK,
+        {
+          selector: 'Literal[value=/^0xef0100$/i]',
+          message: 'Import isEip7702Delegation from @zkpay/chains/evm instead of hard-coding the prefix.',
+        },
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression'][callee.object.name='bcs'][callee.property.name='struct'] > Literal.arguments:first-child[value=/^(?:Swept|FeesCollected)$/]",
+          message: 'Import Sui Swept/FeesCollected event parsers from @zkpay/chains/sui.',
+        },
+        {
+          selector:
+            "Literal[value=/^(?:Swept\\(address,address,address,bytes32,uint256,uint256,bool\\)|Received\\(address,address,address,uint256\\)|0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef)$/i]",
+          message: 'Import EVM_EVENT_TOPICS from @zkpay/chains/evm instead of hard-coding event signatures or topics.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/dashboard/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^(?:ethers|siwe)(?:/|$)', message: 'Use viem, our one library for EVM chains.' },
+            {
+              regex: '^(?:@zkpay/chains(?:/|$)|@zkpay/sdk/(?:evm|solana|sui)(?:/|$))',
+              message: 'Dashboard stays chain-agnostic; use @zkpay/sdk and @zkpay/core instead.',
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     files: FILES_THAT_CHOOSE_A_NETWORK,

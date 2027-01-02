@@ -64,7 +64,7 @@ export default function ApiKeysScreen(): ReactElement {
 
       <Loaded loading={keys}>
         {({ data }) => {
-          const visible = data.filter(({ test_mode: isTest }) => isTest === testMode);
+          const visible = data.filter(({ livemode: isLive }) => isLive !== testMode);
           return (
             <Table
               caption="Your API keys, the newest first"
@@ -118,10 +118,10 @@ function KeyForm({ testMode, onCreated }: KeyFormProps): ReactElement {
     const signature = await signAsOwner(action);
     if (signature === undefined) return;
     try {
-      const { name: savedName, scopes, test_mode } = action.params;
+      const { name: savedName, scopes, livemode } = action.params;
       keep([
         await client.post('/v2/api-keys', {
-          body: { name: savedName, scopes: [...scopes], test_mode, ...signature },
+          body: { name: savedName, scopes: [...scopes], livemode, ...signature },
         }),
       ]);
     } finally {

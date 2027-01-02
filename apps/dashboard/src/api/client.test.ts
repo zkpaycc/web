@@ -57,7 +57,7 @@ describe('ApiClient', () => {
   it('sends the token and a JSON body, and gives back the answer', async () => {
     answers.mockReturnValue(json(200, { tolerance_bps: 100 }));
 
-    const settings = await client.patch('/v2/merchant/settings', { body: { tolerance_bps: 100 } });
+    const settings = await client.patch('/v2/merchants/me/settings', { body: { tolerance_bps: 100 } });
 
     expect(settings).toEqual({ tolerance_bps: 100 });
     expect(answers.mock.lastCall?.[1]).toMatchObject({
@@ -128,7 +128,7 @@ describe('ApiClient', () => {
   });
 
   it('reports nothing when a request without a token is refused', async () => {
-    answers.mockReturnValue(refusal(401, { code: 'siwe_invalid', message: 'Sign-in failed.' }));
+    answers.mockReturnValue(refusal(401, { code: 'signin_invalid', message: 'Sign-in failed.' }));
     const signedOut = new ApiClient({ baseUrl: BASE_URL, onUnauthorized });
 
     await errorOf(signedOut.get('/v2/auth/nonce'));

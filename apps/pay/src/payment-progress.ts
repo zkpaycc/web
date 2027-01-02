@@ -1,3 +1,4 @@
+import { toleranceFloor } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import { isPaymentStatus, type PaymentStatus } from '@zkpay/ui/lib/payment-status';
 
@@ -54,7 +55,7 @@ function statusForPayer(reported: string, isOnePayment: boolean, missing: bigint
 }
 
 function missingFrom(asked: bigint, received: bigint, toleranceBps: number): bigint {
-  const accepted = asked - (asked * BigInt(toleranceBps)) / 10_000n;
+  const accepted = toleranceFloor(asked, toleranceBps);
   return received >= accepted ? 0n : asked - received;
 }
 

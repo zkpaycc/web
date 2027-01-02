@@ -31,7 +31,7 @@ function connectPage(
     return refuse(426, 'upgrade_required');
   }
   const channel = findChannel(id, env);
-  return channel === undefined ? refuse(400, 'invalid_payment_id') : channel.fetch(request);
+  return channel === undefined ? refuse(400, 'invalid_id') : channel.fetch(request);
 }
 
 async function publish(request: Request, id: string, env: Cloudflare.Env): Promise<Response> {
@@ -45,12 +45,37 @@ async function publish(request: Request, id: string, env: Cloudflare.Env): Promi
   }
 
   const channel = findChannel(id, env);
-  if (channel === undefined) return refuse(400, 'invalid_payment_id');
+  if (channel === undefined) return refuse(400, 'invalid_id');
   const update = await request.text();
   if (new TextEncoder().encode(update).byteLength > MAX_UPDATE_BYTES) {
     return refuse(413, 'update_too_large');
   }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(update);
+  } catch {
+    return refuse(400, 'invalid_request', 'Update payload must be valid JSON.');
+  }
+  if (!isRealtimeUpdate(parsed)) {
+    return refuse(
+      400,
+      'invalid_request',
+      'Update payload must be a version 2 payment.updated envelope.',
+    );
+  }
   return answer({ delivered: await channel.publish(update) });
+}
+
+function isRealtimeUpdate(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const envelope = value as Readonly<Record<string, unknown>>;
+  return (
+    envelope['version'] === 2 &&
+    envelope['type'] === 'payment.updated' &&
+    typeof envelope['payment'] === 'object' &&
+    envelope['payment'] !== null &&
+    !Array.isArray(envelope['payment'])
+  );
 }
 
 function findChannel(id: string, { PAYMENT_CHANNEL: channels }: Cloudflare.Env) {
