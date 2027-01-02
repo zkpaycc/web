@@ -8,14 +8,19 @@ import {
   SOL_DEST,
   SOL_DEVNET_GENESIS,
   SUI_DEST,
+  SUI_REGISTRY_1_ID,
+  SUI_REGISTRY_ID,
+  SUI_ROOT_ID,
   SUI_TESTNET_CHAIN_ID,
   createEip155FixtureReader,
   createSolanaFixtureReader,
   createSuiFixtureReader,
   suiNode,
   suiPublish,
+  suiRegistryBcs,
   withLastByteChanged,
 } from '../test/chain-fixtures.ts';
+import { parseSuiAddress } from '@zkpay/sdk/sui';
 import { paymentAnswer } from '../test/payment-answer.ts';
 import { BASE, MERCHANT, SOLANA, SUI, SUI_TESTNET, mint } from '../test/payments.ts';
 import { everythingOpen, withStatus } from '../test/registries.ts';
@@ -203,6 +208,45 @@ describe('the payment address', () => {
     const options = { registry: withStatus(SUI_TESTNET, 'issuance-closed'), openReader: () => reader };
 
     expect(await runPaymentPipeline(id, options)).toMatchObject({ ok: true, deposit: { address: deposit } });
+  });
+
+  it('accepts an unlisted Sui Registry #1 derived from the listed Root and Package', async () => {
+    const id = changed(SUI_TESTNET_PAYMENT.id ? { id: SUI_TESTNET_PAYMENT.id } as MintedId : onSui, {
+      anchor: parseSuiAddress(SUI_REGISTRY_1_ID),
+    });
+    const reader = createSuiFixtureReader({
+      chainIdentifier: SUI_TESTNET_CHAIN_ID,
+      registryId: SUI_REGISTRY_1_ID,
+      registryIndex: 1n,
+      rootId: SUI_ROOT_ID,
+    });
+    const singleRegistry = {
+      ...SUI_TESTNET_PAYMENT,
+      options: { openReader: () => reader },
+    };
+    const result = await runPaymentPipeline(id, singleRegistry.options);
+
+    expect(result).toMatchObject({
+      ok: true,
+      anchor: { constants: { rootId: SUI_ROOT_ID, registryId: SUI_REGISTRY_1_ID } },
+    });
+  });
+
+  it('rejects a forged Sui Registry BCS whose root does not match', async () => {
+    const forged = createSuiFixtureReader({
+      chainIdentifier: SUI_TESTNET_CHAIN_ID,
+      registryId: SUI_REGISTRY_ID,
+      registries: {
+        [SUI_REGISTRY_ID]: {
+          index: 0n,
+          bcs: suiRegistryBcs(SUI_REGISTRY_ID, `0x${'9'.repeat(64)}`, 0n),
+        },
+      },
+    });
+    expect(await runPaymentPipeline(SUI_TESTNET_PAYMENT.id, { openReader: () => forged })).toMatchObject({
+      ok: false,
+      stop: { kind: 'other_contract' },
+    });
   });
 
   it.each([
