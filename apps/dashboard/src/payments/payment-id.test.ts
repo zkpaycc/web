@@ -1,4 +1,7 @@
 import { decodeId, encodeId, type DecodedId } from '@zkpay/core';
+import { activeAnchors, createRegistryClient, NETWORKS } from '@zkpay/registry';
+import { anchorFromRegistry, mintId } from '@zkpay/sdk/mint';
+import { deriveSuiRegistryIdRaw, parseSuiAddress } from '@zkpay/sdk/sui';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   CUSTOMER,
@@ -48,6 +51,49 @@ describe('readPaymentId', () => {
       await expect(readPaymentId(withOtherContract(id), REGISTRY)).rejects.toThrow();
     },
   );
+
+  it('computes the address for every listed Sui registry and an unlisted derived shard', async () => {
+    const deployment = createRegistryClient(REGISTRY).getSchemeDeployment(
+      NETWORKS.SUI_TESTNET,
+      'sui/1',
+    );
+    const usdc = REGISTRY.assets.find(
+      (asset) => asset.network === NETWORKS.SUI_TESTNET && asset.symbol === 'USDC',
+    );
+    if (deployment?.rootId === undefined || usdc === undefined) {
+      throw new Error('Missing Sui testnet deployment rootId or USDC asset in registry');
+    }
+
+    const candidates = [
+      ...activeAnchors(deployment).map((addr) => parseSuiAddress(addr)),
+      deriveSuiRegistryIdRaw(parseSuiAddress(deployment.rootId), 2n),
+    ];
+
+    for (const candidateBytes of candidates) {
+      const anchor = anchorFromRegistry(
+        REGISTRY,
+        'sui',
+        1,
+        NETWORKS.SUI_TESTNET,
+        undefined,
+        candidateBytes,
+      );
+      const minted = await mintId(
+        { network: NETWORKS.SUI_TESTNET, asset: usdc.id, amount: '25000000' },
+        { destination: MY_ADDRESSES.sui, snapshot: REGISTRY, anchor },
+      );
+
+      expect(await readPaymentId(minted.id, REGISTRY)).toEqual({
+        id: minted.id,
+        family: 'sui',
+        network: NETWORKS.SUI_TESTNET,
+        asset: usdc.id,
+        amount: 25000000n,
+        destination: MY_ADDRESSES.sui,
+        depositAddress: minted.deposit.address,
+      });
+    }
+  });
 });
 
 describe('checkPayment', () => {

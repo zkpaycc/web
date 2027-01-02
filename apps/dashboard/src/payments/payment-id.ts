@@ -32,7 +32,7 @@ export async function readPaymentId(id: string, registry: Snapshot): Promise<Pay
   ) {
     throw new Error("This page doesn't know the network of this payment.");
   }
-  const anchor = anchorFromRegistry(registry, family, fields.scheme, network);
+  const anchor = anchorFromRegistry(registry, family, fields.scheme, network, undefined, fields.anchor);
   const { address: depositAddress } = await adapter.deriveDeposit(decoded, anchor);
   return {
     id,
