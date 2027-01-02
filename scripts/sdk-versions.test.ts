@@ -6,6 +6,7 @@ const WORKSPACE_YAML = `packages:
   - 'apps/*'
   - 'packages/*'
 catalog:
+  '@zkpay/chains': 2.10.0
   '@zkpay/checkout': 2.10.0
   '@zkpay/core': 2.10.0
   '@zkpay/registry': 2.10.0
@@ -21,6 +22,7 @@ function validRepo(overrides: Readonly<Record<string, string>> = {}): string {
     'pnpm-workspace.yaml': WORKSPACE_YAML,
     'package.json': JSON.stringify({
       dependencies: {
+        '@zkpay/chains': 'catalog:',
         '@zkpay/checkout': 'catalog:',
         '@zkpay/core': 'catalog:',
         '@zkpay/registry': 'catalog:',

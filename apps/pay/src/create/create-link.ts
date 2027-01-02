@@ -1,8 +1,8 @@
-import type { DestinationCheck, Eip155Reader, SolanaReader } from '@zkpay/core';
+import { readSolanaTokenStandard, type SolanaReader } from '@zkpay/chains/solana';
+import type { DestinationCheck } from '@zkpay/core';
 import type { Network, RegistryClient } from '@zkpay/registry';
 import { mintId, type AssetInput, type MintedId } from '@zkpay/sdk/mint';
-import { readSolanaTokenStandard } from '@zkpay/sdk/solana';
-import { bytesToHex, hexToBytes, type Hex } from 'viem';
+import { hexToBytes, type Hex } from 'viem';
 import { readPaymentTerms, type PaymentTerms, type PipelineOptions } from '../pipeline.ts';
 import { PAY_ADAPTERS } from '../registry.ts';
 import { createReaderForFamily, getRpcUrlsForNetwork } from '../rpc.ts';
@@ -41,16 +41,6 @@ async function checkDestination(
   return adapter.checkDestination(destination, hexToBytes(networkRef as Hex), reader).catch(() => unchecked);
 }
 
-/** A failed read counts as no, because this only decides whether to show a warning. */
-async function isEvmContract({ family }: Network, address: Uint8Array, reader: unknown): Promise<boolean> {
-  if (family !== 'eip155') return false;
-  try {
-    return (await (reader as Eip155Reader).getCode(bytesToHex(address))).length > 0;
-  } catch {
-    return false;
-  }
-}
-
 async function readAsset({ family }: Network, asset: LinkTerms['asset'], reader: unknown): Promise<AssetReading> {
   if (family !== 'solana' || typeof asset === 'string') return { asset };
   try {
@@ -67,9 +57,8 @@ export async function createLink(
   options: PipelineOptions,
 ): Promise<LinkOutcome> {
   const reader = openNetwork(network, options);
-  const [check, isContract, token] = await Promise.all([
+  const [check, token] = await Promise.all([
     checkDestination(network, destination, reader),
-    isEvmContract(network, destination, reader),
     readAsset(network, asset, reader),
   ]);
   if (check.status === 'refused') return { kind: 'refused', code: check.code };
@@ -82,5 +71,6 @@ export async function createLink(
   );
   const reading = readPaymentTerms(minted.id);
   if (!reading.ok) throw new Error(`This page can't read the id it has just made: ${reading.stop.kind}`);
+  const isContract = check.accountKind === 'contract';
   return { kind: 'created', link: { minted, terms: reading.terms, isContract } };
 }

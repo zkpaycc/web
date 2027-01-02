@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import type { BrowserContext, Page, Request, WebSocketRoute } from '@playwright/test';
 import type { Network, SchemeDeployment } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
-import { schemeConstants } from '@zkpay/sdk/evm';
+import { schemeConstants } from '@zkpay/chains/evm';
 import { concatHex, decodeFunctionData, getCreate2Address, hexToBigInt, parseAbi, type Address, type Hex } from 'viem';
 import { PAY_REGISTRY } from '../src/registry.ts';
 import { getRpcUrlsForNetwork } from '../src/rpc.ts';
@@ -38,7 +38,11 @@ export interface NetworkOptions {
   /** A source that the payer enters. It answers even when the network is silent. */
   readonly ownSource?: { readonly url: string; readonly caip2: string };
   readonly balance?: bigint;
-  readonly sweptLogs?: readonly { readonly data: string }[];
+  readonly sweptLogs?: readonly {
+    readonly address: string;
+    readonly topics: readonly string[];
+    readonly data: string;
+  }[];
   readonly tokenAccount?: string;
   readonly transactions?: Readonly<Record<string, MockedTransaction>>;
   readonly isContractBusy?: boolean;

@@ -1,4 +1,4 @@
-import { decodeSolanaPubkeyRaw } from '@zkpay/sdk/solana';
+import { decodeSolanaPubkeyRaw } from '@zkpay/chains/solana';
 import { encodeBase58 } from './base58.ts';
 import { ByteReader } from './byte-reader.ts';
 import type { SolanaAccountMeta, SolanaWireInstruction } from './instructions.ts';

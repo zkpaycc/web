@@ -40,7 +40,7 @@ export {
 } from './solana/accounts.ts';
 export { decodeBase58, encodeBase58 } from './solana/base58.ts';
 export {
-  buildCreateAtaIdempotentInstruction,
+  COMPUTE_BUDGET_PROGRAM_ID,
   kitInstructionToWire,
   type KitLikeInstruction,
   type SolanaWireInstruction,

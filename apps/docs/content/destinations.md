@@ -35,14 +35,12 @@ If you ever need to stop sharing an older address because it is no longer safe, 
 
 ## Check a destination
 
-`checkDestination` looks for an address that cannot receive the money:
+`validateDestination` looks for an address that cannot receive the money:
 
 ```ts
-import { createZkpay } from '@zkpay/sdk';
+import { validateDestination } from '@zkpay/sdk';
 
-const zkpay = createZkpay();
-
-const { status } = await zkpay.checkDestination(
+const { status } = await validateDestination(
   'base-sepolia',
   '0x1111111111111111111111111111111111111111',
 );

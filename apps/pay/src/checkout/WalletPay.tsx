@@ -112,7 +112,7 @@ export function WalletPay({
       return;
     }
     let cancelled = false;
-    void readWalletBalances(terms.display.caip2, connectedAddress, tokenContract, options.rpcOverrideUrls, fetchFn).then(
+    void readWalletBalances(terms.display, connectedAddress, options.rpcOverrideUrls, fetchFn).then(
       (result) => {
         if (!cancelled) setBalances(result);
       },
@@ -120,7 +120,7 @@ export function WalletPay({
     return () => {
       cancelled = true;
     };
-  }, [terms.display.caip2, connectedAddress, tokenContract, amount, options.rpcOverrideUrls, fetchFn]);
+  }, [terms.display, connectedAddress, amount, options.rpcOverrideUrls, fetchFn]);
 
   const hint = obstacle ?? (amount === undefined ? text.amountFirst : undefined);
   const isShort = amount !== undefined && balances?.token !== undefined && balances.token < amount;

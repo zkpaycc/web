@@ -44,7 +44,7 @@ describe('NewPaymentScreen', () => {
     world.api.replyNext('POST', '/v2/payments', ({ body }) => ({
       status: 201,
       body: {
-        ...paymentFromId(String(body['id'])),
+        ...paymentFromId(String(body['id']), MY_ADDRESSES.eip155),
         deposit_address: String(body['deposit_address']),
         ...changed,
       },

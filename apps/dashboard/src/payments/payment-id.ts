@@ -1,9 +1,9 @@
-import { decodeId, toCaip19, toCaip2 } from '@zkpay/core';
+import { decodeId, toCaip2 } from '@zkpay/core';
 import { createRegistryClient, type Network, type Snapshot } from '@zkpay/registry';
-import { anchorFromRegistry } from '@zkpay/sdk/mint';
+import { inspectPaymentId } from '@zkpay/sdk';
 import { addressOf } from '../accounts.ts';
 import type { Destination, Payment } from '../api/types.ts';
-import { ADAPTERS, isFamily, isSameAddress, type Family } from '../families.ts';
+import { isFamily, isSameAddress, type Family } from '../families.ts';
 import { findNetwork, isSameAsset } from './registry.ts';
 
 export interface PaymentTerms {
@@ -17,38 +17,24 @@ export interface PaymentTerms {
 }
 
 export async function readPaymentId(id: string, registry: Snapshot): Promise<PaymentTerms> {
-  const decoded = decodeId(id);
-  const { familyName: family, terms, fields } = decoded;
-  const suiNetworks = createRegistryClient(registry).getSuiNetworkRefMap();
-  const network = toCaip2(fields.family, fields.networkRef, suiNetworks);
-  const asset = toCaip19(fields.family, fields.networkRef, terms.asset, suiNetworks);
-  const adapter = family === undefined ? undefined : ADAPTERS.getByFamily(family);
-  if (
-    family === undefined ||
-    !isFamily(family) ||
-    adapter === undefined ||
-    network === undefined ||
-    asset === undefined
-  ) {
+  const inspected = await inspectPaymentId(id, { snapshot: registry });
+  if (!isFamily(inspected.family) || inspected.asset === undefined) {
     throw new Error("This page doesn't know the network of this payment.");
   }
-  const anchor = anchorFromRegistry(registry, family, fields.scheme, network, undefined, fields.anchor);
-  const { address: depositAddress } = await adapter.deriveDeposit(decoded, anchor);
   return {
     id,
-    family,
-    network,
-    asset,
-    amount: terms.amount,
-    destination: adapter.formatAddress(fields.destination, fields.networkRef),
-    depositAddress,
+    family: inspected.family,
+    network: inspected.network.caip2,
+    asset: inspected.asset.caip19,
+    amount: inspected.amount,
+    destination: addressOf(inspected.destination),
+    depositAddress: inspected.deposit.address,
   };
 }
 
 export function networkOf(id: string, registry: Snapshot): Network | undefined {
   const { family, networkRef } = decodeId(id).fields;
-  const suiNetworks = createRegistryClient(registry).getSuiNetworkRefMap();
-  const caip2 = toCaip2(family, networkRef, suiNetworks);
+  const caip2 = toCaip2(family, networkRef, createRegistryClient(registry).getNetworkRefMap());
   return caip2 === undefined ? undefined : findNetwork(registry, caip2);
 }
 

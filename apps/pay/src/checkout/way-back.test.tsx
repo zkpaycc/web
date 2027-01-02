@@ -123,14 +123,23 @@ const installMetaMask = (): void => {
   installEvmWallet('MetaMask', evmWallet(8453, () => `0x${'ab'.repeat(32)}`));
 };
 
+let nextSequence = 1;
+
+beforeEach(() => {
+  nextSequence = 1;
+});
+
 async function push(payment: MintedId, changes: Partial<Payment>): Promise<void> {
   const [socket] = await waitFor(() => {
     expect(FakeSocket.opened).not.toHaveLength(0);
     return FakeSocket.opened;
   });
+  nextSequence += 1;
   act(() => {
     if (socket?.readyState !== FakeSocket.OPEN) socket?.open();
-    socket?.receive(JSON.stringify({ payment: answerFor(payment, changes) }));
+    socket?.receive(
+      JSON.stringify({ payment: answerFor(payment, { sequence: nextSequence, ...changes }) }),
+    );
   });
 }
 

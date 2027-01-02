@@ -1,6 +1,6 @@
 import { decodeId, toCaip19, toCaip2 } from '@zkpay/core';
 import { formatExactDecimal } from '@zkpay/i18n';
-import { SUI_NETWORK_REF_MAP, createRegistryClient, getSnapshot } from '@zkpay/registry';
+import { NETWORK_REF_MAP, createRegistryClient, getSnapshot } from '@zkpay/registry';
 
 export interface PaymentOgMetadata {
   readonly title: string;
@@ -53,13 +53,13 @@ export function buildPaymentOgMetadata(rawId: string): PaymentOgMetadata {
   const network = OG_REGISTRY.getNetworkByRef(family, decoded.fields.networkRef);
   const caip2 =
     network?.caip2 ??
-    toCaip2(decoded.fields.family, decoded.fields.networkRef, SUI_NETWORK_REF_MAP) ??
+    toCaip2(decoded.fields.family, decoded.fields.networkRef, NETWORK_REF_MAP) ??
     family;
   const networkName = network?.name ?? caip2;
 
   const assetBytes = decoded.terms.asset;
   const caip19 =
-    toCaip19(decoded.fields.family, decoded.fields.networkRef, assetBytes, SUI_NETWORK_REF_MAP) ??
+    toCaip19(decoded.fields.family, decoded.fields.networkRef, assetBytes, NETWORK_REF_MAP) ??
     (assetBytes === undefined ? `${caip2}/native` : undefined);
   const registryAsset = caip19 !== undefined ? OG_REGISTRY.getAsset(caip19) : undefined;
 

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { CORE_TERM_TAGS, type Eip155Reader } from '@zkpay/core';
+import type { Eip155Reader } from '@zkpay/chains/evm';
+import { encodeSolanaAssetTerm } from '@zkpay/chains/solana';
+import { CORE_TERM_TAGS } from '@zkpay/core';
 import type { Payment } from '@zkpay/sdk';
 import type { MintedId } from '@zkpay/sdk/mint';
-import { encodeSolanaAssetTerm } from '@zkpay/sdk/solana';
 import { drawQr } from '@zkpay/ui/lib/draw-qr';
 import { RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -784,11 +785,18 @@ it.each([
   ['Sui', SUI, createSuiFixtureReader(), '1'.repeat(32)],
 ])('keeps the paid receipt on %s when a later check finds the network silent', async (_name, network, healthy, txHash) => {
   const payment = await mint({ network });
+  const { readPaymentTerms } = await import('../pipeline.ts');
+  const reading = readPaymentTerms(payment.id);
+  if (!reading.ok) throw new Error(reading.stop.kind);
+  const { display, destination } = reading.terms;
   let isSilent = false;
   const paid = paymentAnswer(payment, {
+    network: display.caip2,
+    asset: display.caip19,
+    destination: `${display.caip2}:${destination}`,
     status: 'paid',
     received: { confirmed: '25000000', pending: '0' },
-    transfers: [transferAnswer('25000000')],
+    transfers: [transferAnswer('25000000', { network: display.caip2, asset: display.caip19 })],
   });
   const zkpayFetch = zkpayKnowing(paid);
   const fetchFn: typeof fetch = (input, init) => {

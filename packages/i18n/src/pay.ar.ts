@@ -559,7 +559,7 @@ export const payAr: PayMessages = {
     received: 'إجمالي ما وصل',
     atAddress: 'الموجود الآن في عنوان الدفع',
     balanceHint: 'لا تحتسب هنا الأموال التي وصلت إلى المستلم.',
-    balanceForms: { 'coin-objects': 'كائنات العملة', 'address-balance': 'رصيد العنوان' },
+    balanceForms: { coinObjects: 'كائنات العملة', addressBalance: 'رصيد العنوان' },
     noAnswer: (network) => `لم تجب ${network}`,
     readFrom: 'مصدر القراءة',
     noSource: 'لا يوجد مصدر شبكة',

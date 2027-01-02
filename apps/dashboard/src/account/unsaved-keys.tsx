@@ -91,7 +91,7 @@ function UnsavedBatch({ batch, onSaved }: UnsavedBatchProps): ReactElement {
 }
 
 function envLines(batch: KeyBatch): string {
-  const [first, ...others] = batch.toSorted((a, b) => Number(b.test_mode) - Number(a.test_mode));
+  const [first, ...others] = batch.toSorted((a, b) => Number(a.livemode) - Number(b.livemode));
   return [
     `ZKPAY_API_KEY=${first?.key ?? ''}`,
     ...others.flatMap(({ key }) => ['# Switch to live mode when you are ready:', `# ZKPAY_API_KEY=${key}`]),

@@ -1,5 +1,5 @@
 import type { DecodedId, VerifiedAnchor } from '@zkpay/core';
-import type { EvmExecutionMode } from '@zkpay/sdk/evm/pay';
+import type { EvmExecutionMode } from '@zkpay/chains/evm/pay';
 import { getAddress, toHex, type Address, type Hex } from 'viem';
 import { NotSentError, beforeSending, fieldOf, whileSending } from '../errors.ts';
 import {
@@ -26,20 +26,18 @@ export async function sendEvmAtomicOrPlainPayment(
   },
   addChainParams?: EvmAddChainParams,
 ): Promise<Hex | undefined> {
-  const { detectEvmAtomicCapability, planEvmPayment, sendEvmPayment } = await import(
-    '@zkpay/sdk/evm/pay'
-  );
+  const { detectAtomicCapability, planPayment, sendPayment } = await import('@zkpay/chains/evm/pay');
   const plan = await beforeSending(async () => {
     await switchOrAddEvmChain(provider, request.chainId, addChainParams);
     await requireAccount(provider, getAddress(request.from));
     const actual = await readVerifiedEvmChainId(provider);
     if (actual !== request.chainId) throw new EvmNetworkMismatchError(request.chainId, actual);
-    const atomicSupport = await detectEvmAtomicCapability(
+    const atomicSupport = await detectAtomicCapability(
       provider,
       getAddress(request.from),
       request.chainId,
     );
-    return planEvmPayment({
+    return planPayment({
       id: request.id,
       anchor: request.anchor,
       amount: request.amountAtomic,
@@ -50,7 +48,7 @@ export async function sendEvmAtomicOrPlainPayment(
   request.onExecutionMode?.(plan.kind === 'plain-transfer' ? 'plain-transfer' : 'direct-settle');
   try {
     const { hash } = await whileSending(() =>
-      sendEvmPayment({
+      sendPayment({
         plan,
         from: getAddress(request.from),
         provider,

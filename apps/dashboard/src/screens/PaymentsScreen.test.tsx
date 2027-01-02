@@ -142,7 +142,7 @@ describe('PaymentsScreen', () => {
       expect(files.map(({ name }) => name)).toEqual(['zkpay-payments-test.csv']);
     });
     const [call] = world.api.callsTo('GET', '/v2/exports');
-    const days = (Date.parse(call?.query['to'] ?? '') - Date.parse(call?.query['from'] ?? '')) / 864e5;
+    const days = (Date.parse(call?.query['created_to'] ?? '') - Date.parse(call?.query['created_from'] ?? '')) / 864e5;
     expect(call?.query).toMatchObject({ livemode: 'false', format: 'csv' });
     expect(days).toBe(366);
   });

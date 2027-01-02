@@ -1,6 +1,8 @@
 import { CORE_TERM_TAGS, FAMILY_CODES, decodeId, encodeId, type IdFields } from '@zkpay/core';
 import type { MintedId } from '@zkpay/sdk/mint';
-import { formatSolanaAddress } from '@zkpay/sdk/solana';
+import { EVM_EVENT_TOPICS, schemeConstants as evmSchemeConstants } from '@zkpay/chains/evm';
+import { formatSolanaAddress } from '@zkpay/chains/solana';
+import { parseSuiAddress } from '@zkpay/chains/sui';
 import { pad, type Hex } from 'viem';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -20,7 +22,6 @@ import {
   suiRegistryBcs,
   withLastByteChanged,
 } from '../test/chain-fixtures.ts';
-import { parseSuiAddress } from '@zkpay/sdk/sui';
 import { paymentAnswer } from '../test/payment-answer.ts';
 import { BASE, MERCHANT, SOLANA, SUI, SUI_TESTNET, mint } from '../test/payments.ts';
 import { everythingOpen, withStatus } from '../test/registries.ts';
@@ -409,8 +410,7 @@ describe('a Sui payment read over GraphQL', () => {
 
     const result = verified(await runPaymentPipeline(onSui.id, { registry }));
     expect(result.balances).toMatchObject([
-      { amount: 20_000_000n, form: 'coin-objects' },
-      { amount: 0n, form: 'address-balance' },
+      { amount: 20_000_000n, parts: { coinObjects: 20_000_000n, addressBalance: 0n } },
     ]);
   });
 
@@ -546,7 +546,20 @@ describe('a payment that was forwarded, read without zkpay', () => {
     const fetchFn: typeof fetch = (_url, init) => {
       const { method } = JSON.parse((init?.body ?? '{}') as string) as { method?: string };
       if (method === 'eth_getLogs') {
-        return Promise.resolve(Response.json({ jsonrpc: '2.0', id: 1, result: [{ data }] }));
+        const asset = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' as Hex;
+        return Promise.resolve(
+          Response.json({
+            jsonrpc: '2.0',
+            id: 1,
+            result: [
+              {
+                address: evmSchemeConstants().factory,
+                topics: [EVM_EVENT_TOPICS.swept, pad(onBase.deposit.address as Hex), pad(asset), pad(MERCHANT)],
+                data,
+              },
+            ],
+          }),
+        );
       }
       return Promise.resolve(Response.json({ jsonrpc: '2.0', id: 1, result: null }));
     };
@@ -559,7 +572,8 @@ describe('a payment that was forwarded, read without zkpay', () => {
         readSweptHistory: true,
       }),
     );
-    expect(sumOf(payment.balances)).toBe(25_000_000n);
+    expect(sumOf(payment.balances)).toBe(0n);
+    expect(payment.historicalSweptTotal).toBe(25_000_000n);
     expect(await readReceivedBalance(payment, fetchFn)).toBe(25_000_000n);
   });
 
@@ -567,7 +581,7 @@ describe('a payment that was forwarded, read without zkpay', () => {
     const { SOL_DEST, SOL_PROGRAM_ID, createSolanaFixtureReader } = await import('../test/chain-fixtures.ts');
     const { SOLANA } = await import('../test/payments.ts');
     const { decodeId, digest } = await import('@zkpay/core');
-    const { decodeSolanaPubkeyRaw, deriveSolanaDepositPda } = await import('@zkpay/sdk/solana');
+    const { decodeSolanaPubkeyRaw, deriveSolanaDepositPda } = await import('@zkpay/chains/solana');
     const paymentId = await mint({ network: SOLANA, asset: 'SOL', amount: 2_000_000n });
     const digestBytes = digest(decodeId(paymentId.id).payload);
     const destBytes = decodeSolanaPubkeyRaw(SOL_DEST);
@@ -610,7 +624,8 @@ describe('a payment that was forwarded, read without zkpay', () => {
       }),
     );
     expect(verifiedSol.deposit.address).toBe(deposit);
-    expect(sumOf(verifiedSol.balances)).toBe(2_000_000n);
+    expect(sumOf(verifiedSol.balances)).toBe(0n);
+    expect(verifiedSol.historicalSweptTotal).toBe(2_000_000n);
     expect(await readReceivedBalance(verifiedSol, fetchFn)).toBe(2_000_000n);
   });
 
@@ -678,7 +693,8 @@ describe('a payment that was forwarded, read without zkpay', () => {
         readSweptHistory: true,
       }),
     );
-    expect(sumOf(verifiedSui.balances)).toBe(1_000_000_000n);
+    expect(sumOf(verifiedSui.balances)).toBe(0n);
+    expect(verifiedSui.historicalSweptTotal).toBe(1_000_000_000n);
     expect(await readReceivedBalance(verifiedSui, fetchFn)).toBe(1_000_000_000n);
   });
 

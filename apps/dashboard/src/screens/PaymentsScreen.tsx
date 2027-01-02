@@ -99,7 +99,15 @@ export default function PaymentsScreen(): ReactElement {
             fileName={`zkpay-payments${testMode ? '-test' : ''}.csv`}
             load={() =>
               client.getFile('/v2/exports', {
-                query: { ...exportRange(), livemode: !testMode, format: 'csv' },
+                query: (() => {
+                  const range = exportRange();
+                  return {
+                    created_from: range.from,
+                    created_to: range.to,
+                    livemode: !testMode,
+                    format: 'csv' as const,
+                  };
+                })(),
                 timeoutMs: EXPORT_TIMEOUT_MS,
               })
             }

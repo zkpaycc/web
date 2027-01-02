@@ -1,4 +1,4 @@
-import type { components } from './types.gen.ts';
+import type { components } from '@zkpay/sdk/openapi';
 
 type Schemas = components['schemas'];
 

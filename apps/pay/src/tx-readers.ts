@@ -1,5 +1,9 @@
-import type { Network } from '@zkpay/registry';
-import { EIP7708_SYSTEM_ADDRESS, schemeConstants } from '@zkpay/sdk/evm';
+import {
+  EIP7708_SYSTEM_ADDRESS,
+  EVM_EVENT_TOPICS,
+  EVM_ZERO_ADDRESS,
+  schemeConstants,
+} from '@zkpay/chains/evm';
 import {
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
@@ -7,9 +11,17 @@ import {
   deriveSolanaAta,
   deriveSolanaDepositPda,
   parseSolanaLogLines,
-} from '@zkpay/sdk/solana';
-import { SUI_NATIVE_COIN_TYPE, normalizeSuiAddress } from '@zkpay/sdk/sui';
-import { toEventSelector, zeroAddress } from 'viem';
+} from '@zkpay/chains/solana';
+import {
+  SUI_NATIVE_COIN_TYPE,
+  decodeSuiCoinBalanceBcs,
+  extractSuiCoinType,
+  normalizeSuiAddress,
+  normalizeSuiCoinType,
+  parseSuiSweptEvent,
+  subtractSuiPartyCoinDeltas,
+} from '@zkpay/chains/sui';
+import type { Network } from '@zkpay/registry';
 import { PAY_REGISTRY } from './registry.ts';
 import type { TxLookupExpectedContext } from './tx-verdict.ts';
 
@@ -72,8 +84,6 @@ export async function askNode<T>(
   return answer?.error === undefined ? answer?.result : undefined;
 }
 
-const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
-const RECEIVED_TOPIC = toEventSelector('Received(address,address,address,uint256)').toLowerCase();
 const EVM_FACTORY = schemeConstants().factory.toLowerCase();
 
 interface EvmLog {
@@ -106,16 +116,16 @@ function loggedCredits(logs: readonly EvmLog[], factory: string): Credit[] {
     if (!hasAmount) return [];
     const logger = address.toLowerCase();
     const topic = event?.toLowerCase();
-    if (topic === RECEIVED_TOPIC && logger === factory && first !== undefined && third !== undefined) {
+    if (topic === EVM_EVENT_TOPICS.received && logger === factory && first !== undefined && third !== undefined) {
       const assetAddr = `0x${third.slice(-40)}`.toLowerCase();
       return [
         {
           to: `0x${first.slice(-40)}`.toLowerCase(),
-          asset: assetAddr === zeroAddress ? undefined : assetAddr,
+          asset: assetAddr === EVM_ZERO_ADDRESS ? undefined : assetAddr,
         },
       ];
     }
-    if (topic !== TRANSFER_TOPIC || second === undefined) return [];
+    if (topic !== EVM_EVENT_TOPICS.erc20Transfer || second === undefined) return [];
     return [
       {
         to: `0x${second.slice(-40)}`.toLowerCase(),
@@ -419,34 +429,14 @@ interface SuiObjectChangesPageAnswer {
   } | null;
 }
 
-const SUI_COIN_TYPE = `${normalizeSuiAddress('0x2')}::coin::Coin`;
-const COIN_GENERIC = /^([^<]+)<(.+)>$/;
-
-function normalizeSuiCoinType(raw: string): string {
-  const compact = raw.trim().replace(/\s*([<>,])\s*/g, '$1');
-  return compact.replace(
-    /(^|[<,])(?:0x)?([0-9a-fA-F]{1,64})(?=::)/g,
-    (_match, separator: string, hex: string) => `${separator}${normalizeSuiAddress(`0x${hex}`)}`,
-  );
-}
-
-function extractCoinType(objectType: string | undefined): string | undefined {
-  if (objectType === undefined) return undefined;
-  const match = COIN_GENERIC.exec(objectType.trim());
-  const outer = match?.[1];
-  const inner = match?.[2];
-  if (outer === undefined || inner === undefined) return undefined;
-  if (normalizeSuiCoinType(outer) !== SUI_COIN_TYPE) return undefined;
-  return normalizeSuiCoinType(inner);
-}
+const NORMALIZED_SUI_NATIVE_COIN_TYPE = normalizeSuiCoinType(SUI_NATIVE_COIN_TYPE);
 
 function decodeCoinBalanceBcs(bcs: string): bigint | undefined {
   try {
     const binary = atob(bcs);
-    if (binary.length !== 40) return undefined;
-    const bytes = new Uint8Array(40);
-    for (let i = 0; i < 40; i += 1) bytes[i] = binary.charCodeAt(i);
-    return new DataView(bytes.buffer).getBigUint64(32, true);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return decodeSuiCoinBalanceBcs(bytes);
   } catch {
     return undefined;
   }
@@ -467,8 +457,8 @@ function recordPartyState(
   const contents = state.asMoveObject?.contents;
   const repr = contents?.type?.repr;
   if (typeof repr !== 'string') return false;
-  const coinType = extractCoinType(repr);
-  if (coinType === undefined) return true;
+  const coinType = extractSuiCoinType(repr);
+  if (coinType === null) return true;
   if (typeof contents?.bcs !== 'string') return false;
   const balance = decodeCoinBalanceBcs(contents.bcs);
   if (balance === undefined) return false;
@@ -517,46 +507,42 @@ function trustedSuiPackageId({ network, expected }: TxQuestion): string | undefi
 }
 
 function suiCredits(changes: readonly SuiBalanceChange[], partyDeltas: ReadonlyMap<string, bigint>): Credit[] {
-  const remaining = new Map(partyDeltas);
+  const adjusted = subtractSuiPartyCoinDeltas(
+    changes.map(({ address, coinType, amount }) => ({ address, coinType, amount: BigInt(amount) })),
+    partyDeltas,
+  );
+  return adjusted
+    .filter(({ amount }) => amount > 0n)
+    .map(({ address, coinType }) => ({
+      to: normalizeSuiAddress(address),
+      asset: normalizeAsset('sui', coinType),
+    }));
+}
+
+function suiSweptCredits(
+  nodes: readonly SuiEventNode[],
+  packageId: string | undefined,
+): Credit[] {
+  if (packageId === undefined || nodes.length === 0) return [];
+  const sweptType = `${normalizeSuiAddress(packageId)}::deposit::Swept`;
   const credits: Credit[] = [];
-  for (const { address, coinType, amount } of changes) {
-    const key = partyKey(address, coinType);
-    const partyDelta = remaining.get(key) ?? 0n;
-    remaining.delete(key);
-    if (BigInt(amount) - partyDelta > 0n) {
-      credits.push({ to: normalizeSuiAddress(address), asset: normalizeAsset('sui', coinType) });
-    }
-  }
-  for (const [key, partyDelta] of remaining) {
-    if (-partyDelta > 0n) {
-      const sep = key.indexOf('|');
+  for (const { contents } of nodes) {
+    const type = contents?.type?.repr;
+    const bcs = contents?.bcs;
+    if (typeof type !== 'string' || typeof bcs !== 'string') continue;
+    if (normalizeSuiCoinType(type) !== sweptType) continue;
+    try {
+      const bytes = Uint8Array.from(atob(bcs), (ch) => ch.charCodeAt(0));
+      const { deposit, coinType } = parseSuiSweptEvent(bytes);
       credits.push({
-        to: key.slice(0, sep),
-        asset: normalizeAsset('sui', key.slice(sep + 1)),
+        to: normalizeSuiAddress(deposit),
+        asset: normalizeAsset('sui', coinType),
       });
+    } catch {
+      continue;
     }
   }
   return credits;
-}
-
-async function suiSweptCredits(
-  nodes: readonly SuiEventNode[],
-  packageId: string | undefined,
-): Promise<Credit[]> {
-  if (packageId === undefined || nodes.length === 0) return [];
-  const events = nodes.flatMap(({ contents }) => {
-    const type = contents?.type?.repr;
-    const bcs = contents?.bcs;
-    if (typeof type !== 'string' || typeof bcs !== 'string') return [];
-    return [{ type, bcs: Uint8Array.from(atob(bcs), (ch) => ch.charCodeAt(0)) }];
-  });
-  if (events.length === 0) return [];
-  const { decodeSuiPaymentReceipt } = await import('@zkpay/sdk/sui/pay');
-  const { settlements } = decodeSuiPaymentReceipt({ events, balanceChanges: [] }, { packageId });
-  return settlements.map(({ deposit, coinType }) => ({
-    to: normalizeSuiAddress(deposit),
-    asset: normalizeAsset('sui', coinType),
-  }));
 }
 
 const readSuiTx: ReadTx = async (node, question) => {
@@ -574,7 +560,7 @@ const readSuiTx: ReadTx = async (node, question) => {
   if (allObjectChanges === undefined) return { outcome: 'unknown', isConfirmed };
   const partyDeltas = suiPartyCoinDeltas(allObjectChanges);
   if (partyDeltas === undefined) return { outcome: 'unknown', isConfirmed };
-  const swept = await suiSweptCredits(events?.nodes ?? [], trustedSuiPackageId(question)).catch(() => []);
+  const swept = suiSweptCredits(events?.nodes ?? [], trustedSuiPackageId(question));
   return { outcome: 'succeeded', isConfirmed, credits: [...suiCredits(balanceChangesJson, partyDeltas), ...swept] };
 };
 
@@ -586,8 +572,7 @@ export function normalizeAddress(family: TxLookupFamily, raw: string): string {
 export function normalizeAsset(family: TxLookupFamily, raw: string | undefined): string | undefined {
   if (raw === undefined || family === 'solana') return raw;
   if (family === 'eip155') return raw.toLowerCase();
-  const coinType = normalizeSuiCoinType(raw);
-  return coinType === normalizeSuiCoinType(SUI_NATIVE_COIN_TYPE) ? undefined : coinType;
+  return normalizeSuiCoinType(raw) === NORMALIZED_SUI_NATIVE_COIN_TYPE ? undefined : normalizeSuiCoinType(raw);
 }
 
 const READERS: Readonly<Record<TxLookupFamily, ReadTx>> = {

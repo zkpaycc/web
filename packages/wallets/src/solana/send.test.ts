@@ -1,7 +1,8 @@
 import { decodeId } from '@zkpay/core';
 import { getSnapshot } from '@zkpay/registry';
 import { anchorFromRegistry, mintId } from '@zkpay/sdk/mint';
-import { SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
+import { SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/chains/solana';
+import { getCreateAssociatedTokenIdempotentInstruction } from '@zkpay/chains/solana/sweep';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { keyOf, someBytes } from '../../test/bytes.ts';
 import { BLOCKHASH, CONFIRMED, LAST_VALID_BLOCK_HEIGHT, chainAt } from '../../test/solana-chain.ts';
@@ -25,7 +26,7 @@ import { encodeBase64 } from './base64.ts';
 import type { SignedSolanaTransaction } from './delivery.ts';
 import {
   COMPUTE_BUDGET_PROGRAM_ID,
-  buildCreateAtaIdempotentInstruction,
+  kitInstructionToWire,
   type SolanaAccountMeta,
   type SolanaWireInstruction,
 } from './instructions.ts';
@@ -47,13 +48,17 @@ const TRANSFER = {
   instructions: [
     setComputeBudget(2, 192, 212, 1, 0),
     setComputeBudget(3, 0, 0, 0, 0, 0, 0, 0, 0),
-    buildCreateAtaIdempotentInstruction({
-      payer: PAYER,
-      ata: ATA,
-      owner: keyOf(2),
-      mint: MINT,
-      tokenProgramId: TOKEN_PROGRAM_ID,
-    }),
+    kitInstructionToWire(
+      getCreateAssociatedTokenIdempotentInstruction({
+        payer: PAYER as Parameters<typeof getCreateAssociatedTokenIdempotentInstruction>[0]['payer'],
+        ata: ATA as Parameters<typeof getCreateAssociatedTokenIdempotentInstruction>[0]['ata'],
+        owner: keyOf(2) as Parameters<typeof getCreateAssociatedTokenIdempotentInstruction>[0]['owner'],
+        mint: MINT as Parameters<typeof getCreateAssociatedTokenIdempotentInstruction>[0]['mint'],
+        tokenProgram: TOKEN_PROGRAM_ID as Parameters<
+          typeof getCreateAssociatedTokenIdempotentInstruction
+        >[0]['tokenProgram'],
+      }),
+    ),
     {
       programId: TOKEN_PROGRAM_ID,
       accounts: [

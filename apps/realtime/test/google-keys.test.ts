@@ -7,6 +7,11 @@ import { publish, publishAs } from './relay.ts';
 import { deployedWith, startService } from './service.ts';
 
 const PAYMENT = newPaymentId();
+const VALID_BODY = JSON.stringify({
+  version: 2,
+  type: 'payment.updated',
+  payment: { id: PAYMENT, sequence: 1 },
+});
 
 describe.concurrent('the live-update service', { timeout: 90_000 }, () => {
   it.for<[string, RequestListener]>([
@@ -21,9 +26,9 @@ describe.concurrent('the live-update service', { timeout: 90_000 }, () => {
       const { origin, harness } = await startService(deployedWith(google.keysUrl));
       onTestFinished(() => harness.close());
       google.failWith(answer);
-      expect((await publish({ origin, payment: PAYMENT, body: '{}' }, google)).status).toBe(500);
+      expect((await publish({ origin, payment: PAYMENT, body: VALID_BODY }, google)).status).toBe(500);
       google.recover();
-      expect((await publish({ origin, payment: PAYMENT, body: '{}' }, google)).status).toBe(200);
+      expect((await publish({ origin, payment: PAYMENT, body: VALID_BODY }, google)).status).toBe(200);
     },
   );
 
@@ -35,16 +40,16 @@ describe.concurrent('the live-update service', { timeout: 90_000 }, () => {
     onTestFinished(() => google.stop());
     const { origin, harness } = await startService(deployedWith(google.keysUrl));
     onTestFinished(() => harness.close());
-    expect((await publish({ origin, payment: PAYMENT, body: '{}' }, google)).status).toBe(200);
+    expect((await publish({ origin, payment: PAYMENT, body: VALID_BODY }, google)).status).toBe(200);
     await google.changeKey();
     await sleep(31_000);
-    expect((await publish({ origin, payment: PAYMENT, body: '{}' }, google)).status).toBe(200);
+    expect((await publish({ origin, payment: PAYMENT, body: VALID_BODY }, google)).status).toBe(200);
   });
 
   it('takes no updates before a deploy has said whose', async ({ expect, onTestFinished }) => {
     const { origin, harness } = await startService();
     onTestFinished(() => harness.close());
-    const update = { origin, payment: PAYMENT, body: '{}' };
+    const update = { origin, payment: PAYMENT, body: VALID_BODY };
     expect((await publishAs('Bearer abc.def.ghi', update)).status).toBe(503);
   });
 });

@@ -60,8 +60,7 @@ These come up when you [create the id yourself](/verify-ids#create-an-id-without
 
 | Code | Status | Cause and fix |
 | --- | --- | --- |
-| `invalid_key` | 400 | This is not a complete `zkpay1` id. Check that it was not cut off |
-| `invalid_id` | 400 | The id is damaged. `details.reason` says how |
+| `invalid_id` | 400 | The id is not a valid `zkpay1` id. Check that it was not cut off; `details.reason` says how |
 | `deposit_mismatch` | 409 | Your `deposit_address` is not the one that the id leads to. Do not show it to anyone, and update your SDK |
 | `payment_already_registered` | 409 | This id is registered already, by another account or without a key |
 | `unknown_term` | 422 | The id has a term that zkpay does not know |
@@ -85,8 +84,8 @@ These come up when you [create the id yourself](/verify-ids#create-an-id-without
 | --- | --- | --- |
 | `action_signature_required` | 403 | The owner wallet has to sign this change. Get the text from [`POST /v2/auth/actions`](/api#post-v2-auth-actions) |
 | `action_signature_invalid` | 403 | The signature does not match the text or the wallet, or it was used before |
-| `siwe_invalid` | 401 | The signed sign-in message is wrong or too old. Start with a new nonce |
-| `siwe_chain_unsupported` | 401 | You cannot sign in with a wallet on this network |
+| `signin_invalid` | 401 | The signed sign-in message is wrong or too old. Start with a new nonce |
+| `signin_chain_unsupported` | 401 | You cannot sign in with a wallet on this network |
 | `destination_already_active` | 409 | This wallet is your active destination on that network already, or somebody changed it in the meantime |
 | `destination_already_retired` | 409 | You retired this destination before |
 | `wallet_already_linked` | 409 | The wallet belongs to a team already |

@@ -1,5 +1,5 @@
-import type { Eip155Reader, SolanaReader } from '@zkpay/core';
-import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
+import type { Eip155Reader } from '@zkpay/chains/evm';
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, type SolanaReader } from '@zkpay/chains/solana';
 import { describe, expect, it } from 'vitest';
 import {
   SILENT_READER,
@@ -110,13 +110,13 @@ describe('createLink', () => {
   });
 
   it('says when the address is a contract', async () => {
-    const outcome = await create(BASE, MERCHANT, evmReader({ getCode: () => Promise.resolve(Uint8Array.of(1)) }));
+    const outcome = await create(BASE, MERCHANT, evmReader({ call: () => Promise.resolve(Uint8Array.of(5)) }));
 
     expect(outcome).toMatchObject({ kind: 'created', link: { isContract: true } });
   });
 
-  it('still makes the link when nobody could tell whether the address is a contract', async () => {
-    const outcome = await create(BASE, MERCHANT, evmReader({ getCode: () => Promise.reject(new Error('timeout')) }));
+  it('treats an EOA or EIP-7702 delegated account probe result as non-contract', async () => {
+    const outcome = await create(BASE, MERCHANT, evmReader({ call: () => Promise.resolve(Uint8Array.of(1)) }));
 
     expect(outcome).toMatchObject({ kind: 'created', link: { isContract: false } });
   });

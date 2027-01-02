@@ -1,8 +1,7 @@
-import type { SuiReader } from '@zkpay/core';
-import type { EvmUnsignedSweepPayload } from '@zkpay/sdk/evm/sweep';
-import type { SuiUnsignedSweepPayload } from '@zkpay/sdk/sui/sweep';
+import type { EvmUnsignedSweepPayload } from '@zkpay/chains/evm/sweep';
+import type { SuiReader } from '@zkpay/chains/sui';
+import type { SuiUnsignedSweepPayload } from '@zkpay/chains/sui/sweep';
 import {
-  buildCreateAtaIdempotentInstruction,
   connectEvmWallet,
   kitInstructionToWire,
   sendEvmSweepTx,
@@ -27,7 +26,7 @@ async function forwardOnEvm(provider: Eip1193Provider, { payment, options }: For
   const { anchor, balances, decoded, display } = payment;
   const { assetRef, caip19, caip2 } = display;
   const [buildSweep, { address }] = await Promise.all([
-    import('@zkpay/sdk/evm/sweep').then((sdk) => sdk.buildSweep),
+    import('@zkpay/chains/evm/sweep').then((sdk) => sdk.buildSweep),
     connectEvmWallet(provider),
   ]);
   const sweep = await buildSweep(decoded, anchor, [assetRef], {
@@ -66,7 +65,7 @@ function sendOnSolana(
 async function forwardOnSolana(wallet: SolanaWalletAdapter, forward: Forward): Promise<string> {
   const { anchor, balances, decoded, display } = forward.payment;
   const [buildSweep, { publicKey }] = await Promise.all([
-    import('@zkpay/sdk/solana/sweep').then((sdk) => sdk.buildSweep),
+    import('@zkpay/chains/solana/sweep').then((sdk) => sdk.buildSweep),
     wallet.connect(),
   ]);
   const sender = publicKey.toBase58();
@@ -85,7 +84,7 @@ async function forwardOnSolana(wallet: SolanaWalletAdapter, forward: Forward): P
 async function forwardOnSui(wallet: SuiWalletAdapter, { payment }: Forward): Promise<string> {
   const { anchor, balances, decoded, display, reader } = payment;
   const [buildSweep, [account]] = await Promise.all([
-    import('@zkpay/sdk/sui/sweep').then((sdk) => sdk.buildSweep),
+    import('@zkpay/chains/sui/sweep').then((sdk) => sdk.buildSweep),
     wallet.connect(),
   ]);
   if (account === undefined) throw new Error(`${wallet.name} returned no account`);
@@ -93,7 +92,7 @@ async function forwardOnSui(wallet: SuiWalletAdapter, { payment }: Forward): Pro
     sender: account.address,
     reader: reader as SuiReader,
     addressBalancesByAsset: {
-      [display.caip19]: balances.find(({ form }) => form === 'address-balance')?.amount ?? 0n,
+      [display.caip19]: balances[0]?.parts?.['addressBalance'] ?? 0n,
     },
   });
   return sendSuiSweepTx({
@@ -128,11 +127,22 @@ export async function createTokenAccount(wallet: BrowserWallet, forward: Forward
     throw new Error('Only a token payment on Solana has a token account');
   }
   rememberWallet(wallet.family, wallet.preferenceKey);
-  const { publicKey } = await wallet.adapter.connect();
+  const [{ getCreateAssociatedTokenIdempotentInstruction }, { publicKey }] = await Promise.all([
+    import('@zkpay/chains/solana/sweep'),
+    wallet.adapter.connect(),
+  ]);
   const payer = publicKey.toBase58();
+  type AtaParams = Parameters<typeof getCreateAssociatedTokenIdempotentInstruction>[0];
+  const ix = getCreateAssociatedTokenIdempotentInstruction({
+    payer: payer as AtaParams['payer'],
+    ata: ata as AtaParams['ata'],
+    owner: address as AtaParams['owner'],
+    mint: mint as AtaParams['mint'],
+    tokenProgram: tokenProgramId as AtaParams['tokenProgram'],
+  });
   return sendOnSolana(wallet.adapter, forward, {
     feePayer: payer,
-    instructions: [buildCreateAtaIdempotentInstruction({ payer, ata, owner: address, mint, tokenProgramId })],
+    instructions: [kitInstructionToWire(ix)],
     requireV0: false,
   }).finally(wallet.refresh);
 }

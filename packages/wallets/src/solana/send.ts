@@ -1,7 +1,6 @@
-import type { DecodedId, VerifiedAnchor } from '@zkpay/core';
-import type { PaymentRefusalReason, PaymentRefusedError } from '@zkpay/sdk';
-import { createSolanaRpcReader } from '@zkpay/sdk/solana';
-import type { SolanaExecutionMode, SolanaPaymentPlan } from '@zkpay/sdk/solana/pay';
+import type { DecodedId, PaymentRefusalReason, PaymentRefusedError, VerifiedAnchor } from '@zkpay/core';
+import { createSolanaRpcReader } from '@zkpay/chains/solana';
+import type { SolanaExecutionMode, SolanaPaymentPlan } from '@zkpay/chains/solana/pay';
 import { NotSentError, beforeSending, fieldOf, messageOf, type NotSentReason } from '../errors.ts';
 import { nodesOf, type RpcNodeList, type RpcNodes } from '../rpc-nodes.ts';
 import { encodeBase64 } from './base64.ts';
@@ -84,19 +83,19 @@ async function planPayment(
   { id, anchor, amountAtomic: amount }: PaymentThroughZkpay,
   nodes: RpcNodeList,
 ): Promise<SolanaPaymentPlan> {
-  const { prepareSolanaPayment } = await import('@zkpay/sdk/solana/pay');
+  const { planPayment } = await import('@zkpay/chains/solana/pay');
   const rpc = createSolanaRpcReader(
     nodes.map(({ rpcUrl }) => rpcUrl),
     { fetch: nodes[0].fetchFn },
   );
   try {
-    return await prepareSolanaPayment({ id, anchor, payer, amount, rpc });
+    return await planPayment({ id, anchor, payer, amount, rpc });
   } catch (error: unknown) {
     throw new NotSentError(reasonOf(error), messageOf(error), { cause: error });
   }
 }
 
-/** Of an error of `@zkpay/sdk`. */
+/** Of an error of `@zkpay/core`. */
 function reasonOf(error: unknown): NotSentReason {
   switch (fieldOf(error, 'code')) {
     case 'PAYMENT_REFUSED':

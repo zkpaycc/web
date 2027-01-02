@@ -1,5 +1,5 @@
 import type { Payment } from '@zkpay/sdk';
-import { schemeConstants } from '@zkpay/sdk/evm';
+import { schemeConstants } from '@zkpay/chains/evm';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { BASE, MERCHANT } from './payments.ts';
 import { asksSanctionsList } from './sanctions-list.ts';

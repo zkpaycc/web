@@ -1,3 +1,4 @@
+import { SUI_NATIVE_COIN_TYPE, normalizeSuiCoinType } from '@zkpay/chains/sui';
 import type { DecodedId, VerifiedAnchor } from '@zkpay/core';
 import type { Transaction } from '@mysten/sui/transactions';
 import { NotSentError, beforeSending } from '../errors.ts';
@@ -5,7 +6,7 @@ import type { RpcNodes } from '../rpc-nodes.ts';
 import { coinClient, suiNodesOf } from './coins.ts';
 import type { SuiWalletAdapter } from './types.ts';
 
-const NATIVE_COIN_TYPE = /^0x0*2::sui::SUI$/;
+const NORMALIZED_SUI_NATIVE_COIN_TYPE = normalizeSuiCoinType(SUI_NATIVE_COIN_TYPE);
 
 export interface SuiPayerTransferRequest {
   readonly sender: string;
@@ -27,7 +28,7 @@ export async function buildSuiPayerTransferTx({
   const transaction = new Transaction();
   transaction.setSender(sender);
   const [coin] =
-    coinType === undefined || NATIVE_COIN_TYPE.test(coinType)
+    coinType === undefined || normalizeSuiCoinType(coinType) === NORMALIZED_SUI_NATIVE_COIN_TYPE
       ? transaction.splitCoins(transaction.gas, [amountAtomic])
       : [coinWithBalance({ balance: amountAtomic, type: coinType })];
   transaction.transferObjects([coin], depositAddress);
@@ -97,8 +98,8 @@ export async function sendSuiAtomicOrPlainPayment({
   const { address, plan } = await beforeSending(async () => {
     const [account] = await wallet.connect();
     if (account === undefined) throw new NotSentError('no-account', `${wallet.name} opened no account.`);
-    const { buildSuiPaymentTransaction } = await import('@zkpay/sdk/sui/pay');
-    const built = buildSuiPaymentTransaction({
+    const { planPayment } = await import('@zkpay/chains/sui/pay');
+    const built = planPayment({
       id,
       anchor,
       sender: account.address,

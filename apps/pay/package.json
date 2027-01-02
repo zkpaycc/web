@@ -8,6 +8,8 @@
     "node": ">=26"
   },
   "dependencies": {
+    "@zkpay/chains": "catalog:",
+    "@zkpay/checkout": "catalog:",
     "@zkpay/core": "catalog:",
     "@zkpay/i18n": "workspace:*",
     "@zkpay/registry": "catalog:",

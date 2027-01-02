@@ -1,6 +1,11 @@
-/** Takes `eip155:8453:0xabc`, `eip155:0xabc` or a bare address. */
+import { parseCaip10 } from '@zkpay/core';
+
+/** Takes `eip155:8453:0xabc`, `tvm:-239:0:abc`, `eip155:0xabc` or a bare address. */
 export function addressOf(account: string): string {
-  return account.slice(account.lastIndexOf(':') + 1);
+  return (
+    parseCaip10(account)?.address ??
+    (account.includes(':') ? account.slice(account.indexOf(':') + 1) : account)
+  );
 }
 
 export function shortAddress(address: string): string {

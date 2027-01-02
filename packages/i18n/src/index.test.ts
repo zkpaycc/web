@@ -93,6 +93,9 @@ describe('@zkpay/i18n', () => {
     expect(validateReturnUrl('https://127.0.0.1/thanks').ok).toBe(false);
     expect(validateReturnUrl('http://127.0.0.1:5173/ok', { allowLocalhost: true }).ok).toBe(true);
     expect(validateReturnUrl('https://2130706433/thanks').ok).toBe(false);
+    expect(validateReturnUrl('https://0x7f000001/thanks').ok).toBe(false);
+    expect(validateReturnUrl('http://2130706433/ok', { allowLocalhost: true }).ok).toBe(false);
+    expect(validateReturnUrl('http://0x7f000001/ok', { allowLocalhost: true }).ok).toBe(false);
     expect(validateReturnUrl('https://[::1]/thanks').ok).toBe(false);
     expect(validateReturnUrl('https://[2001:db8::1]/thanks').ok).toBe(false);
     expect(validateReturnUrl('http://localhost:5173/ok').ok).toBe(false);

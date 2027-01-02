@@ -131,19 +131,42 @@ describe('the live-update service', () => {
   });
 
   it.each([
-    ['takes', 'x', MAX_UPDATE_BYTES, 200],
-    ['refuses', 'x', MAX_UPDATE_BYTES + 1, 413],
-    ['refuses', 'é', MAX_UPDATE_BYTES / 2 + 1, 413],
-  ])('%s an update of "%s" times %i', async (_verb, character, times, status) => {
-    const answer = await publish(updateOf(character.repeat(times)), google);
+    ['takes', MAX_UPDATE_BYTES, 200],
+    ['refuses', MAX_UPDATE_BYTES + 1, 413],
+  ])('%s an update of %i bytes', async (_verb, totalBytes, status) => {
+    const prefix = '{"version":2,"type":"payment.updated","payment":{"pad":"';
+    const suffix = '"}}';
+    const padLen = totalBytes - prefix.length - suffix.length;
+    const answer = await publish(updateOf(`${prefix}${'x'.repeat(padLen)}${suffix}`), google);
     expect(answer.status).toBe(status);
+  });
+
+  it('refuses a multi-byte update over 128 KiB', async () => {
+    const prefix = '{"version":2,"type":"payment.updated","payment":{"pad":"';
+    const suffix = '"}}';
+    const answer = await publish(
+      updateOf(`${prefix}${'é'.repeat(MAX_UPDATE_BYTES / 2 + 1)}${suffix}`),
+      google,
+    );
+    expect(answer.status).toBe(413);
+  });
+
+  it.each([
+    ['invalid JSON', '{not-json'],
+    ['missing version 2', '{"type":"payment.updated","payment":{}}'],
+    ['wrong event type', '{"version":2,"type":"payment.state_changed","payment":{}}'],
+    ['missing payment object', '{"version":2,"type":"payment.updated","payment":null}'],
+  ])('refuses %s', async (_what, body) => {
+    const answer = await publish(updateOf(body), google);
+    expect(answer.status).toBe(400);
+    expect(await answer.json()).toMatchObject({ error: { code: 'invalid_request' } });
   });
 
   async function publishWith(claims: Readonly<Record<string, unknown>>): Promise<Response> {
     return publishAs(`Bearer ${await google.sign(relayClaims(claims))}`, updateOf());
   }
 
-  function updateOf(body = '{}') {
+  function updateOf(body = '{"version":2,"type":"payment.updated","payment":{}}') {
     return { origin: service.origin, payment: PAYMENT, body };
   }
 

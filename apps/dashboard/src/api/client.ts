@@ -1,4 +1,4 @@
-import type { components, paths } from './types.gen.ts';
+import type { components, paths } from '@zkpay/sdk/openapi';
 
 type Method = 'get' | 'post' | 'patch' | 'delete';
 

@@ -41,13 +41,18 @@ afterEach(() => {
 });
 
 describe('a payment that zkpay knows', () => {
+  let sequence = 1;
   const push = (changes: Partial<Payment>): void => {
+    sequence += 1;
     act(() => {
-      firstSocket().receive(JSON.stringify({ payment: paymentAnswer(payment, changes) }));
+      firstSocket().receive(
+        JSON.stringify({ payment: paymentAnswer(payment, { sequence, ...changes }) }),
+      );
     });
   };
 
   beforeEach(async () => {
+    sequence = 1;
     openCheckout(payment, createEip155FixtureReader({ deposit: payment.deposit.address }), {
       apiBaseUrl: API,
       realtimeBaseUrl: REALTIME,
@@ -97,8 +102,9 @@ describe('an address that takes many payments', () => {
 
   it('leads the payer back to the shop once new money has arrived, and not before', async () => {
     const open = await mint({ amount: null });
-    const answer = (confirmed: string): Payment =>
+    const answer = (confirmed: string, sequence = 1): Payment =>
       paymentAnswer(open, {
+        sequence,
         kind: 'per_customer',
         amount: null,
         status: 'arrivals',
@@ -116,7 +122,7 @@ describe('an address that takes many payments', () => {
     expect(screen.queryByRole('link', { name: RETURN_LINK })).toBeNull();
 
     act(() => {
-      socket.receive(JSON.stringify({ payment: answer('30000000') }));
+      socket.receive(JSON.stringify({ payment: answer('30000000', 2) }));
     });
 
     expect(screen.getByRole('link', { name: RETURN_LINK })).toBeDefined();

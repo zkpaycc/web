@@ -69,7 +69,7 @@ export interface LinkFormProps {
 export function LinkForm({ networks, wallets, onShared }: LinkFormProps): ReactElement {
   const { client, destinations } = useAccount();
   const { registry } = useConfig();
-  const defaults = useLoad('merchant-settings', (signal) => client.get('/v2/merchant/settings', { signal }));
+  const defaults = useLoad('merchant-settings', (signal) => client.get('/v2/merchants/me/settings', { signal }));
   const [kind, setKind] = useState<LinkKind>('single');
   const [network, setNetwork] = useState(networks[0]);
   const [symbol, setSymbol] = useState<string>();

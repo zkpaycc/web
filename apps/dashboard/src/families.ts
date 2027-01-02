@@ -1,15 +1,10 @@
-import { AddressError, createAdapterSet, type AnyFamilyAdapter } from '@zkpay/core';
-import { eip155Adapter } from '@zkpay/sdk/evm';
-import { solanaAdapter } from '@zkpay/sdk/solana';
-import { suiAdapter } from '@zkpay/sdk/sui';
+import { AddressError } from '@zkpay/core';
+import { normalizeAddress } from '@zkpay/sdk';
 
 export type Family = 'eip155' | 'solana' | 'sui';
 
-export const ADAPTERS = createAdapterSet([eip155Adapter, solanaAdapter, suiAdapter]);
-
 interface FamilyFacts {
   readonly name: string;
-  readonly adapter: AnyFamilyAdapter;
   readonly wallets: string;
   readonly addressForm: string;
 }
@@ -17,19 +12,16 @@ interface FamilyFacts {
 const FAMILIES: Readonly<Record<Family, FamilyFacts>> = {
   eip155: {
     name: 'EVM',
-    adapter: eip155Adapter,
     wallets: 'MetaMask, Rabby or Coinbase Wallet',
     addressForm: 'It starts with 0x, and 40 characters follow.',
   },
   solana: {
     name: 'Solana',
-    adapter: solanaAdapter,
     wallets: 'Phantom or Solflare',
     addressForm: 'It has 32 to 44 letters and digits.',
   },
   sui: {
     name: 'Sui',
-    adapter: suiAdapter,
     wallets: 'Slush',
     addressForm: 'It starts with 0x, and 64 characters follow.',
   },
@@ -49,12 +41,10 @@ export function walletExamples(family: Family): string {
   return FAMILIES[family].wallets;
 }
 
-const ANY_NETWORK = new Uint8Array();
-
 export function readAddress(family: Family, typed: string): string {
-  const { adapter, name, addressForm } = FAMILIES[family];
+  const { name, addressForm } = FAMILIES[family];
   try {
-    return adapter.formatAddress(adapter.parseAddress(typed.trim()), ANY_NETWORK);
+    return normalizeAddress(family, typed.trim());
   } catch (cause) {
     if (cause instanceof AddressError && cause.code === 'ADDRESS_CHECKSUM') {
       throw new Error(

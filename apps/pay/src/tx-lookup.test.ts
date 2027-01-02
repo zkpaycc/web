@@ -354,7 +354,7 @@ describe('an EVM transaction', () => {
   });
 
   it('counts as a payment when our own contract logs it, but not when another contract does', async () => {
-    const { schemeConstants } = await import('@zkpay/sdk/evm');
+    const { schemeConstants } = await import('@zkpay/chains/evm');
     const { toEventSelector, zeroAddress } = await import('viem');
     const factory = schemeConstants().factory;
     const receivedTopic = toEventSelector('Received(address,address,address,uint256)');
@@ -555,7 +555,7 @@ describe('a Solana signature', () => {
 
   it('counts as a payment when our program logs the forward, but not when another program does', async () => {
     const { SOL_DEST, SOL_PROGRAM_ID } = await import('../test/chain-fixtures.ts');
-    const { TOKEN_PROGRAM_ID, decodeSolanaPubkeyRaw, deriveSolanaAta, deriveSolanaDepositPda } = await import('@zkpay/sdk/solana');
+    const { TOKEN_PROGRAM_ID, decodeSolanaPubkeyRaw, deriveSolanaAta, deriveSolanaDepositPda } = await import('@zkpay/chains/solana');
     const programBytes = decodeSolanaPubkeyRaw(SOL_PROGRAM_ID);
     const destBytes = decodeSolanaPubkeyRaw(SOL_DEST);
     const digestBytes = new Uint8Array(32).fill(7);

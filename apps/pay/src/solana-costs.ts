@@ -1,5 +1,4 @@
-import type { SolanaReader } from '@zkpay/core';
-import { TOKEN_2022_PROGRAM_ID, computeFreshDestinationMinimum } from '@zkpay/sdk/solana';
+import { TOKEN_2022_PROGRAM_ID, computeFreshDestinationMinimum, type SolanaReader } from '@zkpay/chains/solana';
 import { CLASSIC_SPL_ATA_SIZE, TOKEN_2022_MIN_ATA_SIZE, fetchSolanaMinimumRent } from '@zkpay/wallets';
 import { useEffect, useState } from 'react';
 import { usePayEnvironment } from './environment.ts';

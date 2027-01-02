@@ -11,6 +11,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@scure/base": "^2.5.1",
+    "@zkpay/chains": "catalog:",
     "@zkpay/core": "catalog:",
     "@zkpay/registry": "catalog:",
     "@zkpay/sdk": "catalog:",

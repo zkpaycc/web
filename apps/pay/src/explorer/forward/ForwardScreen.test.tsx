@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/react';
-import type { SuiReader } from '@zkpay/core';
-import { schemeConstants } from '@zkpay/sdk/evm';
+import { schemeConstants } from '@zkpay/chains/evm';
+import type { SuiReader } from '@zkpay/chains/sui';
 import type { MintedId } from '@zkpay/sdk/mint';
 import { RECOVER_CLI } from '@zkpay/ui/lib/sdk-release';
 import { beforeAll, describe, expect, it, vi } from 'vitest';

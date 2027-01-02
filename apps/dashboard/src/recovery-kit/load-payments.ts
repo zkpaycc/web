@@ -21,8 +21,8 @@ export async function loadKitRows(
     const to = Math.min(from + SLICE_MS, now.getTime());
     const { data } = await client.get('/v2/exports', {
       query: {
-        from: new Date(from).toISOString(),
-        to: new Date(to).toISOString(),
+        created_from: new Date(from).toISOString(),
+        created_to: new Date(to).toISOString(),
         livemode,
         format: 'json',
       },

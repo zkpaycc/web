@@ -1,4 +1,4 @@
-import { TOKEN_PROGRAM_ID } from '@zkpay/sdk/solana';
+import { TOKEN_PROGRAM_ID } from '@zkpay/chains/solana';
 import { decodeSolanaTransaction } from '@zkpay/wallets';
 import type { PipelineOptions } from '../src/pipeline.ts';
 import { getRpcUrlsForNetwork } from '../src/rpc.ts';
