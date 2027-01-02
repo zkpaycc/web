@@ -73,7 +73,7 @@ If the network undoes a transfer before that, the payment goes back to where it 
 
 `held` means that the money is at the payment address, and forwarding it to your wallet failed. The usual cause is a destination that refuses the coin, such as a contract that does not take ETH. The money cannot go anywhere else in the meantime.
 
-1. Check the destination with [`checkDestination`](/destinations#check-a-destination).
+1. Check the destination with [`validateDestination`](/destinations#check-a-destination).
 2. If the destination accepts the coin again, [start the transfer yourself](/recovery). zkpay also tries again.
 3. If you cannot find the cause, [write to us](https://zkpay.cc/support) with the payment id.
 
