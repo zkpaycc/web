@@ -2,8 +2,8 @@ import { Buffer } from 'node:buffer';
 import type { BrowserContext, Page, Request, WebSocketRoute } from '@playwright/test';
 import type { Network, SchemeDeployment } from '@zkpay/registry';
 import type { Payment } from '@zkpay/sdk';
-import { schemeConstants } from '@zkpay/chains/evm';
-import { concatHex, decodeFunctionData, getCreate2Address, hexToBigInt, parseAbi, type Address, type Hex } from 'viem';
+import { ZKPAY_DEPOSIT_FACTORY_ABI, schemeConstants } from '@zkpay/chains/evm';
+import { concatHex, decodeFunctionData, getCreate2Address, hexToBigInt, type Address, type Hex } from 'viem';
 import { PAY_REGISTRY } from '../src/registry.ts';
 import { getRpcUrlsForNetwork } from '../src/rpc.ts';
 import { SANCTIONS_CONTRACT } from '../src/sanctions-check.ts';
@@ -65,7 +65,6 @@ const word = (value: bigint): string => `0x${value.toString(16).padStart(64, '0'
 const quantity = (value: bigint | number): string => `0x${value.toString(16)}`;
 
 const { factory, implementation } = schemeConstants();
-const FACTORY_ABI = parseAbi(['function depositAddress(address destination, bytes32 digest) view returns (address)']);
 
 const depositBytecode = (destination: Address): Hex =>
   concatHex([
@@ -77,7 +76,11 @@ const depositBytecode = (destination: Address): Hex =>
   ]);
 
 function depositAddress(data: Hex): bigint {
-  const [destination, digest] = decodeFunctionData({ abi: FACTORY_ABI, data }).args;
+  const decoded = decodeFunctionData({ abi: ZKPAY_DEPOSIT_FACTORY_ABI, data });
+  if (decoded.functionName !== 'depositAddress') {
+    throw new Error(`Expected depositAddress call, got ${decoded.functionName}`);
+  }
+  const [destination, digest] = decoded.args;
   return hexToBigInt(getCreate2Address({ from: factory as Address, salt: digest, bytecode: depositBytecode(destination) }));
 }
 

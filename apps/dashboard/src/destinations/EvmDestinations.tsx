@@ -94,24 +94,16 @@ export function EvmDestinations({
       )
         .then((result) => {
           if (cancelled) return;
-          const hasMismatch = result.warnings.some(
+          const mismatchWarning = result.warnings.find(
             (warning) => warning.code === 'smart_contract_network_mismatch',
           );
-          if (!hasMismatch) {
+          if (mismatchWarning === undefined) {
             setMismatch(null);
             return;
           }
           const byId = new Map(selectedNetworks.map((n) => [n.caip2, n]));
-          const withCode = result.results
-            .filter((entry) => entry.check.status !== 'unchecked' && entry.check.accountKind === 'contract')
-            .flatMap((entry) => byId.get(entry.network) ?? []);
-          const withoutCode = result.results
-            .filter(
-              (entry) =>
-                entry.check.status !== 'unchecked' &&
-                (entry.check.accountKind === 'eoa' || entry.check.accountKind === 'delegated'),
-            )
-            .flatMap((entry) => byId.get(entry.network) ?? []);
+          const withCode = mismatchWarning.contractNetworks.flatMap((id) => byId.get(id) ?? []);
+          const withoutCode = mismatchWarning.nonContractNetworks.flatMap((id) => byId.get(id) ?? []);
           setMismatch(withCode.length > 0 && withoutCode.length > 0 ? { withCode, withoutCode } : null);
         })
         .catch(() => {
